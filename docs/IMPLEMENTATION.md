@@ -6417,7 +6417,8 @@ retail game (its `Run.exe`, menus, a save): not used.
   0x1ae = 1, on a restart): the seat is home at once (2); at a game's start it is 2 too (the
   race intro's timer only counts while 0x1ae is 2: at 0 the boat stays held at the start line).
   0x1cf holds credits + 1, 0x1d0 the coins; credits
-  per game / continue from `..\OpMenu\GameInfo.db` (`CoinPlay`, `CoinCtu`), free play from
+  per game / continue from the profile (`WAL_POWERBOAT_COINS_GAME` / `_CONTINUE`, 1: the dump's
+  `..\OpMenu\GameInfo.db` says 4 / 2 and "Waiting..." shows no coins), free play from
   `WAL_FREEPLAY` (the game has none of its own: the interface program had it). The motion data
   the game writes (0x0c, 0x1e..0x23) and its lamps (0x1de, 0x1df) are not used.
 - **CPU check.** A unit initialization (0x5f5788, run before the others) brackets `cpuid` with
@@ -6441,9 +6442,10 @@ retail game (its `Run.exe`, menus, a save): not used.
   coefficient with `System.Trunc` (0x403328), which switches the x87 control word to truncation
   around a `fistp` and back (`fldcw` stalls). The payload replaces its body with SSE3 `fisttp`
   (the same truncation without the control word): attract after about 11 s.
-- **Motion seat polling.** The render loop (0x594e54) called the seat update (0x595c8c: its
-  registers through MemAPI, then `Sleep(5)`) on every frame: skipped (`jne` -> `jmp` at
-  0x594e5e).
+- **Motion seat polling.** The render loop (0x594e54) calls the seat update (0x595c8c: its
+  registers through MemAPI, then `Sleep(5)`) on every frame. It is also the race's input
+  update: skipping it (28f41cf) left the boat deaf to the wheel and throttle in races (the
+  menus read them elsewhere), so it runs.
 - **Save.** `Game\Profiles.xml` holds the cabinet's pilots (without one the game asks for a new
   profile with the keyboard). It is signed (`Integrity`): the dump's was edited by hand and ends
   with a second XML declaration (MSXML: EDOMParseError at boot). The payload removes the text

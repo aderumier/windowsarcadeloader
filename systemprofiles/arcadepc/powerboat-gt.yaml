@@ -17,6 +17,10 @@ payload_loader: true
 env:
   WAL_ARCADEPC_BOARD: powerboat
   WAL_FREEPLAY: "1"
+  # free play off: the coins a game and a continue take (the dump's operator settings say 4 and
+  # 2, and the "Waiting..." screen shows no coins: one coin looked stuck)
+  WAL_POWERBOAT_COINS_GAME: "1"
+  WAL_POWERBOAT_COINS_CONTINUE: "1"
   # the boat videos (MS-MPEG4 v2 AVIs, Video for Windows): the runner's MPEG-4 codec
   WAL_VFW_CODECS: vidc.MP42=mpg4c32.dll
 
@@ -42,8 +46,22 @@ options:
         label: Free play
         kind: bool
         description: >-
-          Start and continue without coins. Off: the operator settings' coins
-          (OpMenu/GameInfo.db: CoinPlay per game, CoinCtu per continue).
+          Start and continue without coins. Off: the coins per game and per continue
+          below. A game starts by itself once its coins are in.
+      - key: WAL_POWERBOAT_COINS_GAME
+        label: Coins per game
+        kind: number
+        min: 1
+        max: 9
+        description: >-
+          Free play off: the coins a game takes (it starts by itself once they are in).
+      - key: WAL_POWERBOAT_COINS_CONTINUE
+        label: Coins per continue
+        kind: number
+        min: 1
+        max: 9
+        description: >-
+          Free play off: the coins a continue takes.
 
 controls:
   lx: Wheel

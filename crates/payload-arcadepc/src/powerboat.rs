@@ -26,7 +26,8 @@
 //!
 //! - **Loading.** `System.Trunc` (x87 control word switches, called for every coefficient of the
 //!   textures' JPEG decoding) replaced by SSE3 `fisttp`: start-up loading 11 s instead of 45-75 s.
-//!   The seat update the render loop called on every frame (with its `Sleep(5)`) is skipped.
+//!   The seat update the render loop calls on every frame (0x595c8c) runs: it is also the race's
+//!   input update.
 //! - **Videos.** The boat selection AVIs are MS-MPEG4 v2 (`MP42`, written by ffdshow), played
 //!   through Video for Windows (`DirectorAVI.dll`): the runner's `mpg4c32.dll` (GE-Proton patch
 //!   `0136-mpg4c32-add-a-microsoft-mpeg-4-video-for-windows-decoder`) decodes them, registered by
@@ -376,12 +377,8 @@ unsafe fn fix_cpu_check() {
     } {
         log!("powerboat: Trunc -> fisttp (start-up loading)");
     }
-    // the motion seat update (0x595c8c: its registers 0x18e / 0x18f / 0x191 through MemAPI, then
-    // Sleep(5)), called on every frame by the render loop (0x594e54): no seat, skipped (the
-    // jne over its call -> jmp)
-    if unsafe { patch(0x594e5e, &[0x75, 0x07], &[0xeb, 0x07]) } {
-        log!("powerboat: motion seat polling skipped");
-    }
+    // (the render loop's per-frame motion seat update, 0x595c8c, is not skipped: it is also the
+    // race's input update, the boat ignored the wheel and throttle without it)
 }
 
 /// Writes `bytes` at `at` when it holds `old` (this build); whether it did.
@@ -427,6 +424,10 @@ unsafe fn fix_profiles(save: &std::path::Path) {
     }
 }
 
+fn env_number(name: &str) -> Option<u32> {
+    std::env::var(name).ok()?.trim().parse().ok()
+}
+
 pub fn init() {
     let dir = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf()));
     let info = dir.as_ref().and_then(|d| std::fs::read_to_string(d.join("..").join("OpMenu").join("GameInfo.db")).ok()).unwrap_or_default();
@@ -435,8 +436,10 @@ pub fn init() {
     let status = value(&system, "GameStatus").unwrap_or(5);
     let s = Settings {
         free_play,
-        coin_play: value(&info, "CoinPlay").unwrap_or(1).max(1),
-        coin_continue: value(&info, "CoinCtu").unwrap_or(1).max(1),
+        // the profile's (`WAL_POWERBOAT_COINS_GAME` / `_CONTINUE`), else the operator settings'
+        // (the dump's 4 / 2: "Waiting..." shows no coins, one coin looked stuck)
+        coin_play: env_number("WAL_POWERBOAT_COINS_GAME").or(value(&info, "CoinPlay")).unwrap_or(1).max(1),
+        coin_continue: env_number("WAL_POWERBOAT_COINS_CONTINUE").or(value(&info, "CoinCtu")).unwrap_or(1).max(1),
         seat: if status & 2 != 0 { 2 } else { 3 },
     };
     log!("powerboat: Memapi32.dll, free play {}, coins per game {}, per continue {}, seat {}", s.free_play, s.coin_play, s.coin_continue, s.seat);
