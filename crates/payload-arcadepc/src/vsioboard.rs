@@ -9,8 +9,9 @@
 //!   16-bit words; x 160..480 and y 120..360 the screen's width and height, which the game maps
 //!   with `vsIOBoard_Calibrate`; buttons 5 the trigger, 2 reload), `[1](mech)` a coin (1 player
 //!   1's slot, 2 player 2's, 3 a service credit), `[2](1)` the service button, `[3](player)` a
-//!   start button (1, 2). `vsIOBoard_SetUpGun(player, auto, _, frames)`: with `auto` 1, a held
-//!   trigger is reported every `frames` events (the machine gun's rhythm).
+//!   start button (1, 2). Each event with the trigger is a shot: a held trigger is reported at
+//!   its press only, or with `vsIOBoard_SetUpGun(player, auto, _, frames)`'s `auto` 1 every
+//!   `frames` events (the machine gun's rhythm).
 //! - **Free play.** The game has none (coins per play and per continue, at least 1): with the
 //!   common `WAL_FREEPLAY`, its coin counter (the coin object `[0x5450c4]`: coins `+0`, a play's
 //!   price `+4`, at most 420) is kept at 99 plays, and the spend (`0x44ba47`: `sub` at
@@ -160,6 +161,8 @@ fn board_thread() {
     let mut held = Held::default();
     let mut trigger_held = [false; PLAYERS];
     let mut auto_count = [0u32; PLAYERS];
+    // the trigger held at the last event (before the repeat's filtering)
+    let mut raw_trigger = [false; PLAYERS];
     let mut last_buttons = [0u16; PLAYERS];
     loop {
         std::thread::sleep(Duration::from_millis(16));
@@ -179,18 +182,23 @@ fn board_thread() {
                 Native::Test => test |= player == 0,
             });
             let mut buttons = if trigger { TRIGGER } else { 0 } | if reload { RELOAD } else { 0 };
-            // automatic fire: a held trigger reported once every `frames` events
-            if trigger && AUTO[player].load(Ordering::Relaxed) {
-                auto_count[player] += 1;
-                if auto_count[player] >= AUTO_FRAMES[player].load(Ordering::Relaxed) {
-                    auto_count[player] = 0;
+            // a held trigger: reported at its press, then once every `frames` events with the
+            // automatic fire only (each report is a shot: reported on every event, a held trigger
+            // emptied the gun at once), as the community library's input repeat
+            if !trigger {
+                auto_count[player] = 0;
+            } else {
+                if raw_trigger[player] {
+                    auto_count[player] += 1;
+                    if AUTO[player].load(Ordering::Relaxed) && auto_count[player] >= AUTO_FRAMES[player].load(Ordering::Relaxed) {
+                        auto_count[player] = 0;
+                    }
                 }
                 if auto_count[player] != 0 {
                     buttons &= !TRIGGER;
                 }
-            } else {
-                auto_count[player] = 0;
             }
+            raw_trigger[player] = trigger;
             let (x, y) = aim(player);
             if TRACE.load(Ordering::Relaxed) && buttons != last_buttons[player] {
                 log!("vsioboard: player {} x {x} y {y} buttons {buttons}", player + 1);

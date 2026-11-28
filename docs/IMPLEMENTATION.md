@@ -6174,8 +6174,10 @@ the payload is the library instead (`payload_install: [VSIOBOARD.dll]`), board `
   by the game through `vsIOBoard_Calibrate`; buttons 5 the trigger, 2 reload), `[1](mech)` a coin
   (1 / 2 the players' slots, 3 a service credit: one coin), `[2](1)` the service button (the
   operator console: next item; start selects), `[3](player)` a start button.
-  `vsIOBoard_SetUpGun(player, auto, _, frames)`: auto fire, a held trigger reported every
-  `frames` events. The other functions answer as the community library did.
+  Each event with the trigger is a shot: a held trigger is reported at its press only, or with
+  `vsIOBoard_SetUpGun(player, auto, _, frames)`'s auto fire every `frames` events (reported on
+  every event, a held trigger emptied the gun at once). The other functions answer as the
+  community library did.
 - **Game patches.** The community library's `RebootDisable` / `DInputDisable` patches of the
   game: the profile's `WAL_PATCHES` (the reboot skipped, the game's DirectInput mouse and keyboard
   reading skipped); its DirectInput is the common fake one.
