@@ -25,6 +25,9 @@ env:
   WAL_DESKTOP_STRETCH: "1"
   WAL_KEEP_ASPECT_RATIO: "0"
   WAL_DESKTOP_CLIENT: "1"
+  # 60 frames a second, the cabinet's: the game moves by frames (it ran at 120 on a 60 Hz
+  # desktop, the rhythm notes twice as fast)
+  DXVK_CONFIG: "dxgi.maxFrameRate = 60"
   WAL_APM3_TEST: otsdx.exe
   WAL_APM3_TEST_ARGS: "-t"
   # the touch screen: the mouse (on the pedals) or the right stick, the last moved (the left
