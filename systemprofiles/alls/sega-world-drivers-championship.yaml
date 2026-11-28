@@ -81,13 +81,16 @@ options:
 
 input:
   stick_as_dpad: false
+  # the wheel's colored buttons as their pad letters (segatools' XInput layout: X blue, A green,
+  # B red, Y yellow), the paddles on the shoulders, view change on back (free play: no coin)
   gamepad:
-    y: b1
     x: b2
     a: b3
     b: b4
+    y: b5
     l1: b6
     r1: b7
+    back: b1
     r2: accel
     l2: brake
   keyboard_ramp_ms: 300

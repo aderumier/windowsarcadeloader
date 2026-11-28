@@ -104,6 +104,7 @@ mod netenv;
 mod ongeki;
 mod registry;
 mod stat;
+mod swdcpad;
 mod sysfile;
 mod udp;
 mod wlw;
@@ -195,6 +196,8 @@ fn start() {
                 ffb::init();
                 wal_payload_common::led::init("COM2");
                 dashboard::init();
+                // the wheel's buttons and paddles: the indicator board's XInput pad
+                swdcpad::init();
             } else if std::env::var("WAL_ALLS_BOARD").is_ok_and(|v| v.trim() == "idac") {
                 // the game server (Aime card players), the cabinet's Windows (segatools' indrun)
                 idac::init();

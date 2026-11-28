@@ -8425,7 +8425,11 @@ Mario & Sonic at the Tokyo 2020 Olympic Games Arcade (SDFV, 64-bit, portrait). s
     patched (`mov eax,1; ret`).
   - I/O board: wheel adc 0, gas 1, brake 2; player 1 word: up 5, down 4, left 3, right 2,
     start 7, view change 1; player 2 word: the wheel's blue 15, green 14, red 13, yellow 12,
-    paddles left 1 / right 0 (amdaemon's `config.json`).
+    paddles left 1 / right 0 (amdaemon's `config.json`). The game does not read those: on the
+    cabinet the wheel's buttons and paddles are on the indicator board (838-15415, USB), which
+    the game reads as XInput pad 0 (`XINPUT1_3.dll` by ordinal, #2 / #3): `swdcpad.rs` answers
+    it, as segatools' `zinput.c` (paddles LB / RB, blue X, green A, red B, yellow Y; the test
+    menu's input test showed none of them before).
   - The game's boards: COM1 the force feedback board (`ffb.rs`: 4-byte `cmd p1 p2 xor&0x7f`
     commands, never answered; `80` motor on/off, `84` constant force, `85` vibration, `86`
     damper, sent as the launcher's FFB outputs), COM2 the 15093 LED board (`led.rs`), COM20
