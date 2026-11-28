@@ -146,6 +146,16 @@ pub fn pedals_or_right_stick() -> (i16, i16) {
     LAST.place(Axis::RightX, Axis::RightY)
 }
 
+/// [`pedals_or_right_stick`] in the game's picture (fractions from its top left), on it: a touch
+/// screen's pointer whose left stick is the game's lever (Otoshu DX).
+pub fn pedals_or_right_stick_in_picture() -> Option<(f32, f32)> {
+    let (x, y) = pedals_or_right_stick();
+    let mut as_stick = StickState::default();
+    as_stick.axes[Axis::LeftX as usize] = x;
+    as_stick.axes[Axis::LeftY as usize] = y;
+    in_picture(on_screen(&as_stick, screen_size()))
+}
+
 /// The pedals (the mouse) and a stick at the last call, and which of them moved last.
 struct PedalsOr {
     last: std::sync::Mutex<Option<[(i16, i16); 2]>>,

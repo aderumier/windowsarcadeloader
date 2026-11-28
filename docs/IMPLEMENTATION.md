@@ -8131,7 +8131,19 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   gun (the mouse, or the pointer `lx` / `ly`) the screen and its `touch` input (`b1`) the
   touch, posted as the window's left mouse button (Unity's touch screen is its mouse), the real
   mouse and keyboard filtered (`input_filter`, the Unity player's cursor polls). A red dot where it touches (the game shows no cursor): the common crosshair option (`WAL_CROSSHAIR`, on in the profile), drawn over the Direct3D 11 picture (`pointer_d3d11`). Test mode:
-  `otsdx.exe -t` (`gl::Start` sets its test flag when the command line has an argument). Found
+  `otsdx.exe -t` (`gl::Start` sets its test flag when the command line has an argument).
+  The game also reads the cabinet's lever and three buttons through `Input_isOn` (one poller,
+  `0x1804adcc0`, into statics of class `0x180875d40`: lever `+0x15d8`, buttons `+0x15e4`):
+  push01 the shot (top left of the 8-button panel), push02 and push05 the slow move; the
+  profile maps the pad's left stick and d-pad to the lever, `b1`-`b3` to the buttons, so the
+  ship shoots and moves at once (the touch only drags it while touched). The touch pointer is
+  the mouse (on the pedals) or the right stick, whichever moved last
+  (`WAL_APM3_TOUCH_POINTER=pedals-right-stick`), the touch on `b8`. The rhythm sections (statics
+  `+0xddc` 1) judge Unity's `Input.touches` only (`0x1804e1b30`: a touch beginning below y 280
+  of 720, within 50 of one of the 11 places at `+0x1358`, 250 + 78 n of 1280), never the
+  mouse: `WAL_APM3_WM_TOUCH=1` gives the Unity player a multi-touch screen
+  (`wm_touch.rs`: `SM_DIGITIZER`, its `GetProcAddress` of `RegisterTouchWindow` /
+  `GetTouchInputInfo` answered) and posts the touches as `WM_TOUCH` too. Found
   without a decompiler (Hopper ran out of memory): the IL2CPP metadata (v24.1) types, fields and
   method pointers (`CodeRegistration`'s `methodPointers`, found by its count) read by a script,
   then objdump; `WAL_APM3_TRACE_PINVOKE=1` logs the P/Invoke functions the game resolves,
