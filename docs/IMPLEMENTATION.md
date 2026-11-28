@@ -8180,7 +8180,10 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   "NO NAME"); a new card agrees to the Aime terms (up for YES, START).
 * **Rolling Gunner** (`game01.exe`, 32-bit SDL2, Senxin Aleste's engine): test mode `-t`; its
   sounds read from `C:\SDGW\sound` (the dump's `game.bat` copies `resource\sound` there): the
-  profile's `c_folders` link it. Full screen with `-f` (the dump's `fullscreen.bat`; windowed
+  profile's `c_folders` link it. Its music (`C:SDGW/sound/music/%s.ogg`, no backslash) is
+  drive-relative: C:'s current directory, `C:\` on the cabinet (`game.bat` starts it from W:),
+  the run directory under Wine (no music, silent intro): `C:\wal\apm3\rolling-gunner\SDGW\sound`
+  is linked too. Full screen with `-f` (the dump's `fullscreen.bat`; windowed
   without), the test mode too (`-t -f`). The Aime prompt's default is "don't use" (left then
   button 1).
 * **Cotton Rock 'n' Roll** (`game.exe`, 32-bit OpenGL, game id SDEM; the ABAAS game server

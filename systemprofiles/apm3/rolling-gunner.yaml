@@ -10,9 +10,13 @@ name: Rolling Gunner
 # full screen (the dump's fullscreen.bat: -f)
 args: [-f]
 
-# the game's sounds from C:\SDGW\sound (the dump's game.bat copies resource\sound there)
+# the game's sounds from C:\SDGW\sound (the dump's game.bat copies resource\sound there).
+# Its music (Mix_LoadMUS "C:SDGW/sound/music/%s.ogg") is a drive-relative path: C:'s current
+# directory, C:\ on the cabinet (game.bat runs it from W:), the run directory here (no music,
+# no intro sound): linked there too
 c_folders:
   SDGW/sound: resource/sound
+  wal/apm3/rolling-gunner/SDGW/sound: resource/sound
 
 env:
   # a 16:9 game on a 4:3 screen (Batocera at 1600x1200: SDL2's 1920x1080 Direct3D 9 picture
