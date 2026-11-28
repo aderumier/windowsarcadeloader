@@ -64,6 +64,9 @@ const COIN: u32 = 16;
 const TOUCH: u32 = 17;
 const PINCH_IN: u32 = 18;
 const PINCH_OUT: u32 = 19;
+/// Fixed touch points (touch.rs, `WAL_APM3_TOUCH_TAPS`): `tap1` to `tap4`.
+const TAP1: u32 = 20;
+pub(crate) const TAPS: usize = 4;
 
 const NATIVES: &[(&str, u32)] = &[
     ("test", 0),
@@ -88,6 +91,11 @@ const NATIVES: &[(&str, u32)] = &[
     // a touch screen's two finger pinch (touch.rs: mouse wheel steps), not APM3 switches
     ("pinch_in", PINCH_IN),
     ("pinch_out", PINCH_OUT),
+    // a touch at a fixed place each (touch.rs: the rhythm lanes of Otoshu DX)
+    ("tap1", TAP1),
+    ("tap2", TAP1 + 1),
+    ("tap3", TAP1 + 2),
+    ("tap4", TAP1 + 3),
 ];
 
 const DEFAULT_MAP: &[(&str, &str)] = &[
@@ -172,6 +180,11 @@ fn zeroed(name: &'static str) -> *mut c_void {
 /// Player 1's `touch` input held (touch.rs).
 pub(crate) fn touch_held() -> bool {
     read_switches() & bit(TOUCH) != 0
+}
+
+/// Player 1's `tap1`.. inputs held (touch.rs): bit n for `tap<n + 1>`.
+pub(crate) fn taps_held() -> u32 {
+    (read_switches() >> TAP1) & ((1 << TAPS) - 1)
 }
 
 /// Player 1's `pinch_in` / `pinch_out` inputs held (touch.rs): -1 (in), 1 (out) or 0.

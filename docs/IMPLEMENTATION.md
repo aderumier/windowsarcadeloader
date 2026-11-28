@@ -8143,7 +8143,11 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   of 720, within 50 of one of the 11 places at `+0x1358`, 250 + 78 n of 1280), never the
   mouse: `WAL_APM3_WM_TOUCH=1` gives the Unity player a multi-touch screen
   (`wm_touch.rs`: `SM_DIGITIZER`, its `GetProcAddress` of `RegisterTouchWindow` /
-  `GetTouchInputInfo` answered) and posts the touches as `WM_TOUCH` too. Found
+  `GetTouchInputInfo` answered) and posts the touches as `WM_TOUCH` too. A touch hits every one
+  of the 9 lanes whose span holds it (lane n: x 200 + 78 n to 456 + 78 n of 1280, the lane-hit
+  bools at `+0x1380`): three places at the line cover them all, the pad's X / Y or A / B
+  (`tap1`-`tap3`, `WAL_APM3_TOUCH_TAPS`, only while `+0xddc` is set:
+  `WAL_APM3_TOUCH_TAPS_WHEN`, each its own touch point, held for the long notes). Found
   without a decompiler (Hopper ran out of memory): the IL2CPP metadata (v24.1) types, fields and
   method pointers (`CodeRegistration`'s `methodPointers`, found by its count) read by a script,
   then objdump; `WAL_APM3_TRACE_PINVOKE=1` logs the P/Invoke functions the game resolves,

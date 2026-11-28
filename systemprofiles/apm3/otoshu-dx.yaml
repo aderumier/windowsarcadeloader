@@ -34,6 +34,11 @@ env:
   # the touches also Windows touch input (Unity's Input.touches): the rhythm sections judge
   # those only (a touch beginning on the note's place at the line)
   WAL_APM3_WM_TOUCH: "1"
+  # the rhythm lanes on buttons: a touch at the line hits the notes of the lanes around it (9
+  # lanes, 1280 wide: lane n from x 200 + 78 n to 456 + 78 n), three places cover them all:
+  # left (lanes 1-3), middle (4-6), right (7-9); only while a rhythm section is on
+  WAL_APM3_TOUCH_TAPS: "0.3203,0.81;0.5031,0.81;0.6859,0.81"
+  WAL_APM3_TOUCH_TAPS_WHEN: "GameAssembly.dll+875d40,b8,ddc"
   # the dot where it touches (the game shows no cursor): its size in percent of the screen
   # height, its color
   WAL_CROSSHAIR: "1"
@@ -43,10 +48,14 @@ env:
   WAL_APM3_ONLINE: "1"
   WAL_APM3_CARD_AUTO: "1"
 
-# the cabinet's buttons: push01, push02, push05 (the game reads those three); the touch on b8
+# the cabinet's buttons: push01, push02, push05 (the game reads those three); the touch on b8;
+# in the rhythm sections X / Y (or A) / B tap the left / middle / right lanes
 native_map:
+  b1: push01+tap1
+  b2: push02+tap2
   b3: push05
-  b5: none
+  b5: tap2
+  b6: tap3
   b8: touch
 
 input:
@@ -71,9 +80,11 @@ controls:
   right: Right
   rx: Touch position (x)
   ry: Touch position (y)
-  b1: Button 1 (push01)
-  b2: Button 2 (push02)
-  b3: Button 3 (push05)
+  b1: Shot (push01) / rhythm left lane
+  b2: Slow move (push02) / rhythm middle lane
+  b3: Slow move (push05)
+  b5: Rhythm middle lane
+  b6: Rhythm right lane
   b8: Touch
   card: Aime card (take off / put back)
 

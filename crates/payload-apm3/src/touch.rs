@@ -16,6 +16,11 @@
 //! `WAL_APM3_WM_TOUCH=1`: the touches are also Windows touch input (`WM_TOUCH`,
 //! `wal_payload_common::wm_touch`), Unity's `Input.touches`, which the mouse never fills: Otoshu
 //! DX's rhythm sections judge those only (a touch beginning on the note's place at the line).
+//! `WAL_APM3_TOUCH_TAPS=<x>,<y>;...`: the `tap1` to `tap4` inputs touch these places (fractions
+//! of the picture) while held, each its own touch point (`WM_TOUCH` only): buttons for the
+//! rhythm lanes. `WAL_APM3_TOUCH_TAPS_WHEN=<module>+<rva>,<offset>,...`: only while the byte at
+//! the end of that pointer chain (as `WAL_APM3_PEEK`'s) is not 0 (Otoshu DX: a rhythm section
+//! is on), the buttons keep their other inputs meanwhile.
 
 use std::time::Duration;
 
@@ -36,6 +41,40 @@ const PINCH_TURNS: u32 = 8;
 
 pub(crate) fn enabled() -> bool {
     crate::env("WAL_APM3_TOUCH").is_some_and(|v| v == "1")
+}
+
+/// `WAL_APM3_TOUCH_TAPS`: the places of `tap1`.. (fractions of the picture).
+fn taps() -> Vec<(f32, f32)> {
+    crate::env("WAL_APM3_TOUCH_TAPS")
+        .unwrap_or_default()
+        .split(';')
+        .filter_map(|p| {
+            let (x, y) = p.split_once(',')?;
+            Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+        })
+        .take(crate::TAPS)
+        .collect()
+}
+
+/// The byte at the end of pointer chain `<module>+<rva>,<offset>,...` (the module's address
+/// plus rva read as a pointer, plus each offset read as a pointer but the last), if readable.
+fn chain_byte(chain: &str) -> Option<u8> {
+    let (module, rest) = chain.split_once('+')?;
+    let mut parts = rest.split(',').map(|p| usize::from_str_radix(p.trim().trim_start_matches("0x"), 16).ok());
+    let wide: Vec<u16> = module.encode_utf16().chain(Some(0)).collect();
+    let base = unsafe { GetModuleHandleW(wide.as_ptr()) } as usize;
+    if base == 0 {
+        return None;
+    }
+    let mut address = base + parts.next()??;
+    for offset in parts {
+        let p = unsafe { *(address as *const usize) };
+        if p < 0x10000 {
+            return None;
+        }
+        address = p + offset?;
+    }
+    Some(unsafe { *(address as *const u8) })
 }
 
 /// Where the touch pointer is in the game's picture (`WAL_APM3_TOUCH_POINTER`).
@@ -68,7 +107,14 @@ pub(crate) fn start() {
         });
     }
     let pointer = pointer();
+    let taps = if wm { taps() } else { Vec::new() };
+    let taps_when = crate::env("WAL_APM3_TOUCH_TAPS_WHEN");
+    if !taps.is_empty() {
+        log!("touch: tap points {taps:?} (while {taps_when:?})");
+    }
     std::thread::spawn(move || {
+        // the taps held at the last turn (bit n: tap n + 1)
+        let mut taps_was = 0u32;
         let (mut was, mut last, mut pinch_turn) = (false, (i32::MIN, i32::MIN), 0u32);
         // the touch point's id: a new one at each touch
         let mut touch_id = 0u32;
@@ -111,6 +157,29 @@ pub(crate) fn start() {
                 }
             }
             was = touch;
+            if !taps.is_empty() {
+                let on = taps_when.as_deref().is_none_or(|chain| chain_byte(chain).is_some_and(|b| b != 0));
+                let held = if on { crate::taps_held() } else { 0 };
+                if held != taps_was {
+                    let mut points = Vec::new();
+                    for (i, &(x, y)) in taps.iter().enumerate() {
+                        let (now, before) = (held >> i & 1 != 0, taps_was >> i & 1 != 0);
+                        if !now && !before {
+                            continue;
+                        }
+                        let flags = match (before, now) {
+                            (false, true) => TOUCHEVENTF_DOWN | TOUCHEVENTF_INRANGE,
+                            (true, true) => TOUCHEVENTF_MOVE | TOUCHEVENTF_INRANGE,
+                            _ => TOUCHEVENTF_UP,
+                        };
+                        let mut at = POINT { x: (x * cw as f32) as i32, y: (y * ch as f32) as i32 };
+                        unsafe { ClientToScreen(hwnd, &mut at) };
+                        points.push(wm_touch::Point { id: 100 + i as u32, x: at.x, y: at.y, flags });
+                    }
+                    wm_touch::post(hwnd, &points);
+                    taps_was = held;
+                }
+            }
             match crate::pinch_held() {
                 0 => pinch_turn = 0,
                 dir if last.0 != i32::MIN => {
