@@ -6637,8 +6637,11 @@ StepMania 3.95 fork, OpenGL, 32-bit; the songs of ITG 1, 2 and 3, the `arcade` t
   back): the payload sets `InputDrivers=DirectInput` (the default `DirectInput,Pump,Para`
   took Wine's virtual HID mouse, 845E:0001, for a Pump It Up pad), `CoinMode` (the common
   `WAL_FREEPLAY`, on by default: 2 free play, off 1 pay at the operator's coins per credit, 4
-  in the dump) and, `WAL_ITG_WINDOWED=1`, `Windowed=1` with `DisplayWidth` / `DisplayHeight`
-  the profile's `WAL_GL_SIZE` (640x480).
+  in the dump), `MemoryCards=0` (no player USB cards: the memory card driver's USB storage scan
+  at start-up skipped; a start sometimes stayed on the splash's first text, "Initializing
+  hardware...", not reproduced here), `ForceLogFlush=1` (`log.txt` written as it goes: a stalled
+  start shows where it stopped) and, `WAL_ITG_WINDOWED=1`, `Windowed=1` with `DisplayWidth` /
+  `DisplayHeight` the profile's `WAL_GL_SIZE` (640x480).
 - **Code** (2026-11-22; the image's build, "OpenITG PC beta 3 DEV" of 2010-10-19, its bytes
   checked first, another build left alone):
   - SELF-CHECK (`ScreenArcadeStart`) waited 15 s for the memory card USB hub ("The memory card

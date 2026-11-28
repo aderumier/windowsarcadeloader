@@ -16,7 +16,9 @@
 //! starts, and writes it back. The payload sets there, before: `InputDrivers=DirectInput` (its
 //! default `DirectInput,Pump,Para` took Wine's virtual HID mouse for a Pump It Up pad, a device
 //! the launcher's inputs never reach), `CoinMode` (the common `WAL_FREEPLAY`: 2 free play,
-//! 1 pay), and the window (`WAL_ITG_WINDOWED=1`, the default):
+//! 1 pay), `MemoryCards=0` (no player USB cards: their driver's thread and USB storage scan at
+//! start-up gone), `ForceLogFlush=1` (its `log.txt` written as it goes: a stalled start shows
+//! where it stopped), and the window (`WAL_ITG_WINDOWED=1`, the default):
 //! `Windowed=1`, `DisplayWidth` / `DisplayHeight` the size its viewport is scaled from
 //! (`WAL_GL_SIZE`: the common viewport scaling fits it to the screen-sized window, 4:3, black
 //! bars), else 4:3 at the screen's height.
@@ -174,6 +176,11 @@ fn set_options(text: &str, values: &[(&str, String)]) -> String {
 fn write_prefs() {
     // DirectInput only: no Pump pads (Wine's HID mouse), no parallel port pads
     let mut values = vec![("InputDrivers", "DirectInput".to_string())];
+    // no USB memory cards (the cabinet's player cards: none here): their driver's thread and
+    // USB storage scan at start-up gone (a start sometimes stayed on "Initializing hardware...")
+    values.push(("MemoryCards", "0".to_string()));
+    // the game's log.txt written as it goes: a stalled start shows where it stopped
+    values.push(("ForceLogFlush", "1".to_string()));
     let free = wal_payload_common::free_play("WAL_ARCADEPC_FREEPLAY");
     if let Some(free) = free {
         values.push(("CoinMode", if free { "2" } else { "1" }.to_string()));
