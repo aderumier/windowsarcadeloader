@@ -62,6 +62,11 @@ env:
   # card's RFID chip emulated (the card: sv/card.ic, inserted when the game asks for one;
   # without it, START at the card screen buys a new card from the dispenser)
   WAL_RINGEDGE_CARD_DAEMON: picodaemon.exe
+  # no card stocker / roller cleaning prompt at boot: the two "cleaning needed" tests (0x96d2f0 /
+  # 0x96d310: a backup byte each, 0 on a new install, 200 after a cleaning) answer no (xor al,al;
+  # ret), in the game only (not the card daemon)
+  WAL_PATCHES: "0x56d2f0:32C0C3,0x56d310:32C0C3"
+  WAL_PATCHES_EXE: InitialD7_GLW_RE_SBYD.exe
   # offline cabinet (the Network option): the game's "network enabled" function (mov al,1;
   # ret) returns 0: no network check, ALL.Net or in-shop network at start (else "network
   # error 830x, cable disconnected", or a wait for the store's server box)

@@ -98,7 +98,7 @@ Next steps:
   cRealCardIF ctor 0x662e40 called from 0x6644d0). Lindbergh ID4/5 switch to it with a ctor-call
   patch + `cFileCardIF::emulation()+0x21` + `checkTrgOn(port,0x1000)` detour; no equivalent found here.
 
-## Known issue: card stocker cleaning prompt (Stage 6 and 7, 2026-10-18)
+## Solved: card stocker cleaning prompt (Stage 6, 7 and 8; 2026-10-18, solved 2026-11-28)
 
 With the card reader on, every boot shows "card stocker cleaning needed" (remove the IC cards
 from the stocker, set the cleaning card and weight, START + TEST). VIEW CHANGE dismisses it;
@@ -108,6 +108,16 @@ card dispensed `B0` and ejected) clears it. No reader command precedes it at boo
 decides from saved state. Suspects: the stocker check `A1 30` (picodaemon 0x402040, game
 command 0x1D), answered with no data, or a backup-memory counter only reset when that check
 reports an empty stocker. To do: find the game code showing the prompt and what it reads.
+
+Solved 2026-11-28: the boot task (Stage 7 around 0x88298e) asks two tests of a backup record
+(`[[0x1105450]+0x28]`): 0x96d2f0 (byte +0x16c) and 0x96d310 (byte +0x16d) return true when the
+byte is 0 ("cleaning needed": stocker / roller); a cleaning sets it to 200 (0x96d330 /
+0x96d340, `mov byte [eax+0x16c], 0xc8`), a new install's backup has 0. The prompt record is
+0x10c4b00 (its lines "カードストッカーのクリーニングが必要です"...). The profiles' `WAL_PATCHES` make
+both tests return 0 (`xor al,al; ret`): Stage 6 0x938960 / 0x938980 (+0x10e / +0x10f), Stage 7
+0x96d2f0 / 0x96d310, Stage 8 0xa02e80 / 0xa02ea0 (+0x19c / +0x19d), `WAL_PATCHES_EXE` the game
+only (the payload also loads in picodaemon.exe). Verified headless: each boots to attract on a
+new install without input.
 
 ## Other notes
 
