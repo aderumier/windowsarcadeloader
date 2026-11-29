@@ -564,10 +564,17 @@ macro_rules! hooks {
                 let original: unsafe extern "system" fn($($pt,)+ $($t),*) -> $ret =
                     unsafe { std::mem::transmute(ORIG[$idx].load(Ordering::Relaxed)) };
                 let ret = unsafe { original($($p.ptr(),)+ $($a),*) };
+                // The caller reads the original's last error: nothing here may change it (the
+                // trace switch's first read, an unset variable, left ERROR_ENVVAR_NOT_FOUND
+                // after a failed open, the C runtime's errno EINVAL instead of ENOENT: Time
+                // Crisis 5's RSLauncher, OpenSSL's absent openssl.cnf fatal).
+                let error = unsafe { windows_sys::Win32::Foundation::GetLastError() };
                 // CreateFileA/W: INVALID_HANDLE_VALUE
                 if $idx <= 1 && ret as isize == -1 && file_trace() {
                     trace_failed_open(stringify!($name), [$($p.ptr() as usize),+][0], $idx == 1);
                 }
+                $(drop($p);)+
+                unsafe { windows_sys::Win32::Foundation::SetLastError(error) };
                 ret
             }
         )*
