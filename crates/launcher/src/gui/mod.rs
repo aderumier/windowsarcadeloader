@@ -5,6 +5,7 @@
 mod bindings;
 mod calibration;
 mod capture;
+mod prefixes;
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader};
@@ -245,12 +246,15 @@ struct App {
     /// The panel position waiting for its gamepad button, and the panel button held.
     layout_pick: Option<usize>,
     layout_pressed: Option<&'static str>,
+    /// The Wine prefixes window (`prefixes.rs`), opened at start when one is missing.
+    prefixes: prefixes::Prefixes,
 }
 
 impl App {
     fn new(root: PathBuf, inputs: Receiver<InputEvent>, ctx: egui::Context) -> App {
         let mut status = String::new();
         let mut games = Vec::new();
+        let mut profiles = Vec::new();
         match config::game_ids(&root) {
             Ok(ids) => {
                 for id in ids {
@@ -259,11 +263,16 @@ impl App {
                         Ok(p) => (p.name.clone().unwrap_or_else(|| id.clone()), p.system.clone()),
                         Err(_) => (id.clone(), id.split('/').next().unwrap_or("").to_string()),
                     };
+                    if let Ok(p) = profile {
+                        profiles.push((id.clone(), p));
+                    }
                     games.push(Game { id, name, system });
                 }
             }
             Err(e) => status = format!("{e:#}"),
         }
+        let prefixes = prefixes::Prefixes::new(&root, &profiles.iter().map(|(id, p)| (id.clone(), p)).collect::<Vec<_>>());
+        drop(profiles);
         games.sort_by_key(|g| g.name.to_lowercase());
         let gamedirs = read_gamedirs(&root).unwrap_or_else(|e| {
             status = format!("{e:#}");
@@ -333,6 +342,7 @@ impl App {
             last_pad: None,
             layout_pick: None,
             layout_pressed: None,
+            prefixes,
         }
     }
 
@@ -731,6 +741,11 @@ impl App {
 
     fn launch(&mut self, game: usize) {
         let DumpState::Ready { target: file, .. } = self.dump_state(game) else { return };
+        if self.prefixes.busy() {
+            self.status = "a Wine prefix is being set up: launch when it is done".into();
+            self.prefixes.open = true;
+            return;
+        }
         let g = &self.games[game];
         let result = (|| -> Result<Child> {
             let exe = std::env::current_exe()?;
@@ -2190,6 +2205,7 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_inputs();
         self.poll_running(ctx);
+        self.prefixes.poll(ctx);
         if self.capture.is_some() || self.show_layout {
             ctx.request_repaint_after(Duration::from_millis(250));
         }
@@ -2206,6 +2222,8 @@ impl eframe::App for App {
                     }
                 }
                 ui.toggle_value(&mut self.show_log, "📄 Game log");
+                ui.toggle_value(&mut self.prefixes.open, "🍷 Wine prefixes")
+                    .on_hover_text("the Wine prefixes the games run in: unpack or install a missing one");
                 ui.toggle_value(&mut self.show_wheels, "🚗 Wheel calibration")
                     .on_hover_text("calibrate a wheel and its pedals: then read as a gamepad in every game");
                 ui.toggle_value(&mut self.show_layout, "🎮 Button layout")
@@ -2243,6 +2261,7 @@ impl eframe::App for App {
                 });
             });
         }
+        self.prefixes.window(ui.ctx());
         self.wheels_window(ui.ctx());
         self.players_window(ui.ctx());
         self.layout_window(ui.ctx());

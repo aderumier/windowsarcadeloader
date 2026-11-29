@@ -4,7 +4,8 @@
 //! 64-bit system libs, runner x86_64-unix, then the runner's own FFmpeg last), GE-Proton
 //! prefixes get vkd3d and icu linked in, prefixes are updated when the runner changes.
 //! A new prefix is unpacked from `<prefix>.tar.gz` when present (`tools/prefix-archive.sh`).
-//! Verbs are winetricks', except `dotnet11` (`dotnet11.rs`).
+//! Verbs are installed by the launcher (`tricks.rs`, `dotnet11.rs`): no winetricks, cabextract or
+//! 7z on the machine.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -15,7 +16,9 @@ use anyhow::{Context, Result, bail};
 
 use crate::config::{Graphics, Profile};
 
+mod cabinet;
 mod dotnet11;
+pub mod tricks;
 
 pub struct Wine {
     pub runner: PathBuf,
@@ -28,6 +31,17 @@ pub struct Wine {
     pub dry_run: bool,
     env: Vec<(String, String)>,
     overrides: Vec<String>,
+    /// Where prefix setup reports its progress (the frontend's prefix window).
+    pub progress: Option<std::sync::mpsc::Sender<Progress>>,
+}
+
+/// Prefix setup progress.
+#[derive(Clone, Debug)]
+pub enum Progress {
+    /// The prefix archive unpacked: fraction of its bytes read.
+    Unpack(f32),
+    /// The verb `index` of `total` starts (`done` false) or is installed (`done` true).
+    Verb { index: usize, total: usize, verb: String, done: bool },
 }
 
 const D3D_DLLS: [&str; 5] = ["d3d8", "d3d9", "d3d10core", "d3d11", "dxgi"];
@@ -114,7 +128,7 @@ impl Wine {
         let prefix = config.path(&config.prefix);
         let archive = if config.prefix_archive.as_os_str().is_empty() { prefix.clone() } else { config.path(&config.prefix_archive) };
         let dxvk_runner = (!config.dxvk_from.is_empty()).then(|| config.path(&config.runners_dir).join(&config.dxvk_from));
-        let mut wine = Wine { runner, dxvk_runner, prefix, archive, dry_run, env: Vec::new(), overrides: Vec::new() };
+        let mut wine = Wine { runner, dxvk_runner, prefix, archive, dry_run, env: Vec::new(), overrides: Vec::new(), progress: None };
 
         let lib32 = if config.lib32_dirs.is_empty() {
             existing_unique(&["/lib32", "/usr/lib32"])
@@ -598,16 +612,39 @@ impl Wine {
             fs::remove_dir_all(&tmp)?;
         }
         fs::create_dir_all(&tmp)?;
-        // files owned by whoever runs the launcher (root on Batocera), not the archive's user
-        let status = Command::new("tar")
+        // files owned by whoever runs the launcher (root on Batocera), not the archive's user;
+        // the archive fed to tar here, its bytes read reported
+        let mut tar = Command::new("tar")
             .arg("--no-same-owner")
             .arg("-xzf")
-            .arg(&archive)
+            .arg("-")
             .arg("-C")
             .arg(&tmp)
-            .status()
+            .stdin(std::process::Stdio::piped())
+            .spawn()
             .context("running tar")?;
-        if !status.success() {
+        let fed = (|| -> std::io::Result<()> {
+            use std::io::{Read, Write};
+            let mut input = fs::File::open(&archive)?;
+            let total = input.metadata()?.len().max(1) as f32;
+            let mut stdin = tar.stdin.take().expect("tar stdin");
+            let (mut buf, mut read, mut shown) = (vec![0u8; 1 << 20], 0u64, -1i32);
+            loop {
+                let n = input.read(&mut buf)?;
+                if n == 0 {
+                    return Ok(());
+                }
+                stdin.write_all(&buf[..n])?;
+                read += n as u64;
+                let percent = (read as f32 / total * 100.0) as i32;
+                if percent != shown {
+                    shown = percent;
+                    self.report(Progress::Unpack(read as f32 / total));
+                }
+            }
+        })();
+        let status = tar.wait().context("running tar")?;
+        if fed.is_err() || !status.success() {
             let _ = fs::remove_dir_all(&tmp);
             bail!("unpacking {} failed: {status}", archive.display());
         }
@@ -638,56 +675,44 @@ impl Wine {
         Ok(())
     }
 
-    /// Applies the winetricks verbs not yet applied to the prefix.
+    /// Applies the winetricks verbs not yet applied to the prefix, installed by the launcher
+    /// (`tricks.rs`).
     pub fn apply_tricks(&self, tricks: &[String]) -> Result<()> {
         let stamp = self.prefix.join(".wal-tricks");
         let done = fs::read_to_string(&stamp).unwrap_or_default();
-        for verb in tricks {
+        let installer = tricks::Tricks::new(self);
+        let total = tricks.len();
+        for (index, verb) in tricks.iter().enumerate() {
+            let event = |done| Progress::Verb { index, total, verb: verb.clone(), done };
             if done.lines().any(|l| l.trim() == verb) {
+                self.report(event(true));
                 continue;
             }
-            if verb == "dotnet11" {
-                // the launcher's own (dotnet11.rs): winetricks' installs nothing in a 64-bit prefix
-                eprintln!("wine: applying {verb}");
-                if !self.dry_run {
-                    self.install_dotnet11()?;
-                    self.mark_trick(&stamp, verb)?;
-                }
-                continue;
-            }
-            eprintln!("wine: applying winetricks {verb}");
+            eprintln!("wine: applying {verb}");
             if self.dry_run {
                 continue;
             }
-            // the runner's own copy (bin/winetricks), the runners directory's (Batocera's
-            // /userdata/system/wine/custom/winetricks), else the system's
-            let winetricks = [self.runner.join("bin/winetricks"), self.runner.with_file_name("winetricks")]
-                .into_iter()
-                .find(|p| p.is_file())
-                .unwrap_or_else(|| PathBuf::from("winetricks"));
-            let status = Command::new(&winetricks)
-                .args(["-q", verb])
-                .envs(self.env())
-                // winetricks only knows win32/win64 prefixes
-                .env_remove("WINEARCH")
-                .env("WINE", self.runner.join("bin/wine"))
-                .env("WINESERVER", self.runner.join("bin/wineserver"))
-                .status()
-                .with_context(|| format!("running {} (is it installed?)", winetricks.display()))?;
-            self.wineserver("-w")?;
-            if !status.success() {
-                bail!("winetricks {verb} failed: {status}");
+            self.report(event(false));
+            if !installer.install(verb).with_context(|| format!("installing {verb}"))? {
+                bail!("unknown verb {verb} (wine/tricks.rs installs the verbs)");
             }
             for args in TRICK_SETTINGS.iter().filter(|(v, _)| v == verb).flat_map(|(_, s)| s.iter()) {
                 let status = self.command("reg").arg("add").args(*args).status().context("running wine reg")?;
                 if !status.success() {
-                    bail!("winetricks {verb}: reg add {} failed: {status}", args.join(" "));
+                    bail!("{verb}: reg add {} failed: {status}", args.join(" "));
                 }
             }
             self.wineserver("-w")?;
             self.mark_trick(&stamp, verb)?;
+            self.report(event(true));
         }
         Ok(())
+    }
+
+    fn report(&self, progress: Progress) {
+        if let Some(tx) = &self.progress {
+            let _ = tx.send(progress);
+        }
     }
 
     /// Records `verb` as applied (`.wal-tricks`).
@@ -846,7 +871,7 @@ mod tests {
         let prefix = root.join("prefix");
         let game = root.join("game");
         fs::create_dir_all(prefix.join("dosdevices")).unwrap();
-        let wine = Wine { runner: PathBuf::new(), dxvk_runner: None, prefix: prefix.clone(), archive: prefix, dry_run: false, env: vec![], overrides: vec![] };
+        let wine = Wine { runner: PathBuf::new(), dxvk_runner: None, prefix: prefix.clone(), archive: prefix, dry_run: false, env: vec![], overrides: vec![], progress: None };
         let drives = [("f".into(), PathBuf::from("F")), ("g".into(), PathBuf::from("G"))].into();
         wine.map_game_drives(&drives, &game).unwrap();
         for (letter, data) in [("f", "primary settings"), ("g", "backup settings")] {
@@ -878,7 +903,7 @@ mod tests {
         fs::create_dir_all(&drive_c).unwrap();
         // the box's prefix: an older PvZ profile's C:\sega -> its whole dump
         std::os::unix::fs::symlink(&pvz, drive_c.join("sega")).unwrap();
-        let wine = Wine { runner: PathBuf::new(), dxvk_runner: None, prefix: prefix.clone(), archive: prefix, dry_run: false, env: vec![], overrides: vec![] };
+        let wine = Wine { runner: PathBuf::new(), dxvk_runner: None, prefix: prefix.clone(), archive: prefix, dry_run: false, env: vec![], overrides: vec![], progress: None };
         // Men In Black: the link replaced by a folder, PvZ's dump left alone
         wine.map_c_folders(&[("Sega/ShellData".into(), PathBuf::from("ShellData"))].into(), &mib, &mib).unwrap();
         assert!(!drive_c.join("sega").is_symlink() && drive_c.join("sega").is_dir());

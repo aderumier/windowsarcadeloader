@@ -16,7 +16,7 @@
 //! fusion. A prefix that has it already (unpacked from an archive) is left as it is.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
@@ -85,7 +85,7 @@ impl Wine {
             eprintln!("wine: .NET 1.1 present in the prefix");
             return Ok(());
         }
-        let installer = installer()?;
+        let installer = super::tricks::fetch(&INSTALLER)?;
         let work = self.prefix.join("drive_c/windows/temp/wal-dotnet11");
         if work.exists() {
             fs::remove_dir_all(&work)?;
@@ -158,38 +158,4 @@ impl Wine {
 }
 
 /// `dotnetfx.exe`: winetricks' cached copy, else downloaded into its cache.
-fn installer() -> Result<PathBuf> {
-    let cache = std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .context("no cache directory (HOME unset)")?
-        .join("winetricks/dotnet11");
-    let file = cache.join("dotnetfx.exe");
-    if file.is_file() && sha256(&file)? == SHA256 {
-        return Ok(file);
-    }
-    fs::create_dir_all(&cache)?;
-    let part = cache.join("dotnetfx.exe.part");
-    eprintln!("wine: .NET 1.1: downloading {URL}");
-    let curl = Command::new("curl").args(["-fL", "--retry", "3", "-o"]).arg(&part).arg(URL).status();
-    let ok = match curl {
-        Ok(s) => s.success(),
-        Err(_) => Command::new("wget").arg("-O").arg(&part).arg(URL).status().context("running curl / wget")?.success(),
-    };
-    if !ok {
-        let _ = fs::remove_file(&part);
-        bail!(".NET 1.1: downloading dotnetfx.exe failed (no internet? copy it to {})", file.display());
-    }
-    let sum = sha256(&part)?;
-    if sum != SHA256 {
-        let _ = fs::remove_file(&part);
-        bail!(".NET 1.1: dotnetfx.exe checksum {sum}, expected {SHA256}");
-    }
-    fs::rename(&part, &file)?;
-    Ok(file)
-}
-
-fn sha256(file: &Path) -> Result<String> {
-    let out = Command::new("sha256sum").arg(file).output().context("running sha256sum")?;
-    Ok(String::from_utf8_lossy(&out.stdout).split_whitespace().next().unwrap_or_default().to_string())
-}
+const INSTALLER: super::tricks::Download = super::tricks::Download { package: "dotnet11", url: URL, sha256: SHA256, file: "dotnetfx.exe" };

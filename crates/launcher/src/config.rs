@@ -697,6 +697,30 @@ mod tests {
         assert!(missing.is_empty(), "tricks missing from defaults.yaml prefix_tricks: {missing:#?}");
     }
 
+    /// Every verb of the profiles is installed by the launcher (`wine/tricks.rs`): no
+    /// winetricks.
+    #[test]
+    fn launcher_installs_every_trick() {
+        let defaults: Value = serde_yaml_ng::from_str(DEFAULTS).unwrap();
+        let mut verbs: Vec<String> = serde_yaml_ng::from_value(defaults["prefix_tricks"].clone()).unwrap();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(SYSTEM_PROFILES);
+        for system in std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()) {
+            for file in std::fs::read_dir(system.path()).unwrap().flatten() {
+                if file.path().extension().is_none_or(|e| e != "yaml") {
+                    continue;
+                }
+                let v = read_yaml(&file.path()).unwrap();
+                for key in ["tricks", "prefix_tricks"] {
+                    if let Some(t) = v.get(key) {
+                        verbs.extend(serde_yaml_ng::from_value::<Vec<String>>(t.clone()).unwrap());
+                    }
+                }
+            }
+        }
+        let unknown: Vec<&String> = verbs.iter().filter(|v| !crate::wine::tricks::known(v)).collect();
+        assert!(unknown.is_empty(), "verbs the launcher cannot install: {unknown:?}");
+    }
+
     #[test]
     fn dump_selects_profile_and_exe() {
         let dir = tmp("dump");

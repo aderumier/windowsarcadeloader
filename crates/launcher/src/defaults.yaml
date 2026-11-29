@@ -68,11 +68,12 @@ prefix_tricks: [
   dmband, dmcompos, dmime, dmloader, dmscript, dmstyle, dmsynth, dmusic, dmusic32, dsound,
   dswave, dsdmo, gmdls, d3dcompiler_42, d3dcompiler_43, d3dcompiler_47, d3dx9_31, d3dx9_33, d3dx9_37, d3dx9_42, d3dx9_43, xact, fakejapanese,
   directplay, physx, vcrun2010, d3dx9_40, d3dx10_43, d3dx11_43, d3dx9_32, wsh57, vcrun2008, d3dx9_41, mfc42,
-  vcrun2003, vcrun2005, vcrun2012, vcrun2013, vcrun2022, d3dx9_36,
+  vcrun2003, vcrun2005, vcrun2012, vcrun2013, vcrun2022, d3dx9_36, openal,
 ]
 # winetricks verbs the game needs (installed when the prefix does not have them yet): the
 # record of each game's needs (its native DLLs), even when prefix_tricks already has them.
-# winetricks: the runner's bin/winetricks, else <runners_dir>/winetricks, else the PATH's.
+# Installed by the launcher (wine/tricks.rs: winetricks' recipes, no winetricks, cabextract or
+# 7z needed), a unit test checks it knows every verb of the profiles.
 tricks: []
 # DLL overrides of this game (WINEDLLOVERRIDES, over the prefix's): <dll>: n | b | n,b | b,n
 # | "" (disabled), over those of the tricks.

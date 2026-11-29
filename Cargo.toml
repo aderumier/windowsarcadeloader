@@ -43,3 +43,10 @@ lto = true
 
 [profile.dev]
 panic = "abort"
+
+# LZX of the DirectX redistributables (wine/cabinet.rs): unoptimized, minutes per verb
+[profile.dev.package.lzxd]
+opt-level = 3
+
+[profile.dev.package.cab]
+opt-level = 3

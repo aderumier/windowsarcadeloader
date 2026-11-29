@@ -323,9 +323,33 @@ wine builds, e.g. `wine-9.22-amd64` with `dxvk_from: GE-Proton11-7-x86_64`).
 Prefix and tricks: all the games share one prefix, `wine-prefix/full`, with every game's
 winetricks verbs preinstalled (`prefix_tricks` in `defaults.yaml`; a unit test checks it holds
 every system profile's `tricks`). Each profile still lists the verbs it needs in `tricks`
-(installed when missing: the record of each game's needs). Verbs are applied once with the
-runner's wine (`winetricks -q <verb>`, `WINEARCH` removed; winetricks from the runner's `bin/`,
-else the runners directory, else the PATH), recorded in `<prefix>/.wal-tricks`.
+(installed when missing: the record of each game's needs). Verbs are applied once, recorded
+in `<prefix>/.wal-tricks`, by the launcher itself (`wine/tricks.rs`): no winetricks, cabextract,
+7z or unzip on the machine (Batocera ships none of the last three, so winetricks verbs taking
+files out of an installer failed there). Each verb repeats winetricks' `load_<verb>`: the same
+downloads and SHA-256 sums (into winetricks' cache, `~/.cache/winetricks/<package>`, which a
+cache filled by winetricks serves too; a failed download is tried once more from the Internet
+Archive), the same files, `*<dll>` overrides (a `regedit /S` import in both registry views) and
+`regsvr32` registrations. Cabinets are read in Rust (`wine/cabinet.rs`, the `cab` crate: LZX and
+MSZIP), every valid `MSCF` header of a file in turn as cabextract does, so the DirectX
+redistributables, IExpress packages and Burn bundles (vc_redist 2022's `a10`/`a12`) need no
+extraction run; zips through the `zip` crate. A symbolic link in a DLL's place is replaced, never
+written through. Differences: `mfc42` takes `vcredist.exe` out of the VC6 setup's cabinet
+(winetricks runs the setup); `vcrun2003` installs BZEdit's NSIS package silently into a work
+directory, copies its three DLLs and removes BZEdit's keys and Start Menu folder (winetricks
+needs 7z for NSIS); `gmdls`' 64-bit `system32/drivers/gm.dls` is a relative link (winetricks'
+absolute one pointed into the prefix it was built in: dangling in every unpacked prefix
+archive); `vcrun2022` copies `msvcp140.dll_x86` / `_x64` (winetricks' `-F msvcp140.dll` matched
+nothing, its Wine bug 57518 fix never applied; the installer put the same 14.44 copy anyway).
+Checked against the winetricks archives of 2026-11-23 (`full`, `dotnet11`, `dotnet48`, rebuilt
+from scratch and compared file by file and value by value): the same files and registry, apart
+from per-install values (installer temp folders, dates, machine ids, ngen images) and the runner
+updated since. `dotnet48` (Veggie
+Blast's own prefix) is winetricks' too: Wine Mono removed if present, .NET 4.0 as Windows XP
+(`fusion=b`, `mscoree` native, the `NDP\v4\Full` and `OnlyUseLatestCLR` keys), then 4.8 as
+Windows 7, which stays; no ngen run (winetricks' quoted `"${W_NGEN_CMD}"` never ran it). Winetricks
+is not used at all: an unknown verb is an error, and a unit test checks every verb of the
+profiles is known.
 `arcade-launcher prepare <dump|id>` creates the prefix and installs them without running a game.
 A new prefix is unpacked from `<prefix>.tar.gz` (`wine-prefix/full.tar.gz`) when present:
 `tools/prefix-archive.sh` builds it (`prepare` into a fresh prefix, packed), so a machine's
@@ -339,6 +363,17 @@ prefix is created from scratch. The archive is versioned: `prefix-archive.sh` wr
 start, the old prefix's `drive_c/users` (the games' saves) and `drive_c/wal` (run directories)
 moved into it: a new archive reaches a machine that has a prefix already (Batocera), without
 winetricks downloads there.
+The frontend's "🍷 Wine prefixes" window (`gui/prefixes.rs`, opened at start when one is
+missing) sets up the prefixes that have their own verbs (`prefix_tricks` without
+`prefix_archive`: `full`, `dotnet11`, `dotnet48`): unpacked from `<prefix>.tar.gz` when the
+machine has it (a progress bar on the archive's bytes, fed to tar by the launcher, then the
+runner update and the verbs added since), or fully installed (a new prefix, every verb
+downloaded, a progress bar per verb), built in `<prefix>.install` and renamed at the end (an
+interrupted install leaves nothing that looks ready; the archive's `.version` written in, else
+the next start would replace it by the archive). "Set up all missing" queues them, one at a
+time; a game does not launch while one runs. The archives are not downloaded: they hold
+installed Microsoft / NVIDIA / Creative runtimes, which their licences let us redistribute only
+as their installers.
 Verbs whose defaults would affect the other games of the shared prefix get registry settings
 right after their install (`TRICK_SETTINGS` in `wine.rs`, none at the moment: ffdshow, tried for
 Aliens Extermination's DivX movies, registers DirectShow decoders of high merit for every
