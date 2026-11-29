@@ -6,18 +6,14 @@
 //! calls return blank frames, and while a player's card is "on the reader" its barcode is drawn
 //! into the gray frame handed to the real `zbar_scan_image`, so the game's own decoding runs.
 //!
-//! The card is chosen on an overlay drawn over the game (`SwapBuffers`): up/down browse the 130
-//! cards (left/right by 10), each press of the `card` toggle scans the selected card (shown to
-//! the camera for a few seconds, as a card held up and taken away). The selections are kept in
-//! `WindowsLoader\cards.txt`.
+//! The card is chosen in each player's card binder (`injustice_binder`), drawn over the game
+//! (`injustice_overlay`): a scanned card is shown to the camera for a few seconds, as a card
+//! held up and taken away.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 use wal_payload_common::{iat, log};
-use wal_protocol::button;
 
 use crate::common::{Site, matches, write};
 
@@ -185,108 +181,15 @@ const CODE128: [&str; 107] = [
     "113141", "114131", "311141", "411131", "211412", "211214", "211232", "2331112",
 ];
 
-// ── players ─────────────────────────────────────────────────────────────────────────────────
-
-struct Player {
-    selected: usize,
-    /// The `card` toggle's state: each change is a scan.
-    toggle: bool,
-    /// The card is in front of the camera until then.
-    scan_until: Option<Instant>,
-    /// The panel stays shown until then (browsing, scanning).
-    shown_until: Option<Instant>,
-}
-
-static PLAYERS: Mutex<[Player; 2]> = Mutex::new([
-    Player { selected: 0, toggle: false, scan_until: None, shown_until: None },
-    Player { selected: 0, toggle: false, scan_until: None, shown_until: None },
-]);
-
-/// How long a scanned card stays in front of the camera.
-const SCAN: Duration = Duration::from_secs(3);
-
-const SHOW: Duration = Duration::from_secs(4);
-const REPEAT_DELAY: Duration = Duration::from_millis(400);
-const REPEAT: Duration = Duration::from_millis(80);
-
-fn selections_path() -> std::path::PathBuf {
-    let exe = std::env::current_exe().unwrap_or_default();
-    exe.parent().map(|d| d.join("WindowsLoader").join("cards.txt")).unwrap_or_default()
-}
-
-fn load_selections() {
-    let text = std::fs::read_to_string(selections_path()).unwrap_or_default();
-    let mut players = PLAYERS.lock().unwrap();
-    for (line, p) in text.lines().zip(players.iter_mut()) {
-        if let Some(i) = CARDS.iter().position(|(_, code)| *code == line.trim()) {
-            p.selected = i;
-        }
-    }
-}
-
-fn save_selections(players: &[Player; 2]) {
-    let text: String = players.iter().map(|p| format!("{}\n", CARDS[p.selected].1)).collect();
-    let _ = std::fs::write(selections_path(), text);
-}
-
-/// The players' sticks: browsing, and the `card` toggle.
-fn run_inputs() {
-    let mut held = [[None::<Instant>; 4]; 2];
-    loop {
-        let now = Instant::now();
-        let mut players = PLAYERS.lock().unwrap();
-        let mut changed = false;
-        for (i, p) in players.iter_mut().enumerate() {
-            let stick = wal_payload_common::input(i);
-            let toggle = stick.pressed(button::CARD);
-            if toggle != p.toggle {
-                p.toggle = toggle;
-                p.scan_until = Some(now + SCAN);
-                p.shown_until = Some(now + SHOW);
-                log!("injustice: P{} card scanned ({})", i + 1, CARDS[p.selected].0);
-            }
-            for (k, (b, step)) in [(button::UP, -1isize), (button::DOWN, 1), (button::LEFT, -10), (button::RIGHT, 10)].into_iter().enumerate() {
-                let fire = match (stick.pressed(b), held[i][k]) {
-                    (false, _) => {
-                        held[i][k] = None;
-                        false
-                    }
-                    (true, None) => {
-                        held[i][k] = Some(now + REPEAT_DELAY);
-                        true
-                    }
-                    (true, Some(next)) if now >= next => {
-                        held[i][k] = Some(now + REPEAT);
-                        true
-                    }
-                    _ => false,
-                };
-                if fire {
-                    p.selected = (p.selected as isize + step).rem_euclid(CARDS.len() as isize) as usize;
-                    p.shown_until = Some(now + SHOW);
-                    changed = true;
-                }
-            }
-        }
-        if changed {
-            save_selections(&players);
-        }
-        drop(players);
-        std::thread::sleep(Duration::from_millis(10));
-    }
-}
-
 /// The barcode of the card on player `i`'s reader.
 fn card_on_reader(i: usize) -> Option<&'static str> {
-    let players = PLAYERS.lock().unwrap();
-    let now = Instant::now();
-    players.get(i).filter(|p| p.scan_until.is_some_and(|t| now < t)).map(|p| CARDS[p.selected].1)
+    crate::injustice_binder::on_reader(i).map(|c| CARDS[c].1)
 }
 
 // ── Code 128 ─────────────────────────────────────────────────────────────────────────────────
 
 /// The bars of `data` in code set B, one bool per module (true: black).
-fn code128(data: &str) -> Vec<bool> {
+pub(crate) fn code128(data: &str) -> Vec<bool> {
     let values: Vec<usize> = data.bytes().map(|b| (b - 32) as usize).collect();
     let check = (104 + values.iter().enumerate().map(|(i, v)| (i + 1) * v).sum::<usize>()) % 103;
     let mut modules = Vec::new();
@@ -380,7 +283,7 @@ unsafe extern "thiscall" fn cap_set(this: *mut c_void, property: i32, value: f64
 /// A frame every 33 ms (the game's capture thread loops on it).
 unsafe extern "thiscall" fn cap_grab(this: *mut c_void) -> bool {
     if let Some(i) = camera_player(this) {
-        std::thread::sleep(Duration::from_millis(33));
+        std::thread::sleep(std::time::Duration::from_millis(33));
         return OPENED[i].load(Ordering::Relaxed);
     }
     let f: unsafe extern "thiscall" fn(*mut c_void) -> bool = unsafe { std::mem::transmute(CAP_GRAB.load(Ordering::Relaxed)) };
@@ -470,20 +373,9 @@ pub(crate) fn init() {
     if let Some(o) = unsafe { iat::hook("libzbar-0.dll", "zbar_scan_image", zbar_scan_image as *const () as usize) } {
         ZBAR_SCAN.store(o, Ordering::Relaxed);
     }
-    load_selections();
-    std::thread::spawn(run_inputs);
+    crate::injustice_binder::init();
     crate::injustice_overlay::init();
     log!("injustice: virtual card readers ({} cards)", CARDS.len());
-}
-
-/// For the overlay: (selected card, on the reader, panel shown) of each player.
-pub(crate) fn panels() -> [(usize, bool, bool); 2] {
-    let now = Instant::now();
-    let players = PLAYERS.lock().unwrap();
-    [0, 1].map(|i| {
-        let p = &players[i];
-        (p.selected, p.scan_until.is_some_and(|t| now < t), p.shown_until.is_some_and(|t| now < t))
-    })
 }
 
 /// `dll!name` of a loaded module (0 when missing).

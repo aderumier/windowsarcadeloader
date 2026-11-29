@@ -41,6 +41,8 @@ const SWITCH_NIBBLES: [(u8, usize, bool); 19] = [
 static MAP: OnceLock<ButtonMap<u8>> = OnceLock::new();
 /// Player 2's buttons (two-player cabinets), from the second virtual stick.
 static MAP2: OnceLock<ButtonMap<u8>> = OnceLock::new();
+/// A player's buttons held back from the game (Injustice: the player's card binder open).
+pub(crate) static BLOCKED: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
 static NAME: OnceLock<&'static str> = OnceLock::new();
 static COUNTERS: [AtomicU8; 0x13] = [const { AtomicU8::new(0) }; 0x13];
 static BULK: OnceLock<bool> = OnceLock::new();
@@ -274,9 +276,13 @@ fn run(force: fn() -> f32) {
     loop {
         let stick = wal_payload_common::input(0);
         let mut down = [false; 0x13];
-        map.for_each_pressed(&stick, |id| down[id as usize] = true);
+        if !BLOCKED[0].load(Ordering::Relaxed) {
+            map.for_each_pressed(&stick, |id| down[id as usize] = true);
+        }
         if let Some(map2) = MAP2.get() {
-            map2.for_each_pressed(&wal_payload_common::input(1), |id| down[id as usize] = true);
+            if !BLOCKED[1].load(Ordering::Relaxed) {
+                map2.for_each_pressed(&wal_payload_common::input(1), |id| down[id as usize] = true);
+            }
         } else {
             // single-player cabinets: Batman's brake pedal, a second coin slot
             if BULK.get().copied().unwrap_or(false) && stick.axis_u8(Axis::Brake) > 85 {

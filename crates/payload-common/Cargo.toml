@@ -12,6 +12,12 @@ aes = "0.8"
 miniz_oxide = "0.8"
 sha2 = "0.10"
 sha1_smol = "1"
+# card_ui (the card binders): the Cozette font, the card packs' pictures
+ab_glyph = { version = "0.2", optional = true }
+zune-jpeg = { version = "0.5", optional = true }
+
+[features]
+card-ui = ["dep:ab_glyph", "dep:zune-jpeg"]
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

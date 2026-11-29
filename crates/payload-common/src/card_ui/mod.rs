@@ -1,9 +1,13 @@
-//! A small software canvas for the card binder and the play mat panel, drawn in the look of
-//! the Odin emulator's menus: granite with the game showing through, corners cut at 45
-//! degrees, one pixel strokes, the Cozette pixel font (MIT, `assets/cozette.ttf`) at whole
-//! multiples of its size, the red ochre accent on the frame of focus and teal on what is chosen.
+//! A small software canvas for the card binders drawn over games (Super Dragon Ball Heroes'
+//! binder and play mat panel, Injustice Arcade's binder), in the look of the Odin emulator's
+//! menus: granite with the game showing through, corners cut at 45 degrees, one pixel
+//! strokes, the Cozette pixel font (MIT, `assets/cozette.ttf`) at whole multiples of its size,
+//! the red ochre accent on the frame of focus and teal on what is chosen.
 //!
 //! The canvas is BGRA with straight alpha (drawn over the game with alpha blending).
+//! [`pictures`] decodes the card packs' pictures on a thread of their own.
+
+pub mod pictures;
 
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 

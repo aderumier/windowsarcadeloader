@@ -4,6 +4,9 @@
 //! virtual arcade sticks with [`input`] from the game threads (lock free) and
 //! reports game outputs with [`send_output`].
 
+// the card binders' software canvas (Super Dragon Ball Heroes, Injustice Arcade)
+#[cfg(feature = "card-ui")]
+pub mod card_ui;
 // the ABAAS game server (player data, rankings) of Sega's APM3 and ALLS games
 pub mod abaas_gs;
 // AimeDB, the Aime card database (the card's Aime id)

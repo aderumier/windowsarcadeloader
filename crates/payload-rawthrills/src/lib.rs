@@ -34,6 +34,7 @@ mod dd;
 mod frogger;
 mod h2o;
 mod injustice;
+mod injustice_binder;
 mod injustice_cards;
 mod injustice_overlay;
 mod guitarhero;

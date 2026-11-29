@@ -12,7 +12,7 @@
 //! The card database's texts are the English mod's ([`english`]).
 //!
 //! The deck is chosen in a card binder drawn over the game, and the play mat shown and played
-//! in a panel ([`overlay`], [`ui`], the card pack's pictures: [`cards`]).
+//! in a panel ([`overlay`], `wal_payload_common::card_ui`, the card pack's pictures: [`cards`]).
 //!
 //! The cabinet's `X:` drive is the game's root (its `Game.ini`, `version.ini`, `tel\ini`).
 
@@ -25,7 +25,7 @@ mod fp;
 mod ic;
 mod io;
 mod overlay;
-mod ui;
+use wal_payload_common::card_ui as ui;
 
 use wal_payload_common::log;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;

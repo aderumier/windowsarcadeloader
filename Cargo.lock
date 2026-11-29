@@ -3878,6 +3878,7 @@ dependencies = [
 name = "wal-payload-common"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "aes",
  "miniz_oxide 0.8.9",
  "png 0.17.16",
@@ -3885,6 +3886,7 @@ dependencies = [
  "sha2",
  "wal-protocol",
  "windows-sys 0.61.2",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -3933,11 +3935,9 @@ dependencies = [
 name = "wal-payload-namcoes3x"
 version = "0.1.0"
 dependencies = [
- "ab_glyph",
  "wal-payload-common",
  "wal-protocol",
  "windows-sys 0.61.2",
- "zune-jpeg",
 ]
 
 [[package]]

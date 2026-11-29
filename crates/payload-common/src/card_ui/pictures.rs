@@ -1,0 +1,82 @@
+//! A card pack's pictures (JPEG files), decoded on a thread of their own, reduced to the size
+//! asked for and kept: the binder's page, the card looked at.
+
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
+
+use super::{Picture, load_jpeg};
+
+/// A picture's state.
+#[derive(Clone)]
+pub enum Art {
+    Loading,
+    Ready(Arc<Picture>),
+    Missing,
+}
+
+type Key = (PathBuf, u32, u32);
+
+struct Loader {
+    cache: HashMap<Key, Art>,
+    queue: VecDeque<Key>,
+}
+
+static LOADER: Mutex<Option<Loader>> = Mutex::new(None);
+static WAKE: Condvar = Condvar::new();
+/// Called when a picture is ready (the overlay redraws).
+static ON_READY: OnceLock<fn()> = OnceLock::new();
+
+/// The picture of that file at that size: ready, or asked for (`Loading`), or no picture.
+pub fn get(path: &Path, w: u32, h: u32) -> Art {
+    let key = (path.to_path_buf(), w.max(1), h.max(1));
+    let mut guard = LOADER.lock().unwrap();
+    let loader = guard.get_or_insert_with(|| {
+        std::thread::spawn(load_loop);
+        Loader { cache: HashMap::new(), queue: VecDeque::new() }
+    });
+    if let Some(art) = loader.cache.get(&key) {
+        return art.clone();
+    }
+    loader.cache.insert(key.clone(), Art::Loading);
+    // the latest asked first: the page shown now
+    loader.queue.push_front(key.clone());
+    // a bounded cache: the oldest pictures of other sizes dropped
+    if loader.cache.len() > 600 {
+        let stale: Vec<Key> = loader.cache.keys().filter(|k| k.1 != key.1).take(200).cloned().collect();
+        for k in stale {
+            loader.cache.remove(&k);
+        }
+    }
+    WAKE.notify_one();
+    Art::Loading
+}
+
+/// `f` is called each time a picture is ready.
+pub fn on_ready(f: fn()) {
+    let _ = ON_READY.set(f);
+}
+
+fn load_loop() {
+    loop {
+        let key = {
+            let mut guard = LOADER.lock().unwrap();
+            loop {
+                if let Some(k) = guard.as_mut().and_then(|l| l.queue.pop_front()) {
+                    break k;
+                }
+                guard = WAKE.wait(guard).unwrap();
+            }
+        };
+        let art = match std::fs::read(&key.0).ok().and_then(|b| load_jpeg(&b, key.1, key.2)) {
+            Some(p) => Art::Ready(Arc::new(p)),
+            None => Art::Missing,
+        };
+        if let Some(l) = LOADER.lock().unwrap().as_mut() {
+            l.cache.insert(key, art);
+        }
+        if let Some(f) = ON_READY.get() {
+            f();
+        }
+    }
+}

@@ -1,35 +1,34 @@
-//! Injustice Arcade's card picker, drawn over the game before each `SwapBuffers` (the mobile
-//! simulation renders with OpenGL): a panel per player listing the cards around the selected
-//! one, while browsing and scanning. Fixed-function GL with the game's state saved around it;
-//! the text is a GDI bitmap font (`wglUseFontBitmapsW`).
+//! Injustice Arcade's card binders, drawn over the game before each `SwapBuffers` (the mobile
+//! simulation renders with OpenGL): the binders' canvas (`injustice_binder`, drawn again when
+//! something changed) in a texture, one quad over the screen. Fixed-function GL with the
+//! game's state saved around it.
 
 use std::ffi::c_void;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use wal_payload_common::{iat, log};
 use windows_sys::Win32::Foundation::RECT;
-use windows_sys::Win32::Graphics::Gdi::{CreateFontW, DeleteObject, HDC, SelectObject, WindowFromDC};
+use windows_sys::Win32::Graphics::Gdi::{HDC, WindowFromDC};
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
 
-use crate::injustice_cards::{CARDS, panels};
+use crate::injustice_binder;
 
 static SWAP_BUFFERS: AtomicUsize = AtomicUsize::new(0);
 
 pub(crate) fn init() {
     match unsafe { iat::hook("gdi32.dll", "SwapBuffers", swap_buffers as *const () as usize) } {
         Some(o) => SWAP_BUFFERS.store(o, Ordering::Relaxed),
-        None => log!("injustice: SwapBuffers not imported, no card overlay"),
+        None => log!("injustice: SwapBuffers not imported, no card binder"),
     }
 }
 
 unsafe extern "system" fn swap_buffers(hdc: HDC) -> i32 {
-    let p = panels();
-    if p.iter().any(|(_, _, shown)| *shown)
+    if injustice_binder::visible()
         && let Some(gl) = Gl::get()
     {
-        unsafe { draw(gl, hdc, &p) };
+        unsafe { draw(gl, hdc) };
     }
     let f: unsafe extern "system" fn(HDC) -> i32 = unsafe { std::mem::transmute(SWAP_BUFFERS.load(Ordering::Relaxed)) };
     unsafe { f(hdc) }
@@ -38,21 +37,38 @@ unsafe extern "system" fn swap_buffers(hdc: HDC) -> i32 {
 // ── GL entry points ─────────────────────────────────────────────────────────────────────────
 
 const GL_ALL_ATTRIB_BITS: u32 = 0x000f_ffff;
+const GL_CLIENT_PIXEL_STORE_BIT: u32 = 1;
 const GL_MODELVIEW: u32 = 0x1700;
 const GL_PROJECTION: u32 = 0x1701;
 const GL_TEXTURE: u32 = 0x1702;
 const GL_QUADS: u32 = 7;
 const GL_BLEND: u32 = 0x0be2;
+const GL_TEXTURE_2D: u32 = 0x0de1;
 const GL_SRC_ALPHA: u32 = 0x0302;
 const GL_ONE_MINUS_SRC_ALPHA: u32 = 0x0303;
 const GL_UNSIGNED_BYTE: u32 = 0x1401;
+const GL_RGBA8: i32 = 0x8058;
+const GL_BGRA: u32 = 0x80e1;
+const GL_TEXTURE_MIN_FILTER: u32 = 0x2801;
+const GL_TEXTURE_MAG_FILTER: u32 = 0x2800;
+const GL_NEAREST: i32 = 0x2600;
+const GL_TEXTURE_ENV: u32 = 0x2300;
+const GL_TEXTURE_ENV_MODE: u32 = 0x2200;
+const GL_REPLACE: i32 = 0x1e01;
+const GL_UNPACK_ALIGNMENT: u32 = 0x0cf5;
+const GL_UNPACK_ROW_LENGTH: u32 = 0x0cf2;
+const GL_UNPACK_SKIP_ROWS: u32 = 0x0cf3;
+const GL_UNPACK_SKIP_PIXELS: u32 = 0x0cf4;
 const GL_CURRENT_PROGRAM: u32 = 0x8b8d;
 const GL_DRAW_FRAMEBUFFER_BINDING: u32 = 0x8ca6;
 const GL_FRAMEBUFFER: u32 = 0x8d40;
 const GL_VERTEX_ARRAY_BINDING: u32 = 0x85b5;
 const GL_ACTIVE_TEXTURE: u32 = 0x84e0;
 const GL_TEXTURE0: u32 = 0x84c0;
-/// Disabled for the panel (blending is set up explicitly).
+const GL_PIXEL_UNPACK_BUFFER: u32 = 0x88ec;
+const GL_PIXEL_UNPACK_BUFFER_BINDING: u32 = 0x88ef;
+const GL_SAMPLER_BINDING: u32 = 0x8919;
+/// Disabled for the overlay (blending and texturing are set up explicitly).
 const GL_DISABLED: [u32; 11] = [
     0x0b71, // depth test
     0x0b90, // stencil test
@@ -71,6 +87,8 @@ const GL_DISABLED: [u32; 11] = [
 struct Gl {
     glPushAttrib: unsafe extern "system" fn(u32),
     glPopAttrib: unsafe extern "system" fn(),
+    glPushClientAttrib: unsafe extern "system" fn(u32),
+    glPopClientAttrib: unsafe extern "system" fn(),
     glMatrixMode: unsafe extern "system" fn(u32),
     glPushMatrix: unsafe extern "system" fn(),
     glPopMatrix: unsafe extern "system" fn(),
@@ -84,14 +102,16 @@ struct Gl {
     glBegin: unsafe extern "system" fn(u32),
     glEnd: unsafe extern "system" fn(),
     glVertex2f: unsafe extern "system" fn(f32, f32),
-    glRasterPos2f: unsafe extern "system" fn(f32, f32),
-    glListBase: unsafe extern "system" fn(u32),
-    glCallLists: unsafe extern "system" fn(i32, u32, *const c_void),
-    glGenLists: unsafe extern "system" fn(i32) -> u32,
+    glTexCoord2f: unsafe extern "system" fn(f32, f32),
+    glGenTextures: unsafe extern "system" fn(i32, *mut u32),
+    glBindTexture: unsafe extern "system" fn(u32, u32),
+    glTexImage2D: unsafe extern "system" fn(u32, i32, i32, i32, i32, i32, u32, u32, *const c_void),
+    glTexParameteri: unsafe extern "system" fn(u32, u32, i32),
+    glTexEnvi: unsafe extern "system" fn(u32, u32, i32),
+    glPixelStorei: unsafe extern "system" fn(u32, i32),
     glGetIntegerv: unsafe extern "system" fn(u32, *mut i32),
     wglGetProcAddress: unsafe extern "system" fn(*const u8) -> usize,
     wglGetCurrentContext: unsafe extern "system" fn() -> usize,
-    wglUseFontBitmapsW: unsafe extern "system" fn(HDC, u32, u32, u32) -> i32,
 }
 
 impl Gl {
@@ -114,6 +134,8 @@ impl Gl {
             Some(Gl {
                 glPushAttrib: f!("glPushAttrib"),
                 glPopAttrib: f!("glPopAttrib"),
+                glPushClientAttrib: f!("glPushClientAttrib"),
+                glPopClientAttrib: f!("glPopClientAttrib"),
                 glMatrixMode: f!("glMatrixMode"),
                 glPushMatrix: f!("glPushMatrix"),
                 glPopMatrix: f!("glPopMatrix"),
@@ -127,14 +149,16 @@ impl Gl {
                 glBegin: f!("glBegin"),
                 glEnd: f!("glEnd"),
                 glVertex2f: f!("glVertex2f"),
-                glRasterPos2f: f!("glRasterPos2f"),
-                glListBase: f!("glListBase"),
-                glCallLists: f!("glCallLists"),
-                glGenLists: f!("glGenLists"),
+                glTexCoord2f: f!("glTexCoord2f"),
+                glGenTextures: f!("glGenTextures"),
+                glBindTexture: f!("glBindTexture"),
+                glTexImage2D: f!("glTexImage2D"),
+                glTexParameteri: f!("glTexParameteri"),
+                glTexEnvi: f!("glTexEnvi"),
+                glPixelStorei: f!("glPixelStorei"),
                 glGetIntegerv: f!("glGetIntegerv"),
                 wglGetProcAddress: f!("wglGetProcAddress"),
                 wglGetCurrentContext: f!("wglGetCurrentContext"),
-                wglUseFontBitmapsW: f!("wglUseFontBitmapsW"),
             })
         })
         .as_ref()
@@ -149,60 +173,41 @@ impl Gl {
 
 // ── drawing ──────────────────────────────────────────────────────────────────────────────────
 
-const FONT_HEIGHT: i32 = 22;
-const LINE: f32 = 26.0;
-const PANEL_WIDTH: f32 = 380.0;
-/// Cards listed above and below the selected one.
-const AROUND: isize = 3;
+/// The overlay's texture: (GL context, texture, width, height).
+static TEXTURE: Mutex<Option<(usize, u32, i32, i32)>> = Mutex::new(None);
 
-/// The font's display lists (glyphs 0..256) of the GL context they were made in.
-static FONT: std::sync::Mutex<Option<(usize, u32)>> = std::sync::Mutex::new(None);
-
-unsafe fn font_lists(gl: &Gl, hdc: HDC) -> Option<u32> {
+/// The overlay's texture, its canvas drawn again and uploaded when something changed (or the
+/// size or the context did). Called with the overlay's GL state set up.
+unsafe fn texture(gl: &Gl, w: i32, h: i32) -> Option<u32> {
     let context = unsafe { (gl.wglGetCurrentContext)() };
-    let mut font = FONT.lock().unwrap();
-    if let Some((c, base)) = *font
-        && c == context
-    {
-        return Some(base);
-    }
-    let face: Vec<u16> = "Arial\0".encode_utf16().collect();
-    unsafe {
-        let hfont = CreateFontW(-FONT_HEIGHT, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 4, 0, face.as_ptr());
-        let old = SelectObject(hdc, hfont);
-        let base = (gl.glGenLists)(256);
-        let ok = (gl.wglUseFontBitmapsW)(hdc, 0, 256, base) != 0;
-        SelectObject(hdc, old);
-        DeleteObject(hfont);
-        if !ok || base == 0 {
-            return None;
+    let mut tex = TEXTURE.lock().unwrap();
+    let redraw = injustice_binder::take_dirty();
+    let current = tex.filter(|t| t.0 == context);
+    let id = match current {
+        Some((_, id, tw, th)) if tw == w && th == h && !redraw => return Some(id),
+        Some((_, id, ..)) => id,
+        None => {
+            let mut id = 0;
+            unsafe { (gl.glGenTextures)(1, &mut id) };
+            if id == 0 {
+                return None;
+            }
+            id
         }
-        *font = Some((context, base));
-        Some(base)
-    }
-}
-
-unsafe fn text(gl: &Gl, base: u32, x: f32, y: f32, s: &str) {
-    let bytes: Vec<u8> = s.chars().map(|c| if (c as u32) < 256 { c as u8 } else { b'?' }).collect();
+    };
+    let canvas = injustice_binder::canvas(w, h);
+    let bgra = canvas.bgra();
     unsafe {
-        (gl.glRasterPos2f)(x, y);
-        (gl.glListBase)(base);
-        (gl.glCallLists)(bytes.len() as i32, GL_UNSIGNED_BYTE, bytes.as_ptr().cast());
+        (gl.glBindTexture)(GL_TEXTURE_2D, id);
+        (gl.glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        (gl.glTexParameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        (gl.glTexImage2D)(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, bgra.as_ptr().cast());
     }
+    *tex = Some((context, id, w, h));
+    Some(id)
 }
 
-unsafe fn rect(gl: &Gl, x0: f32, y0: f32, x1: f32, y1: f32) {
-    unsafe {
-        (gl.glBegin)(GL_QUADS);
-        (gl.glVertex2f)(x0, y0);
-        (gl.glVertex2f)(x1, y0);
-        (gl.glVertex2f)(x1, y1);
-        (gl.glVertex2f)(x0, y1);
-        (gl.glEnd)();
-    }
-}
-
-unsafe fn draw(gl: &Gl, hdc: HDC, panels: &[(usize, bool, bool); 2]) {
+unsafe fn draw(gl: &Gl, hdc: HDC) {
     let mut client = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     unsafe { GetClientRect(WindowFromDC(hdc), &mut client) };
     let (w, h) = (client.right - client.left, client.bottom - client.top);
@@ -213,12 +218,15 @@ unsafe fn draw(gl: &Gl, hdc: HDC, panels: &[(usize, bool, bool); 2]) {
     let bind_framebuffer = unsafe { gl.ext("glBindFramebuffer") };
     let bind_vertex_array = unsafe { gl.ext("glBindVertexArray") };
     let active_texture = unsafe { gl.ext("glActiveTexture") };
-    let mut saved = [0i32; 4];
+    let bind_buffer = unsafe { gl.ext("glBindBuffer") };
+    let bind_sampler = unsafe { gl.ext("glBindSampler") };
+    let mut saved = [0i32; 6];
     unsafe {
         (gl.glGetIntegerv)(GL_CURRENT_PROGRAM, &mut saved[0]);
         (gl.glGetIntegerv)(GL_DRAW_FRAMEBUFFER_BINDING, &mut saved[1]);
         (gl.glGetIntegerv)(GL_VERTEX_ARRAY_BINDING, &mut saved[2]);
         (gl.glGetIntegerv)(GL_ACTIVE_TEXTURE, &mut saved[3]);
+        (gl.glGetIntegerv)(GL_PIXEL_UNPACK_BUFFER_BINDING, &mut saved[4]);
         if use_program != 0 {
             std::mem::transmute::<usize, unsafe extern "system" fn(u32)>(use_program)(0);
         }
@@ -231,7 +239,20 @@ unsafe fn draw(gl: &Gl, hdc: HDC, panels: &[(usize, bool, bool); 2]) {
         if active_texture != 0 {
             std::mem::transmute::<usize, unsafe extern "system" fn(u32)>(active_texture)(GL_TEXTURE0);
         }
+        // texture unit 0's sampler object, read once the unit is active
+        (gl.glGetIntegerv)(GL_SAMPLER_BINDING, &mut saved[5]);
+        if bind_sampler != 0 {
+            std::mem::transmute::<usize, unsafe extern "system" fn(u32, u32)>(bind_sampler)(0, 0);
+        }
+        if bind_buffer != 0 {
+            std::mem::transmute::<usize, unsafe extern "system" fn(u32, u32)>(bind_buffer)(GL_PIXEL_UNPACK_BUFFER, 0);
+        }
         (gl.glPushAttrib)(GL_ALL_ATTRIB_BITS);
+        (gl.glPushClientAttrib)(GL_CLIENT_PIXEL_STORE_BIT);
+        (gl.glPixelStorei)(GL_UNPACK_ALIGNMENT, 4);
+        (gl.glPixelStorei)(GL_UNPACK_ROW_LENGTH, 0);
+        (gl.glPixelStorei)(GL_UNPACK_SKIP_ROWS, 0);
+        (gl.glPixelStorei)(GL_UNPACK_SKIP_PIXELS, 0);
         for m in [GL_TEXTURE, GL_PROJECTION, GL_MODELVIEW] {
             (gl.glMatrixMode)(m);
             (gl.glPushMatrix)();
@@ -244,22 +265,39 @@ unsafe fn draw(gl: &Gl, hdc: HDC, panels: &[(usize, bool, bool); 2]) {
         for cap in GL_DISABLED {
             (gl.glDisable)(cap);
         }
-        (gl.glEnable)(GL_BLEND);
-        (gl.glBlendFunc)(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-        if let Some(base) = font_lists(gl, hdc) {
-            for (player, (selected, on_reader, shown)) in panels.iter().enumerate() {
-                if *shown {
-                    panel(gl, base, player, *selected, *on_reader, w as f32, h as f32);
-                }
-            }
+        if let Some(tex) = texture(gl, w, h) {
+            (gl.glEnable)(GL_TEXTURE_2D);
+            (gl.glBindTexture)(GL_TEXTURE_2D, tex);
+            (gl.glTexEnvi)(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+            (gl.glEnable)(GL_BLEND);
+            // the canvas has straight alpha
+            (gl.glBlendFunc)(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            (gl.glColor4f)(1.0, 1.0, 1.0, 1.0);
+            (gl.glBegin)(GL_QUADS);
+            (gl.glTexCoord2f)(0.0, 0.0);
+            (gl.glVertex2f)(0.0, 0.0);
+            (gl.glTexCoord2f)(1.0, 0.0);
+            (gl.glVertex2f)(w as f32, 0.0);
+            (gl.glTexCoord2f)(1.0, 1.0);
+            (gl.glVertex2f)(w as f32, h as f32);
+            (gl.glTexCoord2f)(0.0, 1.0);
+            (gl.glVertex2f)(0.0, h as f32);
+            (gl.glEnd)();
         }
 
         for m in [GL_MODELVIEW, GL_PROJECTION, GL_TEXTURE] {
             (gl.glMatrixMode)(m);
             (gl.glPopMatrix)();
         }
+        (gl.glPopClientAttrib)();
         (gl.glPopAttrib)();
+        if bind_buffer != 0 {
+            std::mem::transmute::<usize, unsafe extern "system" fn(u32, u32)>(bind_buffer)(GL_PIXEL_UNPACK_BUFFER, saved[4] as u32);
+        }
+        if bind_sampler != 0 {
+            std::mem::transmute::<usize, unsafe extern "system" fn(u32, u32)>(bind_sampler)(0, saved[5] as u32);
+        }
         if active_texture != 0 {
             std::mem::transmute::<usize, unsafe extern "system" fn(u32)>(active_texture)(saved[3] as u32);
         }
@@ -271,45 +309,6 @@ unsafe fn draw(gl: &Gl, hdc: HDC, panels: &[(usize, bool, bool); 2]) {
         }
         if use_program != 0 {
             std::mem::transmute::<usize, unsafe extern "system" fn(u32)>(use_program)(saved[0] as u32);
-        }
-    }
-}
-
-unsafe fn panel(gl: &Gl, base: u32, player: usize, selected: usize, on_reader: bool, w: f32, h: f32) {
-    let rows = 2 * AROUND as usize + 1;
-    let height = LINE * (rows as f32 + 3.0) + 16.0;
-    let x0 = if player == 0 { 16.0 } else { w - PANEL_WIDTH - 16.0 };
-    let y0 = h - height - 16.0;
-    unsafe {
-        (gl.glColor4f)(0.0, 0.0, 0.0, 0.75);
-        rect(gl, x0, y0, x0 + PANEL_WIDTH, y0 + height);
-        let mut y = y0 + 8.0 + LINE - 6.0;
-        (gl.glColor4f)(1.0, 0.85, 0.2, 1.0);
-        text(gl, base, x0 + 12.0, y, &format!("P{} CARD  {}/{}", player + 1, selected + 1, CARDS.len()));
-        y += LINE;
-        for d in -AROUND..=AROUND {
-            let i = (selected as isize + d).rem_euclid(CARDS.len() as isize) as usize;
-            if d == 0 {
-                if on_reader {
-                    (gl.glColor4f)(0.1, 0.6, 0.1, 0.9);
-                } else {
-                    (gl.glColor4f)(0.25, 0.35, 0.8, 0.9);
-                }
-                rect(gl, x0 + 6.0, y - LINE + 6.0, x0 + PANEL_WIDTH - 6.0, y + 6.0);
-                (gl.glColor4f)(1.0, 1.0, 1.0, 1.0);
-            } else {
-                (gl.glColor4f)(0.7, 0.7, 0.7, 1.0);
-            }
-            text(gl, base, x0 + 12.0, y, &format!("{:3}  {}", i + 1, CARDS[i].0));
-            y += LINE;
-        }
-        y += 4.0;
-        if on_reader {
-            (gl.glColor4f)(0.4, 1.0, 0.4, 1.0);
-            text(gl, base, x0 + 12.0, y, "SCANNING...");
-        } else {
-            (gl.glColor4f)(0.8, 0.8, 0.8, 1.0);
-            text(gl, base, x0 + 12.0, y, "up/down/left/right  card: scan");
         }
     }
 }
