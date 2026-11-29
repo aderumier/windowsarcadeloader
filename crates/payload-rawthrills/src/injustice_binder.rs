@@ -1,10 +1,11 @@
 //! Injustice Arcade's card binders: one per player, drawn over the game (`injustice_overlay`).
 //!
-//! The `card` toggle opens the player's binder (the game gets none of that player's buttons
+//! The `card` button opens the player's binder (the game gets none of that player's buttons
 //! while it is open): the printed cards of the card pack in tabs (one card of each of the game's
 //! 130 barcodes, each series' cards, the foils), the card under the frame large at the side.
 //! A (b5) scans it (the binder closes, the card is held up to the camera for a few seconds),
-//! X (b1) turns every card over (front, back), Y (b2) the next tab, B (b6) or `card` closes.
+//! X (b1) turns every card over (front, back), Y (b2) the next tab, B (b6) or `card` again
+//! closes it.
 //! Both players' binders can be open together (each takes half the screen).
 //!
 //! The card pack, optional, sits next to the game (`Binaries\Win32\Cards`): `cards.tsv` (one
@@ -82,8 +83,6 @@ struct Player {
     scroll: Vec<usize>,
     cols: usize,
     rows: usize,
-    /// The `card` toggle's state: each change opens or closes the binder.
-    toggle: bool,
     held: u32,
     moved: Instant,
     /// The last card scanned (or chosen at the last session).
@@ -238,7 +237,6 @@ pub(crate) fn init() {
             scroll: vec![0; n],
             cols: 6,
             rows: 2,
-            toggle: false,
             held: 0,
             moved: Instant::now(),
             last,
@@ -290,11 +288,9 @@ fn set_open(state: &mut State, i: usize, open: bool) {
 }
 
 fn step(state: &mut State, i: usize, stick: &StickState, now: Instant) {
-    let toggle = stick.pressed(button::CARD);
     let pressed = stick.buttons & !state.players[i].held;
     state.players[i].held = stick.buttons;
-    if toggle != state.players[i].toggle {
-        state.players[i].toggle = toggle;
+    if pressed & button::CARD != 0 {
         let open = !state.players[i].open;
         set_open(state, i, open);
         return;
