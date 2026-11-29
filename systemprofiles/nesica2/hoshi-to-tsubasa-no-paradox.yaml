@@ -104,6 +104,9 @@ options:
 # its whole range the touch screen, its left button touches. No touchpad (a laptop's palms
 # touched while playing on the keyboard).
 input:
+  # the pad's buttons are physical choices (fire on the triggers L1 / R1, the pedals on L2 / R2
+  # and A / B): the machine's button layout leaves them where they are
+  pad_layout: false
   # the pad's hotkey shows / hides the touch screen
   gamepad:
     guide: kp1
