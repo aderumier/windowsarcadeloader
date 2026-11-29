@@ -1682,6 +1682,7 @@ mod d3d8 {
             unsafe { std::mem::transmute(ORIG_CREATE_DEVICE.load(Ordering::Relaxed)) };
         super::FOCUS_WINDOW.store(window as usize, Ordering::Relaxed);
         unsafe { override_size_at(params, WINDOWED) };
+        unsafe { crate::rotate_d3d8::prepare(params, window) };
         let mut hr = unsafe { orig(d3d, adapter, kind, window, flags, params, out) };
         if hr < 0 && unsafe { super::fullscreen_fallback(hr, params, WINDOWED, 6, window) } {
             hr = unsafe { orig(d3d, adapter, kind, window, flags, params, out) };
@@ -1717,7 +1718,9 @@ mod d3d8 {
 
     unsafe extern "system" fn reset(dev: P, params: P) -> HRESULT {
         crate::border_d3d8::reset();
+        crate::rotate_d3d8::reset();
         unsafe { override_size_at(params, WINDOWED) };
+        unsafe { crate::rotate_d3d8::prepare(params, super::FOCUS_WINDOW.load(Ordering::Relaxed) as P) };
         let orig: unsafe extern "system" fn(P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_RESET.load(Ordering::Relaxed)) };
         unsafe { orig(dev, params) }
     }
@@ -1732,6 +1735,10 @@ mod d3d8 {
             if let Err(e) = unsafe { capture(dev, &path) } {
                 log!("screenshot: {path}: {e}");
             }
+        }
+        // `WAL_ROTATE`: the picture turned in a screen-sized swap chain of its own
+        if let Some(hr) = unsafe { crate::rotate_d3d8::present(dev, window, super::DEVICE_WINDOW.load(Ordering::Relaxed) as P) } {
+            return hr;
         }
         let orig: unsafe extern "system" fn(P, P, P, P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_PRESENT.load(Ordering::Relaxed)) };
         // as Direct3D 9's: the windowed size's rectangles dropped, the picture presented to the
