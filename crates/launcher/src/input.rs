@@ -20,7 +20,7 @@ use wal_protocol::{Axis, InputFrame, MAX_PLAYERS, Output, StickState, output};
 use crate::config::Profile;
 use crate::ffb;
 use crate::guns::{self, PointerEvent};
-use crate::mapping::{self, DeviceState, Mapping, RawKey, Source};
+use crate::mapping::{self, DeviceState, Mapping, RawKey, Source, Target};
 use crate::pad_layout;
 use crate::players;
 use crate::wheels::{self, Calibration, Wheels};
@@ -76,6 +76,8 @@ pub struct Hub<'a> {
     border_aim: HashMap<usize, ([i32; 2], bool, Option<Instant>)>,
     /// Keyboards' ramped stick axes per player (`input.keyboard_ramp_ms`), and when they moved.
     ramped: [[i16; Axis::COUNT]; MAX_PLAYERS],
+    /// The gamepad pointer (`input.pad_pointer`).
+    pointer: Option<PadPointer>,
     last_frame: Instant,
     /// Print device events (input test mode).
     pub verbose: bool,
@@ -174,6 +176,18 @@ impl<'a> Hub<'a> {
         let joysticks = sdl.joystick().map_err(|e| anyhow::anyhow!("SDL joystick: {e}"))?;
         let pump = sdl.event_pump().map_err(|e| anyhow::anyhow!("SDL events: {e}"))?;
 
+        let pointer_axes = match config.input.pad_pointer.as_slice() {
+            [] => None,
+            [x, y] => {
+                let axis = |name: &String| match mapping::parse_target(name) {
+                    Some(Target::Axis { axis, invert: false }) => Ok(axis),
+                    _ => Err(anyhow::anyhow!("input.pad_pointer: '{name}' is not an axis")),
+                };
+                Some([axis(x)?, axis(y)?])
+            }
+            _ => anyhow::bail!("input.pad_pointer: expected two axes ([rx, ry])"),
+        };
+
         let mut hub = Hub {
             config,
             gamepad_map,
@@ -198,6 +212,7 @@ impl<'a> Hub<'a> {
             border: None,
             border_aim: HashMap::new(),
             ramped: [[0; Axis::COUNT]; MAX_PLAYERS],
+            pointer: pointer_axes.map(|axes| PadPointer::new(axes, config.input.pad_pointer_ms)),
             last_frame: Instant::now(),
             verbose: false,
         };
@@ -291,16 +306,13 @@ impl<'a> Hub<'a> {
         let now = Instant::now();
         let elapsed = now.duration_since(self.last_frame).as_micros() as i64;
         self.last_frame = now;
-        if ramp_ms == 0 {
-            return mapping::merge(self.devices.values(), deadzone, self.config.input.stick_as_dpad);
-        }
-        // the keyboards of each player, merged then ramped
+        // each device's contribution, the keyboards of each player merged then ramped
         let mut sticks = Vec::new();
         let mut keyboards = [None::<StickState>; MAX_PLAYERS];
         for (key, dev) in &self.devices {
             let c = dev.contribution(deadzone);
             match (key, keyboards.get_mut(dev.player)) {
-                (DevKey::Keyboard(_), Some(slot)) => {
+                (DevKey::Keyboard(_), Some(slot)) if ramp_ms > 0 => {
                     let k = slot.get_or_insert_with(StickState::default);
                     k.buttons |= c.buttons;
                     for (a, v) in k.axes.iter_mut().zip(c.axes) {
@@ -309,20 +321,26 @@ impl<'a> Hub<'a> {
                         }
                     }
                 }
-                _ => sticks.push((dev.player, c)),
+                _ => sticks.push((dev.player, c, matches!(key, DevKey::Pointer(_)))),
             }
         }
-        let step = (32768 * elapsed / (ramp_ms as i64 * 1000)).clamp(1, 65536) as i32;
-        for (player, k) in keyboards.iter_mut().enumerate() {
-            let Some(k) = k else { continue };
-            for (current, target) in self.ramped[player].iter_mut().zip(k.axes.iter_mut()) {
-                *current = mapping::ramp(*current, *target, step);
-                *target = *current;
+        if ramp_ms > 0 {
+            let step = (32768 * elapsed / (ramp_ms as i64 * 1000)).clamp(1, 65536) as i32;
+            for (player, k) in keyboards.iter_mut().enumerate() {
+                let Some(k) = k else { continue };
+                for (current, target) in self.ramped[player].iter_mut().zip(k.axes.iter_mut()) {
+                    *current = mapping::ramp(*current, *target, step);
+                    *target = *current;
+                }
+                sticks.push((player, *k, false));
             }
-            sticks.push((player, *k));
         }
-        mapping::merge_sticks(sticks.into_iter(), deadzone, self.config.input.stick_as_dpad)
+        if let Some(pointer) = &mut self.pointer {
+            pointer.apply(&mut sticks, elapsed, deadzone);
+        }
+        mapping::merge_sticks(sticks.into_iter().map(|(p, c, _)| (p, c)), deadzone, self.config.input.stick_as_dpad)
     }
+
 
     /// A force feedback output of the game, played on the player's devices: wheels (evdev
     /// effects), else gamepads (rumble: the strong motor as hard as the vibration, the weak one
@@ -536,6 +554,72 @@ impl<'a> Hub<'a> {
     }
 }
 
+/// The gamepad pointer (`input.pad_pointer`): two virtual axes kept as a position per player.
+struct PadPointer {
+    axes: [Axis; 2],
+    /// Across the whole axis at full tilt, in milliseconds.
+    ms: u32,
+    position: [[f32; 2]; MAX_PLAYERS],
+    /// The guns' last place on the axes (a gun moved: the pointer goes where it points).
+    gun: [Option<[i16; 2]>; MAX_PLAYERS],
+}
+
+impl PadPointer {
+    fn new(axes: [Axis; 2], ms: u32) -> PadPointer {
+        PadPointer { axes, ms, position: [[0.0; 2]; MAX_PLAYERS], gun: [None; MAX_PLAYERS] }
+    }
+
+    /// The gamepad pointer (`input.pad_pointer`): on its two axes the sticks' deflection
+    /// (gamepads, keyboards) moves each player's position, a gun or mouse that moved puts it
+    /// where it points; the position replaces the devices' values. `sticks`: each device's
+    /// player, contribution and whether it is a gun or mouse; `elapsed` microseconds.
+    fn apply(&mut self, sticks: &mut Vec<(usize, StickState, bool)>, elapsed: i64, deadzone: i16) {
+        let axes = self.axes;
+        let per_us = 65535.0 / (self.ms.max(1) as f32 * 1000.0);
+        let dz = deadzone.max(0) as f32;
+        let mut players = [false; MAX_PLAYERS];
+        let mut speed = [[0.0f32; 2]; MAX_PLAYERS];
+        let mut gun = [None::<[i16; 2]>; MAX_PLAYERS];
+        for (player, c, pointer) in sticks.iter_mut() {
+            let Some(p) = players.get_mut(*player) else { continue };
+            *p = true;
+            let values = axes.map(|a| std::mem::take(&mut c.axes[a as usize]));
+            if *pointer {
+                gun[*player].get_or_insert(values);
+                continue;
+            }
+            for (s, v) in speed[*player].iter_mut().zip(values) {
+                // past the deadzone, squared: slow and precise when tilted a little
+                let t = ((v.unsigned_abs() as f32 - dz) / (32768.0 - dz)).clamp(0.0, 1.0);
+                let t = t * t * (v.signum() as f32);
+                if t.abs() > s.abs() {
+                    *s = t;
+                }
+            }
+        }
+        for player in 0..MAX_PLAYERS {
+            if !players[player] {
+                continue;
+            }
+            let position = &mut self.position[player];
+            if let Some(g) = gun[player]
+                && self.gun[player].replace(g) != Some(g)
+            {
+                *position = g.map(|v| v as f32);
+            }
+            for ((p, s), axis) in position.iter_mut().zip(speed[player]).zip(axes) {
+                let low = if axis.is_pedal() { 0.0 } else { -32768.0 };
+                *p = (*p + s * per_us * elapsed as f32).clamp(low, 32767.0);
+            }
+            let mut c = StickState::default();
+            for (p, axis) in position.iter().zip(axes) {
+                c.axes[axis as usize] = *p as i16;
+            }
+            sticks.push((player, c, false));
+        }
+    }
+}
+
 pub fn hat_bits(state: HatState) -> i32 {
     match state {
         HatState::Centered => 0,
@@ -587,5 +671,51 @@ fn read_keyboard(mut dev: evdev::Device, tx: Sender<(u16, i32)>) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stick(x: i16, y: i16) -> StickState {
+        let mut s = StickState::default();
+        s.axes[Axis::RightX as usize] = x;
+        s.axes[Axis::RightY as usize] = y;
+        s
+    }
+
+    /// One frame of `elapsed` microseconds: player 1's pointer place.
+    fn step(p: &mut PadPointer, devices: &[(StickState, bool)], elapsed: i64) -> (i16, i16) {
+        let mut sticks: Vec<_> = devices.iter().map(|(s, gun)| (0, *s, *gun)).collect();
+        p.apply(&mut sticks, elapsed, 12000);
+        let frame = mapping::merge_sticks(sticks.into_iter().map(|(p, c, _)| (p, c)), 12000, false);
+        (frame.players[0].axis(Axis::RightX), frame.players[0].axis(Axis::RightY))
+    }
+
+    #[test]
+    fn pad_pointer_moves_and_stays() {
+        let mut p = PadPointer::new([Axis::RightX, Axis::RightY], 1000);
+        // full tilt right for half the time across: half the axis
+        let (x, y) = step(&mut p, &[(stick(32767, 0), false)], 500_000);
+        assert!((32000..=32767).contains(&x) && y == 0, "{x} {y}");
+        // released: it stays
+        assert_eq!(step(&mut p, &[(stick(0, 0), false)], 500_000).0, x);
+        // within the deadzone: no motion
+        assert_eq!(step(&mut p, &[(stick(-11000, 0), false)], 500_000).0, x);
+        // clamped at the edge
+        assert_eq!(step(&mut p, &[(stick(32767, 0), false)], 2_000_000).0, 32767);
+    }
+
+    #[test]
+    fn gun_moved_sets_pad_pointer() {
+        let mut p = PadPointer::new([Axis::RightX, Axis::RightY], 1000);
+        let gun = stick(-20000, 10000);
+        assert_eq!(step(&mut p, &[(gun, true), (stick(0, 0), false)], 10_000), (-20000, 10000));
+        // the gun still: the pad moves the pointer from there
+        let (x, _) = step(&mut p, &[(gun, true), (stick(32767, 0), false)], 100_000);
+        assert!(x > -15000, "{x}");
+        // the gun moved: back where it points
+        assert_eq!(step(&mut p, &[(stick(5000, -5000), true), (stick(0, 0), false)], 10_000), (5000, -5000));
     }
 }

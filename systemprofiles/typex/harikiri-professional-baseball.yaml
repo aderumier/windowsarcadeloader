@@ -64,6 +64,13 @@ input:
   # the mouse (or a gun) is the touch screen
   guns_enabled: true
   stick_as_dpad: false
+  # the gamepads move the touch pointer as a mouse cursor (the mouse or gun still points)
+  pad_pointer: [rx, ry]
+  gamepad:
+    # either stick moves the touch pointer, A touches (as L1)
+    leftx: rx
+    lefty: ry
+    a: b4
   gun:
     x: rx
     y: ry

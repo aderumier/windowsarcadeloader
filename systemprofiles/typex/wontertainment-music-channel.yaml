@@ -39,7 +39,7 @@ env:
   WAL_PATCHES: "0x3F552:9090"
 
 # LEFT / RIGHT buttons 1 / 2, the operator's SELECT / ENTER (test menu) buttons 5 / 6; b3 is
-# the touch (the payload's mouse), b4 unused
+# the touch (the payload's mouse), b4 unused; on a gamepad A touches, R2 is SELECT
 options:
   - title: Game
     options:
@@ -64,6 +64,14 @@ input:
   # the mouse (or a gun) is the touch screen
   guns_enabled: true
   stick_as_dpad: false
+  # the gamepads move the touch pointer as a mouse cursor (the mouse or gun still points):
+  # either stick, A touches (as R1), the test menu's SELECT moved from A to R2's place
+  pad_pointer: [lx, ly]
+  gamepad:
+    rightx: lx
+    righty: ly
+    a: b3
+    r2: b5
   gun:
     BTN_LEFT: b3
 

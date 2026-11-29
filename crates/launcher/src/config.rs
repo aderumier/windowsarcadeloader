@@ -157,6 +157,10 @@ pub struct InputConfig {
     pub mouse_wrap: bool,
     pub touch: bool,
     pub gun: MapTable,
+    /// The pointer axes (`[rx, ry]`: the gun's x and y) as a position the gamepads' sticks
+    /// push (`[]`: off), across the whole axis in `pad_pointer_ms` at full tilt.
+    pub pad_pointer: Vec<String>,
+    pub pad_pointer_ms: u32,
     pub devices: BTreeMap<String, DeviceConfig>,
     pub ffb: FfbConfig,
 }

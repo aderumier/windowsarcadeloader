@@ -342,6 +342,7 @@ fn axis_value(value: Value, pedal: bool, invert: bool) -> i16 {
     v.clamp(-32768, 32767) as i16
 }
 
+#[cfg(test)]
 /// Merges device contributions into the virtual sticks.
 pub fn merge<'a>(devices: impl Iterator<Item = &'a DeviceState>, deadzone: i16, stick_as_dpad: bool) -> InputFrame {
     merge_sticks(devices.map(|d| (d.player, d.contribution(deadzone))), deadzone, stick_as_dpad)
