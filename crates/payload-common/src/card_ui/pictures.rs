@@ -18,8 +18,9 @@ pub enum Art {
 
 type Key = (PathBuf, u32, u32);
 
-/// The picture's bytes inside the file's (the whole file: `None`).
-pub type Extract = fn(&[u8]) -> Option<&[u8]>;
+/// The picture's bytes inside the file's, and whether its red and blue are swapped (Unreal
+/// Engine 3 keeps a texture's source art as a PNG of its BGRA pixels).
+pub type Extract = fn(&[u8]) -> Option<(&[u8], bool)>;
 
 struct Loader {
     cache: HashMap<Key, Art>,
@@ -84,9 +85,16 @@ fn load_loop() {
         let bytes = std::fs::read(&key.0).ok();
         let picture = bytes.as_deref().and_then(|b| match extract {
             Some(f) => f(b),
-            None => Some(b),
+            None => Some((b, false)),
         });
-        let art = match picture.and_then(|b| load_image(b, key.1, key.2)) {
+        let decoded = picture.and_then(|(b, swapped)| {
+            let mut p = load_image(b, key.1, key.2)?;
+            if swapped {
+                p.bgra.chunks_exact_mut(4).for_each(|px| px.swap(0, 2));
+            }
+            Some(p)
+        });
+        let art = match decoded {
             Some(p) => Art::Ready(Arc::new(p)),
             None => Art::Missing,
         };

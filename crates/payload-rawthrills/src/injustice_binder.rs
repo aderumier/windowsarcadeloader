@@ -230,8 +230,10 @@ fn portrait_path(package: &str) -> PathBuf {
 }
 
 /// The card front in a character picture package: its largest source PNG, not a boss one
-/// (a few packages also hold the character's boss card, `boss_<name>.png`).
-fn card_front(upk: &[u8]) -> Option<&[u8]> {
+/// (a few packages also hold the character's boss card, `boss_<name>.png`). The source art is
+/// a PNG of the texture's BGRA pixels: red and blue swapped (the cooked texture the game draws
+/// has them right).
+fn card_front(upk: &[u8]) -> Option<(&[u8], bool)> {
     const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
     let mut best: Option<(u32, bool, &[u8])> = None;
     let mut at = 0;
@@ -246,7 +248,7 @@ fn card_front(upk: &[u8]) -> Option<&[u8]> {
         }
         at = end.max(start + 8);
     }
-    best.map(|b| b.2)
+    best.map(|b| (b.2, true))
 }
 
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
