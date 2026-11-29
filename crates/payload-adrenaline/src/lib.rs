@@ -220,6 +220,16 @@ fn resolve(name: &str, module: &str) -> Option<usize> {
         // Hot Wheels: its boards' ports listed
         "advapi32.dll" if steering::enabled() || hotwheels::enabled() => steering::resolve_advapi32(name),
         "kernel32.dll" if steering::enabled() => steering::resolve_kernel32(name),
+        // Mono's `SerialPort` (`WinSerialStream`, ANSI) on the machine's ports: absent, as on a
+        // PC without serial ports. Tomb Raider's LED controller (`LEDManager.Awake`) opens COM2
+        // to COM19 in turn and waits for an answer: on Batocera Wine maps the machine's ttyS
+        // and the guns' ttyACM ports there and the game hung before its first frame (locally:
+        // no port, no LED controller at once)
+        "kernel32.dll" => {
+            static HOOKED: std::sync::Once = std::sync::Once::new();
+            HOOKED.call_once(wal_payload_common::serial::install_none);
+            wal_payload_common::serial::replacement(if name == "CreateFile" { "CreateFileA" } else { name })
+        }
         // Candy Crush Arcade: TouchScript's Windows touch input
         "user32.dll" if mouse::enabled() => mouse::resolve(name),
         // another board's library: the real one (logged)
