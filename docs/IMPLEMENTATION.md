@@ -7048,9 +7048,15 @@ is the `.windowsloader`. Board `quakearcade` (`quakearcade.rs`), loaded at the e
 - **Movies.** The attract's movies (`avis\*.avi`, Microsoft Video 1, MCI `avivideo`) play in a
   second full-screen window ("Quake AVI") created visible over the game's: on the cabinet the
   3dfx card drew the game on its own output. The payload creates it hidden, shows it on top
-  from `MCI_PLAY` to `MCI_STOP` / `MCI_CLOSE`, and fits each movie opened to it (`MCI_PUT` of
-  MCIAVI's window, and its destination the window's centered `WAL_D3D9_ASPECT` rectangle: it
-  drew 640x480 in the corner).
+  from `MCI_PLAY` to `MCI_STOP` / `MCI_CLOSE`, and makes each movie opened draw in it
+  (`MCI_WINDOW` with its handle: MCIAVI's own window, a new top-level window each movie, was
+  placed, decorated and given the focus by GNOME), its destination the window's centered
+  `WAL_D3D9_ASPECT` rectangle (`MCI_PUT`: it drew 640x480 in the corner).
+- **Focus.** At each movie the game moves the focus to its movies' window ("Recover AVI focus");
+  its activation handler (0x41e4d0) blocks the sound and frees the mouse when the game window
+  is inactive, and back active unblocks them only when its movie flag (0x82dcf4) is clear: on
+  GNOME, after a few minutes of attract, no sound, and no look in the next game. The payload
+  makes the inactive branch return at once (0x41e5d0: `ret`): a cabinet's game is never left.
 - **Picture.** The 640x480 full-screen mode is not set (`WAL_NO_MODE_CHANGE`): a borderless
   screen-sized window, the lower left 640x480 corner scaled to its centered 4:3 rectangle
   (`WAL_GL_CORNER`, as SiN). A window of the 4:3 rectangle alone (2026-11-23) was pushed under

@@ -23,8 +23,14 @@
 //! card drew the game on its own output, the desktop (that window) was never seen; with a
 //! desktop OpenGL it hides the game. The payload creates it hidden and shows it over the game
 //! from each movie's `MCI_PLAY` to its `MCI_STOP` / `MCI_CLOSE`; each movie opened is fitted
-//! to that window (`MCI_PUT` of its window and picture: MCIAVI draws 640x480 in the corner of
-//! the window the profile scales). In free play (free time) the game plays no movie.
+//! to that window (`MCI_WINDOW` to it: MCIAVI's own window, a new top-level each movie, was
+//! placed, decorated and focused by GNOME; `MCI_PUT` of the picture: the centered 4:3
+//! rectangle). In free play (free time) the game plays no movie.
+//!
+//! **Focus.** The game moves the focus to its movies' window at each movie ("Recover AVI
+//! focus"); an inactive WinQuake blocks its sound and frees the mouse, back active it unblocks
+//! them only when its movie flag is clear: after a few minutes of attract no sound, and no look
+//! in the next game. Its deactivation is ignored (0x41e5d0 returns).
 //!
 //! **Free play** (the common `WAL_FREEPLAY`, on by default): the operator's free time
 //! (`a_freetime`, a toggle, 0x47e718: "Free Play" in place of the credits, attack plays
@@ -269,7 +275,18 @@ const MCI_PUT: u32 = 0x0842;
 const MCI_OPEN_ELEMENT: usize = 0x200;
 const MCI_DGV_RECT: usize = 0x10000;
 const MCI_DGV_PUT_DESTINATION: usize = 0x40000;
-const MCI_DGV_PUT_WINDOW: usize = 0x200000;
+
+const MCI_WINDOW: u32 = 0x0841;
+const MCI_DGV_WINDOW_HWND: usize = 0x10000;
+
+/// `MCI_DGV_WINDOW_PARMSA`.
+#[repr(C)]
+struct WindowParms {
+    callback: usize,
+    hwnd: HWND,
+    show: u32,
+    text: *const u8,
+}
 
 /// `MCI_DGV_PUT_PARMS`: the rectangle's right and bottom are its width and height.
 #[repr(C)]
@@ -293,7 +310,15 @@ unsafe fn fit_movie(f: MciSendCommandA, device: u32, movies: HWND) {
         // the rectangle's right and bottom are its width and height
         picture = windows_sys::Win32::Foundation::RECT { left: ((cw - w) / 2) as i32, top: ((ch - h) / 2) as i32, right: w as i32, bottom: h as i32 };
     }
-    for (what, rect) in [(MCI_DGV_PUT_WINDOW, r), (MCI_DGV_PUT_DESTINATION, picture)] {
+    // drawn in the movies' window, not in a window of MCIAVI's own (a new top-level window each
+    // movie: the window manager placed and decorated it, and gave it the focus, the game's
+    // window inactive after it: no sound, no look)
+    let window = WindowParms { callback: 0, hwnd: movies, show: 0, text: std::ptr::null() };
+    let r2 = unsafe { f(device, MCI_WINDOW, MCI_DGV_WINDOW_HWND, &window as *const WindowParms as usize) };
+    if r2 != 0 {
+        log!("quakearcade: MCI_WINDOW {r2}");
+    }
+    for (what, rect) in [(MCI_DGV_PUT_DESTINATION, picture)] {
         let put = PutParms { callback: 0, rect };
         unsafe { f(device, MCI_PUT, what | MCI_DGV_RECT, &put as *const PutParms as usize) };
     }
@@ -341,6 +366,12 @@ pub fn init() {
     let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
     wal_payload_common::input_filter::init(exe, |_| false);
     map_aux_keys();
+    // the game window's deactivation ignored (its handler 0x41e4d0, the inactive branch at
+    // 0x41e5d0 returns at once): the game moves the focus to its movies' window ("Recover AVI
+    // focus") at each movie, and an inactive WinQuake blocks its sound and frees the mouse; back
+    // active it unblocks them only when its movie flag (0x82dcf4) is clear, else they stayed off
+    // (after a few minutes of attract: no sound, and no look in the game that followed)
+    wal_payload_common::patches::apply_list("0x1e5d0:C390909090");
     // the real mouse's moves dropped; the cursor polls are ours
     own_mouse(0);
     unsafe {
