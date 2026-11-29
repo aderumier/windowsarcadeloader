@@ -24,6 +24,11 @@ env:
   WAL_NFS_VIGNETTE: "1"
   # the seat shaker's rumble (its own output on the cabinet, the speakers on a PC): off
   WAL_NFS_BUTTKICKER: "0"
+  # the sound's gain, dB: the mix is made for the cabinet's amplifier (Wwise Master bus at
+  # -24.8 dB); +18 brings a race's peaks just under full scale
+  WAL_NFS_GAIN: "18"
+  # the operator menu's game and attract volumes at their top step (15 of 20 by default, -2.5 dB)
+  WAL_NFS_FULL_VOLUME: "1"
 
 # The wheel (lx), the gas (accel) and brake pedals; b1 nitro. The game starts on the gas
 # pedal (no start button). The operator's keypad: up / down / select.
@@ -100,6 +105,15 @@ options:
           The cabinet's seat shaker (Buttkicker) rumble, a loud low sound for the whole race.
           The game plays it on the default sound device, mixed with its sound: off (the
           default) unless a shaker is wired to the speakers' output.
+      - key: WAL_NFS_GAIN
+        label: Sound gain (dB)
+        kind: number
+        min: 0
+        max: 24
+        description: >-
+          The game's sound level, in dB over its own. Its mix is made for the cabinet's
+          amplifier and plays about 20 dB under full scale on a PC. 18 (the default) brings a
+          race's loudest sounds just under full scale; the Volume option lowers the sound.
       - key: WAL_NFS_FFB
         label: Force feedback strength
         kind: number
