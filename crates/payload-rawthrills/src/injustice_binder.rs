@@ -1,22 +1,20 @@
 //! Injustice Arcade's card binders: one per player, drawn over the game (`injustice_overlay`).
 //!
 //! The `card` button opens the player's binder (the game gets none of that player's buttons
-//! while it is open): the printed cards of the card pack in tabs (one card of each of the game's
-//! 130 barcodes, each series' cards, the foils), the card under the frame large at the side.
-//! A (b5) scans it (the binder closes, the card is held up to the camera for a few seconds),
-//! X (b1) turns every card over (front, back), Y (b2) the next tab, B (b6) or `card` again
-//! closes it.
-//! Both players' binders can be open together (each takes half the screen).
+//! while it is open): the game's 130 cards in tabs (all, characters, teams, bosses, gear), the
+//! card under the frame large at the side. A (b5) scans it (the binder closes, the card is held
+//! up to the camera for a few seconds), X (b1) turns every card over (front, back), Y (b2) the
+//! next tab, B (b6) or `card` again closes it. Both players' binders can be open together (each
+//! takes half the screen).
 //!
-//! The card pack, optional, sits next to the game (`Binaries\Win32\Cards`): `cards.tsv` (one
-//! printed card a line: game card number 1-130, series, `Foil` or empty, rarity, variant,
-//! picture name or empty), `front\<picture>.jpg` and `back\<picture>.jpg`. Without it (or for
-//! a card without a picture) the card is drawn: its name on the front, its barcode on the
-//! back. Each player's last card is kept in `WindowsLoader\cards.txt` (barcode and printing).
+//! The fronts are the game's own card pictures: each character's card front
+//! (`UDKGame\Content\UI\Characters\<package>.upk`, its source PNG; a team card shows its three
+//! characters). The backs are drawn, with the card's barcode. Each player's last card is kept
+//! in `WindowsLoader\cards.txt` (its barcode).
 
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use wal_payload_common::card_ui::pictures::{self, Art};
@@ -35,45 +33,157 @@ const BADGE: Duration = Duration::from_secs(4);
 const REPEAT_DELAY: Duration = Duration::from_millis(350);
 const REPEAT: Duration = Duration::from_millis(80);
 
-/// A printed card.
-pub(crate) struct Print {
-    /// Its game card (index in `CARDS`).
-    pub card: usize,
-    /// "Series 1".. (empty: not in the card pack).
-    pub series: String,
-    pub foil: bool,
-    pub rarity: String,
-    pub variant: String,
-    /// Its pictures' name in the pack.
-    pub picture: Option<String>,
-}
+/// Each card's characters, by their card picture's package (`UDKGame\Content\UI\Characters`).
+/// From the game's script package (`InjusticeIOSGame.u`): cards 1-100 are `RawBarcodes`, whose
+/// character is `RawCharacters` (an `ECharacterSelection`); 101-130 are `RawTeamBarcodes` 0-29,
+/// `RTTeamDesc[i].TeamCharacter` (teams: three characters, bosses and gear cards: one). A
+/// character's picture package is its `TexturePackageStr`.
+const PORTRAITS: [&[&str]; 130] = [
+    &["CatwomanVPackage"],
+    &["CyborgPackage"],
+    &["DeathstrokeVPackage"],
+    &["GreenArrowVPackage"],
+    &["GreenLanternPackage"],
+    &["GreenLantern52Package"],
+    &["HarleyPackage"],
+    &["LexLuthorPackage"],
+    &["NightwingPackage"],
+    &["SinestroPackage"],
+    &["SolomonGrundyVPackage"],
+    &["FlashPackage"],
+    &["Flash52Package"],
+    &["BaneKnightfallPackage"],
+    &["BaneVPackage"],
+    &["BlackAdamPackage"],
+    &["CatwomanPackage"],
+    &["CyborgVPackage"],
+    &["DeathstrokePackage"],
+    &["DoomsdayVPackage"],
+    &["GreenArrowPackage"],
+    &["GreenLanternVPackage"],
+    &["HarleyVPackage"],
+    &["LexLuthorVPackage"],
+    &["NightwingVPackage"],
+    &["SinestroVPackage"],
+    &["SolomonGrundyPackage"],
+    &["FlashVPackage"],
+    &["JokerPackage"],
+    &["WonderWomanPackage"],
+    &["BanePackage"],
+    &["BatmanPackage"],
+    &["BatmanOzPackage"],
+    &["BatmanVPackage"],
+    &["BlackAdamVPackage"],
+    &["CatwomanGoldPackage"],
+    &["CyborgTTPackage"],
+    &["DoomsdayPackage"],
+    &["GreenArrowTVPackage"],
+    &["HarleyClassicPackage"],
+    &["LexLuthorKryptoPackage"],
+    &["LoboPackage"],
+    &["Nightwing52Package"],
+    &["ShazamPackage"],
+    &["SinestroGLPackage"],
+    &["SupermanPackage"],
+    &["SupermanVPackage"],
+    &["JokerVPackage"],
+    &["WonderWomanVPackage"],
+    &["AquamanPackage"],
+    &["AquamanVPackage"],
+    &["AresPackage"],
+    &["BaneOzPackage"],
+    &["BaneLuchadorPackage"],
+    &["BatgirlPackage"],
+    &["BatgirlVPackage"],
+    &["BatmanAKPkg"],
+    &["BatmanBeyondPackage"],
+    &["BatmanBeyondAnimatedPkage"],
+    &["BatmanDPackage"],
+    &["BatmanBPackage"],
+    &["DarkseidPkg"],
+    &["DeathstrokeAOPackage"],
+    &["DeathstrokeCPackage"],
+    &["DoomsdayContPkg"],
+    &["ZodMOSPackage"],
+    &["GreenLanternJSPackage"],
+    &["GreenLanternBPackage"],
+    &["GreenLanternRLPackage"],
+    &["HarleyArkhamPackage"],
+    &["HarleyQuinnAKPkg"],
+    &["HawkgirlPackage"],
+    &["HawkgirlVPackage"],
+    &["KillerFrostPackage"],
+    &["KillerFrostVPackage"],
+    &["LoboVPackage"],
+    &["MartianPackage"],
+    &["MartianBNPackage"],
+    &["RavenPackage"],
+    &["RavenVPackage"],
+    &["ReverseFlashPackage"],
+    &["ScorpionPackage"],
+    &["ScorpionMKXPackage"],
+    &["SolomonGrundyGangPkg"],
+    &["SolomonGrundyBPackage"],
+    &["StaticPackage"],
+    &["SupermanGodfallPackage"],
+    &["SupermanMOSPackage"],
+    &["SupermanPrisonPackage"],
+    &["SupermanBPackage"],
+    &["ArkhamKnightAKPkg"],
+    &["FlashEWPackage"],
+    &["FlashWBTVPackage"],
+    &["JokerOzPackage"],
+    &["JokerDPackage"],
+    &["WonderWoman600Pkg"],
+    &["WonderWomanJLPackage"],
+    &["WonderWomanBPackage"],
+    &["ZatannaPackage"],
+    &["ZodPackage"],
+    &["BatmanPackage", "BatgirlPackage", "Nightwing52Package"],
+    &["FlashWBTVPackage", "FlashEWPackage", "ReverseFlashPackage"],
+    &["MartianPackage", "GreenArrowTVPackage", "GreenLanternJSPackage"],
+    &["DeathstrokeAOPackage", "BaneOzPackage", "BatgirlVPackage"],
+    &["KillerFrostPackage", "HawkgirlVPackage", "WonderWoman600Pkg"],
+    &["BatmanOzPackage", "WonderWomanJLPackage", "SupermanMOSPackage"],
+    &["CyborgTTPackage", "StaticPackage", "RavenPackage"],
+    &["JokerDPackage", "HarleyQuinnAKPkg", "BaneLuchadorPackage"],
+    &["LexLuthorKryptoPackage", "DoomsdayContPkg", "DoomsdayPackage"],
+    &["GreenLanternRLPackage", "MartianBNPackage", "BatmanDPackage"],
+    &["DarkseidPkg"],
+    &["DoomsdayPackage"],
+    &["AresPackage"],
+    &["LexLuthorKryptoPackage"],
+    &["LoboPackage"],
+    &["ScorpionPackage"],
+    &["BatmanAKPkg"],
+    &["SupermanGodfallPackage"],
+    &["HarleyClassicPackage"],
+    &["CatwomanGoldPackage"],
+    &["ZatannaPackage"],
+    &["ArkhamKnightAKPkg"],
+    &["ShazamPackage"],
+    &["Nightwing52Package"],
+    &["StaticPackage"],
+    &["RavenPackage"],
+    &["SupermanMOSPackage"],
+    &["BatmanOzPackage"],
+    &["HarleyArkhamPackage"],
+    &["JokerOzPackage"],
+];
 
-impl Print {
-    pub fn name(&self) -> &'static str {
-        CARDS[self.card].0
-    }
-    /// The printing, as saved: "4", "4F", "" (a drawn card).
-    fn key(&self) -> String {
-        let n = self.series.trim_start_matches("Series ").trim();
-        format!("{n}{}", if self.foil { "F" } else { "" })
-    }
-    /// "Series 4 Foil - GOLD", "" for a drawn card.
-    pub fn edition(&self) -> String {
-        let mut parts = vec![self.series.clone()];
-        if self.foil {
-            parts.push("Foil".into());
-        }
-        let mut s = parts.join(" ");
-        if !self.rarity.is_empty() {
-            s = format!("{s} - {}", self.rarity);
-        }
-        s.trim().trim_start_matches("- ").to_string()
+/// A card's kind, by its number (0-based).
+fn kind(card: usize) -> &'static str {
+    match card {
+        0..100 => "Character",
+        100..110 => "Team",
+        110..120 => "Boss",
+        _ => "Gear",
     }
 }
 
 struct Tab {
-    name: String,
-    prints: Vec<usize>,
+    name: &'static str,
+    cards: Vec<usize>,
 }
 
 struct Player {
@@ -114,109 +224,70 @@ fn exe_dir() -> PathBuf {
     std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)).unwrap_or_default()
 }
 
-fn pack_dir() -> PathBuf {
-    exe_dir().join("Cards")
+/// A character's card picture package.
+fn portrait_path(package: &str) -> PathBuf {
+    exe_dir().join("..").join("..").join("UDKGame").join("Content").join("UI").join("Characters").join(format!("{package}.upk"))
+}
+
+/// The card front in a character picture package: its largest source PNG, not a boss one
+/// (a few packages also hold the character's boss card, `boss_<name>.png`).
+fn card_front(upk: &[u8]) -> Option<&[u8]> {
+    const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+    let mut best: Option<(u32, bool, &[u8])> = None;
+    let mut at = 0;
+    while let Some(start) = find(&upk[at..], SIGNATURE).map(|i| at + i) {
+        let end = find(&upk[start..], b"IEND").map(|i| start + i + 8).unwrap_or(upk.len()).min(upk.len());
+        let width = upk.get(start + 16..start + 20).map_or(0, |w| u32::from_be_bytes(w.try_into().unwrap()));
+        // the texture's source file path, stored in its properties before the picture
+        let before = &upk[start.saturating_sub(3000)..start];
+        let boss = rfind_path(before).is_some_and(|p| p.to_ascii_lowercase().windows(5).any(|w| w == b"boss_"));
+        if best.is_none_or(|(bw, bboss, _)| (!boss, width) > (!bboss, bw)) {
+            best = Some((width, boss, &upk[start..end]));
+        }
+        at = end.max(start + 8);
+    }
+    best.map(|b| b.2)
+}
+
+fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
+/// The last picture file path (`...png` / `...tga`) in `bytes`: its 64 bytes up to the extension.
+fn rfind_path(bytes: &[u8]) -> Option<&[u8]> {
+    let ends = |w: &[u8]| w.eq_ignore_ascii_case(b".png") || w.eq_ignore_ascii_case(b".tga");
+    let end = bytes.windows(4).rposition(ends)?;
+    Some(&bytes[end.saturating_sub(64)..end])
+}
+
+fn make_tabs() -> Vec<Tab> {
+    vec![
+        Tab { name: "All", cards: (0..130).collect() },
+        Tab { name: "Characters", cards: (0..100).collect() },
+        Tab { name: "Teams", cards: (100..110).collect() },
+        Tab { name: "Bosses", cards: (110..120).collect() },
+        Tab { name: "Gear", cards: (120..130).collect() },
+    ]
 }
 
 fn selections_path() -> PathBuf {
     exe_dir().join("WindowsLoader").join("cards.txt")
 }
 
-/// The printed cards: the card pack's, then a drawn card for each game card it lacks.
-pub(crate) fn prints() -> &'static [Print] {
-    static PRINTS: OnceLock<Vec<Print>> = OnceLock::new();
-    PRINTS.get_or_init(|| {
-        let path = pack_dir().join("cards.tsv");
-        let mut prints: Vec<Print> = match std::fs::read_to_string(&path) {
-            Ok(text) => text
-                .lines()
-                .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
-                .filter_map(|l| {
-                    let f: Vec<&str> = l.split('\t').map(str::trim).collect();
-                    let number: usize = f.first()?.parse().ok()?;
-                    let card = number.checked_sub(1).filter(|&c| c < CARDS.len())?;
-                    let field = |i: usize| f.get(i).copied().unwrap_or("").to_string();
-                    let picture = Some(field(5)).filter(|p| !p.is_empty());
-                    Some(Print { card, series: field(1), foil: field(2) == "Foil", rarity: field(3), variant: field(4), picture })
-                })
-                .collect(),
-            Err(_) => {
-                log!("injustice: no card pack ({} not found): the cards are drawn", path.display());
-                Vec::new()
-            }
-        };
-        let pictures = prints.iter().filter(|p| p.picture.is_some()).count();
-        if !prints.is_empty() {
-            log!("injustice: card pack of {} printed cards ({pictures} with pictures)", prints.len());
-        }
-        for card in 0..CARDS.len() {
-            if !prints.iter().any(|p| p.card == card) {
-                prints.push(Print { card, series: String::new(), foil: false, rarity: String::new(), variant: String::new(), picture: None });
-            }
-        }
-        prints
-    })
-}
-
-/// The printing shown for a game card in the first tab: one with pictures (the latest series,
-/// not foil, first), else the first.
-fn best_print(card: usize) -> usize {
-    let all = prints();
-    let mut best: Option<usize> = None;
-    let rank = |p: &Print| (p.picture.is_some(), !p.foil, p.series.clone());
-    for (i, p) in all.iter().enumerate().filter(|(_, p)| p.card == card) {
-        if best.is_none_or(|b| rank(p) > rank(&all[b])) {
-            best = Some(i);
-        }
-    }
-    best.unwrap_or(0)
-}
-
-fn make_tabs() -> Vec<Tab> {
-    let all = prints();
-    let mut tabs = vec![Tab { name: "Game cards".into(), prints: (0..CARDS.len()).map(best_print).collect() }];
-    let mut series: Vec<&str> = all.iter().map(|p| p.series.as_str()).filter(|s| !s.is_empty()).collect();
-    series.sort();
-    series.dedup();
-    for s in series {
-        let prints: Vec<usize> = (0..all.len()).filter(|&i| all[i].series == s && !all[i].foil).collect();
-        if !prints.is_empty() {
-            tabs.push(Tab { name: s.to_string(), prints });
-        }
-    }
-    let foils: Vec<usize> = (0..all.len()).filter(|&i| all[i].foil).collect();
-    if !foils.is_empty() {
-        tabs.push(Tab { name: "Foils".into(), prints: foils });
-    }
-    let pictured: Vec<usize> = (0..all.len()).filter(|&i| all[i].picture.is_some()).collect();
-    if !pictured.is_empty() && pictured.len() < all.len() {
-        tabs.push(Tab { name: "With pictures".into(), prints: pictured });
-    }
-    tabs
-}
-
 fn load_selections() -> [usize; 2] {
     let text = std::fs::read_to_string(selections_path()).unwrap_or_default();
-    let mut last = [best_print(0), best_print(0)];
+    let mut last = [0, 0];
     for (line, l) in text.lines().zip(last.iter_mut()) {
-        let mut f = line.split_whitespace();
-        let Some(code) = f.next() else { continue };
-        let key = f.next().unwrap_or("");
+        let code = line.split_whitespace().next().unwrap_or("");
         if let Some(card) = CARDS.iter().position(|(_, c)| *c == code) {
-            *l = prints().iter().position(|p| p.card == card && p.key() == key).unwrap_or_else(|| best_print(card));
+            *l = card;
         }
     }
     last
 }
 
 fn save_selections(players: &[Player; 2]) {
-    let text: String = players
-        .iter()
-        .map(|p| {
-            let print = &prints()[p.last];
-            format!("{} {}\n", CARDS[print.card].1, print.key())
-        })
-        .collect();
+    let text: String = players.iter().map(|p| format!("{}\n", CARDS[p.last].1)).collect();
     let path = selections_path();
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -229,7 +300,7 @@ pub(crate) fn init() {
     let n = tabs.len();
     let last = load_selections();
     let player = |last: usize| {
-        let focus = (0..n).map(|t| tabs[t].prints.iter().position(|&p| p == last).unwrap_or(0)).collect();
+        let focus = (0..n).map(|t| tabs[t].cards.iter().position(|&c| c == last).unwrap_or(0)).collect();
         Player {
             open: false,
             tab: 0,
@@ -254,7 +325,7 @@ pub(crate) fn init() {
 pub(crate) fn on_reader(i: usize) -> Option<usize> {
     let guard = STATE.lock().unwrap();
     let p = guard.as_ref()?.players.get(i)?;
-    p.scan_until.is_some_and(|t| Instant::now() < t).then(|| prints()[p.last].card)
+    p.scan_until.is_some_and(|t| Instant::now() < t).then_some(p.last)
 }
 
 // ── input ───────────────────────────────────────────────────────────────────────────────────
@@ -323,11 +394,11 @@ fn step(state: &mut State, i: usize, stick: &StickState, now: Instant) {
     }
     if pressed & button::B5 != 0 {
         let p = &mut state.players[i];
-        if let Some(&print) = state.tabs[p.tab].prints.get(p.focus[p.tab]) {
-            p.last = print;
+        if let Some(&card) = state.tabs[p.tab].cards.get(p.focus[p.tab]) {
+            p.last = card;
             p.scan_until = Some(now + SCAN);
             p.badge_until = Some(now + BADGE);
-            log!("injustice: P{} card scanned ({}, {})", i + 1, prints()[print].name(), prints()[print].edition());
+            log!("injustice: P{} card scanned (#{} {})", i + 1, card + 1, CARDS[card].0);
             save_selections(&state.players);
             set_open(state, i, false);
         }
@@ -336,7 +407,7 @@ fn step(state: &mut State, i: usize, stick: &StickState, now: Instant) {
 
 fn move_focus(state: &mut State, i: usize, dx: isize, dy: isize) {
     let p = &mut state.players[i];
-    let n = state.tabs[p.tab].prints.len();
+    let n = state.tabs[p.tab].cards.len();
     if n == 0 {
         return;
     }
@@ -400,34 +471,55 @@ fn key_hint(c: &mut Canvas, x: f32, y: f32, key: &str, what: &str, s: f32) -> f3
     tx + c.measure(what) + px(s, 12.0) - x
 }
 
-/// A card, front or back: its picture, or drawn (no picture, or while it loads).
-fn card_face(c: &mut Canvas, print: &Print, back: bool, a: (f32, f32), b: (f32, f32), s: f32) {
-    let (w, h) = ((b.0 - a.0).round() as u32, (b.1 - a.1).round() as u32);
-    let art = print.picture.as_ref().map(|name| pictures::get(&pack_dir().join(if back { "back" } else { "front" }).join(format!("{name}.jpg")), w, h));
-    if let Some(Art::Ready(p)) = &art {
-        c.picture(p, a.0, a.1, w as f32, h as f32, 1.0);
+/// A card, front or back: the front the game's card pictures (drawn while they load or
+/// without them), the back drawn with its barcode.
+fn card_face(c: &mut Canvas, card: usize, back: bool, a: (f32, f32), b: (f32, f32), s: f32) {
+    if back {
+        return drawn_back(c, card, a, b, s);
+    }
+    let (w, h) = (b.0 - a.0, b.1 - a.1);
+    let packages = PORTRAITS[card];
+    if packages.len() == 1 {
+        portrait(c, card, packages[0], a, b, s);
         return;
     }
-    let loading = matches!(art, Some(Art::Loading));
-    if back {
-        drawn_back(c, print, a, b, s);
-    } else {
-        drawn_front(c, print, a, b, s);
-    }
-    if loading {
-        let dw = c.measure("...");
-        c.write((a.0 + b.0 - dw) / 2.0, b.1 - c.font - px(s, 4.0), look::FAINT, "...");
+    // a team card: its characters' cards fanned out
+    c.frame(a, b, px(s, 4.0), look::TILE, look::LINE, 1.0);
+    let n = packages.len() as f32;
+    let cw = (w * 0.6).floor();
+    let ch = (cw * CARD_ASPECT).min(h * 0.86).floor();
+    let step = ((w - cw) / (n - 1.0)).floor();
+    for (k, package) in packages.iter().enumerate() {
+        let x = a.0 + k as f32 * step;
+        let y = a.1 + (h - ch) / 2.0 + if k % 2 == 1 { -h * 0.04 } else { h * 0.04 };
+        portrait(c, card, package, (x, y), (x + cw, y + ch), s);
     }
 }
 
-fn drawn_front(c: &mut Canvas, print: &Print, a: (f32, f32), b: (f32, f32), s: f32) {
+/// A character's card picture stretched over the box (the card's own proportions: its texture
+/// is square), drawn while it loads or when it is missing.
+fn portrait(c: &mut Canvas, card: usize, package: &str, a: (f32, f32), b: (f32, f32), s: f32) {
+    let (w, h) = ((b.0 - a.0).round() as u32, (b.1 - a.1).round() as u32);
+    match pictures::get_in(&portrait_path(package), w, h, card_front) {
+        Art::Ready(p) => c.picture(&p, a.0, a.1, w as f32, h as f32, 1.0),
+        art => {
+            drawn_front(c, card, a, b, s);
+            if matches!(art, Art::Loading) {
+                let dw = c.measure("...");
+                c.write((a.0 + b.0 - dw) / 2.0, b.1 - c.font - px(s, 4.0), look::FAINT, "...");
+            }
+        }
+    }
+}
+
+fn drawn_front(c: &mut Canvas, card: usize, a: (f32, f32), b: (f32, f32), s: f32) {
     c.frame(a, b, px(s, 4.0), look::TILE, look::LINE, 1.0);
-    let number = format!("#{}", print.card + 1);
+    let number = format!("#{}", card + 1);
     let nw = c.measure(&number);
     c.write((a.0 + b.0 - nw) / 2.0, a.1 + (b.1 - a.1) * 0.2, look::alpha(look::TITLE, 0.6), &number);
     let wrap = b.0 - a.0 - px(s, 8.0);
     let mut y = a.1 + (b.1 - a.1) * 0.42;
-    for line in c.wrap(print.name(), wrap).iter().take(((b.1 - y) / c.font).max(0.0) as usize) {
+    for line in c.wrap(CARDS[card].0, wrap).iter().take(((b.1 - y) / c.font).max(0.0) as usize) {
         let line = c.fitted(line, wrap);
         let lw = c.measure(&line);
         c.write((a.0 + b.0 - lw) / 2.0, y, look::DIM, &line);
@@ -435,9 +527,9 @@ fn drawn_front(c: &mut Canvas, print: &Print, a: (f32, f32), b: (f32, f32), s: f
     }
 }
 
-fn drawn_back(c: &mut Canvas, print: &Print, a: (f32, f32), b: (f32, f32), s: f32) {
+fn drawn_back(c: &mut Canvas, card: usize, a: (f32, f32), b: (f32, f32), s: f32) {
     c.frame(a, b, px(s, 4.0), 0xFFE8E6E0, look::LINE, 1.0);
-    let code = CARDS[print.card].1;
+    let code = CARDS[card].1;
     let bars = code128(code);
     let (w, h) = (b.0 - a.0, b.1 - a.1);
     let module = ((w * 0.8) / bars.len() as f32).max(0.5);
@@ -481,7 +573,7 @@ fn binder(c: &mut Canvas, state: &mut State, i: usize, a: (f32, f32), b: (f32, f
     let mut tx = x0;
     let p = &state.players[i];
     for (k, tab) in state.tabs.iter().enumerate() {
-        let count = tab.prints.len().to_string();
+        let count = tab.cards.len().to_string();
         let tw = c.measure(&tab.name) + c.measure(&count) + px(s, 26.0);
         if tx + tw > x1 {
             break;
@@ -520,7 +612,7 @@ fn grid(c: &mut Canvas, state: &mut State, i: usize, a: (f32, f32), b: (f32, f32
     let back = state.back;
     let p = &mut state.players[i];
     let tab = p.tab;
-    let list = &state.tabs[tab].prints;
+    let list = &state.tabs[tab].cards;
     let n = list.len();
     let gap = px(s, 8.0);
     let min_tile = px(s, 80.0);
@@ -556,23 +648,24 @@ fn grid(c: &mut Canvas, state: &mut State, i: usize, a: (f32, f32), b: (f32, f32
     let col_w = ((w - gap * (cols as f32 - 1.0)) / cols as f32).floor();
     for k in first * cols..((first + rows) * cols).min(n) {
         let (r, col) = (k / cols - first, k % cols);
-        let print = &prints()[list[k]];
+        let card = list[k];
         let cx = a.0 + col as f32 * (col_w + gap) + ((col_w - tw) / 2.0).floor();
         let ta = (cx, a.1 + r as f32 * row_h);
         let tb = (ta.0 + tw, ta.1 + th);
-        card_face(c, print, back, ta, tb, s);
-        if print.foil {
-            let fw = c.measure("FOIL") + px(s, 6.0);
+        card_face(c, card, back, ta, tb, s);
+        if card >= 100 {
+            let label = kind(card).to_uppercase();
+            let fw = c.measure(&label) + px(s, 6.0);
             c.frame((ta.0 + px(s, 3.0), ta.1 + px(s, 3.0)), (ta.0 + px(s, 3.0) + fw, ta.1 + px(s, 3.0) + font + px(s, 2.0)), px(s, 2.0), look::alpha(look::TILE, 0.85), look::OUTLINE, 1.0);
-            c.write(ta.0 + px(s, 6.0), ta.1 + px(s, 4.0), look::TITLE, "FOIL");
+            c.write(ta.0 + px(s, 6.0), ta.1 + px(s, 4.0), look::TITLE, &label);
         }
-        if list[k] == p.last {
+        if card == p.last {
             c.frame(ta, tb, px(s, 4.0), 0, look::ACTION, 2.0 * s);
         }
         if k == f {
             c.frame((ta.0 - px(s, 3.0), ta.1 - px(s, 3.0)), (tb.0 + px(s, 3.0), tb.1 + px(s, 3.0)), px(s, 5.0), 0, look::ACCENT, 2.0 * s);
         }
-        let name = c.fitted(print.name(), col_w);
+        let name = c.fitted(CARDS[card].0, col_w);
         let nw = c.measure(&name);
         c.write(a.0 + col as f32 * (col_w + gap) + (col_w - nw) / 2.0, tb.1 + px(s, 3.0), if k == f { look::INK } else { look::DIM }, &name);
     }
@@ -592,28 +685,18 @@ fn side_panel(c: &mut Canvas, state: &State, i: usize, a: (f32, f32), b: (f32, f
     let w = b.0 - a.0;
     let mut y = a.1;
     let p = &state.players[i];
-    let Some(&pi) = state.tabs[p.tab].prints.get(p.focus[p.tab]) else { return };
-    let print = &prints()[pi];
+    let Some(&card) = state.tabs[p.tab].cards.get(p.focus[p.tab]) else { return };
     let ph = ((b.1 - a.1) * 0.62).min(w * CARD_ASPECT).floor();
     let pw = (ph / CARD_ASPECT).floor();
     let pa = (a.0 + ((w - pw) / 2.0).floor(), y);
-    card_face(c, print, state.back, pa, (pa.0 + pw, pa.1 + ph), s);
+    card_face(c, card, state.back, pa, (pa.0 + pw, pa.1 + ph), s);
     y += ph + px(s, 8.0);
-    for line in c.wrap(print.name(), w).into_iter().take(2) {
+    for line in c.wrap(CARDS[card].0, w).into_iter().take(2) {
         c.write(a.0, y, look::INK, &line);
         y += font + px(s, 1.0);
     }
     y += px(s, 2.0);
-    let mut lines = vec![format!("Card #{}  {}", print.card + 1, CARDS[print.card].1)];
-    let edition = print.edition();
-    lines.push(if edition.is_empty() { "Not in the card pack".into() } else { edition });
-    if !print.variant.is_empty() {
-        lines.push(print.variant.clone());
-    }
-    if print.series.is_empty() || print.picture.is_none() {
-        lines.push("No picture: drawn card".into());
-    }
-    for line in lines {
+    for line in [format!("Card #{}  {}", card + 1, CARDS[card].1), format!("{} card", kind(card))] {
         if y + font > b.1 {
             break;
         }
@@ -621,7 +704,7 @@ fn side_panel(c: &mut Canvas, state: &State, i: usize, a: (f32, f32), b: (f32, f
         c.write(a.0, y, look::FAINT, &line);
         y += font + px(s, 3.0);
     }
-    if pi == p.last && y + font <= b.1 {
+    if card == p.last && y + font <= b.1 {
         c.write(a.0, y + px(s, 4.0), look::ACTION, "Last scanned");
     }
 }
@@ -630,7 +713,7 @@ fn side_panel(c: &mut Canvas, state: &State, i: usize, a: (f32, f32), b: (f32, f
 fn badge(c: &mut Canvas, state: &State, i: usize, w: f32, h: f32, s: f32) {
     let font = c.font;
     let p = &state.players[i];
-    let print = &prints()[p.last];
+    let card = p.last;
     let scanning = p.scan_until.is_some_and(|t| Instant::now() < t);
     let ch = (h * 0.22).round().max(px(s, 60.0));
     let cw = (ch / CARD_ASPECT).round();
@@ -640,12 +723,12 @@ fn badge(c: &mut Canvas, state: &State, i: usize, w: f32, h: f32, s: f32) {
     let x = if i == 0 { px(s, 12.0) } else { w - bw - px(s, 12.0) };
     let y = h - bh - px(s, 12.0);
     c.frame((x, y), (x + bw, y + bh), px(s, 5.0), look::FRAME, if scanning { look::ACTION } else { look::OUTLINE }, 1.0);
-    card_face(c, print, false, (x + pad, y + pad), (x + pad + cw, y + pad + ch), s);
+    card_face(c, card, false, (x + pad, y + pad), (x + pad + cw, y + pad + ch), s);
     let tx = x + pad + cw + pad;
     let mut ty = y + pad;
     c.spaced(tx, ty, look::TITLE, &format!("P{}", i + 1), px(s, 1.5));
     ty += font + px(s, 4.0);
-    for line in c.wrap(print.name(), text_w).into_iter().take(3) {
+    for line in c.wrap(CARDS[card].0, text_w).into_iter().take(3) {
         c.write(tx, ty, look::INK, &line);
         ty += font + px(s, 1.0);
     }

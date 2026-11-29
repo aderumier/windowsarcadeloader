@@ -596,8 +596,6 @@ profile), `show` (merged profile).
   `NxL2Update`): when it stops for 5 s every thread of the game is suspended in turn and its
   stack logged (`hang:` lines; on x64 the exact call stack from the unwind tables, else a
   stack scan). A frozen game ("not responding", no crash) shows what it waits on.
-  `watch_window` (`WAL_WATCH_WINDOW=1`, apm3's touch games): the game window pinged every
-  second (`WM_NULL`, 3 s); while it does not answer, its thread's and the others' stacks logged.
 * `memdiff`: `WAL_MEMDIFF=<module>,...` compares those modules' loaded code sections with their
   files 30 s and 90 s after start and logs each changed range (`memdiff: module+rva file ->
   memory`): what another loader's DLL patches in memory (none for the packed NxL2Core.dll
@@ -2228,15 +2226,17 @@ to the real `zbar_scan_image`: the game's own decoding runs. The game knows 130 
 Each player's card binder (`injustice_binder.rs`, payload-common's `card_ui` canvas as for
 Super Dragon Ball Heroes) is drawn before `SwapBuffers` (`injustice_overlay.rs`: the canvas
 in a texture, one fixed-function OpenGL quad, the game's state saved around it). The card
-toggle opens it (that player's RIO buttons held back meanwhile, `rio::BLOCKED`); its tabs:
-one card for each of the game's 130, each series, the foils; A scans the card (held to the
-camera 3 s, a badge at the player's side), X turns the cards over, Y the next tab. Both
-binders open take half the screen each. Pictures from an optional card pack next to the game,
-`Binaries\Win32\Cards`: `cards.tsv` (game card number 1-130, series, `Foil`, rarity, variant,
-picture name) and `front\` / `back\<picture>.jpg` (the Trading Card Database's scans of the
-4 series and their foils: 920 printed cards, a card's number in every series is its game card
-number). Without the pack, or for a card without scans, the card is drawn (name; its barcode on
-the back). Each player's last card in `WindowsLoader\cards.txt` (barcode and printing).
+button opens it (that player's RIO buttons held back meanwhile, `rio::BLOCKED`); its tabs:
+all, characters, teams, bosses, gear; A scans the card (held to the camera 3 s, a badge at the
+player's side), X turns the cards over, Y the next tab. Both binders open take half the screen
+each. The fronts are the game's own card pictures: the script package `InjusticeIOSGame.u`
+gives cards 1-100 as `RawBarcodes` / `RawCharacters` (an `ECharacterSelection`) and 101-130 as
+`RawTeamBarcodes` 0-29 with `RTTeamDesc[i].TeamCharacter` (teams: three characters; 30 and up
+are refused as future cards); a character's `TexturePackageStr` names its package in
+`UDKGame\Content\UI\Characters`, whose texture keeps its source PNG (`CharacterCardFront`,
+512x512, the card squeezed square): the payload reads that PNG (not the `boss_` one a few
+packages also hold) and stretches it back to a card. The backs are drawn with the barcode.
+Each player's last card in `WindowsLoader\cards.txt` (its barcode).
 The first boot checks all its files (9 GB, minutes) once.
 Full screen: a borderless window of the screen's size (the game renders at its window's size).
 
@@ -8251,14 +8251,11 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   the launcher's mouse wheel sources `wheel_up` / `wheel_down`, a notch held 64 ms, on them).
   The game zooms the word under the cursor by 15% a notch (its box hit-tested, 0x14015b7e0).
   Some rounds zoom by a real two finger pinch only: `WAL_APM3_POINTER_PINCH=1` (the profile's)
-  makes `pinch_in` / `pinch_out` also two touch screen fingers (`WM_POINTERDOWN` / `UPDATE` /
+  makes `pinch_in` / `pinch_out` two touch screen fingers instead (`WM_POINTERDOWN` / `UPDATE` /
   `UP` of pointers 2 and 3, 3% to 25% of the picture's height either side of the touch point,
   closing or opening in 240 ms, again while held; the mouse is pointer 1), the game's
   `GetPointerInfo` answered for them (`PT_TOUCH`): its window procedure queues each pointer's
-  down / move / up with its id (0x1401a8160 / 0x1401a8220 / 0x1401a81c0). The wheel's notches
-  are still posted beside them (the rounds zooming by the wheel). The profile's `input.touch`:
-  a touchpad or touchscreen's fingers, one a touch where it is (ending where it lifts), two a
-  two finger pinch where they are.
+  down / move / up with its id (0x1401a8160 / 0x1401a8220 / 0x1401a81c0).
   The game and its test program `GL_pc_test.exe` never call the switch API: they read the I/O
   board as winmm joystick 0 (`joyGetPosEx` buttons, `WAL_APM3_JOYSTICK=1`, `joystick.rs`: the
   IO4's two button words, test bit 9, service 6, home 28, start 7, up 5 down 4 left 3 right 2,
@@ -10035,7 +10032,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `cars` | Cars | rawthrills | in game (user: accel, TEST, calibration) | wal-loader, RIO board emulated behind libusb0, HASP dongle faked, calibration clamp fix, `tricks: [d3dx9_43, d3dcompiler_43]`, force feedback |
 | `nicktoons-nitro-racing` | Nicktoons Nitro Racing | rawthrills | works (user: 100%) | wal-loader, JAMMA board and cabinet feature check emulated, 105 verified 3DNow math blocks replaced by SSE2, calibration and gameplay confirmed, opening movie has no embedded audio track, force feedback from its wheel motor force (untested on a wheel) |
 | `batman` | Batman | rawthrills | works (user-confirmed gameplay and controls; FFB wheel test pending) | wal-loader, RIO board over libusb bulk transfers, wheel and pedals, fire / start / brake switches corrected, numeric keypad, cabinet check emulated to avoid level-loading spin, force feedback from game float (wheel test pending) |
-| `injustice-arcade` | Injustice Arcade | rawthrills | works (user: 100%, virtual card readers) | wal-loader, `-simmobile`, HASP dongle emulated (cards authorized refilled), RIO board over libusb bulk transfers with status reports, card dispensers ready, webcams emulated: virtual barcode cards chosen in a card binder per player (OpenGL overlay, optional TCDB card pack: fronts / backs), full screen; open: an intermittent crash in the attract movie (Bink) |
+| `injustice-arcade` | Injustice Arcade | rawthrills | works (user: 100%, virtual card readers) | wal-loader, `-simmobile`, HASP dongle emulated (cards authorized refilled), RIO board over libusb bulk transfers with status reports, card dispensers ready, webcams emulated: virtual barcode cards chosen in a card binder per player (OpenGL overlay, the game's own card pictures, barcode backs), full screen; open: an intermittent crash in the attract movie (Bink) |
 | `teenage-mutant-ninja-turtles` | Teenage Mutant Ninja Turtles | rawthrills | works (user: 100%), four-player controls, test menu, variable-height jump, videos | TMNT 1.59 (`TMNT.exe`); run `tools/build-tmnt-direct-input.sh <game directory>` to patch `IOManager.Update` with direct launcher input before `UpdateCombinedInputs` (the bridge `WAL.DirectInput.dll` is also the system's 64-bit payload, built by `build.sh`: installed over the dump's copy, so dumps patched with an older bridge run the current one; on those, Unity's `Input.GetKey*` wrappers are made to return released at run time through the dump's Harmony), including per-frame counter snapshots and hold timers; player N on `GameInput` P0 + N (P0 is the game's combined input); WALInput disabled and TMNTTPPlugin input writer disabled; every `UnityEngine.Input` key / button / mouse button / axis read in `Assembly-CSharp` returns released (input from the launcher only; the level select's W developer key started a level); volume on player 1's b7 / b8 (`native_map` `volup` / `voldown`); `Pawn.UpdateJump` uses a local height/gravity helper instead of the plugin's host call, restoring landing and hold-dependent jump height; the other `UnityNatives` helpers the plugin forwards to its host (absent: each returned its default, so no wave ever completed and the level never scrolled on after the first fight, players took no damage, enemies never attacked) get results through Harmony postfixes from the bridge (`GameNatives`: wave complete once its enemies are dead, enemy attack pacing, player damage modifier rising past the cycle control time, boss hits before invincibility, throw / grab checks, thrown object rest angles, ground circle height, turn speed), on every dump; bundled Windows `OrenVid.dll` playback works; no winhttp override |
 | `super-alpine-racer` | Super Alpine Racer | rawthrills | in progress: boots, a race played from scripted inputs (swing, start) | wal-loader, inputs through the game's `SetControl` without a board (§6.3b), DXVK's d3d8 (dump's d3d8to9 hidden), picture rotated for a vertical monitor (no rotation yet) |
 | `x-games-snowboarder` | X-Games Snowboarder | rawthrills | in progress: boots, a race played from scripted inputs | as Super Alpine Racer, landscape |

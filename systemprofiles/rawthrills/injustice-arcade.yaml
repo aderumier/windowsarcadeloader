@@ -9,9 +9,8 @@ name: Injustice Arcade
 # cabinet's webcams read: each player has a card binder drawn over the game, opened and closed
 # with the card button (the game gets none of that player's buttons while it is open): the
 # directions choose a card, b5 (A) scans it, b1 (X) turns the cards over (front / back), b2 (Y)
-# the next tab (the game's 130 cards, each series, the foils). The cards' pictures come from an
-# optional card pack in Binaries/Win32/Cards (cards.tsv, front/, back/); without it the cards
-# are drawn (name, barcode).
+# the next tab (all, characters, teams, bosses, gear). The fronts are the game's own card
+# pictures (UDKGame/Content/UI/Characters), the backs drawn with the barcode.
 
 # The cabinet runs the PC build in UE3's mobile simulation: -simmobile selects the arcade
 # configuration (UDKGame/Config/Mobile-UDK*.ini). Without it the PC defaults are generated

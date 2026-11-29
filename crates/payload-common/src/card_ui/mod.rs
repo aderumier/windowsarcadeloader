@@ -243,7 +243,7 @@ impl Canvas {
     }
 }
 
-/// A JPEG (the card pack's pictures) decoded and reduced to `w` x `h` (area average).
+/// A JPEG (the card packs' pictures) decoded and reduced to `w` x `h` (area average).
 pub fn load_jpeg(bytes: &[u8], w: u32, h: u32) -> Option<Picture> {
     let mut d = zune_jpeg::JpegDecoder::new(std::io::Cursor::new(bytes));
     let rgb = d.decode().ok()?;
@@ -252,29 +252,62 @@ pub fn load_jpeg(bytes: &[u8], w: u32, h: u32) -> Option<Picture> {
     if comps < 3 {
         return None;
     }
+    Some(reduce(&rgb, sw, sh, comps, w, h))
+}
+
+/// A PNG decoded and reduced to `w` x `h` (area average, its alpha kept).
+pub fn load_png(bytes: &[u8], w: u32, h: u32) -> Option<Picture> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info().ok()?;
+    let mut data = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut data).ok()?;
+    let comps = match info.color_type {
+        png::ColorType::Rgba => 4,
+        png::ColorType::Rgb => 3,
+        _ => return None,
+    };
+    let (sw, sh) = (info.width as usize, info.height as usize);
+    Some(reduce(&data[..sw * sh * comps], sw, sh, comps, w, h))
+}
+
+/// A picture file (JPEG or PNG, by its signature) decoded and reduced to `w` x `h`.
+pub fn load_image(bytes: &[u8], w: u32, h: u32) -> Option<Picture> {
+    if bytes.starts_with(b"\x89PNG") {
+        load_png(bytes, w, h)
+    } else {
+        load_jpeg(bytes, w, h)
+    }
+}
+
+/// RGB(A) pixels (`comps` bytes each) reduced to `w` x `h` BGRA (area average).
+fn reduce(src: &[u8], sw: usize, sh: usize, comps: usize, w: u32, h: u32) -> Picture {
     let mut out = vec![0u8; (w * h * 4) as usize];
     for y in 0..h as usize {
         let (sy0, sy1) = (y * sh / h as usize, ((y + 1) * sh / h as usize).max(y * sh / h as usize + 1).min(sh));
         for x in 0..w as usize {
             let (sx0, sx1) = (x * sw / w as usize, ((x + 1) * sw / w as usize).max(x * sw / w as usize + 1).min(sw));
-            let mut acc = [0u32; 3];
+            // colours weighted by their alpha, so transparent pixels add no colour
+            let mut acc = [0u32; 4];
             let mut n = 0u32;
             for sy in sy0..sy1 {
                 for sx in sx0..sx1 {
                     let k = (sy * sw + sx) * comps;
-                    acc[0] += rgb[k] as u32;
-                    acc[1] += rgb[k + 1] as u32;
-                    acc[2] += rgb[k + 2] as u32;
+                    let a = if comps == 4 { src[k + 3] as u32 } else { 255 };
+                    acc[0] += src[k] as u32 * a;
+                    acc[1] += src[k + 1] as u32 * a;
+                    acc[2] += src[k + 2] as u32 * a;
+                    acc[3] += a;
                     n += 1;
                 }
             }
             let o = (y * w as usize + x) * 4;
-            let n = n.max(1);
-            out[o] = (acc[2] / n) as u8;
-            out[o + 1] = (acc[1] / n) as u8;
-            out[o + 2] = (acc[0] / n) as u8;
-            out[o + 3] = 255;
+            let alpha = acc[3].max(1);
+            out[o] = (acc[2] / alpha) as u8;
+            out[o + 1] = (acc[1] / alpha) as u8;
+            out[o + 2] = (acc[0] / alpha) as u8;
+            out[o + 3] = (acc[3] / n.max(1)) as u8;
         }
     }
-    Some(Picture { w, h, bgra: out })
+    Picture { w, h, bgra: out }
 }
