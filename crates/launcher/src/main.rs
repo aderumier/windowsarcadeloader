@@ -15,6 +15,7 @@ mod input;
 mod mapping;
 mod net_outputs;
 mod eamuse_card;
+mod exe_index;
 mod nesica_card;
 mod pad_layout;
 mod players;
@@ -64,7 +65,11 @@ usage:
       Print the merged profile.
   arcade-launcher prepare <dump> | <gameid> [--root DIR] [--profile FILE]...
       Create the game's wine prefix and install its winetricks verbs (prefix_tricks and
-      tricks), without running the game.";
+      tricks), without running the game.
+  arcade-launcher exe-index <folder>... [--root DIR]
+      Add the executables of the game images and dump folders under the folders (their
+      <gameid>.windowsloader files) to systemprofiles/exe-index.yaml: the frontend's scan
+      recognises a dump without its .windowsloader file from its executable's MD5.";
 
 struct Args {
     command: String,
@@ -75,10 +80,12 @@ struct Args {
     script: Option<PathBuf>,
     no_input: bool,
     headless: bool,
+    /// The positional arguments after the first.
+    rest: Vec<String>,
 }
 
 fn parse_args() -> Result<Args> {
-    let mut args = Args { command: "run".into(), profile: None, root: None, layers: Vec::new(), dry_run: false, script: None, no_input: false, headless: false };
+    let mut args = Args { command: "run".into(), profile: None, root: None, layers: Vec::new(), dry_run: false, script: None, no_input: false, headless: false, rest: Vec::new() };
     let mut positional = Vec::new();
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -99,13 +106,14 @@ fn parse_args() -> Result<Args> {
     }
     let mut positional = positional.into_iter();
     match positional.next() {
-        Some(c) if ["run", "input-test", "show", "prepare", "gui"].contains(&c.as_str()) => {
+        Some(c) if ["run", "input-test", "show", "prepare", "gui", "exe-index"].contains(&c.as_str()) => {
             args.command = c;
             args.profile = positional.next();
         }
         Some(other) => args.profile = Some(other),
         None => args.command = "gui".into(),
     }
+    args.rest = positional.collect();
     Ok(args)
 }
 
@@ -127,6 +135,13 @@ fn real_main() -> Result<()> {
     };
     match args.command.as_str() {
         "gui" => gui::run(&config::profiles_root(args.root.as_deref())?),
+        "exe-index" => {
+            let dirs: Vec<PathBuf> = args.profile.iter().chain(&args.rest).map(PathBuf::from).collect();
+            if dirs.is_empty() {
+                bail!("exe-index: missing <folder>\n{USAGE}");
+            }
+            exe_index::build(&config::profiles_root(args.root.as_deref())?, &dirs)
+        }
         "show" => {
             let p = load()?;
             println!("# {} from {:?}\n{p:#?}", p.id, p.sources);

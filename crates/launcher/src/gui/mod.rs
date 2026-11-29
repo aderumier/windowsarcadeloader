@@ -23,6 +23,7 @@ use crate::config::{self, DUMP_EXT, Dump, GameOption, Layers, MapTable, OptionKi
 use crate::squashfs::{self, DumpFile};
 use crate::mapping::RawKey;
 use crate::eamuse_card;
+use crate::exe_index;
 use crate::nesica_card::{self, Card};
 use crate::pad_layout::{self, Kind as LayoutKind, Layout, Settings as LayoutSettings};
 use crate::players::{self, Priority};
@@ -248,6 +249,10 @@ struct App {
     layout_pressed: Option<&'static str>,
     /// The Wine prefixes window (`prefixes.rs`), opened at start when one is missing.
     prefixes: prefixes::Prefixes,
+    /// A folder scan running (its result).
+    scanning: Option<Receiver<ScanResult>>,
+    /// Scanned folders that are one of several versions of a game, waiting for the user's choice.
+    variants: Vec<exe_index::Found>,
 }
 
 impl App {
@@ -343,6 +348,8 @@ impl App {
             layout_pick: None,
             layout_pressed: None,
             prefixes,
+            scanning: None,
+            variants: Vec::new(),
         }
     }
 
@@ -709,32 +716,107 @@ impl App {
         }
     }
 
-    /// Finds the dumps under a folder: dump folders (their `<gameid>.windowsloader` files) and
-    /// SquashFS images (the `.windowsloader` files at their root).
-    fn scan(&mut self, dir: &Path) {
-        let mut found = Vec::new();
-        find_dump_files(dir, 4, &mut found);
+    /// Finds the dumps under a folder, in a worker thread (see [`scan_dir`]).
+    fn scan(&mut self, dir: &Path, ctx: &egui::Context) {
+        if self.scanning.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (root, dir, ctx) = (self.root.clone(), dir.to_path_buf(), ctx.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(scan_dir(&root, &dir));
+            ctx.request_repaint();
+        });
+        self.scanning = Some(rx);
+    }
+
+    /// The scan's result once done: the games' dumps set.
+    fn poll_scan(&mut self) {
+        let Some(rx) = &self.scanning else { return };
+        let r = match rx.try_recv() {
+            Ok(r) => r,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.scanning = None;
+                return;
+            }
+        };
+        self.scanning = None;
+        for (image, files) in r.images {
+            self.images.results.insert(image, Some(files));
+        }
         let mut count = 0;
-        for file in found {
-            let (ids, target) = if file.extension().is_some_and(|e| e.eq_ignore_ascii_case(squashfs::EXT)) {
-                let r = squashfs::dump_files(&file).map_err(|e| format!("{e:#}"));
-                let ids: Vec<String> = r.as_ref().map(|f| f.iter().map(|f| f.id.to_ascii_lowercase()).collect()).unwrap_or_default();
-                self.images.results.insert(file.clone(), Some(r));
-                (ids, file.clone())
-            } else {
-                let Some(parent) = file.parent() else { continue };
-                (vec![file.file_stem().unwrap_or_default().to_string_lossy().to_ascii_lowercase()], parent.to_path_buf())
-            };
-            for stem in ids {
-                let games: Vec<String> = self.games.iter().filter(|g| g.slug() == stem).map(|g| g.id.clone()).collect();
-                for id in games {
-                    self.gamedirs.insert(id, target.clone());
-                    count += 1;
-                }
+        for (stem, target) in &r.found {
+            let games: Vec<String> = self.games.iter().filter(|g| g.slug() == stem).map(|g| g.id.clone()).collect();
+            for id in games {
+                self.gamedirs.insert(id, target.clone());
+                count += 1;
             }
         }
+        let mut status = format!("{count} games found under {}", r.dir.display());
+        if r.written > 0 {
+            status += &format!(" ({} recognised from their executable, .{DUMP_EXT} written)", r.written);
+        }
+        if !r.variants.is_empty() {
+            status += &format!("; {} with several versions: choose", r.variants.len());
+        }
+        if let Some(e) = r.errors.first() {
+            status += &format!("; {} errors: {e}", r.errors.len());
+        }
+        self.variants.extend(r.variants);
+        if let Err(e) = write_gamedirs(&self.root, &self.gamedirs) {
+            status = format!("{e:#}");
+        }
+        for e in &r.errors {
+            self.log.lock().expect("log").push(format!("scan: {e}"));
+        }
+        self.status = status;
+    }
+
+    /// The first scanned folder with several versions: the user chooses its game.
+    fn variants_window(&mut self, ctx: &egui::Context) {
+        let Some(f) = self.variants.first().cloned() else { return };
+        let mut chosen: Option<Option<String>> = None;
+        egui::Window::new("Which version is this game?").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(
+            ctx,
+            |ui| {
+                ui.label(format!("{}", f.root.display()));
+                ui.label(format!(
+                    "Its executable ({}) is the same in these versions: choose the one this folder holds.",
+                    f.exe
+                ));
+                ui.add_space(6.0);
+                for game in &f.games {
+                    let names: Vec<String> = self.games.iter().filter(|g| g.slug() == game).map(|g| format!("{} ({})", g.name, g.id)).collect();
+                    let label = if names.is_empty() { game.clone() } else { names.join(", ") };
+                    if ui.button(label).clicked() {
+                        chosen = Some(Some(game.clone()));
+                    }
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Skip").on_hover_text("leave this folder unset").clicked() {
+                        chosen = Some(None);
+                    }
+                    if self.variants.len() > 1 {
+                        ui.label(format!("{} more to choose", self.variants.len() - 1));
+                    }
+                });
+            },
+        );
+        let Some(choice) = chosen else { return };
+        self.variants.remove(0);
+        let Some(game) = choice else { return };
+        if let Err(e) = write_dump_file(&f.root, &game, &f.exe) {
+            self.status = e;
+            return;
+        }
+        let ids: Vec<String> = self.games.iter().filter(|g| g.slug() == game).map(|g| g.id.clone()).collect();
+        for id in &ids {
+            self.gamedirs.insert(id.clone(), f.root.clone());
+        }
         self.status = match write_gamedirs(&self.root, &self.gamedirs) {
-            Ok(()) => format!("{count} games found under {}", dir.display()),
+            Ok(()) => format!("{game}: {} (.{DUMP_EXT} written)", f.root.display()),
             Err(e) => format!("{e:#}"),
         };
     }
@@ -2206,6 +2288,7 @@ impl eframe::App for App {
         self.poll_inputs();
         self.poll_running(ctx);
         self.prefixes.poll(ctx);
+        self.poll_scan();
         if self.capture.is_some() || self.show_layout {
             ctx.request_repaint_after(Duration::from_millis(250));
         }
@@ -2216,10 +2299,21 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.strong("Windows Arcade Loader");
                 ui.separator();
-                if ui.button("🔎 Scan a folder of dumps…").clicked() {
+                let scan = ui
+                    .add_enabled(self.scanning.is_none(), egui::Button::new("🔎 Scan a folder of dumps…"))
+                    .on_hover_text(format!(
+                        "set the games' dumps from a folder: dump folders with their .{DUMP_EXT} file, SquashFS \
+                         images, and game folders without the file (one per game), recognised from their \
+                         executable (its .{DUMP_EXT} file written there)"
+                    ));
+                if scan.clicked() {
                     if let Some(dir) = rfd::FileDialog::new().set_title("Folder of game dumps").pick_folder() {
-                        self.scan(&dir);
+                        self.scan(&dir, ui.ctx());
                     }
+                }
+                if self.scanning.is_some() {
+                    ui.spinner();
+                    ui.label("scanning…");
                 }
                 ui.toggle_value(&mut self.show_log, "📄 Game log");
                 ui.toggle_value(&mut self.prefixes.open, "🍷 Wine prefixes")
@@ -2262,6 +2356,7 @@ impl eframe::App for App {
             });
         }
         self.prefixes.window(ui.ctx());
+        self.variants_window(ui.ctx());
         self.wheels_window(ui.ctx());
         self.players_window(ui.ctx());
         self.layout_window(ui.ctx());
@@ -2298,6 +2393,86 @@ fn write_gamedirs(root: &Path, dirs: &BTreeMap<String, PathBuf>) -> Result<()> {
     let text = serde_yaml_ng::to_string(dirs)?;
     std::fs::write(&path, format!("# Game dump folders (launcher GUI): <system>/<game>: <folder>\n{text}"))
         .with_context(|| format!("writing {}", path.display()))
+}
+
+/// A folder scan's dumps.
+struct ScanResult {
+    dir: PathBuf,
+    /// (game id, lower case; the dump folder or image).
+    found: Vec<(String, PathBuf)>,
+    /// The images' `.windowsloader` files.
+    images: Vec<(PathBuf, ImageResult)>,
+    /// `.windowsloader` files written (folders recognised from their executable).
+    written: usize,
+    /// Folders recognised as one of several variants of a dump: the user chooses.
+    variants: Vec<exe_index::Found>,
+    errors: Vec<String>,
+}
+
+/// The dumps under a folder: dump folders (their `<gameid>.windowsloader` files), SquashFS
+/// images (the `.windowsloader` files at their root, nothing else read in them), and the
+/// folder's subfolders without either (one game each) recognised from their executable's MD5
+/// (`exe_index`): their `.windowsloader` file written.
+fn scan_dir(root: &Path, dir: &Path) -> ScanResult {
+    let mut r = ScanResult { dir: dir.to_path_buf(), found: Vec::new(), images: Vec::new(), written: 0, variants: Vec::new(), errors: Vec::new() };
+    let mut files = Vec::new();
+    find_dump_files(dir, 4, &mut files);
+    for file in &files {
+        if file.extension().is_some_and(|e| e.eq_ignore_ascii_case(squashfs::EXT)) {
+            let res = squashfs::dump_files(file).map_err(|e| format!("{e:#}"));
+            match &res {
+                Ok(f) => r.found.extend(f.iter().map(|f| (f.id.to_ascii_lowercase(), file.clone()))),
+                Err(e) => r.errors.push(e.clone()),
+            }
+            r.images.push((file.clone(), res));
+        } else if let Some(parent) = file.parent() {
+            r.found.push((file.file_stem().unwrap_or_default().to_string_lossy().to_ascii_lowercase(), parent.to_path_buf()));
+        }
+    }
+    let index = match exe_index::load(root) {
+        Ok(i) => i,
+        Err(e) => {
+            r.errors.push(format!("{e:#}"));
+            return r;
+        }
+    };
+    // the subfolders holding no dump (one game each), else the folder itself (a game's folder)
+    let mut folders: Vec<PathBuf> = match std::fs::read_dir(dir) {
+        Ok(entries) => entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect(),
+        Err(e) => {
+            r.errors.push(format!("reading {}: {e}", dir.display()));
+            Vec::new()
+        }
+    };
+    folders.sort();
+    folders.retain(|d| !files.iter().any(|f| f.starts_with(d)));
+    let mut recognised = Vec::new();
+    for folder in &folders {
+        recognised.extend(exe_index::identify(folder, &index));
+    }
+    if recognised.is_empty() && files.is_empty() {
+        recognised = exe_index::identify(dir, &index);
+    }
+    for f in recognised {
+        if f.games.len() > 1 {
+            r.variants.push(f);
+            continue;
+        }
+        match write_dump_file(&f.root, &f.games[0], &f.exe) {
+            Ok(()) => {
+                r.written += 1;
+                r.found.push((f.games[0].clone(), f.root));
+            }
+            Err(e) => r.errors.push(e),
+        }
+    }
+    r
+}
+
+/// Writes `<game>.windowsloader` in a dump recognised from its executable.
+fn write_dump_file(root: &Path, game: &str, exe: &str) -> Result<(), String> {
+    let file = root.join(format!("{game}.{DUMP_EXT}"));
+    std::fs::write(&file, format!("{exe}\n")).map_err(|e| format!("{game}: writing {}: {e}", file.display()))
 }
 
 fn find_dump_files(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {

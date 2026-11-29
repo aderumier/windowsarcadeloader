@@ -25,4 +25,5 @@ backhand = { version = "0.25", default-features = false, features = ["gzip", "xz
 x11rb = "0.13"
 cab = "0.6"
 sha2 = "0.10"
+md5 = { package = "md-5", version = "0.10" }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
