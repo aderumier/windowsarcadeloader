@@ -30,7 +30,8 @@ env:
   WAL_CROSSHAIR_COLOR: FF2020
   WAL_HIDE_CURSOR: "1"
   # pinch_in / pinch_out: two touch screen fingers closing / opening around the touch point
-  # (the window's pointer messages): some rounds zoom only by a real pinch, not the wheel
+  # (the window's pointer messages) and the wheel's notches: some rounds zoom only by a real
+  # pinch, others only by the wheel
   WAL_APM3_POINTER_PINCH: "1"
   # no ABAAS link server: the built-in link's ready flags (0x1402b9c94, 0x14209a354) never set;
   # the network status functions (0x14006c3c0 banner, 0x14006c580, 0x14006c5e0, 0x14006c630)
@@ -49,6 +50,8 @@ native_map:
 
 input:
   guns_enabled: true
+  # a touchpad or touchscreen's fingers: one touches where it is, two pinch where they are
+  touch: true
   # the mouse wheel zooms: up pinches out (zoom in), down pinches in (zoom out)
   gun:
     wheel_up: b3

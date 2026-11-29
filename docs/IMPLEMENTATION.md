@@ -596,6 +596,8 @@ profile), `show` (merged profile).
   `NxL2Update`): when it stops for 5 s every thread of the game is suspended in turn and its
   stack logged (`hang:` lines; on x64 the exact call stack from the unwind tables, else a
   stack scan). A frozen game ("not responding", no crash) shows what it waits on.
+  `watch_window` (`WAL_WATCH_WINDOW=1`, apm3's touch games): the game window pinged every
+  second (`WM_NULL`, 3 s); while it does not answer, its thread's and the others' stacks logged.
 * `memdiff`: `WAL_MEMDIFF=<module>,...` compares those modules' loaded code sections with their
   files 30 s and 90 s after start and logs each changed range (`memdiff: module+rva file ->
   memory`): what another loader's DLL patches in memory (none for the packed NxL2Core.dll
@@ -8249,11 +8251,14 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   the launcher's mouse wheel sources `wheel_up` / `wheel_down`, a notch held 64 ms, on them).
   The game zooms the word under the cursor by 15% a notch (its box hit-tested, 0x14015b7e0).
   Some rounds zoom by a real two finger pinch only: `WAL_APM3_POINTER_PINCH=1` (the profile's)
-  makes `pinch_in` / `pinch_out` two touch screen fingers instead (`WM_POINTERDOWN` / `UPDATE` /
+  makes `pinch_in` / `pinch_out` also two touch screen fingers (`WM_POINTERDOWN` / `UPDATE` /
   `UP` of pointers 2 and 3, 3% to 25% of the picture's height either side of the touch point,
   closing or opening in 240 ms, again while held; the mouse is pointer 1), the game's
   `GetPointerInfo` answered for them (`PT_TOUCH`): its window procedure queues each pointer's
-  down / move / up with its id (0x1401a8160 / 0x1401a8220 / 0x1401a81c0).
+  down / move / up with its id (0x1401a8160 / 0x1401a8220 / 0x1401a81c0). The wheel's notches
+  are still posted beside them (the rounds zooming by the wheel). The profile's `input.touch`:
+  a touchpad or touchscreen's fingers, one a touch where it is (ending where it lifts), two a
+  two finger pinch where they are.
   The game and its test program `GL_pc_test.exe` never call the switch API: they read the I/O
   board as winmm joystick 0 (`joyGetPosEx` buttons, `WAL_APM3_JOYSTICK=1`, `joystick.rs`: the
   IO4's two button words, test bit 9, service 6, home 28, start 7, up 5 down 4 left 3 right 2,

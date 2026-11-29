@@ -8,10 +8,12 @@
 //! percent of the picture's height, 1.5; `WAL_CROSSHAIR_COLOR` `RRGGBB`, red).
 //! The `pinch_in` / `pinch_out` inputs turn the mouse wheel where it touches, a notch every
 //! 60 ms while held: the zoom of the games whose window takes the wheel as a two finger pinch.
-//! `WAL_APM3_POINTER_PINCH=1`: they are a two finger pinch instead, the window's pointer
+//! `WAL_APM3_POINTER_PINCH=1`: they are also a two finger pinch, the window's pointer
 //! messages (`WM_POINTERDOWN` / `UPDATE` / `UP`, pointers 2 and 3 on both sides of the touch
 //! point, closing or opening, again while held), the game's `GetPointerInfo` answered for them
-//! (Tapping Skill Test: the cabinet's touch screen, some rounds take no wheel).
+//! (Tapping Skill Test: the cabinet's touch screen, some rounds take no wheel). With a touch
+//! surface (the profile's `input.touch`: a touchpad or touchscreen's fingers), one finger
+//! touches where it is and two are a two finger pinch where they are.
 //! `WAL_APM3_TOUCH_POINTER=pedals-right-stick`: the pointer is the mouse mapped to the pedals or
 //! the right stick, whichever moved last (`gun::pedals_or_right_stick`): the left stick stays
 //! the game's lever (Otoshu DX: the ship moves and shoots with the lever and buttons while the
@@ -153,6 +155,7 @@ pub(crate) fn start() {
             crosshair: false,
         });
     }
+    wal_payload_common::crash::watch_window(gun::find_window);
     let pointer = pointer();
     let pointer_pinch = crate::env("WAL_APM3_POINTER_PINCH").is_some_and(|v| v == "1");
     if pointer_pinch {
@@ -171,9 +174,13 @@ pub(crate) fn start() {
     std::thread::spawn(move || {
         // the taps held at the last turn (bit n: tap n + 1)
         let mut taps_was = 0u32;
-        let (mut was, mut last, mut pinch_turn) = (false, (i32::MIN, i32::MIN), 0u32);
+        let (mut was, mut last, mut pinch_turn, mut wheel_turn) = (false, (i32::MIN, i32::MIN), 0u32, 0u32);
         // the pointer pinch's stroke: its center and direction
         let (mut pinch_center, mut pinch_dir) = ((0i32, 0i32), 0i32);
+        // the touch surface's two fingers down (pointers 2 and 3), where they are
+        let mut pinch_fingers: Vec<(i32, i32)> = Vec::new();
+        // a finger was on the touch surface at the last turn
+        let mut finger_was = false;
         // the touch point's id: a new one at each touch
         let mut touch_id = 0u32;
         let touch_point = |hwnd, (x, y): (i32, i32), id, flags| {
@@ -191,7 +198,37 @@ pub(crate) fn start() {
             unsafe { GetClientRect(hwnd, &mut r) };
             // the game's client units: a stretched desktop's (`WAL_DESKTOP_CLIENT`)
             let (cw, ch) = wal_payload_common::desktop::client_size().unwrap_or((r.right, r.bottom));
-            if let Some((x, y)) = pointer() {
+            // the touch surface's fingers (the profile's `input.touch`): one touches there, two
+            // are a two finger pinch (pointers 2 and 3)
+            let fingers = wal_payload_common::touches();
+            let finger_at = |&(x, y): &(u16, u16)| ((x as f32 / 65535.0 * cw as f32) as i32, (y as f32 / 65535.0 * ch as f32) as i32);
+            if pointer_pinch {
+                let two: Vec<(i32, i32)> = fingers.iter().take(2).map(finger_at).collect();
+                if two.len() == 2 {
+                    let message = if pinch_fingers.is_empty() { WM_POINTERDOWN } else { WM_POINTERUPDATE };
+                    if pinch_fingers.is_empty() {
+                        log!("touch: two fingers at {:?}", two);
+                    }
+                    for (id, &at) in PINCH_IDS.into_iter().zip(&two) {
+                        post_pointer(hwnd, message, id, at);
+                    }
+                    pinch_fingers = two;
+                } else if !pinch_fingers.is_empty() {
+                    for (id, &at) in PINCH_IDS.into_iter().zip(&pinch_fingers) {
+                        post_pointer(hwnd, WM_POINTERUP, id, at);
+                    }
+                    pinch_fingers.clear();
+                }
+            }
+            let one_finger = (fingers.len() == 1).then(|| fingers[0]);
+            let position = match one_finger {
+                Some((x, y)) => Some((x as f32 / 65535.0, y as f32 / 65535.0)),
+                // a finger lifted: the touch ends where it was (the mouse's place after)
+                None if fingers.is_empty() && !finger_was => pointer(),
+                None => None,
+            };
+            finger_was = !fingers.is_empty();
+            if let Some((x, y)) = position {
                 let at = ((x * cw as f32) as i32, (y * ch as f32) as i32);
                 if at != last {
                     last = at;
@@ -201,7 +238,7 @@ pub(crate) fn start() {
                     }
                 }
             }
-            let touch = crate::touch_held();
+            let touch = crate::touch_held() || one_finger.is_some();
             if touch != was && last.0 != i32::MIN {
                 log!("touch: {} at {:?}", if touch { "down" } else { "up" }, last);
                 post_mouse(hwnd, if touch { WM_LBUTTONDOWN } else { WM_LBUTTONUP }, last.0, last.1, if touch { MK_LBUTTON } else { 0 });
@@ -265,15 +302,15 @@ pub(crate) fn start() {
                     }
                     pinch_turn += 1;
                 }
-                continue;
             }
+            // the wheel's notches too (rounds zooming by the wheel, not by a pinch)
             match crate::pinch_held() {
-                0 => pinch_turn = 0,
+                0 => wheel_turn = 0,
                 dir if last.0 != i32::MIN => {
-                    if pinch_turn % PINCH_TURNS == 0 {
+                    if wheel_turn % PINCH_TURNS == 0 {
                         post_wheel(hwnd, dir as i16 * WHEEL_DELTA, last.0, last.1);
                     }
-                    pinch_turn += 1;
+                    wheel_turn += 1;
                 }
                 _ => {}
             }

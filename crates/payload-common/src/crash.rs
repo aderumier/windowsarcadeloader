@@ -370,6 +370,44 @@ pub fn heartbeat() {
 /// `WAL_DUMP_THREADS_AT=<seconds>[,<seconds>...]` (profile `env`): at these times after the
 /// payload start, every thread's instruction pointer and the module addresses on its stack are
 /// logged (`hang:` lines). Where a game sits on a screen it never leaves while its loop runs.
+/// `WAL_WATCH_WINDOW=1`: the game window's thread pinged every second (`WM_NULL`, 3 s); while
+/// it does not answer (what GNOME reports as "not responding") its stack and the other threads'
+/// are logged once per stall (`hang:` lines), at most 3 times.
+pub fn watch_window(window: fn() -> *mut core::ffi::c_void) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowThreadProcessId, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NULL};
+    if std::env::var("WAL_WATCH_WINDOW").map_or(true, |v| v.trim() != "1") {
+        return;
+    }
+    std::thread::spawn(move || {
+        let (mut stalled, mut dumps) = (false, 0);
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            let hwnd = window();
+            if hwnd.is_null() {
+                continue;
+            }
+            let start = std::time::Instant::now();
+            let mut result = 0usize;
+            let ok = unsafe { SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 3000, &mut result) } != 0;
+            if ok {
+                if stalled {
+                    log!("hang: window answers again ({} ms)", start.elapsed().as_millis());
+                }
+                stalled = false;
+            } else if !stalled && dumps < 3 {
+                stalled = true;
+                dumps += 1;
+                let thread = unsafe { GetWindowThreadProcessId(hwnd, std::ptr::null_mut()) };
+                log!("hang: game window {hwnd:?} not answering for 3 s (thread {thread})");
+                dump_thread(thread, 48, true);
+                for id in other_threads(thread) {
+                    dump_thread(id, 16, true);
+                }
+            }
+        }
+    });
+}
+
 pub fn dump_threads_at() {
     let Ok(spec) = std::env::var("WAL_DUMP_THREADS_AT") else { return };
     let times: Vec<u64> = spec.split(',').filter_map(|t| t.trim().parse().ok()).collect();
