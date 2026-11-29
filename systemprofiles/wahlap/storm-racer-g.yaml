@@ -48,7 +48,13 @@ env:
   # its count text written at the race's end (0x4424a0, the crash after crossing the finish
   # line) and its animations (0x444b10, 0x444d20) skipped when the text is missing (checks in
   # the int3 padding at 0x442f74 and 0x437ed8, relative code only: the exe is relocated).
-  WAL_PATCHES: "0xc008b:B063909090,0x1bb20:C21800,0xe3d00:90E9,0xe3e07:90E9,0xf4e0:C3,0x65d13:EB,\
+  # The 7 hidden cars and the hidden tracks (the reverse races) are unlocked: a game earns
+  # them by its score and wins and loses them at the next game, whose reset (0x45c8c0) zeroes
+  # the unlocked car and track masks (0x4216bdc..be8: before / now) and the score (0x4216bec).
+  # The reset loads 0xfffff instead (cave at 0x45c906: mov eax, 0xfffff, back to its stores):
+  # every car and track selectable from the first game, none shown as new, the score above every
+  # track's threshold (no unlock screen after the races).
+  WAL_PATCHES: "0x5c8c0:EB44,0x5c906:B8FFFF0F00EBB5,0xc008b:B063909090,0x1bb20:C21800,0xe3d00:90E9,0xe3e07:90E9,0xf4e0:C3,0x65d13:EB,\
     0x4259b:E8D409000090,0x42f74:8BB6D406000083BE4801000000750883C404E955F6FFFFC3,\
     0x44c60:8BB64801000085F60F84A7000000C686E0000000009090909090,\
     0x44cdc:8B864801000085C0742FF30F108E240100000F57D2680000803FE815C007008B8648010000F30F108E24010000FFB02C010000E8BCFD070090,\
