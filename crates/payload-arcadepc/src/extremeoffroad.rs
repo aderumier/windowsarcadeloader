@@ -285,7 +285,69 @@ fn free_play() {
     }
 }
 
+/// The real `ws2_32!connect`.
+static REAL_CONNECT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The game's connections: only to this PC. Its settings' servers (GameData.ini `InsideSeverIP`
+/// 192.168.1.1, `OutSideSeverIP` 114.132.221.242: the operator's network and the maker's) are
+/// refused at once: a network where 192.168.1.1 answers (a router) held the boot after "Update
+/// Log Success"; without them the game plays alone, as on a network without them.
+unsafe extern "system" fn connect(socket: usize, name: *const u16, len: i32) -> i32 {
+    const AF_INET: u16 = 2;
+    const AF_INET6: u16 = 23;
+    let local = name.is_null() || match unsafe { *name } {
+        // sockaddr_in: family, port, address (its first byte 127)
+        AF_INET => len >= 8 && unsafe { *(name as *const u8).add(4) } == 127,
+        // sockaddr_in6: family, port, flow info, address (::1)
+        AF_INET6 => len >= 24 && unsafe { std::slice::from_raw_parts((name as *const u8).add(8), 16) } == [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        _ => true,
+    };
+    if !local {
+        static LOGGED: std::sync::Once = std::sync::Once::new();
+        LOGGED.call_once(|| {
+            let a = unsafe { std::slice::from_raw_parts((name as *const u8).add(2), 6) };
+            log!("extremeoffroad: connection to {}.{}.{}.{}:{} refused (the game's servers: this PC only)", a[2], a[3], a[4], a[5], u16::from_be_bytes([a[0], a[1]]));
+        });
+        unsafe { windows_sys::Win32::Networking::WinSock::WSASetLastError(10061) };
+        return -1;
+    }
+    let real: unsafe extern "system" fn(usize, *const u16, i32) -> i32 = unsafe { std::mem::transmute(REAL_CONNECT.load(Ordering::Relaxed)) };
+    unsafe { real(socket, name, len) }
+}
+
+/// `connect` hooked in the game's modules (GameAssembly.dll imports it by ordinal, #4) once they
+/// are loaded.
+fn local_connections_only() {
+    let ws2 = unsafe { windows_sys::Win32::System::LibraryLoader::LoadLibraryA(c"ws2_32.dll".as_ptr().cast()) };
+    let real = unsafe { windows_sys::Win32::System::LibraryLoader::GetProcAddress(ws2, c"connect".as_ptr().cast()) };
+    let Some(real) = real else { return };
+    REAL_CONNECT.store(real as usize, Ordering::Relaxed);
+    std::thread::spawn(|| {
+        let mut done = [false; 2];
+        for _ in 0..12000 {
+            for (i, module) in [c"gameassembly.dll", c"unityplayer.dll"].into_iter().enumerate() {
+                if done[i] {
+                    continue;
+                }
+                let base = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleA(module.as_ptr().cast()) } as usize;
+                if base == 0 {
+                    continue;
+                }
+                done[i] = true;
+                let f = connect as *const () as usize;
+                let hooked = unsafe { iat::hook_ordinal(base, "WS2_32.dll", 4, f) }.is_some() | unsafe { iat::hook_module(base, "WS2_32.dll", "connect", f) }.is_some();
+                log!("extremeoffroad: {}: connections to this PC only ({})", module.to_string_lossy(), if hooked { "hooked" } else { "no connect import" });
+            }
+            if done == [true; 2] {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    });
+}
+
 pub fn init() {
+    local_connections_only();
     free_play();
     webcam::skip_sinden();
     mono_imports::hook(resolve);

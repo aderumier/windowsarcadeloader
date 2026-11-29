@@ -6548,6 +6548,12 @@ loaded at the entry point (`payload_loader`; `xinput1_4` off, `xinput1_3` the pa
   (SetupAPI's "Ports" devices named `USB ... (COMn)`) and sends it AT commands: its
   `CreateFileA` is hooked when the game resolves its exports, COM ports absent (on Batocera the
   Sinden guns' `/dev/ttyACM*` are such ports, COM33 and COM34).
+- **Network**: `GameData.ini` names its servers (`InsideSeverIP` 192.168.1.1, the operator's
+  network; `OutSideSeverIP` 114.132.221.242, the maker's). The game's `connect` (GameAssembly.dll
+  by ordinal #4, UnityPlayer.dll) only reaches this PC; any other address is refused at once
+  (WSAECONNREFUSED): the game behaves the same on any network or none (a user's boot stalled
+  after "Update Log Success" on their network; not reproduced: here the boot makes no
+  connection, even with `InsideSeverIP` on the PC's own network).
 - **Camera** (`MyWebCamera`, Unity's `WebCamTexture`, the players' photos): the Sinden guns'
   cameras hidden (`webcam::skip_sinden`), their pictures held by the Sinden software. The photo
   screen ("Let's take your picture") times out without a webcam.
