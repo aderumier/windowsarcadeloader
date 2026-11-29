@@ -5,7 +5,7 @@
 # screen, 16:9). The game imports nothing of ours: the payload is loaded at the executable's
 # entry point. It feeds the cabinet's I/O hub (eight player stations, the operator buttons, the
 # TEST switch) from the virtual sticks: players 1 to 4 are the stations at the screen's corners
-# (yellow bottom left, pink bottom right, red top left, cyan top right). Its operator settings,
+# (yellow bottom left, pink bottom right, cyan top right, red top left). Its operator settings,
 # audits and high scores are eeprom.bin, created beside the executable (run directory).
 system: namcoes3
 name: Pac-Man Battle Royale Chompionship
