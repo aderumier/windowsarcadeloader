@@ -34,6 +34,11 @@ env:
   WAL_DINPUT_DISABLE: "1"
   WAL_HIDE_CURSOR: "1"
   WAL_DOLPHIN_IR: "1"
+  # Dolphin's full screen is Qt's (a window manager's full screen state): on Batocera's
+  # compositor the render window stayed 640x480 in the top left corner. Its windows are
+  # borderless screen-sized popups instead.
+  WAL_WINDOW_POPUP: "1"
+  WAL_WINDOW_SIZE: screen
 
 options:
   - title: Display
