@@ -7,8 +7,11 @@
 //! crosshair option (`WAL_CROSSHAIR=1`, off by default; `WAL_CROSSHAIR_SIZE` its diameter in
 //! percent of the picture's height, 1.5; `WAL_CROSSHAIR_COLOR` `RRGGBB`, red).
 //! The `pinch_in` / `pinch_out` inputs turn the mouse wheel where it touches, a notch every
-//! 60 ms while held: the zoom of the games whose window takes the wheel as a two finger pinch
-//! (Tapping Skill Test).
+//! 60 ms while held: the zoom of the games whose window takes the wheel as a two finger pinch.
+//! `WAL_APM3_POINTER_PINCH=1`: they are a two finger pinch instead, the window's pointer
+//! messages (`WM_POINTERDOWN` / `UPDATE` / `UP`, pointers 2 and 3 on both sides of the touch
+//! point, closing or opening, again while held), the game's `GetPointerInfo` answered for them
+//! (Tapping Skill Test: the cabinet's touch screen, some rounds take no wheel).
 //! `WAL_APM3_TOUCH_POINTER=pedals-right-stick`: the pointer is the mouse mapped to the pedals or
 //! the right stick, whichever moved last (`gun::pedals_or_right_stick`): the left stick stays
 //! the game's lever (Otoshu DX: the ship moves and shoots with the lever and buttons while the
@@ -38,6 +41,50 @@ const MK_LBUTTON: usize = 0x0001;
 const WHEEL_DELTA: i16 = 120;
 /// The touch thread's turns between two wheel notches of a held pinch (8 ms each).
 const PINCH_TURNS: u32 = 8;
+
+const WM_POINTERUPDATE: u32 = 0x0245;
+const WM_POINTERDOWN: u32 = 0x0246;
+const WM_POINTERUP: u32 = 0x0247;
+/// `POINTER_MESSAGE_FLAG_INRANGE | INCONTACT | FIRSTBUTTON` (`wParam`'s high word).
+const POINTER_FLAGS_CONTACT: usize = 0x0002 | 0x0004 | 0x0010;
+/// The pinch's pointer ids (the mouse is 1).
+const PINCH_IDS: [u32; 2] = [2, 3];
+/// A pinch's fingers' distance from the touch point, in picture heights: closed, open.
+const PINCH_SPAN: (f32, f32) = (0.03, 0.25);
+/// A pinch's turns (8 ms each) from one end of its span to the other.
+const PINCH_STROKE_TURNS: u32 = 30;
+
+static REAL_GET_POINTER_INFO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// `GetPointerInfo(id, POINTER_INFO*)`: the pinch's pointers are touches (`PT_TOUCH`).
+unsafe extern "system" fn get_pointer_info(id: u32, info: *mut u32) -> i32 {
+    if PINCH_IDS.contains(&id) {
+        if !info.is_null() {
+            // POINTER_INFO (96 bytes on 64-bit, 88 on 32-bit): pointerType, pointerId, the rest 0
+            unsafe { std::ptr::write_bytes(info.cast::<u8>(), 0, if cfg!(target_pointer_width = "64") { 96 } else { 88 }) };
+            unsafe { *info = 2 };
+            unsafe { *info.add(1) = id };
+        }
+        return 1;
+    }
+    match REAL_GET_POINTER_INFO.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => 0,
+        real => {
+            let real: unsafe extern "system" fn(u32, *mut u32) -> i32 = unsafe { std::mem::transmute(real) };
+            unsafe { real(id, info) }
+        }
+    }
+}
+
+/// Posts pointer message `message` of pointer `id` at client point (`x`, `y`).
+fn post_pointer(hwnd: *mut core::ffi::c_void, message: u32, id: u32, (x, y): (i32, i32)) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
+    let mut at = POINT { x, y };
+    unsafe { ClientToScreen(hwnd, &mut at) };
+    let flags = if message == WM_POINTERUP { 0x0002 } else { POINTER_FLAGS_CONTACT };
+    let lparam = ((at.y as u16 as isize) << 16) | at.x as u16 as isize;
+    unsafe { PostMessageW(hwnd, message, flags << 16 | id as usize, lparam) };
+}
 
 pub(crate) fn enabled() -> bool {
     crate::env("WAL_APM3_TOUCH").is_some_and(|v| v == "1")
@@ -107,6 +154,15 @@ pub(crate) fn start() {
         });
     }
     let pointer = pointer();
+    let pointer_pinch = crate::env("WAL_APM3_POINTER_PINCH").is_some_and(|v| v == "1");
+    if pointer_pinch {
+        let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
+        let real = unsafe { wal_payload_common::iat::hook_module(exe, "user32.dll", "GetPointerInfo", get_pointer_info as *const () as usize) };
+        if let Some(real) = real {
+            REAL_GET_POINTER_INFO.store(real, std::sync::atomic::Ordering::Relaxed);
+        }
+        log!("touch: pinch_in / pinch_out a two finger pinch (GetPointerInfo {})", if real.is_some() { "hooked" } else { "import not found" });
+    }
     let taps = if wm { taps() } else { Vec::new() };
     let taps_when = crate::env("WAL_APM3_TOUCH_TAPS_WHEN");
     if !taps.is_empty() {
@@ -116,6 +172,8 @@ pub(crate) fn start() {
         // the taps held at the last turn (bit n: tap n + 1)
         let mut taps_was = 0u32;
         let (mut was, mut last, mut pinch_turn) = (false, (i32::MIN, i32::MIN), 0u32);
+        // the pointer pinch's stroke: its center and direction
+        let (mut pinch_center, mut pinch_dir) = ((0i32, 0i32), 0i32);
         // the touch point's id: a new one at each touch
         let mut touch_id = 0u32;
         let touch_point = |hwnd, (x, y): (i32, i32), id, flags| {
@@ -179,6 +237,35 @@ pub(crate) fn start() {
                     wm_touch::post(hwnd, &points);
                     taps_was = held;
                 }
+            }
+            if pointer_pinch {
+                let dir = crate::pinch_held();
+                // a stroke: both fingers down, closing (in) or opening (out), lifted at its end
+                let fingers = |turn: u32, center: (i32, i32), dir: i32| {
+                    let t = turn.min(PINCH_STROKE_TURNS) as f32 / PINCH_STROKE_TURNS as f32;
+                    let t = if dir > 0 { t } else { 1.0 - t };
+                    let d = ((PINCH_SPAN.0 + (PINCH_SPAN.1 - PINCH_SPAN.0) * t) * ch as f32) as i32;
+                    [(center.0 - d, center.1), (center.0 + d, center.1)]
+                };
+                if pinch_turn > 0 && (dir != pinch_dir || pinch_turn > PINCH_STROKE_TURNS) {
+                    // the stroke ends (released, other way, or done): fingers up where they are
+                    for (id, at) in PINCH_IDS.into_iter().zip(fingers(pinch_turn - 1, pinch_center, pinch_dir)) {
+                        post_pointer(hwnd, WM_POINTERUP, id, at);
+                    }
+                    pinch_turn = 0;
+                }
+                if dir != 0 && last.0 != i32::MIN {
+                    if pinch_turn == 0 {
+                        (pinch_center, pinch_dir) = (last, dir);
+                        log!("touch: pinch {} at {:?}", if dir > 0 { "out" } else { "in" }, last);
+                    }
+                    let message = if pinch_turn == 0 { WM_POINTERDOWN } else { WM_POINTERUPDATE };
+                    for (id, at) in PINCH_IDS.into_iter().zip(fingers(pinch_turn, pinch_center, dir)) {
+                        post_pointer(hwnd, message, id, at);
+                    }
+                    pinch_turn += 1;
+                }
+                continue;
             }
             match crate::pinch_held() {
                 0 => pinch_turn = 0,

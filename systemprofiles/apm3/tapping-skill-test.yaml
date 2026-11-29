@@ -1,8 +1,8 @@
 # Tapping Skill Test (Sega ALLS, APM3 edition; 64-bit, Direct3D 11). Runs GL_pc.exe (the dump:
 # the FJ11 update, SDFJ_FJ11_..._1_FJ10, flat: the FJ10 dump's GS3.PAR plus GS3_V10100.PAR); the
 # test switch starts GL_pc_test.exe (the dump's gametest.bat), whose exit starts the game again.
-# A touch screen game (tap, swipe, pinch): the mouse (or player 1's gun) touches; its window
-# takes the mouse wheel as the two finger pinch (pinch_in / pinch_out: wheel notches).
+# A touch screen game (tap, swipe, pinch): the mouse (or player 1's gun) touches; pinch_in /
+# pinch_out are a two finger pinch on the touch point.
 # Override values in userprofiles/apm3/tapping-skill-test.yaml.
 system: apm3
 name: Tapping Skill Test
@@ -29,6 +29,9 @@ env:
   WAL_CROSSHAIR_SIZE: "1.5"
   WAL_CROSSHAIR_COLOR: FF2020
   WAL_HIDE_CURSOR: "1"
+  # pinch_in / pinch_out: two touch screen fingers closing / opening around the touch point
+  # (the window's pointer messages): some rounds zoom only by a real pinch, not the wheel
+  WAL_APM3_POINTER_PINCH: "1"
   # no ABAAS link server: the built-in link's ready flags (0x1402b9c94, 0x14209a354) never set;
   # the network status functions (0x14006c3c0 banner, 0x14006c580, 0x14006c5e0, 0x14006c630)
   # read them as set: only ALL.Net and the Aime server decide (no "Aime / versus unavailable"

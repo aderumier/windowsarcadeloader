@@ -8238,6 +8238,12 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   `input_filter::post_wheel`, its mark in `wParam`'s low word, the high word being the delta;
   the launcher's mouse wheel sources `wheel_up` / `wheel_down`, a notch held 64 ms, on them).
   The game zooms the word under the cursor by 15% a notch (its box hit-tested, 0x14015b7e0).
+  Some rounds zoom by a real two finger pinch only: `WAL_APM3_POINTER_PINCH=1` (the profile's)
+  makes `pinch_in` / `pinch_out` two touch screen fingers instead (`WM_POINTERDOWN` / `UPDATE` /
+  `UP` of pointers 2 and 3, 3% to 25% of the picture's height either side of the touch point,
+  closing or opening in 240 ms, again while held; the mouse is pointer 1), the game's
+  `GetPointerInfo` answered for them (`PT_TOUCH`): its window procedure queues each pointer's
+  down / move / up with its id (0x1401a8160 / 0x1401a8220 / 0x1401a81c0).
   The game and its test program `GL_pc_test.exe` never call the switch API: they read the I/O
   board as winmm joystick 0 (`joyGetPosEx` buttons, `WAL_APM3_JOYSTICK=1`, `joystick.rs`: the
   IO4's two button words, test bit 9, service 6, home 28, start 7, up 5 down 4 left 3 right 2,
@@ -10041,7 +10047,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `cotton-rock-n-roll` | Cotton Rock 'n' Roll | apm3 | user 100% (2026-11-07); headless: Aime cards, story, play, game over saved (ranking), test mode | Sega ALLS APM3 (§6.3k): 32-bit OpenGL, test program `gametest.exe` (.NET) |
 | `dead-or-alive-6` | Dead or Alive 6 | apm3 | user 100% (2026-11-09); headless: Aime cards (player saved at game over, reloaded), solo and in-store versus against the CPU, test mode and back, network icon green; no network versus | Sega ALLS APM3 (§6.3k): 64-bit Direct3D 11, game id SDFM, `WAL_APM3_GS_ONLINE`, test program `gametest.exe` (.NET) |
 | `umihara-kawase-fresh` | Umihara Kawase Fresh! for AC | apm3 | user 100% (2026-11-08), jump on b1 (left Ctrl); headless: Aime cards (player loaded, rankings), Time Attack stage start, test mode | Sega ALLS APM3 (§6.3k): 32-bit OpenGL, game id SDGU, test program `gametest.exe` (.NET) |
-| `tapping-skill-test` | Tapping Skill Test | apm3 | user ok (2026-11-08): touch (mouse / gun), pinch = mouse wheel on the word (b2 / b3); headless: Aime cards (player loaded), minigames, test mode | Sega ALLS APM3 (§6.3k): 64-bit D3D11 touch game, I/O read as a winmm joystick (`WAL_APM3_JOYSTICK`), pinch = mouse wheel |
+| `tapping-skill-test` | Tapping Skill Test | apm3 | user ok (2026-11-08): touch (mouse / gun), pinch = two finger pinch around the touch point (b2 / b3, mouse wheel; 2026-11-29); headless: Aime cards (player loaded), minigames, test mode | Sega ALLS APM3 (§6.3k): 64-bit D3D11 touch game, I/O read as a winmm joystick (`WAL_APM3_JOYSTICK`), pinch = two pointers (`WAL_APM3_POINTER_PINCH`) |
 | `virtua-fighter-3tb-online` | Virtua Fighter 3tb Online | apm3 | user 100% (2026-11-07), network icon green; headless: Aime cards (terms, user data, saved), team battle play, test mode and back | Sega ALLS APM3 (§6.3k): 64-bit Direct3D 11, Model 3 game in `pre3`, same-program test mode |
 | `virtua-fighter-esports` | Virtua Fighter eSports | apm3 | headless (2026-11-07): Aime cards (terms, new player saved), guest and Aime arcade play, test mode (`vf5fs\vfes.exe`) and back, network icon green; no network versus | Sega ALLS APM3 (§6.3k): Dragon Engine front end + VF5FS core DLL (ABAAS client), test program in `vf5fs\` |
 | `dengeki-bunko-fighting-climax-apm3` | Dengeki Bunko: Fighting Climax (APM3) | apm3 | user 100% (2026-11-06); headless: online, Aime cards, CPU fights | Sega ALLS APM3 (§6.3k): 32-bit Direct3D 9, network state patches, `Aime_getConfirm` AimeDB |
