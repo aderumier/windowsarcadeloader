@@ -385,7 +385,7 @@ pub(crate) const fn pending() -> (usize, u32) {
     (STATUS_PENDING, ERROR_IO_PENDING)
 }
 
-fn module_path() -> String {
+pub(crate) fn module_path() -> String {
     let mut buf = [0u16; 1024];
     let n = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW(crate::module(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
     String::from_utf16_lossy(&buf[..n])
@@ -437,7 +437,9 @@ pub(crate) fn init() {
         KEYCHIP_STATE.lock().unwrap().nearfull = (kind << 16) + 512;
     }
     wal_payload_common::icf::ensure(&cabinet.game_id, &cabinet.platform_id, wal_payload_common::icf::GAME);
-    crate::sysfile::apply();
+    if !crate::sysfile::prerun() {
+        crate::sysfile::apply();
+    }
     crate::netenv::init(cabinet.subnet);
     if std::env::var("WAL_ALLS_BOARD").is_ok_and(|v| v.trim() == "chusan") {
         crate::chuni::init_daemon();

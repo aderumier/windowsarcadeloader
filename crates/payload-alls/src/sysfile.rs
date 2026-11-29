@@ -1,7 +1,13 @@
 //! The system's backup amdaemon keeps on the AMFS drive (`E:\sysfile.dat`, 0x6000 bytes): the
 //! payload sets its DIP switches and free play there before amdaemon reads it (segatools'
-//! `platform/system.c`, public domain). Written by amdaemon at its first start: the values
-//! apply from the next one.
+//! `platform/system.c`, public domain).
+//!
+//! A new install has none: amdaemon's start that writes it sets up no Aime reader (COM4 never
+//! opened), CHUNITHM NEW!! stopped 40 s into its first boot (`amdaemon::Aime::getUnit`:
+//! "`unitIndex` is out of range", the game's assert log); an empty file (zeros under their sums)
+//! was ERROR 0032 (main board). As a cabinet restarting after its first initialization: the
+//! payload first runs amdaemon once more (`wal-loader`, `WAL_ALLS_PRERUN=1`), which ends itself
+//! once its `sysfile.dat` is written, then goes on with the file there.
 //!
 //! 512-byte blocks, each a CRC-32 of its bytes 4..512 first: the credit block at 0x0000 (copy at
 //! 0x3000; free play at +10), the DIP switch block at 0x2800 (copy at 0x5800; the switches
@@ -62,8 +68,71 @@ fn config_free_play(free_play: bool) {
     }
 }
 
+/// This amdaemon is the first start's run (`WAL_ALLS_PRERUN=1`): it ends once its backup is
+/// written (both copies: the whole file, then a second).
+pub(crate) fn prerun() -> bool {
+    if std::env::var("WAL_ALLS_PRERUN").is_err() {
+        return false;
+    }
+    log!("alls: amdaemon's first start: it ends once {PATH} is written");
+    std::thread::spawn(|| {
+        while std::fs::metadata(PATH).map_or(true, |m| m.len() as usize != SIZE) {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        log!("alls: {PATH} written, amdaemon's first start ends");
+        unsafe { windows_sys::Win32::System::Threading::ExitProcess(0) };
+    });
+    true
+}
+
+/// A new install: amdaemon run once before (the same command line, through `wal-loader` with
+/// this payload), until it wrote its backup (60 s at most).
+fn first_start() {
+    let exe = std::env::current_exe().unwrap_or_default();
+    // this architecture's loader: wal-loader64.exe beside a 32-bit game (CHUNITHM NEW!!)
+    let other = exe.with_file_name(if cfg!(target_pointer_width = "64") { "wal-loader64.exe" } else { "wal-loader32.exe" });
+    let loader = if other.exists() { other } else { exe.with_file_name("wal-loader.exe") };
+    let payload = crate::daemon::module_path();
+    log!("alls: no {PATH} (a new install): amdaemon's first start run before");
+    let child = std::process::Command::new(&loader).arg(&payload).arg(&exe).args(std::env::args().skip(1)).env("WAL_ALLS_PRERUN", "1").stderr(std::process::Stdio::piped()).spawn();
+    log!("alls: {} {payload} {} {:?}", loader.display(), exe.display(), std::env::args().skip(1).collect::<Vec<_>>());
+    let mut child = match child {
+        Ok(child) => child,
+        Err(e) => {
+            log!("alls: {}: {e}", loader.display());
+            return;
+        }
+    };
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let mut err = String::new();
+                if let Some(mut e) = child.stderr.take() {
+                    let _ = std::io::Read::read_to_string(&mut e, &mut err);
+                }
+                if !err.trim().is_empty() {
+                    log!("alls: wal-loader: {}", err.trim());
+                }
+                log!("alls: amdaemon's first start done ({status}, {:.1} s), {PATH} {}", start.elapsed().as_secs_f32(), if std::fs::metadata(PATH).is_ok() { "written" } else { "missing" });
+                return;
+            }
+            Ok(None) if start.elapsed().as_secs() < 60 => std::thread::sleep(std::time::Duration::from_millis(250)),
+            _ => {
+                log!("alls: amdaemon's first start still running after 60 s: ended");
+                let _ = child.kill();
+                return;
+            }
+        }
+    }
+}
+
 pub(crate) fn apply() {
     config_free_play(wal_payload_common::free_play("WAL_ALLS_FREEPLAY").unwrap_or(true));
+    if std::fs::metadata(PATH).is_err() {
+        first_start();
+    }
     let Ok(mut file) = std::fs::read(PATH) else {
         log!("alls: no {PATH} yet (amdaemon's first start): DIP switches and free play from the next one");
         return;

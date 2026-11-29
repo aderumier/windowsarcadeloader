@@ -8363,6 +8363,11 @@ Mario & Sonic at the Tokyo 2020 Olympic Games Arcade (SDFV, 64-bit, portrait). s
   trace log, billing CA/public key: segatools' dummy PKI in `pki.rs`); `\\.\sghwmonitor`,
   `sghwreset`; the IO4 HID board (`io4.rs`: SetupDi/HidD hooks, overlapped 64-byte input reports
   completed by a thread); `sysfile.rs` sets the DIP switches and free play in `E:\sysfile.dat`.
+  A new install has no `E:\sysfile.dat`: the amdaemon start that writes it sets up no Aime
+  reader. As a cabinet restarting after its first initialization, the payload first runs
+  amdaemon once more (its own command line through `wal-loader`, `wal-loader64.exe` beside a
+  32-bit game, `WAL_ALLS_PRERUN=1`: that run ends itself 2 s after the file is whole, 2-3 s),
+  then goes on with the file there (an empty file, zeros under their sums, was ERROR 0032).
 - Network (`netenv.rs`): one adapter at .205 of the keychip's subnet, router/DNS at .1, pings
   answered; DNS: `tenporouter.loc`, `bbrouter.loc` and the ALL.Net hosts resolve to the router,
   `mobirouter.loc` / `dslrouter.loc` do not (else the DNS check waits over a minute; a
@@ -8901,9 +8906,10 @@ Mario & Sonic at the Tokyo 2020 Olympic Games Arcade (SDFV, 64-bit, portrait). s
   (`SDHD/202.zip`: both programs, its ICF1 / ICF2 in `amfs`) is laid over them, the packed files
   kept as `.orig`; the 2.02 programs run the dump's 2.00 data and its options A111-A151 (data
   2.00.01-2.00.08). The AMFS folder is `amfs` (lower case: drive `e: amfs`).
-  - DIP switches 07 (store server, 120 Hz port settings, CVT): their first amdaemon start writes
-    `E:\sysfile.dat` without them (no Aime unit: the game's assert `Aime::getUnit` `unitIndex` out
-    of range); from the second start on, `config_cvt.json`'s 837-15286 reader on COM4.
+  - DIP switches 07 (store server, 120 Hz port settings, CVT): the amdaemon start that writes
+    `E:\sysfile.dat` has no Aime unit (the game's assert `Aime::getUnit` `unitIndex` out of range,
+    40 s into a new install's boot: the user's "crash on start"); the payload's first start run
+    (above) writes it first: `config_cvt.json`'s 837-15286 reader on COM4 from the first boot.
   - ALL.Net: this amdaemon authenticates with Auth V2 (`allnet_auth` type `2.0`: HTTPS to
     `at.auth.sys-all.net` / `op.auth.sys-all.net` on the router's 443, a challenge with the A7
     keychip's own AES keys: not emulable), the game then error 8114 (ALL.Net, RTC):
