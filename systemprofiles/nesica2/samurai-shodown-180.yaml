@@ -16,9 +16,24 @@ env:
   # Online only: the certificate's server list (`ms`, `ss`, and `s3`: NxL2NESYSLib.dll crashed
   # without it).
   WAL_NESICA_NESYS_HOST: card_id=7020392010281502,ms=127.0.0.1,ss=127.0.0.1,s3=127.0.0.1
+
+# Gamepad: the console layout, X = A (light slash), Y = B (medium slash), B = C (heavy
+# slash), A = D (kick). Top row 3 (r1: R1 in the modern and classic layouts) = light +
+# medium slash; bottom row 3 (r2: R2 modern, L1 classic) = kick + heavy slash; top row 4
+# (l1) unused.
+input:
+  gamepad:
+    x: b1
+    y: b2
+    b: b3
+    a: b4
+    r1: b1, b2
+    r2: b4, b3
+    l1: none
+
 # Control names (the GUI's mapping rows).
 controls:
-  b1: A
-  b2: B
-  b3: C
-  b4: D
+  b1: A (Light Slash)
+  b2: B (Medium Slash)
+  b3: C (Heavy Slash)
+  b4: D (Kick)

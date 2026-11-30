@@ -15,11 +15,26 @@ env:
   # 1080p (the cabinet setting); 0 = 720p.
   WAL_NXL2_SETTINGS: Resolution=1
 
-# Buttons A B C D = b1-b4 (default mapping).
+# Buttons (keyboard test, user): b1 light attack, b2 heavy attack, b4 guard, b5 item, b6 secret
+# technique; b3 dream finish (assumed: the last of the six, nothing seen without a full meter).
+# Gamepad: top row light, heavy, item (X Y R1), bottom row guard, secret technique, dream
+# finish (A B R2), in the modern layout; top 4 and bottom 4 unused.
+input:
+  gamepad:
+    x: b1
+    y: b2
+    r1: b5
+    l1: none
+    a: b4
+    b: b6
+    r2: b3
+    l2: none
 
 # Control names (the GUI's mapping rows).
 controls:
-  b1: A
-  b2: B
-  b3: C
-  b4: D
+  b1: Light Attack
+  b2: Heavy Attack
+  b3: Dream Finish
+  b4: Guard
+  b5: Item
+  b6: Secret Technique
