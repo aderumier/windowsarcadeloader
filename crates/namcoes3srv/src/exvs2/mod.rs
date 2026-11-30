@@ -1,7 +1,9 @@
 //! Mobile Suit Gundam Extreme Vs. 2's game server ("nue", `nue.protocol.exvs`): the cabinet's
 //! card and game data server, run in the game process by its payload. The protocol and the
-//! answers follow EXVS2-POC's `Server-Vanilla` (asesidaa/EXVS2-POC, reference only: no license;
-//! nothing of it is copied, its behaviour is written again here).
+//! answers follow EXVS2-POC's `Server-Vanilla` (4.00) and `Server` (XBoost 4.50)
+//! (asesidaa/EXVS2-POC, reference only: no license; nothing of it is copied, its behaviour is
+//! written again here). XBoost is told by its protocol (`Response.LoadRankMatch`): its game data,
+//! rank match seasons and new card's rank match records.
 //!
 //! The game posts a `nue.protocol.exvs.Request` (protocol buffers, proto2) to `/`: field 1 its
 //! `MethodType` (`MTHD_LOAD_CARD`), then the request in the field named after it (`load_card`),
@@ -35,6 +37,8 @@ struct Server {
     name: String,
     /// The server's `host:port`.
     addr: String,
+    /// XBoost's protocol (rank matches).
+    xboost: bool,
     lock: Mutex<()>,
 }
 
@@ -121,7 +125,7 @@ impl Player {
     /// A new card's player, EXVS2-POC's new card profile: 10000 GP, the record open, the skill
     /// points shown, boosts 1, the navigators' advice and notices on, the training with the
     /// first mobile suit (burst type 2, CPU level 1, damage shown), the gamepad's default keys.
-    fn new(id: u32, access_code: &str, chip_id: &str, name: &str) -> Player {
+    fn new(id: u32, access_code: &str, chip_id: &str, name: &str, xboost: bool) -> Player {
         let user: Obj = vec![
             ("user_id", V::U(id as u64)),
             ("player_name", V::S(name.to_string())),
@@ -143,10 +147,21 @@ impl Player {
             ),
         ];
         let record: Obj = vec![("pilot_id", V::U(id as u64))];
-        let pilot: Obj = vec![(
+        let mut pilot: Obj = vec![(
             "training",
-            V::M(vec![("mst_mobile_suit_id", V::U(1)), ("burst_type", V::U(2)), ("cpu_level", V::U(1)), ("ex_burst_gauge", V::U(0)), ("damage_display", V::U(1))]),
+            V::M(vec![
+                ("mst_mobile_suit_id", V::U(1)),
+                ("burst_type", V::U(if xboost { 1 } else { 2 })),
+                ("cpu_level", V::U(1)),
+                ("ex_burst_gauge", V::U(0)),
+                ("damage_display", V::U(1)),
+                ("command_guide_display", V::U(1)),
+            ]),
         )];
+        if xboost {
+            // XBoost: the solo and team rank match records, from the first rank
+            pilot.push(("pilot_rank_match", V::M(vec![("pilot_rank_match_solo", V::M(Vec::new())), ("pilot_rank_match_team", V::M(Vec::new()))])));
+        }
         let gamepad: Obj = [("x_key", 1), ("y_key", 2), ("a_key", 3), ("b_key", 4), ("lb_key", 5), ("rb_key", 6), ("lt_key", 7), ("rt_key", 8), ("lsb_key", 0), ("rsb_key", 9)]
             .into_iter()
             .map(|(k, v)| (k, V::U(v)))
@@ -258,7 +273,8 @@ fn answer(server: &Server, method: &str, req: &Obj, body: &Obj) -> (u64, Option<
         }
         "ping" => (SUCCESS, Some(vec![("response_at", V::U(now())), ("game_server", V::U(1)), ("acid_server", V::U(1)), ("matchmaking_server", V::U(1))])),
         "check_time" => (SUCCESS, Some(vec![("at", V::U(now()))])),
-        "load_game_data" => (SUCCESS, Some(data::load_game_data())),
+        "load_game_data" => (SUCCESS, Some(if server.xboost { data::load_game_data_xboost() } else { data::load_game_data() })),
+        "load_rank_match" => (SUCCESS, Some(data::load_rank_match())),
         "load_black_list" => (
             SUCCESS,
             Some(vec![
@@ -304,9 +320,12 @@ fn answer(server: &Server, method: &str, req: &Obj, body: &Obj) -> (u64, Option<
             save::battle(server, method == "save_vsc_result", body);
             (SUCCESS, Some(Vec::new()))
         }
+        // XBoost: no medals kept, the P coin tickets accepted
+        "save_medal" => (SUCCESS, Some(vec![("acid_error", V::U(ACID_SUCCESS)), ("pilot_id", V::U(uint(body, "pilot_id")))])),
+        "use_p_coin_ticket" => (SUCCESS, Some(vec![("approve", V::U(1))])),
         // logs, the cabinet's statistics: received
         "register_pcb_ack" | "save_inside_data" | "save_log" | "save_battle_log" | "save_user_play_research_data" | "check_resource_data" | "check_movie_release"
-        | "load_ranking" => (SUCCESS, Some(Vec::new())),
+        | "load_ranking" | "check_communication" | "save_battle_log_on" | "save_failed_battle_log_on" | "save_result_capture" => (SUCCESS, Some(Vec::new())),
         _ => {
             log(&format!("exvs2: {method} (type {}): not handled", uint(req, "type")));
             (ERR_SERVER, None)
@@ -324,7 +343,7 @@ fn pre_load_card(server: &Server, body: &Obj) -> Obj {
         None => {
             let id = ids(server).last().map_or(1, |l| l + 1);
             log(&format!("exvs2: new player {id} for card {code}"));
-            Player::new(id, &code, &chip, &server.name)
+            Player::new(id, &code, &chip, &server.name, server.xboost)
         }
     };
     player.session = session.clone();
@@ -458,7 +477,8 @@ pub fn start(addr: &str, descriptor: &[u8], mms: &[u8], data_dir: &str, name: &s
     if let Err(e) = std::fs::create_dir_all(dir.join("players")) {
         log(&format!("exvs2: {}: {e}", dir.display()));
     }
-    let _ = SERVER.set(Server { schema, mms, dir, name: name.chars().take(12).collect(), addr: addr.to_string(), lock: Mutex::new(()) });
+    let xboost = schema.has_message("Response.LoadRankMatch");
+    let _ = SERVER.set(Server { schema, mms, dir, name: name.chars().take(12).collect(), addr: addr.to_string(), xboost, lock: Mutex::new(()) });
     let config = match crate::tls_config() {
         Ok(c) => Arc::new(c),
         Err(e) => {

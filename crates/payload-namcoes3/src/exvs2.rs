@@ -1,12 +1,14 @@
 //! Mobile Suit Gundam Extreme Vs. 2 (Bandai Namco, 2018, Direct3D 12, 64-bit),
-//! `exvs2_exe_Release.exe` 4.00 (ALL.Net SBUZ, MUCHA GX21 29.31). The game imports nothing of
+//! `exvs2_exe_Release.exe` 4.00 (ALL.Net SBUZ, MUCHA GX21 29.31), and Extreme Vs. 2 XBoost
+//! (2021), `vsac25_Release.exe` 4.50 (SBUZ, GXX1 27.35). The game imports nothing of
 //! ours: the payload is loaded at the executable's entry point (`wal-loader64`, profile
 //! `payload_loader`). It reproduces the cabinet devices of bananatools' `exvs2hook` and
 //! EXVS2-POC's client hook (asesidaa/EXVS2-POC, reference only: no license):
 //!
 //! - two programs, as the shop's two PCs: the cabinet (the game played, client type 1, dongle
 //!   serial `28111401nnnn`) and the live monitor (LM, the shop's server and display, client
-//!   type 2, serial `28111101nnnn`, started beside it with `-wal-lm`: profile `background`). A
+//!   type 2, serial `28111101nnnn`, started beside it with `-wal-lm`: profile `background`;
+//!   XBoost's serials `28431411nnnn` / `28431111nnnn`). A
 //!   cabinet without an LM on its network stops on error 21-01 LIVEMONITOR DISCONNECT; the LM's
 //!   check of the shop's cabinets 1 and 2 is off (developer option 27, EXVS2-POC's LM mode). The
 //!   PCB id is `ABLN` + the serial's last 7 digits. The LM gets no player input.
@@ -15,12 +17,12 @@
 //! - the Banapassport reader (`bngrw.dll` imports, `bngrw.rs` in callback mode).
 //! - the AMCUS auth daemon (`IAuth`) in-process (`amcus.rs`, bananatools' layout), its ALL.Net
 //!   answer pointing at the game server (`wal_namcoes3srv::exvs2`).
-//! - EXVS2-POC's patches of this build: the content router check (the shop network must be
-//!   192.168.85.0, bananatools' `netenv`), the client type (the cabinet, not the live monitor),
+//! - EXVS2-POC's patches of each build: the content router check (the shop network must be
+//!   192.168.85.0, XBoost's address 64..95 too, bananatools' `netenv`), the client type (the cabinet, not the live monitor),
 //!   the network adapter check, the developer option "server connection after 1 am JST", the
 //!   opening's reminder screen skipped.
 //! - free play (the common option, `WAL_FREEPLAY`): the cabinet's test mode settings
-//!   (`testmode_pcb.json` on F: and its mirror on G:, [`free_play`]), coin options free play on and
+//!   (`testmode_pcb.json` on F: and its mirror on G:, XBoost's in their `25` folder, [`free_play`]), coin options free play on and
 //!   remote setup off (else the LM's coin settings take their place).
 //! - the game's own XInput pads (developer controls) neutral, its keyboard hidden: input from the
 //!   launcher only.
@@ -33,10 +35,73 @@ use wal_payload_common::{iat, log};
 
 use crate::patches;
 
-pub(crate) const GAME: &str = "exvs2_exe_Release.exe";
+/// A build of the game: its executable, entry point (EXVS2-POC's version check), ALL.Net
+/// identity and the dongle serials of its two programs.
+struct Build {
+    exe: &'static str,
+    entry: u32,
+    name: &'static str,
+    game_ver: (i16, i16),
+    game_cd: &'static str,
+    cacfg_ver: &'static str,
+    cabinet: Role,
+    live_monitor: Role,
+    /// The cabinet's address (XBoost: the last number 64..95, its content router check).
+    address: &'static str,
+    /// The programs' addresses as the game knows them (`link::virtual_net`: the LM the first,
+    /// the cabinet the next; none: the PCs' own).
+    virtual_net: Option<([u8; 3], u8)>,
+    /// The LM and the cabinet talk on IPv6 (XBoost, UDP 40000): their IPv6 cards are their IPv4
+    /// ones, through the link (`link::ipv6_as_ipv4`; Wine answers no IPv6 card without an IPv6
+    /// DNS server, and the programs of one PC would share theirs).
+    ipv6: bool,
+    /// The test mode settings' folder on F: and G: (`""`: their root).
+    settings_dir: &'static str,
+    /// The UDP port of the game's P2P terminals (the LM's is up once it is taken).
+    p2p_port: u16,
+    patches: fn(usize),
+}
 
-/// The build's entry point (EXVS2-POC's version check: 4.00).
-const ENTRY_400: u32 = 0x4dad54;
+const BUILDS: &[Build] = &[
+    Build {
+        exe: "exvs2_exe_Release.exe",
+        entry: 0x4dad54,
+        name: "4.00",
+        game_ver: (4, 0),
+        game_cd: "GX21",
+        cacfg_ver: "29.31",
+        cabinet: Role { name: "cabinet", client_type: 1, serial: "281114010001", net_id: "ABLN4010001" },
+        live_monitor: Role { name: "live monitor", client_type: 2, serial: "281111010001", net_id: "ABLN1010001" },
+        address: "192.168.85.11",
+        settings_dir: "",
+        virtual_net: None,
+        ipv6: false,
+        p2p_port: 30000,
+        patches: patches_400,
+    },
+    Build {
+        exe: "vsac25_Release.exe",
+        entry: 0x51e9d4,
+        name: "XBoost 4.50",
+        game_ver: (4, 50),
+        game_cd: "GXX1",
+        cacfg_ver: "27.35",
+        cabinet: Role { name: "cabinet", client_type: 1, serial: "284314110001", net_id: "ABLN4110001" },
+        live_monitor: Role { name: "live monitor", client_type: 2, serial: "284311110001", net_id: "ABLN1110001" },
+        address: "192.168.85.65",
+        settings_dir: "25\\",
+        virtual_net: Some(([192, 168, 85], 64)),
+        ipv6: true,
+        p2p_port: 45000,
+        patches: patches_450,
+    },
+];
+
+static BUILD: AtomicUsize = AtomicUsize::new(0);
+
+fn build() -> &'static Build {
+    &BUILDS[BUILD.load(Ordering::Relaxed)]
+}
 
 /// A program's role: the cabinet (the game played) or the live monitor (`-wal-lm`).
 struct Role {
@@ -48,13 +113,10 @@ struct Role {
     net_id: &'static str,
 }
 
-const CABINET: Role = Role { name: "cabinet", client_type: 1, serial: "281114010001", net_id: "ABLN4010001" };
-const LIVE_MONITOR: Role = Role { name: "live monitor", client_type: 2, serial: "281111010001", net_id: "ABLN1010001" };
-
 /// The program's role, from its command line.
 fn role() -> &'static Role {
     static LM: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *LM.get_or_init(|| std::env::args().any(|a| a.eq_ignore_ascii_case("-wal-lm"))) { &LIVE_MONITOR } else { &CABINET }
+    if *LM.get_or_init(|| std::env::args().any(|a| a.eq_ignore_ascii_case("-wal-lm"))) { &build().live_monitor } else { &build().cabinet }
 }
 
 /// The program is the live monitor.
@@ -62,8 +124,6 @@ pub(crate) fn is_live_monitor() -> bool {
     role().client_type == 2
 }
 const GAME_ID: &str = "SBUZ";
-const GAME_CD: &str = "GX21";
-const CACFG_VER: &str = "29.31";
 
 /// The player's card, made once (F: the game's save drive, `WindowsLoader\F`).
 const CARD_FILE: &str = "F:\\banapass.txt";
@@ -159,16 +219,47 @@ fn patches_400(base: usize) {
     // ContentRouterPatcher: `(ip & mask) == 192.168.85.0` -> true
     patches::patch("content router", base, 0x652DD0, b"\xc7\x44\x24\x10\xc0\xa8\x55\x00", &[0xB0, 0x01, 0xC3]);
     // ClientTypePatcher: the client type check skipped, the program's type
-    patches::patch("client type jump", base, 0x66DF3C, b"\x0f\x85\xd1\x00\x00\x00", &[0x90; 6]);
-    let mut client = [0x90u8; 18];
-    client[14..18].copy_from_slice(&[0xB8, role().client_type, 0x00, 0x00]);
-    patches::patch("client type", base, 0x66DF47, b"\x48\x8b\xc8\x48\x8d\x15\xa7\xce\xa5\x00\x41\x83\xc8\xff\xe8\xb6\x0e\x00", &client);
+    client_type(base, 0x66DF3C, b"\x48\x8b\xc8\x48\x8d\x15\xa7\xce\xa5\x00\x41\x83\xc8\xff\xe8\xb6\x0e\x00");
     // NetworkAdapterCheckPatcher
     patches::patch("network adapter check", base, 0x2E59F7, b"\x74\x0a", &[0xEB]);
     // OpeningScreenSkipper (SkipReminder, EXVS2-POC's default)
     patches::patch("opening reminder", base, 0x8AEC37 + 5, b"\x74\x67", &[0x74, 0x52]);
     // DevMenuSubOptionsEnabler
     match unsafe { wal_payload_common::patches::detour(base + 0x64C320, b"\x48\x89\x5c\x24\x08", dev_option as *const () as usize) } {
+        Some(t) => DEV_OPTION.store(t, Ordering::Relaxed),
+        None => log!("exvs2: developer options not hooked"),
+    }
+}
+
+/// The client type patch at `rva` (EXVS2-POC's ClientTypePatcher: the check jumped over, the
+/// type loaded), `old` the 18 bytes replaced by the type.
+fn client_type(base: usize, rva: usize, old: &[u8]) {
+    patches::patch("client type jump", base, rva, b"\x0f\x85\xd1\x00\x00\x00", &[0x90; 6]);
+    let mut client = [0x90u8; 18];
+    client[14..18].copy_from_slice(&[0xB8, role().client_type, 0x00, 0x00]);
+    patches::patch("client type", base, rva + 11, old, &client);
+}
+
+/// EXVS2-POC's patches of XBoost 4.50.
+fn patches_450(base: usize) {
+    // ContentRouterPatcher: 192.168.85.0 and the address' last number 64..95 -> true
+    patches::patch("content router", base, 0x69CA90, b"\xc7\x44\x24\x10\xc0\xa8\x55\x00", &[0xB0, 0x01, 0xC3]);
+    client_type(base, 0x6BC45C, b"\x48\x8b\xc8\x48\x8d\x15\x27\xa7\xb4\x00\x41\x83\xc8\xff\xe8\x46\x0f\x00");
+    // NetworkAdapterCheckPatcher: seven checks
+    for (rva, old, new) in [
+        (0x2EB957, &b"\x74\x0a"[..], &b"\xeb"[..]),
+        (0x2EBA71, b"\x0f\x83\x7e\x01\x00\x00", &[0x90; 6]),
+        (0x2EBC5F, b"\x74\x0c", b"\xeb"),
+        (0x2EC101, b"\x73\x49", &[0x90; 2]),
+        (0x2EC1B2, b"\x74\x0c", b"\xeb"),
+        (0x2EC321, b"\x73\x2c", &[0x90; 2]),
+        (0x2EC3B4, b"\x74\x0c", b"\xeb"),
+    ] {
+        patches::patch("network adapter check", base, rva, old, new);
+    }
+    // OpeningScreenSkipper (SkipReminder)
+    patches::patch("opening reminder", base, 0x926497 + 5, b"\x74\x67", &[0x74, 0x52]);
+    match unsafe { wal_payload_common::patches::detour(base + 0x695E60, b"\x48\x89\x5c\x24\x08", dev_option as *const () as usize) } {
         Some(t) => DEV_OPTION.store(t, Ordering::Relaxed),
         None => log!("exvs2: developer options not hooked"),
     }
@@ -259,6 +350,12 @@ fn shop_network(base: usize) {
     }
     wal_payload_common::iat::set_game_module(base);
     let n = wal_payload_common::link::init();
+    if let Some((net, first)) = build().virtual_net {
+        wal_payload_common::link::virtual_net(net, first);
+    }
+    if build().ipv6 {
+        wal_payload_common::link::ipv6_as_ipv4();
+    }
     log!("exvs2: shop network, {n} programs");
 }
 
@@ -285,7 +382,9 @@ fn free_play() {
     use wal_payload_common::json::Json;
     let Some(on) = wal_payload_common::free_play("WAL_NAMCOES3_FREEPLAY") else { return };
     let entry = |v: u32| Json::obj().with("type", Json::num(1)).with("value", Json::num(v));
-    for path in ["F:\\testmode_pcb.json", "G:\\testmode_pcb.json"] {
+    for drive in ["F:\\", "G:\\"] {
+        let path = format!("{drive}{}testmode_pcb.json", build().settings_dir);
+        let path = path.as_str();
         let old = std::fs::read(path).ok().filter(|d| d.len() > 0x24 && d.starts_with(b"svd1"));
         let mut doc = old.as_ref().and_then(|d| Json::parse(std::str::from_utf8(&d[0x24..]).ok()?)).unwrap_or_else(|| {
             Json::obj().with("storage", Json::obj().with(".TestModeParam.version", Json::obj().with("type", Json::num(2)).with("value", Json::num(0)))).with("format_version", Json::num(1))
@@ -302,13 +401,13 @@ fn free_play() {
     }
 }
 
-/// The cabinet starts once the LM listens on its P2P port (127.0.0.2:30000 taken: our own bind
-/// fails), at most 3 minutes: a cabinet that looks for the LM before it is up stops on error
+/// The cabinet starts once the LM listens on its P2P port (127.0.0.2:30000, XBoost's 45000, taken:
+/// our own bind fails), at most 3 minutes: a cabinet that looks for the LM before it is up stops on error
 /// 21-01 (the LM's first boot builds its shader cache, slower than the cabinet's).
 fn wait_for_live_monitor() {
     let start = std::time::Instant::now();
     while start.elapsed() < Duration::from_secs(180) {
-        if std::net::UdpSocket::bind("127.0.0.2:30000").is_err() {
+        if std::net::UdpSocket::bind(("127.0.0.2", build().p2p_port)).is_err() {
             log!("exvs2: the LM is up ({:.1} s)", start.elapsed().as_secs_f32());
             return;
         }
@@ -318,19 +417,23 @@ fn wait_for_live_monitor() {
 }
 
 pub(crate) fn is_exvs2(exe: &str) -> bool {
-    exe.eq_ignore_ascii_case(GAME)
+    BUILDS.iter().any(|b| exe.eq_ignore_ascii_case(b.exe))
 }
 
 pub(crate) fn attach(base: usize) {
     LOADED.store(true, Ordering::Relaxed);
     crate::GAME_BASE.store(base, Ordering::Relaxed);
+    let entry = entry_point(base);
+    let known = BUILDS.iter().position(|b| b.entry == entry);
+    // an unknown build: the identity of its executable's, no patches
+    let exe = std::env::current_exe().ok().and_then(|p| Some(p.file_name()?.to_str()?.to_string())).unwrap_or_default();
+    BUILD.store(known.or_else(|| BUILDS.iter().position(|b| exe.eq_ignore_ascii_case(b.exe))).unwrap_or(0), Ordering::Relaxed);
     if !is_live_monitor() {
         wait_for_live_monitor();
     }
-    let entry = entry_point(base);
-    if entry == ENTRY_400 {
-        log!("exvs2: 4.00, {}", role().name);
-        patches_400(base);
+    if known.is_some() {
+        log!("exvs2: {}, {}", build().name, role().name);
+        (build().patches)(base);
     } else {
         log!("exvs2: build with entry point {entry:#x} unknown, no patches");
     }
@@ -391,10 +494,10 @@ pub(crate) fn attach(base: usize) {
     });
 
     // the cabinet authentication and the game server
-    crate::amcus::set_identity(crate::amcus::Identity { game_id: GAME_ID, game_cd: GAME_CD, game_ver: (4, 0), serial: role().serial, scheme: "", path: "", net_id: role().net_id });
-    crate::amcus::set_cacfg_version(CACFG_VER);
+    crate::amcus::set_identity(crate::amcus::Identity { game_id: GAME_ID, game_cd: build().game_cd, game_ver: build().game_ver, serial: role().serial, scheme: "", path: "", net_id: role().net_id });
+    crate::amcus::set_cacfg_version(build().cacfg_ver);
     crate::amcus::set_place_id("JPN1");
-    crate::amcus::set_cabinet_network(["192.168.85.1", "127.0.0.1", "192.168.85.11", "255.255.255.0", "192.168.85.1", "192.168.85.1"]);
+    crate::amcus::set_cabinet_network(["192.168.85.1", "127.0.0.1", build().address, "255.255.255.0", "192.168.85.1", "192.168.85.1"]);
     match unsafe { iat::hook_module(base, "ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize) } {
         Some(o) => CO_CREATE_INSTANCE.store(o, Ordering::Relaxed),
         None => log!("exvs2: CoCreateInstance not hooked"),

@@ -199,3 +199,155 @@ pub(crate) fn load_game_data() -> Obj {
         ("ex_matching_tables", V::List(ex_matching)),
     ]
 }
+
+// --- XBoost (4.50) ---
+
+/// XBoost's echelons' down default experience (EXVS2-POC's `EchelonTableCommand`): each class
+/// of four echelons its value, the class' last echelon (13, 18, ...: the promotion's) none.
+fn down_default_exp_xboost(id: u32) -> i64 {
+    match id {
+        8..=12 => 250,
+        14..=17 => 700,
+        19..=22 => 1200,
+        24..=27 => 1000,
+        29..=32 => 4000,
+        34..=37 => 7000,
+        39..=42 => 8000,
+        44..=47 => 13000,
+        48..=52 => 18000,
+        53 => 26000,
+        _ => 0,
+    }
+}
+
+/// The offline result points by consecutive wins: id, upper and lower threshold, point.
+const OFFLINE_ECHELON: &[[i64; 4]] = &[[1, 9, 0, 0], [2, 15, 10, 5], [3, 55, 16, 10]];
+
+/// The Xross Fes rule of the day (Sunday first): 1 vs 1 cost 3000, 1 vs 1 2500, dual select,
+/// score battle, attack score battle, attack boost, 1 vs 1 2000.
+const FES_RULES: [u64; 7] = [11, 12, 1, 2, 4, 5, 13];
+/// Mobile suits out of the Xross Fes.
+const FES_BLOCKLIST: [u64; 5] = [24, 235, 199, 133, 252];
+
+/// Today (UTC): its start (Unix time) and weekday (0 Sunday).
+fn today() -> (u64, usize) {
+    let day = super::now() / 86400;
+    // 1970-01-01 was a Thursday
+    (day * 86400, ((day + 4) % 7) as usize)
+}
+
+/// XBoost's game data (EXVS2-POC's `Server`): every mobile suit and navigator released, all
+/// game rules, the CPU courses (200..206: the Xross Fes' F courses), the day's Xross Fes, the
+/// casual and offline points.
+pub(crate) fn load_game_data_xboost() -> Obj {
+    let now = super::now();
+    let all: Vec<u64> = (1..=400).collect();
+    let echelons = (0..=55u32).map(|id| vec![("echelon_id", V::U(id as u64)), ("down_default_exp", V::I(down_default_exp_xboost(id))), ("up_default_exp", V::I(0))]).collect();
+    let courses = (1..=206u64).map(|id| vec![("course_id", V::U(id)), ("opened_at", V::U(now.saturating_sub(10 * 86400)))]).collect();
+    let casual = [[0, 1, 3], [1, 1, 4], [2, 1, 2]]
+        .iter()
+        .map(|r| vec![("matching_rank", V::U(r[0])), ("matching_try_num", V::U(r[1])), ("seq_num", V::U(r[2])), ("make_room_flag", V::U(1))])
+        .collect();
+    let casual_ranks = (0..10u64).map(|wins| vec![("win_num", V::U(wins)), ("matching_rank", V::U(match wins { 0 | 1 => 0, 2..=4 => 1, _ => 2 }))]).collect();
+    let offline = || V::List(OFFLINE_ECHELON.iter().map(|r| vec![("id", V::U(r[0] as u64)), ("upper_threshold", V::I(r[1])), ("lower_threshold", V::I(r[2])), ("point", V::I(r[3]))]).collect());
+    let (day_start, weekday) = today();
+    vec![
+        ("release_ms_id", V::Ints(all.clone())),
+        ("displayable_ms_id", V::Ints(all.clone())),
+        // the Triad's partners
+        ("release_guest_nav_id", V::Ints(all)),
+        ("release_game_rule", V::Ints((0..=14).collect())),
+        ("echelon_tables", V::List(echelons)),
+        (
+            "on_vs_info",
+            V::M(vec![
+                ("rule_time_limit_rank", V::U(230)),
+                ("rule_time_limit_casual", V::U(230)),
+                ("rule_time_limit_ex", V::U(230)),
+                ("rule_damage_level_team", V::U(2)),
+                ("rule_damage_level_shuffle", V::U(2)),
+            ]),
+        ),
+        // the replays from every echelon and rank (the network's: 9 / 19, ranks 9 / 14)
+        ("replay_under_echelon_id", V::U(1)),
+        ("advanced_replay_under_echelon_id", V::U(1)),
+        ("replay_under_rank_id", V::U(1)),
+        ("advanced_replay_under_rank_id", V::U(1)),
+        ("release_cpu_course", V::List(courses)),
+        ("release_cpu_scene", V::Ints(vec![1, 2])),
+        // the red-targeted mobile suits
+        ("mst_mobile_suit_id", V::Ints(vec![1, 2])),
+        ("training_time_limit", V::U(12)),
+        ("pcoin_lose_exp_relaxation_rate", V::U(50)),
+        ("pcoin_team_gp_increase_rate", V::U(50)),
+        ("newcard_campaign_flag", V::U(1)),
+        ("casual_matching_tables", V::List(casual)),
+        ("casual_match_rank_tables", V::List(casual_ranks)),
+        ("casual_base_win_point", V::I(10)),
+        ("casual_base_lose_point", V::I(0)),
+        ("casual_lose_result_bonus", V::I(5)),
+        ("offline_base_win_point", V::I(15)),
+        ("offline_base_lose_point", V::I(-15)),
+        ("offline_lose_result_bonus", V::I(5)),
+        ("offline_win_echelon_num", offline()),
+        ("offline_lose_echelon_num", offline()),
+        // the wanted (Triad bounty) units' strength
+        ("wanted_attack_level", V::U(2)),
+        ("wanted_ps_attack_level", V::U(2)),
+        ("wanted_ps_defence_level", V::U(1)),
+        ("wanted_down_level", V::U(2000)),
+        (
+            "fes_setting",
+            V::M(vec![
+                ("rule_type", V::U(FES_RULES[weekday])),
+                ("start_date", V::U(day_start)),
+                ("end_date", V::U(day_start + 86399)),
+                ("burst_xross_flag", V::U(1)),
+                ("timer", V::U(420)),
+                ("matching_border", V::U(0)),
+                ("mobile_suit_blocklist", V::Ints(FES_BLOCKLIST.to_vec())),
+            ]),
+        ),
+        ("load_game_data_ver", V::U(8)),
+        (
+            "score_battle_point",
+            V::M(vec![
+                ("score_battle_1500_point", V::U(1500)),
+                ("score_battle_2000_point", V::U(2500)),
+                ("score_battle_2500_point", V::U(3000)),
+                ("score_battle_3000_point", V::U(4500)),
+            ]),
+        ),
+        ("attack_score_setting", V::M(vec![("down_score_times", V::U(1)), ("last_30_count_score_times", V::U(1)), ("no_attack_decrease_score", V::U(10))])),
+    ]
+}
+
+/// XBoost's rank matches (EXVS2-POC's `LoadRankMatch`): a season open since 10 days for a year,
+/// the first rank zone active.
+pub(crate) fn load_rank_match() -> Obj {
+    let now = super::now();
+    vec![
+        (
+            "rank_match_season",
+            V::List(vec![vec![
+                ("season_id", V::U(1)),
+                ("start_date", V::U(now.saturating_sub(10 * 86400))),
+                ("end_date", V::U(now + 365 * 86400)),
+                ("off_end_date", V::U(now + 366 * 86400)),
+            ]]),
+        ),
+        ("rank_match_active", V::List(vec![vec![("team_type", V::U(1)), ("rank_zone", V::U(1)), ("matching_rank_zone", V::U(1))]])),
+        ("rank_base_win_point", V::I(20)),
+        ("rank_base_lose_point", V::I(1)),
+        ("rank_lose_result_bonus", V::I(1)),
+        ("rank_match_num_days", V::U(360)),
+        ("rank_win_point_bonus_1", V::U(1)),
+        ("rank_win_point_bonus_2", V::U(1)),
+        ("rank_win_point_bonus_3", V::U(1)),
+        ("rank_lose_point_bonus_1", V::U(1)),
+        ("rank_lose_point_bonus_2", V::U(1)),
+        ("rank_lose_point_bonus_3", V::U(1)),
+        ("exx_threshold_order", V::U(1)),
+        ("exx_threshold_point", V::U(1)),
+    ]
+}

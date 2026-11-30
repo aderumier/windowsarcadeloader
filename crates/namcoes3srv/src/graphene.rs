@@ -150,6 +150,11 @@ impl Schema {
         self.messages.get(message).map_or(&[], |f| f.as_slice())
     }
 
+    /// The protocol has the message `message` (full name inside the package).
+    pub(crate) fn has_message(&self, message: &str) -> bool {
+        self.messages.contains_key(message)
+    }
+
     /// A message's type, by its field `name` in `Request` / `Response`.
     fn field_type(&self, message: &str, name: &str) -> Option<String> {
         self.fields(message).iter().find(|f| f.name == name).and_then(|f| match &f.kind {

@@ -2856,6 +2856,32 @@ loads the payload at the entry point (profile `payload_loader`, `payload_install
   inverted), navigators' familiarity, mobile suit use counts, the tag team's skill points, the
   win / loss record or the Triad scores, ribbons and courses.
 
+#### Mobile Suit Gundam Extreme Vs. 2 XBoost
+
+The same payload and server (`exvs2.rs`, `wal_namcoes3srv::exvs2`) for XBoost (2021),
+`vsac25_Release.exe` 4.50 (SBUZ, MUCHA GXX1 27.35, entry point 0x51e9d4); the build is told by
+its entry point. What differs from 4.00:
+
+- **Identity.** Dongle serials `28431411nnnn` (cabinet) / `28431111nnnn` (LM), PCB id `ABLN` +
+  the serial's last 7 digits, game version 4.50. Test mode settings in `F:\25\` and `G:\25\`.
+- **Patches of 4.50** (EXVS2-POC's offsets, each checked against the original bytes): content
+  router (XBoost also wants the address' last number in 64..95) true, client type, the seven
+  network adapter checks, the opening's reminder, developer options 6 / 27.
+- **Network.** The programs' addresses as the game knows them are 192.168.85.64 (LM) and .65
+  (cabinet) (`link::virtual_net`); its P2P terminals on UDP 45000 (the cabinet waits for the
+  LM's). The LM and the cabinet talk on IPv6 (UDP 40000, 50000): the game takes its addresses
+  from `GetAdaptersAddresses(AF_INET6)` and reads the buffer whatever the answer. Wine fails that
+  query without an IPv6 DNS server (DNS_ERROR_NO_DNS_SERVERS, the size left as it was: the LM read
+  garbage and crashed at +0x2eba85). `link::ipv6_as_ipv4`: the IPv6 query answered with the IPv4
+  cards; the game then copies an IPv4 address in the first 4 bytes of its `sockaddr_in6`
+  (`c0a8:5540::`): the link binds and sends those on IPv4-mapped addresses (`::ffff:127.0.0.x`,
+  `IPV6_V6ONLY` off) and gives the received ones back in the game's form.
+- **Game server.** Told by the protocol (`Response.LoadRankMatch`): `load_rank_match` (a season
+  open for a year, rank zone 1), XBoost's game data (400 mobile suits and navigators, game rules
+  0..14, CPU courses 1..206, the day's Xross Fes rule, casual / offline points, wanted units,
+  score battle), a new card's pilot with its solo / team rank match records; medals, P coin
+  tickets and the online battle logs answered.
+
 ### 6.3d Sega RingEdge (`crates/payload-ringedge`)
 
 RingEdge games (Virtua Tennis 4; RingEdge 2: Guilty Gear XX Accent Core Plus R) link Sega's amLib statically and import no driver DLL: the
@@ -9949,6 +9975,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `jojos-bizarre-adventure-last-survivor` | JoJo's Bizarre Adventure - Last Survivor | namcoes3 | works offline (headless tests: system check, coins, start, PP purchase, mode select, operator menu), touch with the mouse, English text; no game server: national / store battles off | update 28.02 (64-bit UE4, §6.3c): the payload as the game's `xinput1_3.dll`, cabinet serial and AMActivator, USIO board with sticks, Aime reader (COM1) and display (COM2) of `libamw.dll`, tablet touch panel, store network (netsh, adapters, ping), English `Game.locres` |
 | `sword-art-online-deep-explorer` | Sword Art Online Arcade - Deep Explorer | namcoes3 | works (user: 100%), online with the built-in game server and Aime cards; Japanese text | SAO134 (64-bit Unity, §6.3c): `wal-loader64`, bananatools' saohook (USIO, Aime reader and display, dongle, satellite, touch, IAuth), ARTEMiS' SAO server |
 | `mobile-suit-gundam-extreme-vs-2` | Mobile Suit Gundam Extreme Vs. 2 | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.00 (64-bit Direct3D 12, §6.3c): `wal-loader64`, vkd3d-proton, LM + cabinet on the one-PC link, bananatools' exvs2hook / EXVS2-POC (dongle, NA-JV, bngrw, IAuth, patches), nue game server |
+| `mobile-suit-gundam-extreme-vs-2-xboost` | Mobile Suit Gundam Extreme Vs. 2 XBoost | namcoes3 | works (headless), Banapassport cards, free play; Japanese text | 4.50 (64-bit Direct3D 12, §6.3c): as Extreme Vs. 2, 4.50 patches, LM / cabinet IPv6 through the link (`ipv6_as_ipv4`), rank matches in the nue server |
 | `star-wars-battle-pod` | Star Wars Battle Pod - The Force Awakens | namcoes3 | boots (2026-10-06), not user-verified | 64-bit payload as the launcher's and the game's `hasp_windows_x64_100610.dll` (by ordinal, §6.3c): HASP serial, NA-JV board on COM3 (flight stick, throttle, trigger/weapon/view), USB key enumeration, projector check skipped, flat screen |
 | `wangan-midnight-maximum-tune-5` | Wangan Midnight Maximum Tune 5 | namcoes3 | works (user: game works; headless: cards, new player, car, race, save) | cabinet link across PCs (§6.8); `hasp_windows_x64_109906.dll` payload (§6.3c), JVS on COM3, emulated terminal, Banapass cards on COM4, built-in game server (wm5srv) |
 | `wangan-midnight-maximum-tune-5dx` | Wangan Midnight Maximum Tune 5DX | namcoes3 | works (user), full screen; cards and game server | cabinet link across PCs (§6.8); as `wangan-midnight-maximum-tune-5` with the 5DX version table and server schema |

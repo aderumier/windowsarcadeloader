@@ -23,6 +23,9 @@
 //! * the PC's cards (`SIO_GET_INTERFACE_LIST`, `GetAdaptersInfo`, `GetAdaptersAddresses`) are the
 //!   card of its address (and the loopback), and its own name (`gethostbyname`) is that address
 //!   alone: a VPN's or a virtual card's address would be given to the other cabinets otherwise;
+//! * a game whose IPv6 cards are its IPv4 ones ([`ipv6_as_ipv4`]): its IPv6 addresses hold an
+//!   IPv4 one in their first 4 bytes ([`inet6`]); its IPv6 sockets send to and are bound on
+//!   IPv4-mapped addresses (`::ffff:a.b.c.d`, dual-stack), the link's PCs.
 //! * a game whose cabinets have addresses of their own ([`virtual_net`]: cabinet k at
 //!   `net.(first + k - 1)`) has them made the cabinets' PCs both ways (`net.255` a broadcast).
 //!
@@ -551,6 +554,77 @@ unsafe fn inet(addr: *const u8, len: i32) -> Option<[u8; 4]> {
     Some(unsafe { [*addr.add(4), *addr.add(5), *addr.add(6), *addr.add(7)] })
 }
 
+/// The game's IPv6 cards are its IPv4 ones ([`ipv6_as_ipv4`]).
+static V6_AS_V4: AtomicBool = AtomicBool::new(false);
+
+/// The game's IPv6 cards are its IPv4 ones (`GetAdaptersAddresses(AF_INET6)` answered with
+/// them): its IPv6 addresses then hold an IPv4 one in their first 4 bytes, its IPv6 sockets go
+/// through the link on IPv4-mapped addresses ([`inet6`]).
+pub fn ipv6_as_ipv4() {
+    V6_AS_V4.store(true, Ordering::Relaxed);
+}
+
+/// The IPv4 address in a game's `sockaddr_in6` (`None`: another family, or a real IPv6 address):
+/// its first 4 bytes, the others 0 (the IPv4 card's address copied by the game, `::` none), or
+/// an IPv4-mapped address (`::ffff:a.b.c.d`, the system's).
+unsafe fn inet6(addr: *const u8, len: i32) -> Option<[u8; 4]> {
+    if !V6_AS_V4.load(Ordering::Relaxed) || addr.is_null() || len < 28 || unsafe { *addr } != 23 {
+        return None;
+    }
+    let a = unsafe { std::slice::from_raw_parts(addr.add(8), 16) };
+    if a[4..].iter().all(|&b| b == 0) {
+        Some([a[0], a[1], a[2], a[3]])
+    } else if a[..10].iter().all(|&b| b == 0) && a[10..12] == [0xff, 0xff] {
+        Some([a[12], a[13], a[14], a[15]])
+    } else {
+        None
+    }
+}
+
+/// `addr` (a `sockaddr_in6`) to the IPv4-mapped address of `a`, port `port`.
+fn mapped(addr: *const u8, a: [u8; 4], port: u16) -> [u8; 28] {
+    let mut m = [0u8; 28];
+    unsafe { std::ptr::copy_nonoverlapping(addr, m.as_mut_ptr(), 28) };
+    m[2..4].copy_from_slice(&port.to_be_bytes());
+    m[8..18].fill(0);
+    m[18..20].copy_from_slice(&[0xff, 0xff]);
+    m[20..24].copy_from_slice(&a);
+    // scope
+    m[24..28].fill(0);
+    m
+}
+
+/// The socket takes IPv4-mapped addresses (`IPV6_V6ONLY` off).
+fn dual_stack(s: usize) {
+    let off = 0i32;
+    unsafe { windows_sys::Win32::Networking::WinSock::setsockopt(s, 41, 27, (&off as *const i32).cast(), 4) };
+}
+
+/// A peer's IPv4-mapped address as the game knows it: its IPv4 address of the game's network
+/// in the first 4 bytes.
+unsafe fn from_game6(addr: *mut u8, len: *const i32) {
+    if len.is_null() {
+        return;
+    }
+    let Some(a) = (unsafe { inet6(addr, *len) }) else { return };
+    let m = unsafe { std::slice::from_raw_parts_mut(addr, 24) };
+    if pc_of(a).is_some() {
+        let p = port_in(u16::from_be_bytes([m[2], m[3]]));
+        m[2..4].copy_from_slice(&p.to_be_bytes());
+    }
+    m[8..24].fill(0);
+    m[8..12].copy_from_slice(&to_game(a));
+}
+
+/// The datagram sockets' IPv4 form of a `sockaddr_in6` for the log.
+fn as_inet(m: &[u8; 28]) -> [u8; 16] {
+    let mut v = [0u8; 16];
+    v[0] = 2;
+    v[2..4].copy_from_slice(&m[2..4]);
+    v[4..8].copy_from_slice(&m[20..24]);
+    v
+}
+
 /// The game's ports under 1024 (Showdown's 1000 / 1001) are 40000 + port on the network: a
 /// user's process cannot bind them on Linux (Wine's under it); every linked cabinet moves them
 /// the same way, the game sees its own.
@@ -649,6 +723,19 @@ fn real<F: Copy>(slot: &AtomicUsize) -> F {
 /// this PC's listed address.
 unsafe extern "system" fn bind(s: usize, addr: *const u8, len: i32) -> i32 {
     let f: BindFn = real(&BIND);
+    if let Some(a) = unsafe { inet6(addr, len) } {
+        dual_stack(s);
+        let own = own().unwrap_or(a);
+        let mine = to_real(a) == own || (a == [0; 4] && on_loopback());
+        if a == [0; 4] && !mine {
+            return unsafe { f(s, addr, len) };
+        }
+        let p = port_out(u16::from_be_bytes(unsafe { [*addr.add(2), *addr.add(3)] }));
+        let m = mapped(addr, if mine { own } else { to_real(a) }, p);
+        let r = unsafe { f(s, m.as_ptr(), 28) };
+        log!("link: bind IPv6 {}:{p} -> {r} (on ::ffff:{})", dotted(a), dotted([m[20], m[21], m[22], m[23]]));
+        return r;
+    }
     let Some(a) = (unsafe { inet(addr, len) }) else { return unsafe { f(s, addr, len) } };
     let own = own().unwrap_or(a);
     // instances on one PC: another cabinet's loopback address is not this PC's (a game telling
@@ -757,8 +844,44 @@ fn bind_unbound(s: usize) {
     unsafe { bind(s, (&a as *const SOCKADDR_IN).cast::<SOCKADDR>(), size_of::<SOCKADDR_IN>() as i32) };
 }
 
+/// [`bind_unbound`] for an IPv6 socket: on this cabinet's IPv4-mapped address.
+fn bind_unbound6(s: usize) {
+    use windows_sys::Win32::Networking::WinSock::{SOCKADDR, bind, getsockname};
+    let Some(own) = own().filter(|_| on_loopback()) else { return };
+    let mut a = [0u8; 28];
+    let mut len = 28i32;
+    if unsafe { getsockname(s, a.as_mut_ptr().cast::<SOCKADDR>(), &mut len) } == 0 {
+        return;
+    }
+    dual_stack(s);
+    a = [0; 28];
+    a[0] = 23;
+    let m = mapped(a.as_ptr(), own, 0);
+    unsafe { bind(s, m.as_ptr().cast::<SOCKADDR>(), 28) };
+}
+
 unsafe extern "system" fn send_to(s: usize, buf: *const u8, n: i32, flags: i32, to: *const u8, to_len: i32) -> i32 {
     let f: SendToFn = real(&SEND_TO);
+    if let Some(a) = unsafe { inet6(to, to_len) } {
+        bind_unbound6(s);
+        let a = to_real(a);
+        let port = u16::from_be_bytes(unsafe { [*to.add(2), *to.add(3)] });
+        let targets: Vec<(usize, [u8; 4])> = if broadcast(a) || multicast(a) {
+            table().iter().enumerate().filter_map(|(i, e)| e.map(|pc| (i + 1, pc))).collect()
+        } else {
+            vec![(pc_of(a).unwrap_or(0), a)]
+        };
+        let mut r = n;
+        for (pc, t) in targets {
+            let m = mapped(to, t, if pc != 0 { port_out(port) } else { port });
+            let sent = unsafe { f(s, buf, n, flags, m.as_ptr(), 28) };
+            if sent < 0 {
+                r = sent;
+            }
+            traffic("sent (IPv6) to", pc, &as_inet(&m), sent, buf);
+        }
+        return r;
+    }
     bind_unbound(s);
     match unsafe { inet(to, to_len) } {
         Some(a) => send(a, to, n, buf, &|m| unsafe { f(s, buf, n, flags, m.as_ptr(), 16) }),
@@ -832,6 +955,13 @@ unsafe extern "system" fn recv_from(s: usize, buf: *mut u8, n: i32, flags: i32, 
     let f: RecvFromFn = real(&RECV_FROM);
     let r = unsafe { f(s, buf, n, flags, from, from_len) };
     if r >= 0 && !from_len.is_null() {
+        if let Some(a) = unsafe { inet6(from, *from_len) } {
+            if let Some(pc) = pc_of(a) {
+                let m: [u8; 28] = unsafe { std::ptr::read_unaligned(from.cast()) };
+                traffic("received (IPv6) from", pc, &as_inet(&m), r, buf);
+            }
+            unsafe { from_game6(from, from_len) };
+        }
         if let Some(a) = unsafe { inet(from, *from_len) } {
             if let Some(pc) = pc_of(a) {
                 traffic("received from", pc, unsafe { std::slice::from_raw_parts(from, 16) }, r, buf);
@@ -859,6 +989,10 @@ unsafe extern "system" fn accept(s: usize, addr: *mut u8, len: *mut i32) -> usiz
 unsafe extern "system" fn get_sock_name(s: usize, addr: *mut u8, len: *mut i32) -> i32 {
     let f: PeerFn = real(&GET_SOCK_NAME);
     let r = unsafe { f(s, addr, len) };
+    if r == 0 && !len.is_null() && unsafe { inet6(addr, *len) }.is_some() {
+        unsafe { from_game6(addr, len) };
+        return r;
+    }
     if r == 0 && !len.is_null() && unsafe { inet(addr, *len) }.is_some() {
         unsafe { from_game(addr, len) };
         // a socket bound to every address: its port alone
@@ -872,6 +1006,7 @@ unsafe extern "system" fn get_peer_name(s: usize, addr: *mut u8, len: *mut i32) 
     let f: PeerFn = real(&GET_PEER_NAME);
     let r = unsafe { f(s, addr, len) };
     if r == 0 {
+        unsafe { from_game6(addr, len) };
         unsafe { from_game(addr, len) };
     }
     r
@@ -1097,7 +1232,19 @@ unsafe extern "system" fn get_ip_addr_table(table: *mut MIB_IPADDRTABLE, size: *
 /// that is not the loopback, its first IPv4 address made this cabinet's.
 unsafe extern "system" fn get_adapters_addresses(family: u32, flags: u32, reserved: *mut std::ffi::c_void, list: *mut IP_ADAPTER_ADDRESSES_LH, size: *mut u32) -> u32 {
     let f: AdaptersAddressesFn = real(&GET_ADAPTERS_ADDRESSES);
-    let r = unsafe { f(family, flags, reserved, list, size) };
+    // AF_INET6, a game whose IPv6 cards are its IPv4 ones ([`ipv6_as_ipv4`]): the IPv4 cards (the
+    // link's PCs are IPv4 addresses; Wine answers no IPv6 card without an IPv6 DNS server,
+    // DNS_ERROR_NO_DNS_SERVERS, the size left as it was). Gundam Extreme Vs. 2 XBoost's live
+    // monitor and cabinet talk on IPv6 ([`inet6`]).
+    let r = if family == 23 && own().is_some() && V6_AS_V4.load(Ordering::Relaxed) {
+        static LOGGED6: AtomicUsize = AtomicUsize::new(0);
+        if LOGGED6.fetch_add(1, Ordering::Relaxed) == 0 {
+            log!("link: the IPv6 cards are the IPv4 ones");
+        }
+        unsafe { f(2, flags, reserved, list, size) }
+    } else {
+        unsafe { f(family, flags, reserved, list, size) }
+    };
     let Some(own) = own() else { return r };
     if r != 0 || list.is_null() {
         return r;
