@@ -9,11 +9,18 @@ name: The King of Fighters XIII
 # settings.arc asks 1360x768 (ForceDisplaySize); that Reset fails under Wine and the game
 # goes on with a 1280x720 back buffer in a fullscreen window: no WAL_D3D9_FULLSCREEN_SIZE.
 
+# Buttons A B C D = b1 b2 b3 b4 (default mapping, as the Climax Type X2 build).
+# Gamepad: punches on the top face buttons, kicks on the bottom ones (X=A, Y=C, A=B, B=D).
+input:
+  gamepad:
+    x: b1
+    y: b3
+    a: b2
+    b: b4
+
 # Control names (the GUI's mapping rows).
 controls:
-  b1: Button 1
-  b2: Button 2
-  b3: Button 3
-  b4: Button 4
-  b5: Button 5
-  b6: Button 6
+  b1: A (Light Punch)
+  b2: B (Light Kick)
+  b3: C (Strong Punch)
+  b4: D (Strong Kick)

@@ -11,13 +11,21 @@ native_map:
   b3: btn2
   b4: btn5
 
+# Gamepad: punches on the top face buttons, kicks on the bottom ones (X=A, Y=C, A=B, B=D).
+input:
+  gamepad:
+    x: b1
+    y: b3
+    a: b2
+    b: b4
+
 env:
   # The game wants 1280x768 fullscreen, not a mode Wine emulates: use 1280x800.
   WAL_D3D9_FULLSCREEN_SIZE: 1280x800
 
 # Control names (the GUI's mapping rows).
 controls:
-  b1: A
-  b2: B
-  b3: C
-  b4: D
+  b1: A (Light Punch)
+  b2: B (Light Kick)
+  b3: C (Strong Punch)
+  b4: D (Strong Kick)
