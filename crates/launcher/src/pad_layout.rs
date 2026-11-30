@@ -4,8 +4,8 @@
 //! The mapping tables (defaults, system and user profiles) are written for one reference
 //! layout, `REFERENCE` (top X Y R1 L1, bottom A B R2 L2): they are never rewritten. When the
 //! gamepad map is compiled, each of those 8 sources is moved to the physical button at the
-//! same position in the chosen layout (`apply`): with the modern layout, a game's `l1` entry
-//! (top row 4) is pressed with R2.
+//! same position in the chosen layout (`apply`): with the classic layout, a game's `l1` entry
+//! (top row 4) is pressed with R2. The modern layout is the reference one: tables as written.
 //!
 //! The layout applies to every controller; a controller can have its own (`devices`, by a
 //! case-insensitive substring of its SDL name).
@@ -29,10 +29,10 @@ pub const POSITIONS: usize = 8;
 
 /// The layout the mapping tables are written for.
 pub const REFERENCE: [&str; POSITIONS] = ["x", "y", "r1", "l1", "a", "b", "r2", "l2"];
-/// Modern arcade layout (the default): top X Y R1 R2, bottom A B L1 L2.
-pub const MODERN: [&str; POSITIONS] = ["x", "y", "r1", "r2", "a", "b", "l1", "l2"];
-/// Classic layout (Batocera's default MAME layout): top X Y L1 L2, bottom A B R1 R2.
-pub const CLASSIC: [&str; POSITIONS] = ["x", "y", "l1", "l2", "a", "b", "r1", "r2"];
+/// Modern arcade layout (the default): top X Y R1 L1, bottom A B R2 L2 (the reference).
+pub const MODERN: [&str; POSITIONS] = REFERENCE;
+/// Classic layout: top X Y R1 R2, bottom A B L1 L2.
+pub const CLASSIC: [&str; POSITIONS] = ["x", "y", "r1", "r2", "a", "b", "l1", "l2"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -166,7 +166,7 @@ impl Layout {
     }
 
     /// The physical button playing a table's source (`r2` for the reference `l1` in the
-    /// modern layout); other names unchanged.
+    /// classic layout); other names unchanged.
     pub fn to_physical(&self, src: &str) -> String {
         match canonical(src).and_then(|c| REFERENCE.iter().position(|r| *r == c)) {
             Some(i) if self.valid() => self.slots()[i].to_string(),
@@ -268,20 +268,17 @@ mod tests {
     ];
 
     #[test]
-    fn modern_moves_top_4_and_bottom_3() {
-        let out = Layout::default().apply(&t(&DEFAULT));
-        assert_eq!(out["r2"], "b4");
-        assert_eq!(out["l1"], "b7");
-        assert_eq!(out["r1"], "b3");
-        assert_eq!(out["l2"], "b8");
-        assert_eq!(out["start"], "start");
+    fn modern_is_the_reference() {
+        let l = Layout::default();
+        assert!(!l.applies(&t(&DEFAULT)));
+        assert_eq!(l.apply(&t(&DEFAULT)), t(&DEFAULT));
     }
 
     #[test]
     fn classic_rows() {
         let l = Layout { layout: Kind::Classic, ..Default::default() };
         let out = l.apply(&t(&DEFAULT));
-        assert_eq!(t(&[("x", "b1"), ("y", "b2"), ("l1", "b3"), ("l2", "b4"), ("a", "b5"), ("b", "b6"), ("r1", "b7"), ("r2", "b8"), ("start", "start")]), out);
+        assert_eq!(t(&[("x", "b1"), ("y", "b2"), ("r1", "b3"), ("r2", "b4"), ("a", "b5"), ("b", "b6"), ("l1", "b7"), ("l2", "b8"), ("start", "start")]), out);
         for b in REFERENCE {
             assert_eq!(l.to_reference(&l.to_physical(b)), b);
         }
@@ -307,9 +304,9 @@ mod tests {
     #[test]
     fn assign_swaps() {
         let mut l = Layout::default();
-        l.assign(3, "l1"); // modern top 4 = r2, l1 at bottom 3
+        l.assign(3, "r2"); // modern top 4 = l1, r2 at bottom 3
         assert_eq!(l.layout, Kind::Custom);
-        assert_eq!(l.slots(), ["x", "y", "r1", "l1", "a", "b", "r2", "l2"]);
+        assert_eq!(l.slots(), ["x", "y", "r1", "r2", "a", "b", "l1", "l2"]);
     }
 
     #[test]
@@ -323,7 +320,8 @@ mod tests {
 
     #[test]
     fn alias_names() {
-        let out = Layout::default().apply(&t(&[("lb", "b4"), ("x", "b1")]));
+        let l = Layout { layout: Kind::Classic, ..Default::default() };
+        let out = l.apply(&t(&[("lb", "b4"), ("x", "b1")]));
         assert_eq!(out["r2"], "b4");
     }
 }

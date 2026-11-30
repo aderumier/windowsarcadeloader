@@ -1722,9 +1722,9 @@ impl App {
         let mut pick = self.layout_pick.filter(|_| editable);
         ui.add_enabled_ui(editable, |ui| {
             ui.horizontal(|ui| {
-                ui.radio_value(&mut layout.layout, LayoutKind::Modern, "Modern").on_hover_text("top X Y R1 R2, bottom A B L1 L2");
+                ui.radio_value(&mut layout.layout, LayoutKind::Modern, "Modern").on_hover_text("top X Y R1 L1, bottom A B R2 L2");
                 ui.radio_value(&mut layout.layout, LayoutKind::Classic, "Classic")
-                    .on_hover_text("top X Y L1 L2, bottom A B R1 R2 (Batocera's MAME layout)");
+                    .on_hover_text("top X Y R1 R2, bottom A B L1 L2");
                 ui.radio_value(&mut layout.layout, LayoutKind::Custom, "Custom")
                     .on_hover_text("your own: click a panel button, then press the gamepad button or choose it below");
             });
