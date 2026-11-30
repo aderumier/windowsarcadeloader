@@ -4,12 +4,10 @@ system: typex
 name: Shikigami no Shiro III
 
 # Direct3D 8 game (DXVK d3d8), JVS I/O on COM2.
-# The Landscape/Bezel dump rotates the vertical game to a landscape screen with a bezel:
-# d3d8to9 as d3d8.dll, then ReShade as d3d9.dll (reshade: false for the portrait picture).
-reshade_files: [d3d8.dll, d3d9.dll]
-# ReShade compiles its CRTGeomMOD.fx (rotation, bezel) with d3dcompiler_47: Wine's (vkd3d)
-# fails it (E5002 static resource variables, E5008 array size). Native d3dcompiler_47.
-tricks: [d3dcompiler_47]
+# The Landscape/Bezel dump turned the vertical game to a landscape screen with a bezel through
+# d3d8to9 as d3d8.dll and ReShade (CRTGeomMOD) as d3d9.dll: not used, the payload turns the
+# picture itself (WAL_ROTATE below), DXVK d3d8 directly.
+hide: [d3d8.dll, d3d9.dll]
 
 # Buttons Shot, Bomb, Tension = b1-b3 (default mapping).
 
@@ -17,6 +15,24 @@ env:
   # It creates a plain overlapped window (Windows adds a caption and border) for its
   # fullscreen Direct3D 8 device: only an empty frame was shown. Borderless popup window.
   WAL_WINDOW_POPUP: "1"
+  # The vertical game's sideways picture turned upright (a quarter turn counter-clockwise) in a
+  # screen-sized swap chain of the payload's (rotate_d3d8.rs), on any landscape screen; not on
+  # a portrait one (a screen turned on its side), nor with "0".
+  WAL_ROTATE: "270"
+  # The dump's cabinet art (CRTGeomMOD's background, transparent where the picture shows)
+  # scaled to the screen's height, the picture in its opening.
+  WAL_BEZEL: sv/reshade-shaders/Textures/background.png
+
+options:
+  - title: Display
+    options:
+      - key: WAL_ROTATE
+        label: Rotation
+        kind: choice
+        choices: ["270", "90", "0"]
+        description: >-
+          270: the vertical game upright on a landscape screen (the bezel around it). 90: turned
+          the other way. 0: the picture as the game draws it, for a screen turned on its side.
 
 # Control names (the GUI's mapping rows).
 controls:
