@@ -57,8 +57,10 @@ struct Build {
     ipv6: bool,
     /// The test mode settings' folder on F: and G: (`""`: their root).
     settings_dir: &'static str,
-    /// The UDP port of the game's P2P terminals (the LM's is up once it is taken).
-    p2p_port: u16,
+    /// The LM's UDP port the cabinet waits for (taken: the LM is up): 4.00 its P2P terminal's,
+    /// XBoost its IPv6 one with the cabinet (its P2P terminal on 45000 is up long before: its
+    /// first boot on a desktop took 95 s more, the cabinet stopped on 21-01).
+    lm_port: u16,
     patches: fn(usize),
 }
 
@@ -76,7 +78,7 @@ const BUILDS: &[Build] = &[
         settings_dir: "",
         virtual_net: None,
         ipv6: false,
-        p2p_port: 30000,
+        lm_port: 30000,
         patches: patches_400,
     },
     Build {
@@ -92,7 +94,7 @@ const BUILDS: &[Build] = &[
         settings_dir: "25\\",
         virtual_net: Some(([192, 168, 85], 64)),
         ipv6: true,
-        p2p_port: 45000,
+        lm_port: 40000,
         patches: patches_450,
     },
 ];
@@ -401,13 +403,14 @@ fn free_play() {
     }
 }
 
-/// The cabinet starts once the LM listens on its P2P port (127.0.0.2:30000, XBoost's 45000, taken:
-/// our own bind fails), at most 3 minutes: a cabinet that looks for the LM before it is up stops on error
-/// 21-01 (the LM's first boot builds its shader cache, slower than the cabinet's).
+/// The cabinet starts once the LM listens (127.0.0.2:30000, XBoost's 40000 on its IPv4-mapped
+/// address, taken: our own bind fails), at most 3 minutes: a cabinet that looks for the LM before
+/// it is up stops on error 21-01 (the LM's first boot builds its shader cache, slower than the
+/// cabinet's).
 fn wait_for_live_monitor() {
     let start = std::time::Instant::now();
     while start.elapsed() < Duration::from_secs(180) {
-        if std::net::UdpSocket::bind(("127.0.0.2", build().p2p_port)).is_err() {
+        if std::net::UdpSocket::bind(("127.0.0.2", build().lm_port)).is_err() {
             log!("exvs2: the LM is up ({:.1} s)", start.elapsed().as_secs_f32());
             return;
         }

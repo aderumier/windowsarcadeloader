@@ -2868,8 +2868,9 @@ its entry point. What differs from 4.00:
   router (XBoost also wants the address' last number in 64..95) true, client type, the seven
   network adapter checks, the opening's reminder, developer options 6 / 27.
 - **Network.** The programs' addresses as the game knows them are 192.168.85.64 (LM) and .65
-  (cabinet) (`link::virtual_net`); its P2P terminals on UDP 45000 (the cabinet waits for the
-  LM's). The LM and the cabinet talk on IPv6 (UDP 40000, 50000): the game takes its addresses
+  (cabinet) (`link::virtual_net`); its P2P terminals on UDP 45000. The LM and the cabinet talk
+  on IPv6 (UDP 40000, 50000; the cabinet waits for the LM's 40000: its P2P terminal is up long
+  before, a first boot on a desktop opened 40000 95 s later): the game takes its addresses
   from `GetAdaptersAddresses(AF_INET6)` and reads the buffer whatever the answer. Wine fails that
   query without an IPv6 DNS server (DNS_ERROR_NO_DNS_SERVERS, the size left as it was: the LM read
   garbage and crashed at +0x2eba85). `link::ipv6_as_ipv4`: the IPv6 query answered with the IPv4
