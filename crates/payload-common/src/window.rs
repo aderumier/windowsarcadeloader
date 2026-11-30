@@ -405,7 +405,18 @@ fn top_level(parent: HWND) -> bool {
 pub(crate) fn created(ex: u32, style: u32, x: i32, y: i32, w: i32, h: i32, parent: HWND) -> (u32, u32, i32, i32, i32, i32) {
     // child windows, and hidden helper windows created without a size (CRI's
     // CriDSoundOutput, its DirectSound window: as a popup the game was silent)
-    if !top_level(parent) || style & WS_CHILD != 0 || (w == 0 && h == 0) {
+    if !top_level(parent) || style & WS_CHILD != 0 {
+        return (ex, style, x, y, w, h);
+    }
+    if w == 0 && h == 0 {
+        // already a popup, sized later: its border removed, nothing else (Dariusburst Another
+        // Chronicle's 0x0 WS_POPUP | WS_BORDER | WS_SYSMENU window, then set to the screen: a
+        // white line around the picture on Batocera)
+        if POPUP.load(Ordering::Relaxed) && style & WS_POPUP != 0 && (style & WS_DECORATIONS != 0 || ex & WS_EX_DECORATIONS != 0) {
+            let (ex2, style2) = (ex & !WS_EX_DECORATIONS, style & !WS_DECORATIONS);
+            log!("window: created style {style:#x} ex {ex:#x} 0x0 -> style {style2:#x} ex {ex2:#x}");
+            return (ex2, style2, x, y, w, h);
+        }
         return (ex, style, x, y, w, h);
     }
     let (mut ex2, mut style2, mut geometry) = (ex, style, (x, y, w, h));

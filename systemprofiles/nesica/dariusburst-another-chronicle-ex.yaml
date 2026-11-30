@@ -29,6 +29,9 @@ env:
   # centered 85:24 rectangle, black bars ("0": stretched; Batocera ES: KEEP ASPECT RATIO).
   WAL_D3D9_ASPECT: "85:24"
   WAL_KEEP_ASPECT_RATIO: "1"
+  # Its window has a frame: a white border around the picture on Batocera (no window
+  # manager). Created as a borderless popup.
+  WAL_WINDOW_POPUP: "1"
 
 # The dump's init.ini disables JVS (6th line 0; the original init.ini.original has
 # 1): coins are then never credited. Same file with JVS on.
