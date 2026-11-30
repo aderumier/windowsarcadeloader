@@ -42,7 +42,7 @@ input:
     r2: accel
     l2: brake
   # Keyboard (player 1, MAME): Left / Right wheel, Ctrl gas, Alt brake, Space SHIFT,
-  # Shift SHIFT-NITRO, Z PATO-NITRO, 1 start, 5 coin.
+  # C SHIFT-NITRO, Shift PATO-NITRO, 1 start, 5 coin.
   keyboard:
     p1:
       KEY_LEFT: -lx

@@ -23,6 +23,12 @@ input:
     l2: none
     start: start
     back: coin
+  # the cabinet volume on the keyboard: C / V (the panel's keys follow the gamepad table,
+  # which leaves them unused)
+  keyboard:
+    p1:
+      KEY_C: b7
+      KEY_V: b8
 
 controls:
   up: none

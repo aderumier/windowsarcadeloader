@@ -37,7 +37,7 @@ input:
     r2: accel
     l2: brake
   # Keyboard (player 1): Left / Right wheel, Up gas, Down brake, Ctrl / Alt gear up / down,
-  # Space VIEW, Shift 2D/3D, W A S D lever, 5 coin, F4 card.
+  # Space VIEW, C 2D/3D, W A S D lever, 5 coin, F4 card.
   keyboard_ramp_ms: 150
   keyboard:
     p1:

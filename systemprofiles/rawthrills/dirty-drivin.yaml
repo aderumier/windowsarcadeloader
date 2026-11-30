@@ -39,8 +39,8 @@ input:
     b: b4
   # keyboard steering, gas and brake: full in 0.5 s
   keyboard_ramp_ms: 500
-  # Keyboard (player 1): Left / Right wheel, Up gas, Down brake, Ctrl view, Alt crank, Left
-  # Shift bill, Page Up / Page Down volume up / down, 1 start, 5 coin, 6 coin 2.
+  # Keyboard (player 1): Left / Right wheel, Up gas, Down brake, Ctrl view, Alt crank, C
+  # bill, Page Up / Page Down volume up / down, 1 start, 5 coin, 6 coin 2.
   keyboard:
     p1:
       KEY_LEFT: -lx

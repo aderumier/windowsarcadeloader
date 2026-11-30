@@ -28,7 +28,7 @@ input:
   # keyboard swing and tilt: full in 0.3 s
   keyboard_ramp_ms: 300
   # Keyboard (player 1): Left / Right swing, Z / X tilt left / right (W / X on AZERTY), Ctrl /
-  # Alt views 1 / 2, Left Shift bill, Page Up / Page Down volume up / down, 1 start, 5 coin.
+  # Alt views 1 / 2, C bill, Page Up / Page Down volume up / down, 1 start, 5 coin.
   keyboard:
     p1:
       KEY_LEFT: -lx

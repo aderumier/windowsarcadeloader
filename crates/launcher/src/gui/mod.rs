@@ -421,6 +421,15 @@ impl App {
         let Some(sel) = &mut self.game else { return };
         let path: Vec<&str> = path.iter().map(String::as_str).collect();
         let mut base = bindings::table_at(&sel.layers.base, &path);
+        if device == Device::Keyboard {
+            // the system profile's keys as resolved (its panel keys following its gamepad table)
+            base = sel
+                .layers
+                .base_profile(&self.root)
+                .ok()
+                .and_then(|p| p.input.keyboard.get(path[2]).cloned())
+                .unwrap_or_default();
+        }
         if device == Device::Wheel {
             // the wheel's defaults: the gamepad mapping in use
             base = crate::mapping::wheel_table(&sel.profile.input.gamepad, &base);

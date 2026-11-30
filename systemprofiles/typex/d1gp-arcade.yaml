@@ -44,7 +44,7 @@ input:
     r2: accel
     l2: brake
   # Keyboard (player 1): Left / Right wheel, Up gas, Down brake, Ctrl SHIFT up, Alt SHIFT
-  # down, Space side brake, Shift view change, 1 start, 5 coin.
+  # down, Space side brake, C view change, 1 start, 5 coin.
   keyboard:
     p1:
       KEY_LEFT: -lx

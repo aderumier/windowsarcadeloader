@@ -239,6 +239,59 @@ pub enum OptionKind {
     Choice,
 }
 
+/// Marks the default keyboard's panel keys (`b1`-`b8`) in a defaults value, so that after the
+/// layers are merged a key no layer set is told from one a layer set (even to the same button).
+const PANEL_MARK: &str = "panel:";
+
+/// `defaults.yaml` parsed, its keyboard panel keys marked ([`PANEL_MARK`]).
+fn defaults_value() -> Value {
+    let mut v: Value = serde_yaml_ng::from_str(DEFAULTS).expect("valid defaults.yaml");
+    if let Some(Value::Mapping(players)) = v.get_mut("input").and_then(|i| i.get_mut("keyboard")) {
+        for (_, table) in players.iter_mut() {
+            let Value::Mapping(table) = table else { continue };
+            for (_, target) in table.iter_mut() {
+                if let Value::String(t) = target
+                    && t.strip_prefix('b').and_then(|n| n.parse::<usize>().ok()).is_some_and(|n| (1..=crate::pad_layout::POSITIONS).contains(&n))
+                {
+                    *t = format!("{PANEL_MARK}{t}");
+                }
+            }
+        }
+    }
+    v
+}
+
+/// The keyboard's panel keys follow the game's gamepad table: a key no layer set (still marked
+/// with its default panel button, `b1`-`b8`: the same positions as the gamepad's reference
+/// layout, Left Ctrl = top 1 = `x`) takes what the gamepad table gives that position (KOF: Left
+/// Shift, bottom 1, light kick as the pad's A). Keys a layer set, positions the gamepad table
+/// leaves out, and gamepad entries driving an axis keep the keyboard's entry. Only a table of
+/// panel positions: not for a game whose gamepad buttons are physical choices (`pad_layout:
+/// false`) or drive an axis (a racing game's triggers as pedals), as the machine's button
+/// layout ([`crate::pad_layout`]); there the marked keys are their default buttons.
+fn keyboard_follows_gamepad(input: &mut InputConfig) {
+    let positional = input.pad_layout && !crate::pad_layout::uses_axis(&input.gamepad);
+    let gamepad = input.gamepad.clone();
+    for table in input.keyboard.values_mut() {
+        for target in table.values_mut() {
+            let Some(default) = target.strip_prefix(PANEL_MARK).map(str::to_string) else { continue };
+            *target = default.clone();
+            let Some(n) = default.strip_prefix('b').and_then(|n| n.parse::<usize>().ok()) else { continue };
+            if !positional {
+                continue;
+            }
+            let source = crate::pad_layout::REFERENCE[n - 1];
+            let Some(pad) = gamepad.iter().find(|(s, _)| crate::pad_layout::canonical(s) == Some(source)).map(|(_, t)| t) else {
+                continue;
+            };
+            let axis = pad.split(',').any(|t| matches!(crate::mapping::parse_target(t.trim()), Some(crate::mapping::Target::Axis { .. })));
+            if !axis {
+                *target = pad.clone();
+            }
+        }
+    }
+}
+
 /// Deep merge: maps key by key, anything else replaced.
 fn merge(base: &mut Value, over: Value) {
     match (base, over) {
@@ -384,6 +437,7 @@ impl Profile {
             *src = PathBuf::from(expand_env(&src.to_string_lossy(), &profile.env));
         }
         profile.add_common_options();
+        keyboard_follows_gamepad(&mut profile.input);
         Ok(profile)
     }
 
@@ -510,7 +564,7 @@ impl Profile {
     /// Defaults and `launcher.yaml` only, without a game (input test).
     pub fn without_game(root: &Path) -> Result<Profile> {
         let root = std::path::absolute(root)?;
-        let mut value: Value = serde_yaml_ng::from_str(DEFAULTS).expect("valid defaults.yaml");
+        let mut value = defaults_value();
         let mut sources = Vec::new();
         let global = root.join("launcher.yaml");
         if global.exists() {
@@ -519,6 +573,7 @@ impl Profile {
         }
         merge(&mut value, serde_yaml_ng::from_str("{system: none}")?);
         let mut profile: Profile = serde_yaml_ng::from_value(value)?;
+        keyboard_follows_gamepad(&mut profile.input);
         profile.root = root;
         profile.sources = sources;
         Ok(profile)
@@ -577,7 +632,7 @@ impl Layers {
         if !template.exists() && !user_path.exists() {
             bail!("no profile {} in {}/{{{SYSTEM_PROFILES},{USER_PROFILES}}}", rel.display(), root.display());
         }
-        let mut base: Value = serde_yaml_ng::from_str(DEFAULTS).expect("valid defaults.yaml");
+        let mut base = defaults_value();
         let mut sources = Vec::new();
         for layer in [root.join("launcher.yaml"), template] {
             if layer.exists() {
@@ -587,6 +642,11 @@ impl Layers {
         }
         let user = if user_path.exists() { read_yaml(&user_path)? } else { Value::Mapping(Mapping::new()) };
         Ok(Layers { id: rel.with_extension("").display().to_string(), base, sources, user, user_path })
+    }
+
+    /// The profile without the user layer (the GUI's reference for a user's changes).
+    pub fn base_profile(&self, root: &Path) -> Result<Profile> {
+        Profile::from_value(self.base.clone(), root, &self.id, self.sources.clone())
     }
 
     /// The merged profile.
@@ -889,6 +949,30 @@ options:
         // a game reading the cabinets' count at its start: shown too
         let p = load("system: ringedge\nenv: {WAL_LINK: \"0\", WAL_LINK_CABINETS: \"2\"}\n");
         assert_eq!(common_keys(&p), [LINK_ENV, CABINET_ENV, LINK_CABINETS_ENV, LINK_MASTER_ENV, VOLUME_ENV, OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+    }
+
+    #[test]
+    fn keyboard_follows_gamepad_table() {
+        let profile = |yaml: &str| {
+            let mut v = defaults_value();
+            merge(&mut v, serde_yaml_ng::from_str(yaml).unwrap());
+            Profile::from_value(v, Path::new("/x"), "test/game", vec![]).unwrap()
+        };
+        let p = profile("system: test\ninput:\n  gamepad: {x: b1, y: b3, a: b2, b: b4, l1: none, l2: none}\n  keyboard: {p1: {KEY_Z: b8, KEY_V: b8}}\n");
+        let k = &p.input.keyboard["p1"];
+        assert_eq!(k["KEY_LEFTCTRL"], "b1"); // top 1 = x: b1
+        assert_eq!(k["KEY_LEFTALT"], "b3"); // top 2 = y
+        assert_eq!(k["KEY_SPACE"], "b3"); // top 3 = r1, default
+        assert_eq!(k["KEY_C"], "none"); // top 4 = l1
+        assert_eq!(k["KEY_LEFTSHIFT"], "b2"); // bottom 1 = a
+        assert_eq!(k["KEY_Z"], "b8"); // set by the profile: kept
+        assert_eq!(k["KEY_V"], "b8"); // set by the profile to its default: kept (l2: none)
+        assert_eq!(k["KEY_X"], "b7"); // bottom 3 = r2, default
+        assert_eq!(p.input.keyboard["p2"]["KEY_W"], "b2"); // player 2's bottom 1
+        // a racing table (a trigger as a pedal): the keyboard's own defaults
+        let p = profile("system: test\ninput:\n  gamepad: {a: b4, r2: accel}\n");
+        assert_eq!(p.input.keyboard["p1"]["KEY_LEFTSHIFT"], "b5");
+        assert_eq!(p.input.keyboard["p1"]["KEY_C"], "b4");
     }
 
     #[test]

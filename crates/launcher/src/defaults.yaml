@@ -277,6 +277,9 @@ input:
   # an analog stick or pedal pushed progressively (steering, gas); released: back at once.
   # 0: at once.
   keyboard_ramp_ms: 0
+  # The 8 panel buttons at the same positions as the gamepad's (MAME / I-PAC keys): top row
+  # b1 b2 b3 b4 = Left Ctrl, Left Alt, Space, C; bottom row b5 b6 b7 b8 = Left Shift, Z, X, V
+  # (MAME buttons 1-3 and 7 on top, 4-6 and 8 below).
   keyboard:
     p1:
       KEY_UP: up
@@ -286,10 +289,10 @@ input:
       KEY_LEFTCTRL: b1
       KEY_LEFTALT: b2
       KEY_SPACE: b3
-      KEY_LEFTSHIFT: b4
-      KEY_Z: b5
-      KEY_X: b6
-      KEY_C: b7
+      KEY_C: b4
+      KEY_LEFTSHIFT: b5
+      KEY_Z: b6
+      KEY_X: b7
       KEY_V: b8
       KEY_1: start
       KEY_5: coin
@@ -304,7 +307,7 @@ input:
       KEY_A: b1
       KEY_S: b2
       KEY_Q: b3
-      KEY_W: b4
+      KEY_W: b5
       KEY_2: start
       KEY_6: coin
     # Players 3/4: MAME's 4-player keys.

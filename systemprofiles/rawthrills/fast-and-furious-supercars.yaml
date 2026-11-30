@@ -33,8 +33,8 @@ input:
     dpleft: b7
   # keyboard steering, gas and brake: full in 0.5 s
   keyboard_ramp_ms: 500
-  # Keyboard (player 1): Left / Right wheel, Up gas, Down brake, Space digital brake, Ctrl / C
-  # buttons 1 / 2, Alt music, Left Shift bill, Z / X shift down / up (W / X on AZERTY),
+  # Keyboard (player 1): Left / Right wheel, Up gas, Down brake, Space digital brake, Ctrl / X
+  # buttons 1 / 2, Alt music, C bill, Left Shift / Z shift down / up (Left Shift / W on AZERTY),
   # Page Up / Page Down volume up / down, 1 start, 5 coin, 6 coin 2.
   keyboard:
     p1:

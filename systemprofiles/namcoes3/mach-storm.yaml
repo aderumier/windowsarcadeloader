@@ -50,7 +50,7 @@ input:
     y: b3
     b: b4
   # Keyboard (player 1): arrows control lever and test menu cursor, Left Ctrl machine gun,
-  # Left Alt missile, Space third button, Left Shift enter, Page Up / Page Down throttle.
+  # Left Alt missile, Space third button, C enter, Page Up / Page Down throttle.
   keyboard:
     p1:
       KEY_PAGEUP: b7

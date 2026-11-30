@@ -97,8 +97,8 @@ input:
     dpleft: b7
     dpright: b8
   # Keyboard (player 1): W A S D the left stick, the arrows the right stick (analog axes: the
-  # digital directions are not the sticks); Ctrl / Alt / Space L, L1, L2; Shift / Z / X R, R1,
-  # R2; C / V jog left / right; 5 coin, F4 card.
+  # digital directions are not the sticks); Ctrl / Alt / Space L, L1, L2; C / Shift / Z R, R1,
+  # R2; X / V jog left / right; 5 coin, F4 card.
   keyboard_ramp_ms: 100
   keyboard:
     p1:

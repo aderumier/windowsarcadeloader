@@ -64,8 +64,8 @@ input:
   # keyboard steering, gas and brake: full in 0.5 s
   keyboard_ramp_ms: 500
   # Keyboard (player 1): Left / Right wheel, Up gas, Down brake, Ctrl view, Alt music, Space
-  # horn, Left Shift look back, Z / X shift down / up (W / X on AZERTY), C handbrake, 1 start,
-  # 5 coin, F2 operator menu.
+  # horn, C look back, Left Shift / Z shift down / up (Left Shift / W on AZERTY), X handbrake,
+  # 1 start, 5 coin, F2 operator menu.
   keyboard:
     p1:
       KEY_LEFT: -lx

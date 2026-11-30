@@ -25,7 +25,7 @@ input:
     y: b3
     b: b4
   # Keyboard (player 1): arrows flight stick and test menu cursor, Left Ctrl trigger, Left Alt
-  # weapon, Space view, Left Shift enter, Z / X menu up / down, Page Up / Page Down (or C / V)
+  # weapon, Space view, C enter, Left Shift / Z menu up / down, Page Up / Page Down (or X / V)
   # accelerate / brake, 1 start, 5 coin, 9 service, F2 test (on / off).
   keyboard:
     p1:

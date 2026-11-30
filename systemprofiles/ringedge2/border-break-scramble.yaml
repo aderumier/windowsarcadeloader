@@ -179,7 +179,7 @@ input:
     BTN_MIDDLE: none
     BTN_2: none
   # the keyboard: WASD the move stick, the arrows the aim (the defaults: left Ctrl jump, left
-  # Alt dash, Space action, left Shift fire, V the touch)
+  # Alt dash, Space action, C fire, V the touch)
   keyboard:
     p1:
       KEY_W: -ly

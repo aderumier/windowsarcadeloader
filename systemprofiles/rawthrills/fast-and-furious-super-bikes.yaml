@@ -31,7 +31,7 @@ input:
   # keyboard lean and throttle: full in 1 s (the brake is a button: Down = b3)
   keyboard_ramp_ms: 1000
   # Keyboard (player 1): Left / Right handlebar, Up throttle, Down brake (b3), Ctrl view, Alt
-  # tunes, Left Shift bill, Page Up / Page Down volume up / down, 1 start (nitrous), 5 coin, 6 coin 2.
+  # tunes, C bill, Page Up / Page Down volume up / down, 1 start (nitrous), 5 coin, 6 coin 2.
   keyboard:
     p1:
       KEY_LEFT: -lx

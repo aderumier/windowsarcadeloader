@@ -217,7 +217,7 @@ impl Layout {
 }
 
 /// One of the 8 panel buttons drives an axis in `table`.
-fn uses_axis(table: &MapTable) -> bool {
+pub fn uses_axis(table: &MapTable) -> bool {
     table.iter().any(|(src, dst)| {
         canonical(src).is_some()
             && dst.split(',').any(|d| matches!(mapping::parse_target(d.trim()), Some(Target::Axis { .. })))

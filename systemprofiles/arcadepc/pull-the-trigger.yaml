@@ -52,6 +52,10 @@ input:
   # one lightgun (or mouse): the pointer aims, the trigger shoots
   guns_enabled: true
   stick_as_dpad: false
+  # the pedal on the keyboard: C, the light gun pedal key (besides the gun's button)
+  keyboard:
+    p1:
+      KEY_C: b7
 
 options:
   - title: Game

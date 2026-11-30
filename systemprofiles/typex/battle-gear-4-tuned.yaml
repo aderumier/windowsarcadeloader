@@ -36,7 +36,7 @@ input:
     r2: accel
     l2: brake
   # Keyboard (player 1): Left / Right wheel, Up gas, Down brake, Ctrl / Alt shift up / down,
-  # Space VIEW, Shift HAZARD, Z OVER TAKE, X SIDE BRAKE, C KEY, 5 coin, 1 start.
+  # Space VIEW, C HAZARD, Shift OVER TAKE, Z SIDE BRAKE, X KEY, 5 coin, 1 start.
   keyboard:
     p1:
       KEY_LEFT: -lx

@@ -119,9 +119,9 @@ input:
     BTN_LEFT: kp0
   # The keyboard: I J K L are the left lever (move), the arrows the right one (the view), Q the
   # weapon wheel, E respawn, R the AR skill, Tab shows / hides the touch screen; the other keys as
-  # every game: Shift / Space fire left / right, Ctrl / Alt the levers' second switches, Z V the
-  # left pedal, X C the right one, 1 touches, 5 coin. The launch ("push the levers forward") waits
-  # for both levers: I and Up together.
+  # every game: C / Space fire left / right, Ctrl / Alt the levers' second switches, Left
+  # Shift V the left pedal, Z X the right one, 1 touches, 5 coin. The launch ("push the levers
+  # forward") waits for both levers: I and Up together.
   keyboard:
     p1:
       KEY_I: -ly
