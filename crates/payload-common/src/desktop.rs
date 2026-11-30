@@ -881,11 +881,14 @@ pub fn init() {
         let real = unsafe { windows_sys::Win32::System::LibraryLoader::GetProcAddress(user32, cname.as_ptr()) }.map_or(0, |p| p as usize);
         for &base in &modules {
             if let Some(o) = unsafe { iat::hook_module(base, "user32.dll", name, *f) } {
-                // another payload hook found in one module (the popup window's CreateWindowExW /
-                // SetWindowLongW in the game's executable) stays the original: the real function
-                // imported by dxgi.dll / d3d11.dll, hooked after, skipped it (Pengo! Online kept
-                // its framed window, then its own WS_POPUP | WS_BORDER: a white line on Batocera)
-                if o != *f && (o != real || orig.load(Ordering::Relaxed) == 0) {
+                // the popup window's SetWindowLong(Ptr)W found in one module (the game's
+                // executable) stays the original: the real function imported by dxgi.dll /
+                // d3d11.dll, hooked after, skipped it (Pengo! Online's own WS_POPUP | WS_BORDER: a
+                // white line on Batocera). The others keep the last module's, as these games
+                // were set up with: created as a popup, Zombie Crisis's Unreal no longer resized
+                // its 1280x720 swap chain when it made its window a popup (its picture cut off)
+                let keep = name.starts_with("SetWindowLong") && orig.load(Ordering::Relaxed) != 0 && o == real;
+                if o != *f && !keep {
                     orig.store(o, Ordering::Relaxed);
                 }
             }

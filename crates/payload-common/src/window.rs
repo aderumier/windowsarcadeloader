@@ -452,7 +452,10 @@ fn kept_popup(hwnd: HWND, index: i32, value: isize) -> isize {
     if !matches!(index, GWL_STYLE | GWL_EXSTYLE) || !unsafe { GetParent(hwnd) }.is_null() {
         return value;
     }
-    if unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & WS_POPUP == 0 {
+    // a popup, or a window the game makes one (Pengo! Online's framed window set to WS_POPUP |
+    // WS_BORDER: a white line on Batocera)
+    let made_popup = index == GWL_STYLE && value as u32 & WS_POPUP != 0;
+    if unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & WS_POPUP == 0 && !made_popup {
         return value;
     }
     let v = value as u32;
