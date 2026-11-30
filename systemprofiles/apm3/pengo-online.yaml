@@ -15,6 +15,9 @@ env:
   WAL_DESKTOP_STRETCH: "1"
   WAL_KEEP_ASPECT_RATIO: "0"
   WAL_DESKTOP_CLIENT: "1"
+  # not a light gun game (the gun only touches): no Sinden frame (auto mode drew it whenever
+  # a Sinden was plugged in; the Common option can still turn it on)
+  WAL_SINDEN_BORDER: "0"
   WAL_APM3_TEST: pen5_test.exe
   # the touch screen: player 1's gun, its trigger the touch
   WAL_APM3_TOUCH: "1"
