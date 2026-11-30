@@ -6,34 +6,41 @@ name: Raiden IV
 # Direct3D 9 game (DXVK), JVS I/O on COM2.
 # MMShader.fx is HLSL source compiled at load: Wine's d3dx9_31 fails it and the game crashes
 # calling the missing effect (same file as the NESiCA build).
-# d3dcompiler_47: ReShade compiles its effects with it, Wine's fails them.
-tricks: [d3dx9_31, d3dcompiler_47]
-# The Portrait dumps rotate the vertical game to a landscape screen with a bezel (ArcCabView):
-# dgVoodoo's D3D9.dll (Direct3D 11) then ReShade as d3d11.dll (reshade: false for the portrait
-# picture through DXVK d3d9).
-reshade_files: [D3D9.dll, d3d11.dll]
-files:
-  # The dumps' dgVoodoo.conf (bestavailable output, DXGI-stretched 640x480 swap chain): dgVoodoo
-  # resizes the swap chain at every frame, ReShade recreates its runtime each time and the
-  # effect never shows. Direct3D 11 output with dgVoodoo's own aspect ratio scaling (a
-  # screen-sized swap chain, as GigaWing Generations) is stable.
-  dgVoodoo.conf: systemprofiles/typex/files/raiden/dgVoodoo.conf
-  # Same preset, catching the 4:3 picture in the middle of that pillarboxed screen
-  # (CenterLocked_ratio) before rotating it: the whole buffer otherwise, a square picture.
-  ArcCabView/Presets/ArcCabView.ini: systemprofiles/typex/files/raiden/ArcCabView.ini
+tricks: [d3dx9_31]
+# The landscape dumps (named without "(Portrait)") turned the vertical game with dgVoodoo's
+# D3D9.dll (Direct3D 11) and ReShade as d3d11.dll (ArcCabView): not used, the payload turns the
+# picture itself (WAL_ROTATE below); the "(Portrait)" dumps are the same game without them.
+hide: [D3D9.dll, d3d11.dll, DDraw.dll]
 
 # Buttons Shoot, Bomb = b1, b2 (default mapping).
 
 env:
+  # The vertical game's sideways 640x480 picture turned upright (a quarter turn
+  # counter-clockwise) in a screen-sized swap chain of the payload's (rotate_d3d9.rs), on any
+  # landscape screen; not on a portrait one (a screen turned on its side), nor with "0".
+  WAL_ROTATE: "270"
+  # The landscape dumps' cabinet art (ArcCabView's bezel, transparent where the picture shows)
+  # scaled to the screen's height, the picture in its opening; the "(Portrait)" dumps have
+  # none (black around).
+  WAL_BEZEL: ArcCabView/Textures/bezel.png
   # The game reads DirectInput too (keyboard, joysticks): the PC keyboard's 2 (also P2 start)
   # opens the test menu. JVS only.
   WAL_DINPUT_DISABLE: "1"
-  # The movies (DirectShow) draw through Wine's ddraw, wined3d on OpenGL by default: the
-  # dumps' ReShade 4.5.4 hooks opengl32 and its wglCreateContext / wglCreateLayerContext call
-  # each other until it throws (as Raiden III's attract). Its Vulkan backend ended the game
-  # when the movie closed. The movie's ddraw surfaces only need 2D blits: wined3d's GDI
-  # backend (no GL, no Vulkan).
+  # The movies (DirectShow) draw through Wine's ddraw: wined3d's GDI backend (2D blits only,
+  # no GL or Vulkan device beside the game's DXVK one; the dumps' ReShade hooked opengl32 and
+  # crashed the movie there).
   WINE_D3D_CONFIG: "renderer=gdi"
+
+options:
+  - title: Display
+    options:
+      - key: WAL_ROTATE
+        label: Rotation
+        kind: choice
+        choices: ["270", "90", "0"]
+        description: >-
+          270: the vertical game upright on a landscape screen (the bezel around it). 90: turned
+          the other way. 0: the picture as the game draws it, for a screen turned on its side.
 
 # Control names (the GUI's mapping rows).
 controls:

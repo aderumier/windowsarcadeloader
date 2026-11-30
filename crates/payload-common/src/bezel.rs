@@ -331,7 +331,7 @@ pub fn init() {
     // Native presentation composes the bezel and game before fitting them inside the frame.
     if crate::border::config().is_some() { return; }
     // `WAL_ROTATE` draws the bezel around the turned picture itself (rotate_d3d8.rs)
-    if crate::rotate_d3d8::angle().is_some() { return; }
+    if crate::rotate::angle().is_some() { return; }
     let Ok(path) = std::env::var("WAL_BEZEL") else { return };
     let path = path.trim().to_string();
     if path.is_empty() || path == "0" {

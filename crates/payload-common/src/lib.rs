@@ -51,7 +51,11 @@ mod border_d3d11;
 #[cfg(windows)]
 mod border_d3d8;
 #[cfg(windows)]
+pub mod rotate;
+#[cfg(windows)]
 pub mod rotate_d3d8;
+#[cfg(windows)]
+pub mod rotate_d3d9;
 #[cfg(all(windows, target_arch = "x86"))]
 pub mod border_ddraw;
 #[cfg(windows)]
