@@ -549,9 +549,15 @@ unsafe extern "system" fn window_proc(hwnd: P, msg: u32, wparam: usize, lparam: 
     }
     // `WAL_DESKTOP_CLIENT`: the client size of `WM_SIZE` in desktop units too, as
     // `GetClientRect` gives it (Fantasy Soccer's Unreal Engine on Batocera's Xwayland: its back
-    // buffer resized to the 1600x1200 window, its 1920x1080 view drawn into the top left)
+    // buffer resized to the 1600x1200 window, its 1920x1080 view drawn into the top left).
+    // With the Sinden frame (the window forced to the screen, `GetClientRect` the desktop's
+    // size): the desktop's size (Plants vs. Zombies: The Last Stand's Unity 4 reset its device
+    // to the 1920x1080 screen instead of its 1080x1920, the far scenery drawn see-through)
     const WM_SIZE: u32 = 0x0005;
-    let lparam = if CLIENT.load(Ordering::Relaxed) && msg == WM_SIZE && (is_top_level(hwnd) || is_fitted_child(hwnd)) {
+    let sinden = crate::border::config().and_then(|_| size());
+    let lparam = if let Some((w, h)) = sinden.filter(|_| msg == WM_SIZE && (is_top_level(hwnd) || is_fitted_child(hwnd))) {
+        ((h as isize & 0xFFFF) << 16) | (w as isize & 0xFFFF)
+    } else if CLIENT.load(Ordering::Relaxed) && msg == WM_SIZE && (is_top_level(hwnd) || is_fitted_child(hwnd)) {
         let (sx, sy, _, _) = fit();
         let (w, h) = ((lparam & 0xFFFF) as f64 / sx, ((lparam >> 16) & 0xFFFF) as f64 / sy);
         ((h.round() as isize & 0xFFFF) << 16) | (w.round() as isize & 0xFFFF)
