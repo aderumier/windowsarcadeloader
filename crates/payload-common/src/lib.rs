@@ -85,6 +85,10 @@ pub mod font;
 #[cfg(windows)]
 pub mod dshow;
 #[cfg(windows)]
+pub mod mfcamera;
+#[cfg(windows)]
+pub mod mfcamera_dshow;
+#[cfg(windows)]
 pub mod exe_env;
 #[cfg(windows)]
 pub mod glview;

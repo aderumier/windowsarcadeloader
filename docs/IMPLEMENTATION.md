@@ -193,6 +193,21 @@ the file functions do (`drive.rs`). Without it the database opened on Wine's own
 its mount manager gives to another disk (`/mnt/test`): another game's settings, the game's
 init failed (no coins counted).
 
+Mario Kart's NamCam (players' photos) takes its camera from Media Foundation
+(`MFEnumDeviceSources`, then an asynchronous `IMFSourceReader`), which Wine lacks for video
+capture (no device ever): `payload-common/src/mfcamera.rs` answers with its own device, source
+and reader (RGB32 640x480, real Media Foundation samples), its picture the webcam's through
+Wine's DirectShow capture (`mfcamera_dshow.rs`, Sinden cameras skipped) or a placeholder. 1.18.16:
+the settings' device bytes (`[[[0xec2a08]+0x190]+0x34]`, the TestMode file after its 2-byte
+check) are held: 0x1a IC card vendor (the card dispenser) off, 0x1c NamCam
+`WAL_NAMCOES3_NAMCAM` (a new settings file has both on: E08-01 / E23-01 without them); the pedal
+and wheel calibration (0x84f5e0) always the JVS board's ranges (pedals 0xa000..0xd000, wheel
+centered 0x8000, right 0xf000), whatever the save's. `WAL_NO_MODE_CHANGE`: the game sets the
+1360x768 cabinet mode at boot. `dxgi_size::fixed_size`: its swap chain's back buffer kept at
+1360x768: the game resized it to the window's client size at boot and on focus changes
+(`ResizeBuffers(0, 0)`) while drawing at 1360x768 (jagged picture, slow water levels, and on a
+focus change the picture in a corner, white and smeared).
+
 Mario Kart's 32-bit payload identifies v1.10.22 and v1.18.16 by their PE timestamp and
 image size before applying dongle patches; each patch also checks its original bytes.
 The v1.18.16 dongle persistence helper uses `ret 4`, unlike v1.10.22's `ret`.
@@ -9922,7 +9937,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 
 | Game id | Game | System | Result | Needed |
 |---|---|---|---|---|
-| `mario-kart-arcade-gp-dx` | Mario Kart Arcade GP DX (Namco ES3) | namcoes3 | works (user: 100%); Namcam and Banapass card reader not implemented; cabinet link across PCs | cabinet link across PCs (§6.8, 1.18.16; 1.10: PCB-ID in the test menu); version-aware dongle skip (v1.10.22 and v1.18.16), offline router/network bypass, 61-slot IPC compatibility object, Namco ES3 JVS steering and pedals, test-menu settings saved on F:/G: game drives, fullscreen DXVK; force feedback from the game's steering-force float (1.18 offsets implemented; physical wheel output unverified) |
+| `mario-kart-arcade-gp-dx` | Mario Kart Arcade GP DX (Namco ES3) | namcoes3 | works (user: 100%); NamCam through the payload's Media Foundation camera (webcam / placeholder); cabinet link across PCs | cabinet link across PCs (§6.8, 1.18.16; 1.10: PCB-ID in the test menu); version-aware dongle skip (v1.10.22 and v1.18.16), offline router/network bypass, 61-slot IPC compatibility object, Namco ES3 JVS steering and pedals, test-menu settings saved on F:/G: game drives, fullscreen DXVK; force feedback from the game's steering-force float (1.18 offsets implemented; physical wheel output unverified) |
 | `point-blank-x` | Point Blank X | namcoes3 | works (headless tests: coins, start, aim and shots, operator menu), 2 guns | `PBX100-2-NA-MPR0-A63.exe` (Unity 5.1, Mono, §6.3c): `Plugins/bnusio.dll` replaced (USIO switches and coins, gun board), loaded by wal-loader at the entry point; profile `Setting.ini` (`CONTROLLER 0`); real keyboard/mouse filtered; cabinet serial in the registry; the game's own crosshairs shown; BepInEx (`winhttp.dll`) hidden |
 | `mach-storm` | Mach Storm | namcoes3 | works (user: 100%) | `ACE7_WIN_10.exe` (Direct3D 9, 32-bit): `bngrw.dll` payload loaded by wal-loader at the entry point, selected by the build; JVS on COM3 (flight layout: control lever, throttle lever, machine gun, missile, third button), device errors and extra serial device checks patched, dome lookup texture replaced by a flat screen map, saves next to the executable, borderless window fitted on the screen, XInput and real keyboard/mouse filtered |
 | `lost-land-adventure` | Lost Land Adventure | namcoes3 | works (user: 100%), 2 guns; test menu behind the game: alt-tab | `RSLauncher.exe` + UE3 game (64-bit, §6.3c): the payload replaces both `hasp_windows_x64_106993.dll` (dongle serial for both checks), JVS on COM3, Banapass reader on COM4 (no card), NEC projector on COM1, the gun camera on COM2 with the crosshair mapping inverted, the dumps' flat screen patch, English patch through JPN, F:/G: save drives |

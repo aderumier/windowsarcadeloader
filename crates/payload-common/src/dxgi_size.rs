@@ -4,8 +4,15 @@
 //! one showed its picture unscaled on a 1600x1200 screen (cut on the right). One sized by its
 //! window (width / height 0: `CreateSwapChain`, `ResizeBuffers`) gets the desktop's size: DXGI
 //! measures the real window, not the game's desktop units.
+//!
+//! [`fixed_size`]: the back buffer kept at the size the game created its swap chain with, for a
+//! game drawing at a fixed size whatever its window's (Mario Kart Arcade GP DX: 1360x768 render
+//! targets and viewports). Its window procedure resized the buffers to the window's client size
+//! (`ResizeBuffers(0, 0)`) when the focus changed (Alt+Tab, another window over it): the picture
+//! drawn in the back buffer's corner, the rest white, smeared (its depth buffer no longer the
+//! render target's size). Kept, the back buffer is stretched to the window when presented.
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use crate::log;
@@ -24,12 +31,37 @@ static CREATE_SWAP_CHAIN_HWND: AtomicUsize = AtomicUsize::new(0);
 static RESIZE_BUFFERS: AtomicUsize = AtomicUsize::new(0);
 static SET_FULLSCREEN_STATE: AtomicUsize = AtomicUsize::new(0);
 
+/// The factory hooked (by [`init`] or [`fixed_size`]).
+static HOOKED: AtomicBool = AtomicBool::new(false);
+/// [`fixed_size`]: on, and the swap chain's creation size (width << 32 | height).
+static FIXED: AtomicBool = AtomicBool::new(false);
+static FIXED_SIZE: AtomicU64 = AtomicU64::new(0);
+
 pub fn init() {
-    match crate::desktop::size() {
-        Some(size) if size != crate::desktop::screen_size() => {}
-        _ => return,
+    if desktop_override().is_some() && !HOOKED.swap(true, Ordering::AcqRel) {
+        std::thread::spawn(hook_factory);
     }
-    std::thread::spawn(hook_factory);
+}
+
+/// The swap chains' back buffers kept at their creation size (see the module's doc).
+pub fn fixed_size() {
+    FIXED.store(true, Ordering::Relaxed);
+    if !HOOKED.swap(true, Ordering::AcqRel) {
+        std::thread::spawn(hook_factory);
+    }
+}
+
+/// The game desktop's size when it is not the real screen's ([`init`]'s case).
+fn desktop_override() -> Option<(i32, i32)> {
+    crate::desktop::size().filter(|&size| size != crate::desktop::screen_size())
+}
+
+/// [`fixed_size`]: a swap chain's creation size kept.
+fn remember_size(width: u32, height: u32) {
+    if FIXED.load(Ordering::Relaxed) && width != 0 && height != 0 {
+        FIXED_SIZE.store((width as u64) << 32 | height as u64, Ordering::Relaxed);
+        log!("dxgi size: back buffer kept at {width}x{height}");
+    }
 }
 
 /// A vtable slot replaced, its previous function kept in `orig` (once).
@@ -73,12 +105,15 @@ fn hook_factory() {
     hook_slot(factory, 15, create_swap_chain_hwnd as *const () as usize, &CREATE_SWAP_CHAIN_HWND);
     let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(*(*(factory as *const *const usize)).add(2)) };
     unsafe { release(factory) };
-    log!("dxgi size: swap chains windowed, the desktop's size {:?} for their window's", crate::desktop::size().unwrap());
+    match desktop_override() {
+        Some(size) => log!("dxgi size: swap chains windowed, the desktop's size {size:?} for their window's"),
+        None => log!("dxgi size: swap chains windowed, their back buffer's size kept"),
+    }
 }
 
-/// A width / height of 0 (the window's real client size) -> the desktop's.
+/// A width / height of 0 (the window's real client size) -> the desktop's (`WAL_DESKTOP_SIZE`).
 fn desktop_size(what: &str, width: &mut u32, height: &mut u32) {
-    let (w, h) = crate::desktop::size().unwrap();
+    let Some((w, h)) = desktop_override() else { return };
     if *width == 0 || *height == 0 {
         log!("dxgi size: {what} {}x{} -> {w}x{h}", *width, *height);
         *width = w as u32;
@@ -93,6 +128,7 @@ unsafe extern "system" fn create_swap_chain(factory: P, device: P, desc: *mut u3
     let orig: unsafe extern "system" fn(P, P, *mut u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(CREATE_SWAP_CHAIN.load(Ordering::Relaxed)) };
     if !desc.is_null() {
         unsafe { desktop_size("swap chain", &mut *desc, &mut *desc.add(1)) };
+        remember_size(unsafe { *desc }, unsafe { *desc.add(1) });
         // BOOL Windowed (dword 14)
         if unsafe { *desc.add(14) } == 0 {
             log!("dxgi size: the full screen swap chain made windowed");
@@ -111,6 +147,7 @@ unsafe extern "system" fn create_swap_chain_hwnd(factory: P, device: P, hwnd: P,
     let orig: unsafe extern "system" fn(P, P, P, *mut u32, P, P, *mut P) -> HRESULT = unsafe { std::mem::transmute(CREATE_SWAP_CHAIN_HWND.load(Ordering::Relaxed)) };
     if !desc.is_null() {
         unsafe { desktop_size("swap chain", &mut *desc, &mut *desc.add(1)) };
+        remember_size(unsafe { *desc }, unsafe { *desc.add(1) });
     }
     // DXGI_SWAP_CHAIN_FULLSCREEN_DESC: windowed
     let hr = unsafe { orig(factory, device, hwnd, desc, std::ptr::null_mut(), output, out) };
@@ -129,6 +166,10 @@ fn hook_swap_chain(swap: P) {
 unsafe extern "system" fn set_fullscreen_state(swap: P, fullscreen: i32, output: P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, i32, P) -> HRESULT = unsafe { std::mem::transmute(SET_FULLSCREEN_STATE.load(Ordering::Relaxed)) };
     if fullscreen != 0 {
+        static LOGGED: AtomicBool = AtomicBool::new(false);
+        if LOGGED.swap(true, Ordering::Relaxed) {
+            return 0;
+        }
         log!("dxgi size: full screen state ignored");
         return 0;
     }
@@ -139,5 +180,14 @@ unsafe extern "system" fn set_fullscreen_state(swap: P, fullscreen: i32, output:
 unsafe extern "system" fn resize_buffers(swap: P, count: u32, mut width: u32, mut height: u32, format: u32, flags: u32) -> HRESULT {
     let orig: unsafe extern "system" fn(P, u32, u32, u32, u32, u32) -> HRESULT = unsafe { std::mem::transmute(RESIZE_BUFFERS.load(Ordering::Relaxed)) };
     desktop_size("resize buffers", &mut width, &mut height);
+    let fixed = FIXED_SIZE.load(Ordering::Relaxed);
+    if FIXED.load(Ordering::Relaxed) && fixed != 0 {
+        let (w, h) = ((fixed >> 32) as u32, fixed as u32);
+        if (width, height) != (w, h) {
+            log!("dxgi size: resize buffers {width}x{height} -> {w}x{h} (kept)");
+            width = w;
+            height = h;
+        }
+    }
     unsafe { orig(swap, count, width, height, format, flags) }
 }

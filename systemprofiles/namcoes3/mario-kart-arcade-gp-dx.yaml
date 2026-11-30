@@ -17,6 +17,10 @@ drives:
 env:
   WAL_WINDOW_POPUP: "1"
   WAL_WINDOW_SIZE: screen
+  # The game sets the cabinet monitor's 1360x768 mode at boot (ChangeDisplaySettingsW): the
+  # screen-sized window then showed its picture in a corner, or Proton's full screen scaling
+  # stretched it with white menus and smeared pictures. The desktop's mode is kept.
+  WAL_NO_MODE_CHANGE: "1"
   # The cabinet wheel's exact DirectInput product name: the game only enables force feedback
   # (and takes the I/O board switches) while a device by this name is present.
   WAL_DINPUT_WHEEL: "Immersion TouchSense Steering Wheel (USB HID)"
@@ -44,6 +48,9 @@ env:
   WAL_NAMCOES3_AUTO_CARD: "1"
   # cabinets on other PCs (the GUI's Common options): off, alone
   WAL_LINK: "0"
+  # The NamCam (players' photos): the payload's camera, the webcam's picture (a placeholder
+  # without one). 0: the cabinet's camera off in its settings.
+  WAL_NAMCOES3_NAMCAM: "1"
 
 # The game's own options, for the GUI's Options tab (its env variables above).
 options:
@@ -55,6 +62,14 @@ options:
         description: >-
           The game's assist that drives at full throttle while the accelerator pedal is
           released ("auto accel is on!"). Off: the kart only moves with the pedal.
+  - title: NamCam
+    options:
+      - key: WAL_NAMCOES3_NAMCAM
+        label: Player photos (NamCam)
+        kind: bool
+        description: >-
+          The cabinet camera taking the players' photos, from the PC's webcam (a placeholder
+          picture without one; Sinden lightgun cameras are skipped). Off: no photos.
   - title: Banapass card
     options:
       - key: WAL_NAMCOES3_AUTO_CARD
