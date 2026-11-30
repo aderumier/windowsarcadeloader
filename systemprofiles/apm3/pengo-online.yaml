@@ -6,6 +6,15 @@ system: apm3
 name: Pengo! Online
 
 env:
+  # its own window had a frame (a white border on the left on Batocera): a 1920x1080 desktop
+  # for it, its borderless window stretched over the screen (WAL_KEEP_ASPECT_RATIO "1",
+  # Batocera ES's KEEP ASPECT RATIO: black bars); the window's client size in the desktop's
+  # units (GetClientRect, WM_SIZE): its back buffer, the touches posted in those units
+  WAL_DESKTOP_SIZE: 1920x1080
+  WAL_WINDOW_POPUP: "1"
+  WAL_DESKTOP_STRETCH: "1"
+  WAL_KEEP_ASPECT_RATIO: "0"
+  WAL_DESKTOP_CLIENT: "1"
   WAL_APM3_TEST: pen5_test.exe
   # the touch screen: player 1's gun, its trigger the touch
   WAL_APM3_TOUCH: "1"
