@@ -871,9 +871,15 @@ pub fn init() {
     ];
     let user32 = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(windows_sys::w!("user32.dll")) };
     for (name, f, orig) in hooks.iter().filter(|h| h.1 != 0) {
+        let cname = format!("{name}\0");
+        let real = unsafe { windows_sys::Win32::System::LibraryLoader::GetProcAddress(user32, cname.as_ptr()) }.map_or(0, |p| p as usize);
         for &base in &modules {
             if let Some(o) = unsafe { iat::hook_module(base, "user32.dll", name, *f) } {
-                if o != *f {
+                // another payload hook found in one module (the popup window's CreateWindowExW /
+                // SetWindowLongW in the game's executable) stays the original: the real function
+                // imported by dxgi.dll / d3d11.dll, hooked after, skipped it (Pengo! Online kept
+                // its framed window, then its own WS_POPUP | WS_BORDER: a white line on Batocera)
+                if o != *f && (o != real || orig.load(Ordering::Relaxed) == 0) {
                     orig.store(o, Ordering::Relaxed);
                 }
             }
