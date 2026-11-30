@@ -4,7 +4,15 @@
 system: typex
 name: King of Fighters Maximum Impact Regulation A
 
-# 6 buttons (b1-b6 -> btn1-b6, default mapping).
+# 6 buttons (b1-b6 -> btn1-b6, default mapping). Found with the keyboard in a match (user):
+# b1 light punch, b2 strong punch, b4 light kick, b5 strong kick.
+# Gamepad as the other KOF games: X light punch, Y strong punch, A light kick, B strong kick.
+input:
+  gamepad:
+    x: b1
+    y: b2
+    a: b4
+    b: b5
 # The dump's dinput8.dll is Microsoft's: use wine's. The dump also ships Wine
 # 10.16's own d3d8/d3d9/ddraw/wined3d: Wine loads them from the game dir as
 # "builtin" despite the `=b` overrides, and the runner's ddraw then binds to the
@@ -35,9 +43,9 @@ env:
 
 # Control names (the GUI's mapping rows).
 controls:
-  b1: Button 1
-  b2: Button 2
+  b1: Light Punch
+  b2: Strong Punch
   b3: Button 3
-  b4: Button 4
-  b5: Button 5
+  b4: Light Kick
+  b5: Strong Kick
   b6: Button 6
