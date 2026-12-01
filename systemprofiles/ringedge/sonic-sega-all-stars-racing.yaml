@@ -44,11 +44,8 @@ env:
   # the cabinet's lamps: the game takes the I/O board only with outputs (else no drive board)
   WAL_TYPEX_JVS_OUTPUTS: "20"
   WAL_TYPEX_JVS_PORT: "mxjvs,COM4"
-  # the wheel's drive board (force feedback), the game tries COM1 first: forces of +-20, the
-  # centering spring's force in 86's first parameter
+  # the wheel's drive board (force feedback, the servo board), the game tries COM1 first
   WAL_RINGEDGE_FFB: COM1
-  WAL_RINGEDGE_FFB_MAX: "20"
-  WAL_RINGEDGE_FFB_SPRING: p1
   # the drive board's boot test turns the wheel left and right and keeps the reached range as
   # the steering calibration: a PC wheel barely moves (oversensitive steering), the default
   # calibration is kept (jl -> jmp)

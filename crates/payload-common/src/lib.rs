@@ -176,6 +176,8 @@ pub mod pointer_d3d11;
 pub mod subwindow_d3d11;
 // parallel port force feedback boards (inpout32 Out32)
 pub mod port_ffb;
+// Sega's servo board (the wheel's motor board of the driving cabinets) on a serial port
+pub mod servoboard;
 #[cfg(windows)]
 pub mod serial;
 // split screen: the game's pictures to the launcher's window

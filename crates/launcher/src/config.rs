@@ -178,6 +178,19 @@ pub struct FfbConfig {
     pub enabled: bool,
     pub gain: u32,
     pub invert: bool,
+    /// Each kind of effect's own gain, percent (0..=200).
+    #[serde(default = "percent_100")]
+    pub gain_constant: u32,
+    #[serde(default = "percent_100")]
+    pub gain_spring: u32,
+    #[serde(default = "percent_100")]
+    pub gain_damper: u32,
+    #[serde(default = "percent_100")]
+    pub gain_vibration: u32,
+}
+
+fn percent_100() -> u32 {
+    100
 }
 
 #[derive(Debug, Deserialize)]

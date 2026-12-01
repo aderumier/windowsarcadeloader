@@ -346,7 +346,18 @@ impl<'a> Hub<'a> {
     /// effects), else gamepads (rumble: the strong motor as hard as the vibration, the weak one
     /// as the constant force pushes).
     pub fn output(&mut self, o: Output) {
-        if !self.config.input.ffb.enabled || !matches!(o.id, output::FFB_CONSTANT | output::FFB_SPRING | output::FFB_VIBRATION) {
+        if !self.config.input.ffb.enabled
+            || !matches!(
+                o.id,
+                output::FFB_CONSTANT
+                    | output::FFB_SPRING
+                    | output::FFB_VIBRATION
+                    | output::FFB_DAMPER
+                    | output::FFB_SPRING_CENTER
+                    | output::FFB_SPRING_SATURATION
+                    | output::FFB_VIBRATION_PERIOD
+            )
+        {
             return;
         }
         let ids: Vec<u32> = self
@@ -357,7 +368,8 @@ impl<'a> Hub<'a> {
                 _ => None,
             })
             .collect();
-        let gain = self.config.input.ffb.gain.min(100) as i64;
+        let ffb = self.config.input.ffb;
+        let gain = ffb.gain.min(100) as i64;
         for id in ids {
             if let Some(wheel) = self.wheels.get_mut(&id) {
                 wheel.set(o.id, o.value);
@@ -367,8 +379,8 @@ impl<'a> Hub<'a> {
             let r = self.rumbles.entry(id).or_default();
             let before = *r;
             match o.id {
-                output::FFB_CONSTANT => r.constant = o.value.abs(),
-                output::FFB_VIBRATION => r.vibration = o.value.max(0),
+                output::FFB_CONSTANT => r.constant = (o.value.abs() as i64 * ffb.gain_constant.min(200) as i64 / 100) as i32,
+                output::FFB_VIBRATION => r.vibration = (o.value.max(0) as i64 * ffb.gain_vibration.min(200) as i64 / 100) as i32,
                 _ => continue,
             }
             let scale = |v: i32| (v.min(output::FFB_MAX) as i64 * 0xFFFF / output::FFB_MAX as i64 * gain / 100) as u16;

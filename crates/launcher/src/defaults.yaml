@@ -402,7 +402,7 @@ input:
   #     map: {axis0: lx, axis2: -accel, axis3: -brake, button0: b1}
   devices: {}
 
-  # Force feedback from the game (payload outputs: constant force, centering spring,
+  # Force feedback from the game (payload outputs: constant force, spring, damper,
   # vibration), played on the player's devices: a wheel (its evdev node supports a constant
   # force) through evdev, its own centering off; a gamepad as rumble (SDL).
   ffb:
@@ -411,3 +411,8 @@ input:
     gain: 100
     # Swap the constant force direction (drivers differ).
     invert: false
+    # Each kind of effect's strength in percent (0-200), over the overall one.
+    gain_constant: 100
+    gain_spring: 100
+    gain_damper: 100
+    gain_vibration: 100

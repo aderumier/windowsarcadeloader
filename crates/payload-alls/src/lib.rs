@@ -23,7 +23,7 @@
 //!   the nightly maintenance hours (Japan 02:00-07:00) skipped
 //! - `WAL_ALLS_BOARD`: the game's controls (`io4.rs`; `hotd`: also the gun sensor board on
 //!   COM1, `gunsensor.rs`, instead of the LED board; `swdc`: the force feedback board on COM1,
-//!   `ffb.rs`, the LED board on COM2, the dashboard on COM20, `dashboard.rs`, the main
+//!   payload-common's `servoboard`, the LED board on COM2, the dashboard on COM20, `dashboard.rs`, the main
 //!   cabinet's LAN announcements, `udp.rs`, the English translation, `english.rs`; `idac`: the
 //!   force feedback board on COM1, the 837-15070 LED board on COM2, the game server, `idac.rs`;
 //!   `hkb`: Chrono Regalia's touch screen as the mouse, its game server, `hkb.rs`; `idz`:
@@ -82,7 +82,6 @@ mod cxb;
 mod daemon;
 mod dashboard;
 mod english;
-mod ffb;
 mod gore;
 mod gs;
 // House of the Dead: Scarlet Dawn's (a 64-bit game: its hook is x86-64 code)
@@ -193,7 +192,7 @@ fn start() {
                 english::init();
                 gs::init();
                 // COM1: the force feedback board, COM2 the LED board, COM20 the dashboard
-                ffb::init();
+                wal_payload_common::servoboard::install("COM1");
                 wal_payload_common::led::init("COM2");
                 dashboard::init();
                 // the wheel's buttons and paddles: the indicator board's XInput pad
@@ -206,7 +205,7 @@ fn start() {
                 udp::init_echo();
                 // COM1: the force feedback board (Sega World Drivers Championship's), COM2 the
                 // 837-15070 LED board
-                ffb::init();
+                wal_payload_common::servoboard::install("COM1");
                 wal_payload_common::led::init_15070("COM2");
             } else if std::env::var("WAL_ALLS_BOARD").is_ok_and(|v| v.trim() == "idz") {
                 // Initial D ARCADE STAGE Zero (segatools' idzhook): its game server (Aime card
@@ -222,7 +221,7 @@ fn start() {
                 // ping ports), its news pages on the router's port 80
                 udp::init_with_echo();
                 gs::init_plain();
-                ffb::init();
+                wal_payload_common::servoboard::install("COM1");
                 wal_payload_common::led::init_15070("COM11");
             } else if std::env::var("WAL_ALLS_BOARD").is_ok_and(|v| v.trim() == "hkb") {
                 // Chrono Regalia: the touch screen (the mouse), the touch panel and LED board

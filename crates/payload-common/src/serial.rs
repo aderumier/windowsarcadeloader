@@ -224,6 +224,14 @@ pub fn push(port: &str, data: &[u8]) {
     }
 }
 
+/// Drops the answers of the device on `port` not read yet (a board reset).
+pub fn clear(port: &str) {
+    let device = DEVICES.lock().unwrap().iter().find(|d| d.port.eq_ignore_ascii_case(port)).copied();
+    if let Some(device) = device {
+        device.replies.lock().unwrap().clear();
+    }
+}
+
 /// One request/reply exchange with the device behind the fake handle `h` (drivers that pass
 /// the packets with `DeviceIoControl`, e.g. RingEdge's `\\.\mxjvs`). `None`: not a device handle.
 pub fn transact(h: P, packet: &[u8]) -> Option<Vec<u8>> {

@@ -129,9 +129,26 @@ The launcher sends the full state on every change plus every 100 ms, so a reconn
 is up to date immediately; unknown kinds are skipped (forward compatible). Bump `VERSION` on an
 incompatible change. Output ids (`protocol::output`): force feedback states for `player` (0..3),
 sent on change (and refreshed every second by the payload): `FFB_CONSTANT` (1,
--10000 pushed left ..= 10000 pushed right), `FFB_SPRING` (2, centering, 0..=10000),
-`FFB_VIBRATION` (3, 0..=10000). Lamps, recoil and the drive board's bytes are Named outputs
-(kind 6, §6.9).
+-10000 pushed left ..= 10000 pushed right), `FFB_SPRING` (2, the spring's stiffness,
+0..=10000, below 0 pushing away from its point), `FFB_VIBRATION` (3, 0..=10000), `FFB_DAMPER`
+(4, a force against the wheel's speed, 0..=10000), `FFB_SPRING_CENTER` (5, the spring's point,
+-10000 full left ..= 10000 full right of the half travel, 0 until sent),
+`FFB_SPRING_SATURATION` (6, the most the spring pulls, 0..=10000, full until sent) and
+`FFB_VIBRATION_PERIOD` (7, milliseconds, 0: 60 ms). Lamps, recoil and the drive board's bytes
+are Named outputs (kind 6, §6.9).
+
+Sega's servo board (payload-common `servoboard.rs`): the wheel motor board of the RingEdge,
+RingWide and ALLS driving cabinets (Initial D 6 to 8, K.O. Drive, Sonic & Sega All-Stars
+Racing on `WAL_RINGEDGE_FFB=COM1`; Sega World Drivers Championship, Initial D Zero, Initial D
+THE ARCADE on COM1), one emulation for all: 4-byte frames (command, two 7-bit values,
+checksum) answered in the board's answer mode (`FA`: one status byte, or four bytes with the
+set-up state, the encoder position, a command's values or a parameter read back; `FC` the
+4.05 s index search); `81` most force and `83` gain (both 0x40 cold: half the motor), `80`
+effects on/off and the short mode (the torque dropped 240 ms after the last frame), `84`
+torque, `85` sine (frequency in half hertz, amplitude), `86` damper, `87` / `88` / `8B` the
+spring's point, on/off and stiffness, `9D` / `9E` / `FB` parameter pages of torques played in
+steps. The board's output becomes the FFB outputs above (on change, every second again);
+`WAL_SERVOBOARD_LOG=1` logs the frames.
 
 ### 4.3 Environment contract (launcher → payload)
 
@@ -287,12 +304,15 @@ those profiles add `tricks: [d3dcompiler_47]`.
     game still receives keys through X11), autorepeat ignored; events reach the main thread
     over an mpsc channel.
   * `exit_combo` (physical gamepad names) sets `exit_requested`.
-  * Force feedback (`ffb.rs`, `input.ffb`: `enabled`, `gain` %, `invert`): the server passes the
+  * Force feedback (`ffb.rs`, `input.ffb`: `enabled`, `gain` %, `invert`, `gain_constant` /
+    `gain_spring` / `gain_damper` / `gain_vibration` %, 0..=200, over `gain`): the server passes the
     game's outputs to the main loop (mpsc), `Hub::output` plays them on the SDL devices of that
     player. A device whose evdev node (`SDL_GetJoystickPathForID`) supports FF_CONSTANT is a
     wheel: effects through evdev, as linuxloader's evdevFfb.c (constant force at direction
-    0x4000, positive levels pulling left; FF_SPRING centering, else the wheel's autocenter; a
-    sine for the vibration), each uploaded once then updated in place, its autocenter off (the
+    0x4000, positive levels pulling left; FF_SPRING with the game's stiffness, point and
+    saturation, else the wheel's autocenter; FF_DAMPER, uploaded through EVIOCSFF directly as
+    the evdev crate's damper carries no conditions, else FF_FRICTION; a sine of the game's
+    period for the vibration), each uploaded once then updated in place, its autocenter off (the
     game centers it), FF_GAIN set (else the levels scaled). Gamepads rumble through SDL (strong
     motor: vibration, weak motor: the constant force, 1.5 s, refreshed by the game). Not SDL's
     haptic API for wheels.
@@ -8615,9 +8635,9 @@ Mario & Sonic at the Tokyo 2020 Olympic Games Arcade (SDFV, 64-bit, portrait). s
     the game reads as XInput pad 0 (`XINPUT1_3.dll` by ordinal, #2 / #3): `swdcpad.rs` answers
     it, as segatools' `zinput.c` (paddles LB / RB, blue X, green A, red B, yellow Y; the test
     menu's input test showed none of them before).
-  - The game's boards: COM1 the force feedback board (`ffb.rs`: 4-byte `cmd p1 p2 xor&0x7f`
-    commands, never answered; `80` motor on/off, `84` constant force, `85` vibration, `86`
-    damper, sent as the launcher's FFB outputs), COM2 the 15093 LED board (`led.rs`), COM20
+  - The game's boards: COM1 the force feedback board (Sega's servo board, payload-common
+    `servoboard.rs`, §4.2: the game sets the short answers, `FA 00 1F`, then the damper
+    `86 05 05`), COM2 the 15093 LED board (`led.rs`), COM20
     the dashboard (`dashboard.rs`, the `BP_DashBoard` Blueprint through Unreal's SerialPort
     plugin, first of COM20-29: `pr\r\n` answered `ps` + ten `0` flags, else error 3003
     "indicator LED board").
@@ -8678,7 +8698,7 @@ Mario & Sonic at the Tokyo 2020 Olympic Games Arcade (SDFV, 64-bit, portrait). s
     drives hidden (`QueryDosDeviceW`).
   - The game (`indrun.rs`, segatools' `indrun.c`, in the exe and `IndRun.dll` when loaded): no
     process list, computer `ACAE01A99999999`, user `AppUser`, Windows 10 1809, no mouse buttons,
-    current directory `X`. Boards: COM1 the force feedback board (SWDC's `ffb.rs`), COM2 the
+    current directory `X`. Boards: COM1 the force feedback board (the servo board, `servoboard.rs`), COM2 the
     837-15070 LED board (`led.rs`: ack on/off, board info `15070-04`, EEPROM in
     `Y:\idac\led15070.eeprom`; unanswered, the game polled it and GNOME showed "not
     responding"). I/O: SWDC's wheel and pedals, the 6-speed H shifter's gate on player 2's word
