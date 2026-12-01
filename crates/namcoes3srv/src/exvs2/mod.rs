@@ -37,9 +37,17 @@ struct Server {
     name: String,
     /// The server's `host:port`.
     addr: String,
-    /// XBoost's protocol (rank matches).
-    xboost: bool,
+    /// The game's version, told by its protocol.
+    version: Version,
     lock: Mutex<()>,
+}
+
+/// The game's version: Extreme Vs. 2, XBoost (rank matches), OverBoost (class matches).
+#[derive(Clone, Copy, PartialEq, PartialOrd)]
+pub(crate) enum Version {
+    Vs2,
+    XBoost,
+    OverBoost,
 }
 
 static SERVER: OnceLock<Server> = OnceLock::new();
@@ -125,7 +133,7 @@ impl Player {
     /// A new card's player, EXVS2-POC's new card profile: 10000 GP, the record open, the skill
     /// points shown, boosts 1, the navigators' advice and notices on, the training with the
     /// first mobile suit (burst type 2, CPU level 1, damage shown), the gamepad's default keys.
-    fn new(id: u32, access_code: &str, chip_id: &str, name: &str, xboost: bool) -> Player {
+    fn new(id: u32, access_code: &str, chip_id: &str, name: &str, version: Version) -> Player {
         let user: Obj = vec![
             ("user_id", V::U(id as u64)),
             ("player_name", V::S(name.to_string())),
@@ -146,19 +154,33 @@ impl Player {
                 ]),
             ),
         ];
-        let record: Obj = vec![("pilot_id", V::U(id as u64))];
+        let mut record: Obj = vec![("pilot_id", V::U(id as u64))];
+        if version == Version::OverBoost {
+            // OverBoost: player level 1, the first class (pilot) of the solo and team class
+            // matches at the default rate
+            record.extend([("player_level_id", V::U(1)), ("class_id_solo", V::U(1)), ("class_id_team", V::U(1)), ("rate_solo", V::F(1500.0)), ("rate_team", V::F(1500.0))]);
+        }
         let mut pilot: Obj = vec![(
             "training",
             V::M(vec![
                 ("mst_mobile_suit_id", V::U(1)),
-                ("burst_type", V::U(if xboost { 1 } else { 2 })),
+                ("burst_type", V::U(match version {
+                    Version::Vs2 => 2,
+                    Version::XBoost => 1,
+                    Version::OverBoost => 0,
+                })),
                 ("cpu_level", V::U(1)),
                 ("ex_burst_gauge", V::U(0)),
                 ("damage_display", V::U(1)),
                 ("command_guide_display", V::U(1)),
             ]),
         )];
-        if xboost {
+        if version == Version::OverBoost {
+            // OverBoost: the solo and team class match records, the first class at the default
+            // rate (EXVS2-POC's class match record)
+            let class = || V::M(vec![("class_id", V::U(1)), ("rate", V::F(1500.0)), ("max_position", V::U(0))]);
+            pilot.push(("pilot_class_match", V::M(vec![("pilot_class_match_solo", class()), ("pilot_class_match_team", class())])));
+        } else if version == Version::XBoost {
             // XBoost: the solo and team rank match records, from the first rank
             pilot.push(("pilot_rank_match", V::M(vec![("pilot_rank_match_solo", V::M(Vec::new())), ("pilot_rank_match_team", V::M(Vec::new()))])));
         }
@@ -273,7 +295,15 @@ fn answer(server: &Server, method: &str, req: &Obj, body: &Obj) -> (u64, Option<
         }
         "ping" => (SUCCESS, Some(vec![("response_at", V::U(now())), ("game_server", V::U(1)), ("acid_server", V::U(1)), ("matchmaking_server", V::U(1))])),
         "check_time" => (SUCCESS, Some(vec![("at", V::U(now()))])),
-        "load_game_data" => (SUCCESS, Some(if server.xboost { data::load_game_data_xboost() } else { data::load_game_data() })),
+        "load_game_data" => (
+            SUCCESS,
+            Some(match server.version {
+                Version::Vs2 => data::load_game_data(),
+                Version::XBoost => data::load_game_data_xboost(),
+                Version::OverBoost => data::load_game_data_overboost(),
+            }),
+        ),
+        "load_class_match" => (SUCCESS, Some(data::load_class_match())),
         "load_rank_match" => (SUCCESS, Some(data::load_rank_match())),
         "load_black_list" => (
             SUCCESS,
@@ -316,6 +346,10 @@ fn answer(server: &Server, method: &str, req: &Obj, body: &Obj) -> (u64, Option<
         }
         // replays are not kept: the upload goes to a server that answers nothing
         "pre_save_replay" => (SUCCESS, Some(vec![("url", V::S(format!("http://{}/upload/uploadReplay/0/{}", server.addr, uint(body, "played_at"))))])),
+        "save_vst_result" => {
+            save::training(server, body);
+            (SUCCESS, Some(Vec::new()))
+        }
         "save_vsm_result" | "save_vsc_result" => {
             save::battle(server, method == "save_vsc_result", body);
             (SUCCESS, Some(Vec::new()))
@@ -343,7 +377,7 @@ fn pre_load_card(server: &Server, body: &Obj) -> Obj {
         None => {
             let id = ids(server).last().map_or(1, |l| l + 1);
             log(&format!("exvs2: new player {id} for card {code}"));
-            Player::new(id, &code, &chip, &server.name, server.xboost)
+            Player::new(id, &code, &chip, &server.name, server.version)
         }
     };
     player.session = session.clone();
@@ -477,8 +511,14 @@ pub fn start(addr: &str, descriptor: &[u8], mms: &[u8], data_dir: &str, name: &s
     if let Err(e) = std::fs::create_dir_all(dir.join("players")) {
         log(&format!("exvs2: {}: {e}", dir.display()));
     }
-    let xboost = schema.has_message("Response.LoadRankMatch");
-    let _ = SERVER.set(Server { schema, mms, dir, name: name.chars().take(12).collect(), addr: addr.to_string(), xboost, lock: Mutex::new(()) });
+    let version = if schema.has_message("Response.LoadClassMatch") {
+        Version::OverBoost
+    } else if schema.has_message("Response.LoadRankMatch") {
+        Version::XBoost
+    } else {
+        Version::Vs2
+    };
+    let _ = SERVER.set(Server { schema, mms, dir, name: name.chars().take(12).collect(), addr: addr.to_string(), version, lock: Mutex::new(()) });
     let config = match crate::tls_config() {
         Ok(c) => Arc::new(c),
         Err(e) => {

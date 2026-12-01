@@ -1,6 +1,7 @@
 //! Mobile Suit Gundam Extreme Vs. 2 (Bandai Namco, 2018, Direct3D 12, 64-bit),
-//! `exvs2_exe_Release.exe` 4.00 (ALL.Net SBUZ, MUCHA GX21 29.31), and Extreme Vs. 2 XBoost
-//! (2021), `vsac25_Release.exe` 4.50 (SBUZ, GXX1 27.35). The game imports nothing of
+//! `exvs2_exe_Release.exe` 4.00 (ALL.Net SBUZ, MUCHA GX21 29.31), Extreme Vs. 2 XBoost (2021),
+//! `vsac25_Release.exe` 4.50 (SBUZ, GXX1 27.35), and Extreme Vs. 2 OverBoost (2023),
+//! `vsac27_Release.exe` 4.80 (SBUZ, GOB1 25.11; its PC check passed: [`patches_480`]). The game imports nothing of
 //! ours: the payload is loaded at the executable's entry point (`wal-loader64`, profile
 //! `payload_loader`). It reproduces the cabinet devices of bananatools' `exvs2hook` and
 //! EXVS2-POC's client hook (asesidaa/EXVS2-POC, reference only: no license):
@@ -59,7 +60,8 @@ struct Build {
     settings_dir: &'static str,
     /// The LM's UDP port the cabinet waits for (taken: the LM is up): 4.00 its P2P terminal's,
     /// XBoost its IPv6 one with the cabinet (its P2P terminal on 45000 is up long before: its
-    /// first boot on a desktop took 95 s more, the cabinet stopped on 21-01).
+    /// first boot on a desktop took 95 s more, the cabinet stopped on 21-01); OverBoost its
+    /// IPv6 one with the cabinet, 46000 (P2P terminal 47000, IPv6 50100 at once).
     lm_port: u16,
     patches: fn(usize),
 }
@@ -96,6 +98,22 @@ const BUILDS: &[Build] = &[
         ipv6: true,
         lm_port: 40000,
         patches: patches_450,
+    },
+    Build {
+        exe: "vsac27_Release.exe",
+        entry: 0x53c9ac,
+        name: "OverBoost 4.80",
+        game_ver: (4, 80),
+        game_cd: "GOB1",
+        cacfg_ver: "25.11",
+        cabinet: Role { name: "cabinet", client_type: 1, serial: "286814230001", net_id: "ABLN4230001" },
+        live_monitor: Role { name: "live monitor", client_type: 2, serial: "286811230001", net_id: "ABLN1230001" },
+        address: "192.168.85.65",
+        settings_dir: "27\\",
+        virtual_net: Some(([192, 168, 85], 64)),
+        ipv6: true,
+        lm_port: 46000,
+        patches: patches_480,
     },
 ];
 
@@ -190,7 +208,8 @@ static CO_CREATE_INSTANCE: AtomicUsize = AtomicUsize::new(0);
 unsafe extern "system" fn co_create_instance(clsid: *const u8, outer: *mut c_void, context: u32, iid: *const u8, out: *mut *mut c_void) -> i32 {
     if !clsid.is_null() && unsafe { std::slice::from_raw_parts(clsid, 16) } == crate::amcus::CLSID {
         if !out.is_null() {
-            let object = crate::amcus::daemon(&crate::amcus::OBJECT_NEW);
+            // OverBoost: IAuth v3 (its MUCHA answer longer)
+            let object = crate::amcus::daemon(if build().game_ver >= (4, 80) { &crate::amcus::OBJECT_V3 } else { &crate::amcus::OBJECT_NEW });
             unsafe { *out = (object as *const crate::amcus::Object).cast_mut().cast() };
         }
         log!("exvs2: in-process AMCUS auth (IAuth)");
@@ -264,6 +283,77 @@ fn patches_450(base: usize) {
     match unsafe { wal_payload_common::patches::detour(base + 0x695E60, b"\x48\x89\x5c\x24\x08", dev_option as *const () as usize) } {
         Some(t) => DEV_OPTION.store(t, Ordering::Relaxed),
         None => log!("exvs2: developer options not hooked"),
+    }
+}
+
+/// EXVS2-POC's patches of OverBoost 4.80: XBoost's at their new addresses, and the PC check
+/// (`PcCheckPatcher`: the hardware check's result 0, a cabinet's PC).
+fn patches_480(base: usize) {
+    patches::patch("content router", base, 0x6B5BB0, b"\xc7\x44\x24\x10\xc0\xa8\x55\x00", &[0xB0, 0x01, 0xC3]);
+    client_type(base, 0x6DF9CC, b"\x48\x8b\xc8\x48\x8d\x15\x2f\x96\xc7\x00\x41\x83\xc8\xff\xe8\x76\x4f\x00");
+    for (rva, old, new) in [
+        (0x2EEE57, &b"\x74\x0a"[..], &b"\xeb"[..]),
+        (0x2EEF71, b"\x0f\x83\x7e\x01\x00\x00", &[0x90; 6]),
+        (0x2EF15F, b"\x74\x0c", b"\xeb"),
+        (0x2EF601, b"\x73\x49", &[0x90; 2]),
+        (0x2EF6B2, b"\x74\x0c", b"\xeb"),
+        (0x2EF821, b"\x73\x2c", &[0x90; 2]),
+        (0x2EF8B4, b"\x74\x0c", b"\xeb"),
+    ] {
+        patches::patch("network adapter check", base, rva, old, new);
+    }
+    patches::patch("opening reminder", base, 0x990AC7 + 5, b"\x74\x67", &[0x74, 0x52]);
+    match unsafe { wal_payload_common::patches::detour(base + 0x6BBEF0, b"\x48\x89\x5c\x24\x08", dev_option as *const () as usize) } {
+        Some(t) => DEV_OPTION.store(t, Ordering::Relaxed),
+        None => log!("exvs2: developer options not hooked"),
+    }
+    match unsafe { iat::hook_module(base, "user32.dll", "GetRawInputDeviceInfoW", raw_input_info as *const () as usize) } {
+        Some(o) => RAW_INPUT_INFO.store(o, Ordering::Relaxed),
+        None => log!("exvs2: GetRawInputDeviceInfoW not hooked"),
+    }
+    match unsafe { wal_payload_common::patches::detour(base + 0x452A60, b"\x48\x8b\xc4\x55\x41\x56", hardware_check as *const () as usize) } {
+        Some(t) => HARDWARE_CHECK.store(t, Ordering::Relaxed),
+        None => log!("exvs2: hardware check not hooked"),
+    }
+}
+
+static HARDWARE_CHECK: AtomicUsize = AtomicUsize::new(0);
+static RAW_INPUT_INFO: AtomicUsize = AtomicUsize::new(0);
+
+/// OverBoost's PC check also counts the keyboards (raw input devices of 30 keys or more,
+/// `GetRawInputDeviceInfoW(RIDI_DEVICEINFO)`): the PC's keyboards answered without keys
+/// (EXVS2-POC's `PcCheckPatcher`). A PC found, the game wrecks itself once a new card is
+/// registered (a job's register restored as garbage, a crash at +0x125776).
+unsafe extern "system" fn raw_input_info(device: P, command: u32, data: *mut u8, size: *mut u32) -> u32 {
+    type F = unsafe extern "system" fn(P, u32, *mut u8, *mut u32) -> u32;
+    let real: F = unsafe { std::mem::transmute(RAW_INPUT_INFO.load(Ordering::Relaxed)) };
+    let result = unsafe { real(device, command, data, size) };
+    // RIDI_DEVICEINFO, RID_DEVICE_INFO { cbSize, dwType (1: keyboard), keyboard { .., +0x1c
+    // dwNumberOfKeysTotal } }
+    if command == 0x2000_000b && !data.is_null() && result != u32::MAX && result >= 0x20 && unsafe { *(data.add(4) as *const u32) } == 1 {
+        unsafe { *(data.add(0x1c) as *mut u32) = 0 };
+    }
+    result
+}
+
+/// OverBoost's check of the PC's hardware (not a cabinet's: an error): run, its result 0.
+unsafe extern "system" fn hardware_check() -> i64 {
+    let real: unsafe extern "system" fn() -> i64 = unsafe { std::mem::transmute(HARDWARE_CHECK.load(Ordering::Relaxed)) };
+    let result = unsafe { real() };
+    if result != 0 {
+        log!("exvs2: hardware check {result}, forced to 0");
+    }
+    0
+}
+
+/// OverBoost's rental mode (`27\time_rental` on F: and G:): removed before the cabinet starts,
+/// as EXVS2-POC does (a rental left from a session would hold the next one).
+fn clear_rental() {
+    for drive in ["F:\\", "G:\\"] {
+        let path = format!("{drive}{}time_rental", build().settings_dir);
+        if std::fs::remove_dir_all(&path).or_else(|_| std::fs::remove_file(&path)).is_ok() {
+            log!("exvs2: {path} removed");
+        }
     }
 }
 
@@ -461,7 +551,11 @@ pub(crate) fn attach(base: usize) {
         hide_live_monitor(base);
     } else {
         free_play();
+        if build().game_ver >= (4, 80) {
+            clear_rental();
+        }
     }
+    crate::amactivator::hook_library(base, "exvs2");
 
     // the I/O board, opened by wajvio.dll
     let wajvio = crate::module("wajvio.dll");

@@ -241,6 +241,7 @@
 - {game: mission-impossible-arcade, exe: Sega/MissionImpossible/MissionImpossible.exe, size: 650752, md5: 93136feda1218a44cb1b9745500727dc}
 - {game: mobile-suit-gundam-extreme-vs-2, exe: exvs2_exe_Release.exe, size: 31905280, md5: 471fb3b709037090fe4284ca10429592}
 - {game: mobile-suit-gundam-extreme-vs-2-xboost, exe: vsac25_Release.exe, size: 34009600, md5: b15c9ec8b0af65ef04af40347cfb56fe}
+- {game: mobile-suit-gundam-extreme-vs-2-overboost, exe: vsac27_Release.exe, size: 36626432, md5: 6b3878e4f5e9f8656f95cdf5942b6a26}
 - {game: monsterous, exe: PX.exe, size: 194664, md5: 68e5dfd24171a6a62d86465cbf87d4ec}
 - {game: music-gungun-2, exe: game.exe, size: 3257856, md5: 590677da06b758728a1dd607cbf032de}
 - {game: nascar-racing, exe: Shell/bin/AMPlayer.exe, size: 3796992, md5: ee7c7ec3495ad864247e897d82dd99d2}

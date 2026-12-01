@@ -23,7 +23,12 @@ pub(super) fn battle(server: &Server, triad: bool, body: &Obj) {
     let result = message(body, "result");
     let gp = uint(&result, "gp") as i64;
     add(&mut player.user, "gp", gp);
-    echelon(&mut player, &result);
+    let levels = crate::graphene::get(&result, "player_level_id").is_some();
+    if levels {
+        player_level(&mut player, &result);
+    } else {
+        echelon(&mut player, &result);
+    }
     navigators(&mut player, &result);
     mastery(&mut player, uint(&result, "skill_point_mobile_suit_id"));
     team(&mut player, uint(&result, "tag_team_id"), uint(&result, "tag_skill_point"));
@@ -41,14 +46,33 @@ pub(super) fn battle(server: &Server, triad: bool, body: &Obj) {
     }
     player.last_played = now();
     store(server, &player);
-    log(&format!(
-        "exvs2: pilot {} {} {}: GP +{gp}, echelon {} ({} exp)",
-        player.id,
-        if triad { "Triad" } else { "versus" },
-        if win { "won" } else { "lost" },
-        uint(&player.record, "echelon_id"),
-        signed(&player.record, "echelon_exp")
-    ));
+    let (rank, exp) = if levels {
+        (format!("level {}", uint(&player.record, "player_level_id")), uint(&player.record, "player_exp") as i64)
+    } else {
+        (format!("echelon {}", uint(&player.record, "echelon_id")), signed(&player.record, "echelon_exp"))
+    };
+    log(&format!("exvs2: pilot {} {} {}: GP +{gp}, {rank} ({exp} exp)", player.id, if triad { "Triad" } else { "versus" }, if win { "won" } else { "lost" }));
+}
+
+/// OverBoost's player level (EXVS2-POC's `SavePlayerLevelCommand`): the result's level before
+/// (`level_id`) and after (`player_level_id`) and the experience gained (`level_exp`). The same
+/// level: the experience added; a new level: its experience from 0, level 200 (before the third
+/// prestige) shown as the maximum. Nothing past the last level (200, 999 from the third prestige).
+fn player_level(player: &mut Player, result: &Obj) {
+    let (before, after, gained) = (uint(result, "level_id"), uint(result, "player_level_id"), uint(result, "level_exp"));
+    let prestige = uint(&player.record, "prestige_id");
+    if before >= if prestige < 3 { 200 } else { 999 } {
+        return;
+    }
+    if before == after {
+        add(&mut player.record, "player_exp", gained as i64);
+        return;
+    }
+    set(&mut player.record, "player_level_id", V::U(after));
+    set(&mut player.record, "player_exp", V::U(0));
+    if after >= 200 && prestige < 3 {
+        set(&mut player.record, "level_max_disp_flag", V::U(1));
+    }
 }
 
 /// The echelon's experience: up to the next echelon at the echelon's width, down to the previous
@@ -192,4 +216,34 @@ fn triad_info(player: &mut Player, result: &Obj, win: bool) {
         }
     }
     set(pilot, "cpu_scenes", V::List(scenes));
+}
+
+/// A training's settings (`save_vst_result`, EXVS2-POC's `SaveVstResult`): the CPU level, the EX
+/// burst gauge, the damage, auto guard and command guide displays, the last mobile suit and
+/// burst type, the training's next defaults; not a tutorial's, nor another training type's.
+pub(super) fn training(server: &Server, body: &Obj) {
+    if flag(body, "tutorial_flag") || uint(body, "training_type") != 0 {
+        return;
+    }
+    let (session, pilot_id) = (string(body, "session_id"), uint(body, "pilot_id"));
+    let Some(mut player) = find(server, |p| p.session == session && p.id as u64 == pilot_id) else {
+        return;
+    };
+    let mut training = message(&player.pilot, "training");
+    for (from, to) in [
+        ("cpu_level", "cpu_level"),
+        ("ex_burst_gauge", "ex_burst_gauge"),
+        ("damage_display", "damage_display"),
+        ("cpu_auto_guard", "cpu_auto_guard"),
+        ("command_guide_display", "command_guide_display"),
+        ("last_mobile_suit_id", "mst_mobile_suit_id"),
+        ("last_burst_type", "burst_type"),
+    ] {
+        if let Some(v) = crate::graphene::get(body, from) {
+            set(&mut training, to, v.clone());
+        }
+    }
+    set(&mut player.pilot, "training", V::M(training));
+    player.last_played = now();
+    store(server, &player);
 }

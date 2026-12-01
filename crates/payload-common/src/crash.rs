@@ -295,6 +295,7 @@ fn log_context(info: *mut EXCEPTION_POINTERS, raw_stack: bool) {
             "crash: rip={:016x} rax={:016x} rbx={:016x} rcx={:016x} rdx={:016x} rsi={:016x} rdi={:016x} rsp={:016x} r8={:016x} r9={:016x}",
             c.Rip, c.Rax, c.Rbx, c.Rcx, c.Rdx, c.Rsi, c.Rdi, c.Rsp, c.R8, c.R9
         );
+        log!("crash: rbp={:016x} r10={:016x} r11={:016x} r12={:016x} r13={:016x} r14={:016x} r15={:016x}", c.Rbp, c.R10, c.R11, c.R12, c.R13, c.R14, c.R15);
         // no frame pointers on x64: scan the stack for return addresses into modules
         let rsp = c.Rsp as usize as *const usize;
         let mut found = 0;

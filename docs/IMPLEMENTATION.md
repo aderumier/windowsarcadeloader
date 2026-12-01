@@ -2883,6 +2883,39 @@ its entry point. What differs from 4.00:
   score battle), a new card's pilot with its solo / team rank match records; medals, P coin
   tickets and the online battle logs answered.
 
+#### Mobile Suit Gundam Extreme Vs. 2 OverBoost
+
+The same payload and server for OverBoost (2023), `vsac27_Release.exe` 4.80 (SBUZ, MUCHA GOB1
+25.11, entry point 0x53c9ac). What differs from XBoost:
+
+- **Identity.** Dongle serials `28681423nnnn` (cabinet) / `28681123nnnn` (LM), game version 4.80,
+  test mode settings in `F:\27\` and `G:\27\`; the cabinet's rental (`27\time_rental`) removed
+  before it starts (EXVS2-POC).
+- **Patches of 4.80** (EXVS2-POC's offsets, each checked against the original bytes): XBoost's
+  at their new addresses, and the **PC check** (EXVS2-POC's `PcCheckPatcher`): the game's
+  hardware check (+0x452a60, a value of the PC's hardware) answered 0, and the keyboards it counts
+  (raw input devices of 30 keys or more, `GetRawInputDeviceInfoW(RIDI_DEVICEINFO)`) answered
+  without keys. A PC found (Wine lists the desktop's keyboards), the game wrecks itself once a new
+  card is registered: a job (+0x1ad390, run by the job scheduler at +0x125630) came back with a
+  garbage register, a crash at +0x125776 two seconds after `register_card`, no exception before
+  it, no write to the saved register a hardware watchpoint could catch.
+- **AMCUS and AMActivator.** IAuth v3 (`amcus::OBJECT_V3`): the newer IAuth's slots, its MUCHA
+  answer 4208 bytes (an auth token at +3808, the division code at +4192, use / consume tokens 11 /
+  10, force boot). The game imports `amactivator.dll`: its own object kept (`Create`, USB key,
+  requests), `Update` off, the one-time key and the signature done and valid until 2099
+  (`amactivator::hook_library`, EXVS2-POC's hooks; JoJo keeps bananatools' stand-in object).
+- **Network.** The LM's P2P terminal on UDP 47000, its IPv6 ports 50100 (at once) and 46000 (with
+  the cabinet, some seconds later: the cabinet waits for it).
+- **Game server.** OverBoost told by `Response.LoadClassMatch` (`Version::OverBoost`): its game
+  data (400 mobile suits, 51 navigators, the new and updated ones, game rules 0..24, CPU scenes
+  1..7, courses 1..212 and from 250, the day's Xross Fes of EXVS2-POC's week with its blocklist
+  and timer, free match tables, player level experience, the Triad's wanted unit 72),
+  `load_class_match` (the four classes' rates, the top at 1500, promotion / relegation shares, a
+  schedule for a year, the next Monday's class update), a new card's player level 1 and solo /
+  team class match records (class 1, rate 1500), the training settings (`save_vst_result`), and
+  the battle results' player level (level before / after, experience gained) instead of the
+  echelons.
+
 ### 6.3d Sega RingEdge (`crates/payload-ringedge`)
 
 RingEdge games (Virtua Tennis 4; RingEdge 2: Guilty Gear XX Accent Core Plus R) link Sega's amLib statically and import no driver DLL: the
@@ -9977,6 +10010,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `sword-art-online-deep-explorer` | Sword Art Online Arcade - Deep Explorer | namcoes3 | works (user: 100%), online with the built-in game server and Aime cards; Japanese text | SAO134 (64-bit Unity, §6.3c): `wal-loader64`, bananatools' saohook (USIO, Aime reader and display, dongle, satellite, touch, IAuth), ARTEMiS' SAO server |
 | `mobile-suit-gundam-extreme-vs-2` | Mobile Suit Gundam Extreme Vs. 2 | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.00 (64-bit Direct3D 12, §6.3c): `wal-loader64`, vkd3d-proton, LM + cabinet on the one-PC link, bananatools' exvs2hook / EXVS2-POC (dongle, NA-JV, bngrw, IAuth, patches), nue game server |
 | `mobile-suit-gundam-extreme-vs-2-xboost` | Mobile Suit Gundam Extreme Vs. 2 XBoost | namcoes3 | works (headless), Banapassport cards, free play; Japanese text | 4.50 (64-bit Direct3D 12, §6.3c): as Extreme Vs. 2, 4.50 patches, LM / cabinet IPv6 through the link (`ipv6_as_ipv4`), rank matches in the nue server |
+| `mobile-suit-gundam-extreme-vs-2-overboost` | Mobile Suit Gundam Extreme Vs. 2 OverBoost | namcoes3 | works (headless), Banapassport cards, free play; Japanese text | 4.80 (64-bit Direct3D 12, §6.3c): as XBoost, 4.80 patches, PC check (keyboards, hardware) passed, IAuth v3, AMActivator library, class matches and player levels in the nue server |
 | `star-wars-battle-pod` | Star Wars Battle Pod - The Force Awakens | namcoes3 | boots (2026-10-06), not user-verified | 64-bit payload as the launcher's and the game's `hasp_windows_x64_100610.dll` (by ordinal, §6.3c): HASP serial, NA-JV board on COM3 (flight stick, throttle, trigger/weapon/view), USB key enumeration, projector check skipped, flat screen |
 | `wangan-midnight-maximum-tune-5` | Wangan Midnight Maximum Tune 5 | namcoes3 | works (user: game works; headless: cards, new player, car, race, save) | cabinet link across PCs (§6.8); `hasp_windows_x64_109906.dll` payload (§6.3c), JVS on COM3, emulated terminal, Banapass cards on COM4, built-in game server (wm5srv) |
 | `wangan-midnight-maximum-tune-5dx` | Wangan Midnight Maximum Tune 5DX | namcoes3 | works (user), full screen; cards and game server | cabinet link across PCs (§6.8); as `wangan-midnight-maximum-tune-5` with the 5DX version table and server schema |

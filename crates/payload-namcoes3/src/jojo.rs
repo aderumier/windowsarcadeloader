@@ -55,73 +55,6 @@ unsafe extern "system" fn usb_finder_information(_a: usize, _b: usize, _vid: usi
     1
 }
 
-/// The AMActivator library (v28: the USB key's BitLocker unlock, the cabinet signature and its
-/// one-time key), answered as bananatools' `platform/amactivator.c`: done, valid, never busy.
-mod activator {
-    use std::ffi::c_void;
-
-    pub(super) static HANDLE: [u8; 0x3E8] = [0; 0x3E8];
-    pub(super) extern "system" fn create() -> *const c_void {
-        HANDLE.as_ptr().cast()
-    }
-    pub(super) extern "system" fn nothing(_h: usize) {}
-    pub(super) extern "system" fn set(_h: usize, _value: usize, _len: usize) -> u64 {
-        0
-    }
-    pub(super) extern "system" fn yes(_h: usize) -> bool {
-        true
-    }
-    pub(super) extern "system" fn no(_h: usize) -> bool {
-        false
-    }
-    pub(super) extern "system" fn generation(_h: usize) -> i32 {
-        1
-    }
-    /// `GetSignatureLastStatus`, `GetOneTimeKeyLastStatus`: 3 (done)
-    pub(super) extern "system" fn status(_h: usize) -> i32 {
-        3
-    }
-    pub(super) extern "system" fn one_time_key(_h: usize) -> i32 {
-        99_999_999
-    }
-    pub(super) extern "system" fn expiration(_h: usize) -> u32 {
-        u32::MAX
-    }
-}
-
-fn hook_activator(base: usize) {
-    let hooks: &[(&str, usize)] = &[
-        ("AMActivator_Create", activator::create as *const () as usize),
-        ("AMActivator_Destroy", activator::nothing as *const () as usize),
-        ("AMActivator_Update", activator::nothing as *const () as usize),
-        ("AMActivator_SetDevelopmentMode", activator::nothing as *const () as usize),
-        ("AMActivator_IsBusy", activator::no as *const () as usize),
-        ("AMActivator_SetUSBSerialID", activator::set as *const () as usize),
-        ("AMActivator_SetUSBProductID", activator::set as *const () as usize),
-        ("AMActivator_SetUSBVendorID", activator::set as *const () as usize),
-        ("AMActivator_SetUSBBitLockerPassword", activator::set as *const () as usize),
-        ("AMActivator_BitLockerLock", activator::yes as *const () as usize),
-        ("AMActivator_BitLockerUnlock", activator::yes as *const () as usize),
-        ("AMActivator_RequestSignature", activator::yes as *const () as usize),
-        ("AMActivator_RequestOneTimeKey", activator::yes as *const () as usize),
-        ("AMActivator_Restore", activator::yes as *const () as usize),
-        ("AMActivator_GetSignatureGeneration", activator::generation as *const () as usize),
-        ("AMActivator_GetSignatureLastStatus", activator::status as *const () as usize),
-        ("AMActivator_GetOneTimeKeyLastStatus", activator::status as *const () as usize),
-        ("AMActivator_GetOneTimeKey", activator::one_time_key as *const () as usize),
-        ("AMActivator_GetOneTimeKeyExpiration", activator::expiration as *const () as usize),
-    ];
-    let mut hooked = 0;
-    for &(name, f) in hooks {
-        if unsafe { iat::hook_module(base, "amactivator.dll", name, f) }.is_some() {
-            hooked += 1;
-        }
-    }
-    if hooked > 0 {
-        log!("jojo: AMActivator answered ({hooked} functions)");
-    }
-}
-
 static GET_VOLUME_INFORMATION_A: AtomicUsize = AtomicUsize::new(0);
 
 /// libamw looks for its log volume, labelled `SEGA_AM_LOG`, from `\\.\Z:\` down to A:: the
@@ -548,7 +481,7 @@ pub(crate) fn attach(base: usize) {
             None => log!("jojo: CoCreateInstance not hooked"),
         }
     }
-    hook_activator(base);
+    crate::amactivator::hook(base, "jojo");
     if std::env::var("WAL_NAMCOES3_JOJO_PROBE").is_ok_and(|v| v == "1") {
         probe::init(base);
     }

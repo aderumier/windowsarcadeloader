@@ -486,6 +486,36 @@ static VTABLE_NEW: Vtable = Vtable([
 
 pub(crate) static OBJECT_NEW: Object = Object { vtable: VTABLE_NEW.0.as_ptr() };
 
+/// `GetMuchaAuthResponse(mucha_boardauth_resp*)` (IAuth v3, Mobile Suit Gundam Extreme Vs. 2
+/// OverBoost, slot 18), 4208 bytes: the newer answer, a force boot, the tokens as EXVS2-POC's
+/// `AmAuthEmuV3` (use 11, consume 10), an auth token (+3808, 384 bytes) and the division code
+/// (+4192). The game's buffer is the whole structure: a shorter answer left its tail as it was.
+unsafe extern "system" fn get_mucha_auth_response_v3(this: P, out: *mut u8) -> i32 {
+    if out.is_null() {
+        return S_OK;
+    }
+    unsafe {
+        std::ptr::write_bytes(out, 0, 4208);
+        get_mucha_auth_response(this, out);
+        put_str(out, 3728, 16, ""); // expiration date
+        put_str(out, 3744, 16, "11"); // use token
+        put_str(out, 3760, 32, "10"); // consume token
+        put_str(out, 3800, 8, "1"); // force boot
+        put_str(out, 3808, 384, "WAL"); // auth token
+        put_str(out, 4192, 16, "1"); // division code
+    }
+    S_OK
+}
+
+/// IAuth v3 (OverBoost): the newer IAuth's slots, the longer MUCHA answer.
+static VTABLE_V3: Vtable = {
+    let mut v = VTABLE_NEW.0;
+    v[18] = get_mucha_auth_response_v3 as *const ();
+    Vtable(v)
+};
+
+pub(crate) static OBJECT_V3: Object = Object { vtable: VTABLE_V3.0.as_ptr() };
+
 /// `GetState(state*)` (Tekken 7's IAuth, slot 7), 184 bytes: ALL.Net and MUCHA idle (14) and
 /// authenticated (2, one authentication), the versions, the clock set (+168), the daemon idle
 /// (+176: the game waits for 14 after `Initialize`) without error (+180).

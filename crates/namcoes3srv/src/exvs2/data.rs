@@ -351,3 +351,181 @@ pub(crate) fn load_rank_match() -> Obj {
         ("exx_threshold_point", V::U(1)),
     ]
 }
+
+// --- OverBoost (4.80) ---
+
+/// OverBoost's Xross Fes rule of the day (Sunday first, EXVS2-POC's week): unlimited EX burst,
+/// dual select, score battle, attack score battle, attack boost, 1 vs 1 all costs, EX mugen
+/// shooting.
+const FES_RULES_OVERBOOST: [u64; 7] = [6, 1, 2, 4, 5, 10, 7];
+
+/// The mobile suits out of an OverBoost Xross Fes rule, and its timer.
+fn fes_overboost(rule: u64) -> (Vec<u64>, u64) {
+    let blocklist: &[u64] = match rule {
+        // unlimited EX burst
+        6 => &[139, 162, 165],
+        // EX mugen shooting
+        7 => &[5, 39, 58, 198, 214, 215, 218, 241, 256, 288],
+        // 1 vs 1
+        10..=14 => &[24, 235, 199, 133, 252],
+        // 1 vs 1 unlimited EX burst
+        20..=24 => &[24, 235, 199, 133, 252, 139, 162, 165],
+        _ => &[],
+    };
+    let timer = if matches!(rule, 13 | 14 | 23 | 24) { 240 } else { 210 };
+    (blocklist.to_vec(), timer)
+}
+
+/// OverBoost's game data (EXVS2-POC's `Server-Over`): every mobile suit and navigator released
+/// (the new and updated ones marked), all game rules and CPU scenes, the CPU courses (200..212:
+/// the Xross Fes' F courses, 250..), the player levels, the free matches' tables, the day's
+/// Xross Fes, the Triad's wanted unit.
+pub(crate) fn load_game_data_overboost() -> Obj {
+    let now = super::now();
+    let all: Vec<u64> = (1..=400).collect();
+    let opened = now.saturating_sub(10 * 86400);
+    let courses = (1..=212u64).chain(250..250 + 266).map(|id| vec![("course_id", V::U(id)), ("opened_at", V::U(opened))]).collect();
+    let free = [[0, 1, 3], [1, 1, 4], [2, 1, 2]]
+        .iter()
+        .map(|r| vec![("matching_rank", V::U(r[0])), ("matching_try_num", V::U(r[1])), ("seq_num", V::U(r[2])), ("make_room_flag", V::U(1))])
+        .collect();
+    let free_ranks = (0..10u64).map(|rank| vec![("win_num", V::U(match rank { 0 | 1 => 0, 2..=4 => 1, _ => 2 })), ("matching_rank", V::U(rank))]).collect();
+    let (day_start, weekday) = today();
+    let rule = FES_RULES_OVERBOOST[weekday];
+    let (blocklist, timer) = fes_overboost(rule);
+    vec![
+        ("release_ms_id", V::Ints(all.clone())),
+        ("new_ms_id", V::Ints(vec![135, 323, 326])),
+        ("displayable_ms_id", V::Ints(all)),
+        // the Triad's partners
+        ("release_guest_nav_id", V::Ints((1..=51).collect())),
+        ("release_game_rule", V::Ints((0..=24).collect())),
+        (
+            "on_vs_info",
+            V::M(vec![("rule_time_limit_class", V::U(230)), ("rule_time_limit_free", V::U(210)), ("rule_damage_level_team", V::U(2)), ("rule_damage_level_shuffle", V::U(2))]),
+        ),
+        (
+            "update_ms_id",
+            V::Ints(vec![
+                3, 7, 13, 37, 54, 58, 62, 80, 92, 105, 107, 108, 113, 114, 116, 121, 131, 144, 151, 157, 169, 180, 181, 183, 191, 192, 194, 195, 199, 209, 222, 287, 288, 291, 305,
+                306, 310, 313, 321, 322,
+            ]),
+        ),
+        ("release_cpu_course", V::List(courses)),
+        ("release_cpu_scene", V::Ints((1..=7).collect())),
+        // the Triad's wanted (red-targeted) mobile suit
+        ("mst_mobile_suit_id", V::Ints(vec![72])),
+        ("training_time_limit", V::U(12)),
+        ("newcard_campaign_flag", V::U(1)),
+        ("free_matching_tables", V::List(free)),
+        ("free_match_rank_tables", V::List(free_ranks)),
+        ("score_display_interval", V::Ints(vec![10, 20, 30, 60, 120, 180, 240])),
+        ("base_win_point", V::U(20)),
+        ("base_lose_point", V::U(20)),
+        ("win_bonus", V::U(20)),
+        ("win_result_top_bonus", V::U(20)),
+        ("lose_result_top_bonus", V::U(20)),
+        ("player_level_exp_2", V::U(360)),
+        ("player_level_exp_3", V::I(450)),
+        ("player_level_exp_4", V::U(570)),
+        ("p_level_bonus_rate", V::F(1.2)),
+        ("wanted_attack_level", V::U(2)),
+        ("wanted_ps_attack_level", V::U(2)),
+        ("wanted_ps_defence_level", V::U(1)),
+        ("wanted_down_level", V::U(2000)),
+        (
+            "fes_setting",
+            V::M(vec![
+                ("rule_type", V::U(rule)),
+                ("start_date", V::U(day_start)),
+                ("end_date", V::U(day_start + 86399)),
+                ("burst_xross_flag", V::U(1)),
+                ("timer", V::U(timer)),
+                ("matching_border", V::U(0)),
+                ("mobile_suit_blocklist", V::Ints(blocklist)),
+            ]),
+        ),
+        ("load_game_data_ver", V::U(8)),
+        (
+            "score_battle_point",
+            V::M(vec![
+                ("score_battle_1500_point", V::U(1500)),
+                ("score_battle_2000_point", V::U(2500)),
+                ("score_battle_2500_point", V::U(3000)),
+                ("score_battle_3000_point", V::U(4500)),
+            ]),
+        ),
+        ("attack_score_setting", V::M(vec![("down_score_times", V::U(1)), ("last_30_count_score_times", V::U(1)), ("no_attack_decrease_score", V::U(10))])),
+        ("ob_pass_bonus_gp", V::U(100)),
+        ("mobile_suit_blocklist", V::Ints(vec![5, 39, 58, 198, 214, 215, 218, 241, 256, 288])),
+    ]
+}
+
+/// The class match rates' positions (percent of the players), between the top (0) and the
+/// bottom (100).
+const RATE_POSITIONS: [u64; 21] = [1, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95];
+
+/// OverBoost's class matches (EXVS2-POC's `LoadClassMatch`): the rate's constants, a schedule
+/// open since 10 days for a year, the rates of the four classes (pilot, valiant, ace, over) solo
+/// and team: the top at the default rate 1500 (the cabinet's players are not ranked), the
+/// others 0; promoted 10 %, relegated 90 % (over: none promoted, 80 % solo / 85 % team
+/// relegated). The classes change on Mondays.
+pub(crate) fn load_class_match() -> Obj {
+    let now = super::now();
+    let threshold = |team: u64, class: u64| {
+        let mut positions = vec![vec![("percentage", V::U(0)), ("rate", V::U(1500))]];
+        positions.extend(RATE_POSITIONS.iter().chain(&[100]).map(|&p| vec![("percentage", V::U(p)), ("rate", V::U(0))]));
+        vec![("team_type", V::U(team)), ("class_id", V::U(class)), ("rate_position", V::List(positions))]
+    };
+    let thresholds = |class: u64| V::List(vec![threshold(0, class), threshold(1, class)]);
+    let changes = (1..=4u64)
+        .flat_map(|class| {
+            [0u64, 1].map(|team| {
+                let (promote, relegate) = match (class, team) {
+                    (4, 0) => (0, 80),
+                    (4, _) => (0, 85),
+                    _ => (10, 90),
+                };
+                vec![("team_type", V::U(team)), ("class_id", V::U(class)), ("promote_percentage", V::U(promote)), ("relagate_percentage", V::U(relegate))]
+            })
+        })
+        .collect();
+    // the next Monday (today on Mondays), as `yyyy.M.dd`
+    let (day_start, weekday) = today();
+    let (y, m, d) = civil(day_start as i64 / 86400 + (8 - weekday as i64) % 7);
+    vec![
+        ("constant_rate", V::U(10)),
+        ("win_score_coefficient", V::U(25000)),
+        ("class_base_win_point", V::U(50)),
+        ("class_base_lose_point", V::U(10)),
+        ("class_win_result_bonus", V::U(1)),
+        ("class_lose_result_bonus", V::U(0)),
+        ("class_win_bonus", V::U(1)),
+        ("rate_thresholds_1", thresholds(1)),
+        ("rate_thresholds_2", thresholds(2)),
+        ("rate_thresholds_3", thresholds(3)),
+        ("rate_thresholds_4", thresholds(4)),
+        ("search_ratio_1", V::U(1)),
+        ("search_ratio_2", V::U(2)),
+        ("search_ratio_3", V::U(3)),
+        ("class_matching_time_schedule", V::List(vec![vec![("start_at", V::U(now.saturating_sub(10 * 86400))), ("end_at", V::U(now + 365 * 86400)), ("pattern_id", V::U(1))]])),
+        ("class_matching_pattern_table", V::List(vec![vec![("pattern_id", V::U(1))]])),
+        ("class_matching_request_table", V::List(vec![vec![("room_search_id", V::U(1)), ("matching_try_num", V::U(1)), ("seq_num", V::U(1)), ("make_room_flag", V::U(1))]])),
+        ("next_class_update_date", V::S(format!("{y}.{m}.{d:02}"))),
+        ("class_change_percentage", V::List(changes)),
+        ("over_start_date", V::U(now.saturating_sub(10 * 86400))),
+    ]
+}
+
+/// The date (year, month, day) of a day since 1970-01-01 (Howard Hinnant's `civil_from_days`).
+fn civil(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (yoe + era * 400 + (m <= 2) as i64, m, d)
+}

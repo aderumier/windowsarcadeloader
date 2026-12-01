@@ -26,6 +26,7 @@
 
 #![allow(non_snake_case)]
 
+mod amactivator;
 mod amcus;
 mod banapass;
 mod bngrw;
