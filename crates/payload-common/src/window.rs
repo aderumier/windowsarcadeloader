@@ -199,12 +199,14 @@ pub fn split_mode(value: &str) -> Option<SplitMode> {
 
 /// The part (x, y, w, h) of `area` (x, y, w, h) instance `n` (1, 2) of `mode` gets, the
 /// largest centered rectangle of `aspect` in it when set.
-pub fn split_part(mode: SplitMode, n: usize, area: (i32, i32, i32, i32), aspect: Option<(u32, u32)>) -> (i32, i32, i32, i32) {
+pub fn split_part(mode: SplitMode, n: usize, players: usize, area: (i32, i32, i32, i32), aspect: Option<(u32, u32)>) -> (i32, i32, i32, i32) {
     let (x, y, w, h) = area;
-    let i = n.clamp(1, 2) as i32 - 1;
+    let i = n.clamp(1, 4) as i32 - 1;
     let (x, y, w, h) = match mode {
-        SplitMode::Vertical => (x + i * (w / 2), y, w / 2, h),
-        SplitMode::Horizontal => (x, y + i * (h / 2), w, h / 2),
+        // three or four players: a 2x2 grid
+        _ if players > 2 && mode != SplitMode::Monitors => (x + (i % 2) * (w / 2), y + (i / 2) * (h / 2), w / 2, h / 2),
+        SplitMode::Vertical => (x + i.min(1) * (w / 2), y, w / 2, h),
+        SplitMode::Horizontal => (x, y + i.min(1) * (h / 2), w, h / 2),
         SplitMode::Monitors => (x, y, w, h),
     };
     match aspect.filter(|&(aw, ah)| aw > 0 && ah > 0) {
@@ -245,6 +247,7 @@ fn monitors() -> Vec<(i32, i32, i32, i32)> {
 fn split_rect() -> Option<(i32, i32, i32, i32)> {
     let mode = split_mode(&std::env::var("WAL_SPLITSCREEN").ok()?)?;
     let n: usize = std::env::var("WAL_SPLIT_INSTANCE").ok()?.trim().parse().ok()?;
+    let players: usize = std::env::var("WAL_SPLIT_PLAYERS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(2);
     let keep = !std::env::var("WAL_KEEP_ASPECT_RATIO").is_ok_and(|v| v.trim() == "0");
     let aspect = std::env::var("WAL_SPLITSCREEN_ASPECT").ok().filter(|_| keep).and_then(|v| {
         let (w, h) = v.split_once(':')?;
@@ -265,7 +268,7 @@ fn split_rect() -> Option<(i32, i32, i32, i32)> {
         }
         _ => (mode, primary),
     };
-    let (l, t, w, h) = split_part(mode, n, area, aspect);
+    let (l, t, w, h) = split_part(mode, n, players, area, aspect);
     // composed by the launcher (`split_capture`): the window off the screen (unmanaged, its
     // place kept), its size its part's (a swap chain sized by its window)
     if crate::split_capture::active() {

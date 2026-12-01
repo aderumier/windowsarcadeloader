@@ -101,8 +101,8 @@ fn parse_args() -> Result<Args> {
             "--headless" => args.headless = true,
             "--split-instance" => {
                 let n: u8 = it.next().context("--split-instance needs a number")?.parse().context("--split-instance")?;
-                if !(1..=split::COUNT).contains(&n) {
-                    bail!("--split-instance: 1 to {}", split::COUNT);
+                if !(1..=split::MAX).contains(&n) {
+                    bail!("--split-instance: 1 to {}", split::MAX);
                 }
                 args.split_instance = Some(n);
             }

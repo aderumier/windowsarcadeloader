@@ -48,17 +48,18 @@ env:
   WAL_NAMCOES3_AUTO_CARD: "1"
   # cabinets on other PCs (the GUI's Common options): off, alone
   WAL_LINK: "0"
-  # two players on this PC, each in an instance of their own, linked (the GUI's Common
-  # options): off. Each instance's picture 16:9 (1360x768) in its part of the screen.
-  WAL_SPLITSCREEN: "off"
+  # split screen: each instance's picture 16:9 (1360x768) in its part of the screen
   WAL_SPLITSCREEN_ASPECT: "16:9"
   # The NamCam (players' photos): the payload's camera, the webcam's picture (a placeholder
   # without one). 0: the cabinet's camera off in its settings.
   WAL_NAMCOES3_NAMCAM: "1"
 
+# Two to four players on this PC, each in an instance of their own, linked (the GUI's Common
+# options, Batocera's SPLITSCREEN; up to 4: the game's 4 PCB-IDs).
+splitscreen: true
 # Split screen: no NamCam (one webcam for two games; the first ran at 16 frames per second with
 # it); player 2's instance has a card of its own (two alike in one race), and its own unlocked
-# profile server (its player name).
+# profile server (its player name), players 3 and 4 too.
 splitscreen_env:
   all:
     WAL_NAMCOES3_NAMCAM: "0"
@@ -67,6 +68,16 @@ splitscreen_env:
     WAL_NAMCOES3_ACCESS_CODE: "30764352518498791338"
     WAL_NAMCOES3_CARD_SERVER: "127.0.0.1:49201"
     WAL_NAMCOES3_PROFILE_NAME: "Player 2"
+  "3":
+    WAL_NAMCOES3_CARD_ID: "7F5C9744F111111143262C3300040612"
+    WAL_NAMCOES3_ACCESS_CODE: "30764352518498791339"
+    WAL_NAMCOES3_CARD_SERVER: "127.0.0.1:49202"
+    WAL_NAMCOES3_PROFILE_NAME: "Player 3"
+  "4":
+    WAL_NAMCOES3_CARD_ID: "7F5C9744F111111143262C3300040613"
+    WAL_NAMCOES3_ACCESS_CODE: "30764352518498791340"
+    WAL_NAMCOES3_CARD_SERVER: "127.0.0.1:49203"
+    WAL_NAMCOES3_PROFILE_NAME: "Player 4"
 
 # The game's own options, for the GUI's Options tab (its env variables above).
 options:

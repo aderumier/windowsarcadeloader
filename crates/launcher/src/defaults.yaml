@@ -85,6 +85,9 @@ hide: []
 # d3d8to9 or dgVoodoo). true uses them when the dump has them all (they load before DXVK/wined3d),
 # false hides them (the game's own picture, portrait for vertical games).
 reshade: true
+# The game can run split screen (two linked instances, one per player, on one PC: its payload
+# links cabinets): the common option WAL_SPLITSCREEN below applies to it.
+splitscreen: false
 reshade_files: []
 # The executable loads at its preferred base (a copy without DYNAMIC_BASE in the run
 # directory, the dump untouched): for executables whose hex edits left absolute addresses the
@@ -164,12 +167,15 @@ env:
   # master's address (empty: found by its announcements). The GUI's Common options.
   WAL_CABINET: "auto"
   WAL_LINK_MASTER: ""
-  # Split screen, for the games whose profile sets WAL_SPLITSCREEN ("off": one game, their
-  # default; their payload links cabinets): two instances, player 1's controls on the first,
-  # player 2's on the second, linked on the loopback network. vertical: side by side;
+  # Split screen, for the games whose profile sets splitscreen: true: off (one game), or two
+  # instances, player 1's controls on the first, player 2's on the second, linked on the
+  # loopback network. vertical: side by side;
   # horizontal: one above the other; monitors: each on its own monitor. The game's aspect kept
   # in its part (WAL_SPLITSCREEN_ASPECT "w:h" in its profile) unless WAL_KEEP_ASPECT_RATIO is
-  # "0". The GUI's Common options.
+  # "0". The GUI's Common options, Batocera's SPLITSCREEN.
+  WAL_SPLITSCREEN: "off"
+  # Split screen's players (instances): 2 to 4; 3 or 4 share the screen in a 2x2 grid.
+  WAL_SPLITSCREEN_PLAYERS: "2"
   # Network outputs, MAME's protocol (MAMEHooker, BackForceFeeder): the game's lamps, recoil
   # and drive board on a TCP port ("0": off). The GUI's Common options.
   WAL_OUTPUTS: "0"

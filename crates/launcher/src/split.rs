@@ -1,8 +1,11 @@
-//! Split screen: two instances of a game on one PC, one per player, linked through the
-//! loopback network as two cabinets (`WAL_SPLITSCREEN`, off by default).
+//! Split screen: two to four instances of a game on one PC, one per player, linked through the
+//! loopback network as cabinets 1 to 4 (`WAL_SPLITSCREEN`, off by default; how many:
+//! `WAL_SPLITSCREEN_PLAYERS`, 2 by default).
 //!
-//! A game opts in with `WAL_SPLITSCREEN: "off"` in its profile's `env` (the GUI's Common
-//! options then show it), and its payload links its cabinets ([`crate::config::LINK_ENV`]).
+//! A game opts in with `splitscreen: true` in its profile (the GUI's Common options then show
+//! `WAL_SPLITSCREEN`, Batocera's SPLITSCREEN sets it), and its payload links its
+//! cabinets ([`crate::config::LINK_ENV`]).
+
 //! On, `run` starts the launcher again for each instance (`--split-instance <n>`), the second
 //! once the first one's game starts (its input server listening: the prefix ready, no two
 //! launchers setting it up at once), and ends both when one ends. Each instance ([`apply`]):
@@ -35,11 +38,21 @@ pub const INSTANCE_ENV: &str = "WAL_SPLIT_INSTANCE";
 /// The pictures' shared files (`<base>-<n>`), from the split screen's launcher to its instances.
 const SHM_ENV: &str = "WAL_SPLIT_SHM_BASE";
 pub const MODES: &[&str] = &["off", "vertical", "horizontal", "monitors"];
-/// Instances (players).
-pub const COUNT: u8 = 2;
+/// The players' count (`WAL_SPLITSCREEN_PLAYERS`: 2 to [`MAX`], 2 by default).
+pub const PLAYERS_ENV: &str = "WAL_SPLITSCREEN_PLAYERS";
+/// The most instances (the cabinets the link games know: Mario Kart Arcade GP DX's 4 PCB-IDs).
+pub const MAX: u8 = 4;
+
+/// The profile's players' count (instances).
+pub fn players(profile: &Profile) -> u8 {
+    profile.env.get(PLAYERS_ENV).and_then(|v| v.trim().parse().ok()).unwrap_or(2).clamp(2, MAX)
+}
 
 /// The profile's split screen mode, `None` when off.
 pub fn mode(profile: &Profile) -> Option<&str> {
+    if !profile.splitscreen {
+        return None;
+    }
     let v = profile.env.get(ENV)?.trim();
     MODES[1..].iter().copied().find(|m| m.eq_ignore_ascii_case(v))
 }
@@ -49,6 +62,9 @@ pub fn apply(profile: &mut Profile, n: u8) {
     profile.port += (n - 1) as u16;
     let env = &mut profile.env;
     env.insert(INSTANCE_ENV.into(), n.to_string());
+    let count = players(profile);
+    let env = &mut profile.env;
+    env.insert("WAL_SPLIT_PLAYERS".into(), count.to_string());
     env.insert(config::LINK_ENV.into(), "1".into());
     env.insert(config::CABINET_ENV.into(), n.to_string());
     env.insert("WAL_LINK_ADDRESS".into(), format!("127.0.0.{}", n + 1));
@@ -185,14 +201,23 @@ fn fit(area: (f32, f32, f32, f32), pic: (f32, f32), stretch: bool) -> (f32, f32,
     (x + (w - fw) / 2.0, y + (h - fh) / 2.0, fw, fh)
 }
 
-/// Instance `n`'s (0-based) part of a `size` window in `mode`, and its window (0-based).
-fn part(mode: &str, windows: usize, n: usize, size: (f32, f32)) -> (usize, (f32, f32, f32, f32)) {
+/// Instance `n`'s (0-based) part of a `size` window, and its window (0-based), of `players`
+/// instances in `windows` windows (`monitors`: the instances shared out among the monitors, in
+/// order): one alone fills it, two side by side (`horizontal`: one above the other), three or four
+/// in a 2x2 grid.
+fn part(mode: &str, windows: usize, players: usize, n: usize, size: (f32, f32)) -> (usize, (f32, f32, f32, f32)) {
     let (w, h) = size;
-    match mode {
-        "monitors" if windows > 1 => (n.min(windows - 1), (0.0, 0.0, w, h)),
-        "horizontal" => (0, (0.0, n as f32 * h / 2.0, w, h / 2.0)),
-        _ => (0, (n as f32 * w / 2.0, 0.0, w / 2.0, h)),
-    }
+    let windows = if mode == "monitors" { windows.max(1) } else { 1 };
+    let per = players.div_ceil(windows).max(1);
+    let (win, i) = (n / per, n % per);
+    let here = per.min(players - win * per);
+    let rect = match here {
+        1 => (0.0, 0.0, w, h),
+        2 if mode == "horizontal" => (0.0, i as f32 * h / 2.0, w, h / 2.0),
+        2 => (i as f32 * w / 2.0, 0.0, w / 2.0, h),
+        _ => ((i % 2) as f32 * w / 2.0, (i / 2) as f32 * h / 2.0, w / 2.0, h / 2.0),
+    };
+    (win, rect)
 }
 
 /// Runs the instances: this launcher's own command line, each with `--split-instance <n>`; their
@@ -202,13 +227,14 @@ pub fn run(profile: &Profile, mode: &str) -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let headless = args.iter().any(|a| a == "--headless");
     let stop = crate::stop_flag()?;
-    eprintln!("split screen: {mode}, {COUNT} instances of {}", profile.id);
+    let count = players(profile);
+    eprintln!("split screen: {mode}, {count} instances of {}", profile.id);
     // the pictures' files, shown by this launcher
     let base = format!("/dev/shm/wal-split-{}", std::process::id());
     let shared: Vec<SharedFile> = if headless {
         Vec::new()
     } else {
-        (1..=COUNT).map(|n| SharedFile::create(&shm_path(&base, n))).collect::<Result<_>>()?
+        (1..=count).map(|n| SharedFile::create(&shm_path(&base, n))).collect::<Result<_>>()?
     };
     let start = |n: u8| -> Result<Child> {
         let mut cmd = Command::new(&exe);
@@ -218,10 +244,10 @@ pub fn run(profile: &Profile, mode: &str) -> Result<()> {
         }
         cmd.spawn().with_context(|| format!("starting split screen instance {n}"))
     };
-    let mut compositor = if headless { None } else { Some(Compositor::new(mode)?) };
+    let mut compositor = if headless { None } else { Some(Compositor::new(mode, count as usize)?) };
     let stretch = profile.env.get("WAL_KEEP_ASPECT_RATIO").is_some_and(|v| v.trim() == "0");
     let mut children: Vec<Child> = vec![start(1)?];
-    let mut reported = [false; COUNT as usize];
+    let mut reported = vec![false; count as usize];
     let first_port = profile.port;
     let started = Instant::now();
     let mut ending = false;
@@ -239,7 +265,7 @@ pub fn run(profile: &Profile, mode: &str) -> Result<()> {
         }
         last_check = Instant::now();
         // the next instance once the previous one's game started
-        if !ending && children.len() < COUNT as usize {
+        if !ending && children.len() < count as usize {
             let previous_port = first_port + children.len() as u16 - 1;
             if listening(previous_port) {
                 children.push(start(children.len() as u8 + 1)?);
@@ -286,7 +312,7 @@ struct Compositor {
 }
 
 impl Compositor {
-    fn new(mode: &str) -> Result<Compositor> {
+    fn new(mode: &str, players: usize) -> Result<Compositor> {
         // X11 first (XWayland on a Wayland desktop): GNOME showed the Wayland window black in
         // full screen (its overview thumbnail had the pictures); Batocera is X11
         sdl3::hint::set("SDL_VIDEO_DRIVER", &std::env::var("WAL_SPLIT_VIDEO").unwrap_or_else(|_| "x11,wayland".into()));
@@ -300,13 +326,13 @@ impl Compositor {
         if let Some(p) = &primary {
             displays.sort_by_key(|d| d != p);
         }
-        let count = if mode == "monitors" { displays.len().clamp(1, COUNT as usize) } else { 1 };
+        let count = if mode == "monitors" { displays.len().clamp(1, players) } else { 1 };
         let mut canvases = Vec::new();
         for d in displays.iter().take(count) {
             let b = d.get_bounds().context("display bounds")?;
             // WAL_SPLIT_WINDOWED=1: a window (80 % of the display) instead of the full screen
             let windowed = std::env::var("WAL_SPLIT_WINDOWED").is_ok_and(|v| v.trim() == "1");
-            let mut builder = if windowed {
+            let builder = if windowed {
                 let (w, h) = (b.width() * 4 / 5, b.height() * 4 / 5);
                 let mut wb = video.window("Split screen", w, h);
                 wb.position(b.x() + (b.width() - w) as i32 / 2, b.y() + (b.height() - h) as i32 / 2).resizable();
@@ -331,7 +357,7 @@ impl Compositor {
         sdl.mouse().show_cursor(false);
         let events = sdl.event_pump().context("SDL events")?;
         eprintln!("split screen: {} window(s) showing the instances ({})", canvases.len(), video.current_video_driver());
-        Ok(Compositor { mode: mode.into(), _sdl: sdl, events, canvases, textures: (0..COUNT).map(|_| None).collect(), logged: vec![false; COUNT as usize] })
+        Ok(Compositor { mode: mode.into(), _sdl: sdl, events, canvases, textures: (0..players).map(|_| None).collect(), logged: vec![false; players] })
     }
 
     /// One frame of every window; `true`: the window was closed.
@@ -345,7 +371,7 @@ impl Compositor {
         // new pictures into the textures (the first window's renderer: one window per texture's)
         for (n, file) in shared.iter().enumerate() {
             let Some((seq, w, h, pitch, format, pixels)) = file.latest() else { continue };
-            let (win, _) = part(&self.mode, self.canvases.len(), n, (1.0, 1.0));
+            let (win, _) = part(&self.mode, self.canvases.len(), self.textures.len(), n, (1.0, 1.0));
             let key = (w, h, format);
             if self.textures[n].as_ref().is_some_and(|(_, k, s)| *k == key && *s == seq) {
                 continue;
@@ -378,13 +404,14 @@ impl Compositor {
             }
         }
         let windows = self.canvases.len();
+        let players = self.textures.len();
         for (i, canvas) in self.canvases.iter_mut().enumerate() {
             canvas.set_draw_color(sdl3::pixels::Color::RGB(0, 0, 0));
             canvas.clear();
             let size = canvas.output_size().map(|(w, h)| (w as f32, h as f32)).unwrap_or((1920.0, 1080.0));
             for (n, t) in self.textures.iter().enumerate() {
                 let Some((t, (w, h, _), _)) = t else { continue };
-                let (win, area) = part(&self.mode, windows, n, size);
+                let (win, area) = part(&self.mode, windows, players, n, size);
                 if win != i {
                     continue;
                 }
@@ -400,6 +427,18 @@ impl Compositor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layouts() {
+        let s = (1920.0, 1080.0);
+        assert_eq!(part("vertical", 1, 2, 1, s), (0, (960.0, 0.0, 960.0, 1080.0)));
+        assert_eq!(part("horizontal", 1, 2, 1, s), (0, (0.0, 540.0, 1920.0, 540.0)));
+        assert_eq!(part("vertical", 1, 4, 3, s), (0, (960.0, 540.0, 960.0, 540.0)));
+        assert_eq!(part("vertical", 1, 3, 2, s), (0, (0.0, 540.0, 960.0, 540.0)));
+        assert_eq!(part("monitors", 2, 2, 1, s), (1, (0.0, 0.0, 1920.0, 1080.0)));
+        assert_eq!(part("monitors", 2, 4, 3, s), (1, (960.0, 0.0, 960.0, 1080.0)));
+        assert_eq!(part("monitors", 1, 2, 1, s), (0, (960.0, 0.0, 960.0, 1080.0)));
+    }
 
     #[test]
     fn second_instance_plays_player_two() {
