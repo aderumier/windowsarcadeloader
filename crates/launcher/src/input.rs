@@ -389,6 +389,11 @@ impl<'a> Hub<'a> {
                 _ => None,
             })
             .collect();
+        // split screen: each device a player of its own (player 2's gamepad plays the second
+        // instance, it does not join player 1's wheel)
+        if crate::split::mode(self.config).is_some() {
+            return (0..MAX_PLAYERS).find(|p| !taken.iter().any(|(t, _)| t == p)).unwrap_or(MAX_PLAYERS);
+        }
         players::next_player(wheel, &taken)
     }
 

@@ -23,6 +23,7 @@ mod rundir;
 mod script;
 mod server;
 mod sinden;
+mod split;
 mod squashfs;
 mod systems;
 mod touch;
@@ -80,12 +81,15 @@ struct Args {
     script: Option<PathBuf>,
     no_input: bool,
     headless: bool,
+    /// Split screen: this launcher runs that instance (`--split-instance <n>`, started by the
+    /// split screen's own launcher).
+    split_instance: Option<u8>,
     /// The positional arguments after the first.
     rest: Vec<String>,
 }
 
 fn parse_args() -> Result<Args> {
-    let mut args = Args { command: "run".into(), profile: None, root: None, layers: Vec::new(), dry_run: false, script: None, no_input: false, headless: false, rest: Vec::new() };
+    let mut args = Args { command: "run".into(), profile: None, root: None, layers: Vec::new(), dry_run: false, script: None, no_input: false, headless: false, split_instance: None, rest: Vec::new() };
     let mut positional = Vec::new();
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -95,6 +99,13 @@ fn parse_args() -> Result<Args> {
             "--dry-run" => args.dry_run = true,
             "--no-input" => args.no_input = true,
             "--headless" => args.headless = true,
+            "--split-instance" => {
+                let n: u8 = it.next().context("--split-instance needs a number")?.parse().context("--split-instance")?;
+                if !(1..=split::COUNT).contains(&n) {
+                    bail!("--split-instance: 1 to {}", split::COUNT);
+                }
+                args.split_instance = Some(n);
+            }
             "--input-script" => args.script = Some(it.next().context("--input-script needs a file")?.into()),
             "-h" | "--help" => {
                 println!("{USAGE}");
@@ -168,16 +179,39 @@ fn real_main() -> Result<()> {
         }
         _ => {
             let script = args.script.as_deref().map(script::Script::load).transpose()?;
-            let opts = RunOptions { dry_run: args.dry_run, no_input: args.no_input, headless: args.headless };
+            let opts = RunOptions { dry_run: args.dry_run, no_input: args.no_input, headless: args.headless, instance: args.split_instance };
             let image = Path::new(dump()?);
+            // split screen: an instance of the game per player, each a launcher of its own
+            if args.split_instance.is_none() && !args.dry_run {
+                let profile = load()?;
+                if let Some(mode) = split::mode(&profile) {
+                    return split::run(&profile, mode);
+                }
+            }
+            let instance = |mut p: Profile| {
+                if let Some(n) = args.split_instance {
+                    split::apply(&mut p, n);
+                }
+                p
+            };
+            let suffix = split::suffix(args.split_instance);
             if !squashfs::is_image(image) {
-                return run(&load()?, &opts, script);
+                if suffix.is_empty() {
+                    return run(&instance(load()?), &opts, script);
+                }
+                // a later split screen instance: the dump folder's writes of its own
+                let dump_dir = config::Dump::find(&image.to_string_lossy())?.context("not a game dump")?.root;
+                let saves = load()?.path(&load()?.squashfs_saves);
+                let mount = squashfs::Mount::folder(&dump_dir, &saves, &suffix)?;
+                let rel = Path::new(dump()?).strip_prefix(&dump_dir).unwrap_or(Path::new(""));
+                let profile = Profile::load(&mount.dir().join(rel).to_string_lossy(), args.root.as_deref(), &args.layers)?;
+                return run(&instance(profile), &opts, script);
             }
             // mounted with its overlay for the time of the game
             let saves = load()?.path(&load()?.squashfs_saves);
-            let mount = squashfs::Mount::new(image, &saves)?;
+            let mount = squashfs::Mount::new(image, &saves, &suffix)?;
             let profile = Profile::load(&mount.dir().to_string_lossy(), args.root.as_deref(), &args.layers)?;
-            run(&profile, &opts, script)
+            run(&instance(profile), &opts, script)
         }
     }
 }
@@ -384,6 +418,8 @@ struct RunOptions {
     no_input: bool,
     /// The game in a headless gamescope.
     headless: bool,
+    /// Split screen: the instance this launcher runs.
+    instance: Option<u8>,
 }
 
 fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> Result<()> {
@@ -533,7 +569,8 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         // dgVoodoo shipped with the game would take precedence
         hide.extend(["ddraw.dll".into(), "d3dimm.dll".into()]);
     }
-    let run_dir = wine.prefix.join("drive_c/wal").join(system.name()).join(profile.slug());
+    // (a later split screen instance: its own)
+    let run_dir = wine.prefix.join("drive_c/wal").join(system.name()).join(profile.slug() + &split::suffix(opts.instance));
     // payload names: next to the executable, or a path from the game root ("dir/file.dll")
     let payload_refs: Vec<(&Path, PathBuf)> = payloads
         .iter()
@@ -787,7 +824,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     }
     let mut child = cmd.spawn().context("starting wine")?;
     // its window to the front (a frontend keeping the focus hid it)
-    let mut focus = if opts.headless { None } else { focus::Focus::new(child.id()) };
+    let mut focus = if opts.headless || opts.instance.is_some() { None } else { focus::Focus::new(child.id()) };
 
     let mut last = InputFrame::default();
     let mut last_sent = Instant::now();
@@ -812,12 +849,14 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
                 script.apply(p, stick);
             }
         }
+        // split screen: this instance's player
+        let frame = split::player_frame(frame, opts.instance);
         // force feedback outputs of the game, to the players' devices
         for o in server.outputs() {
             if let Some(n) = &net_outputs {
                 n.output(&o);
             }
-            hub.output(o);
+            hub.output(split::player_output(o, opts.instance));
         }
         for (name, value) in server.named_outputs() {
             if let Some(n) = &net_outputs {
@@ -877,7 +916,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
                     cmd.current_dir(run_exe_dir.join(cwd));
                 }
                 child = cmd.spawn().context("starting wine")?;
-                focus = if opts.headless { None } else { focus::Focus::new(child.id()) };
+                focus = if opts.headless || opts.instance.is_some() { None } else { focus::Focus::new(child.id()) };
                 continue;
             }
             break status;

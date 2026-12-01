@@ -75,18 +75,23 @@ fn is_root() -> bool {
     unsafe { libc::geteuid() == 0 }
 }
 
-/// Mounts and overlay directories: `$XDG_RUNTIME_DIR/wal-squashfs/<image name>`.
-fn mount_base(image: &Path) -> PathBuf {
+/// Mounts and overlay directories: `$XDG_RUNTIME_DIR/wal-squashfs/<image name><suffix>`.
+fn mount_base(image: &Path, suffix: &str) -> PathBuf {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| std::env::temp_dir().join(format!("wal-{}", unsafe { libc::getuid() })));
-    runtime.join("wal-squashfs").join(image.file_stem().unwrap_or_default())
+    let mut name = image.file_stem().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    runtime.join("wal-squashfs").join(name)
 }
 
-/// The image's save directory (overlay upper and work): `<saves>/<image folder>/<image name>`.
-pub fn save_dir(image: &Path, saves: &Path) -> PathBuf {
+/// The image's save directory (overlay upper and work): `<saves>/<image folder>/<image
+/// name><suffix>` (a suffix: a later split screen instance's own writes).
+pub fn save_dir(image: &Path, saves: &Path, suffix: &str) -> PathBuf {
     let folder = image.parent().and_then(Path::file_name).unwrap_or_default();
-    saves.join(folder).join(image.file_stem().unwrap_or_default())
+    let mut name = image.file_stem().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    saves.join(folder).join(name)
 }
 
 /// `lowerdir=...,upperdir=...,workdir=...` (commas in paths escaped).
@@ -123,11 +128,12 @@ fn unmount(dir: &Path, fuse: bool) {
 impl Mount {
     /// Mounts `image` read-only and an overlay over it whose writes go to
     /// `save_dir(image, saves)`.
-    pub fn new(image: &Path, saves: &Path) -> Result<Mount> {
+    /// `suffix`: a later split screen instance's mount and writes, apart from the first's.
+    pub fn new(image: &Path, saves: &Path, suffix: &str) -> Result<Mount> {
         let image = std::path::absolute(image)?;
-        let base = mount_base(&image);
+        let base = mount_base(&image, suffix);
         let (lower, merged) = (base.join("lower"), base.join("merged"));
-        let save = save_dir(&image, saves);
+        let save = save_dir(&image, saves, suffix);
         let (upper, work) = (save.join("upper"), save.join("work"));
         let fuse = !is_root();
         // left mounted by a launcher that was killed
@@ -156,6 +162,33 @@ impl Mount {
         Ok(mount)
     }
 
+    /// A dump folder with an overlay whose writes go to `save_dir(dir, saves, suffix)` (a later
+    /// split screen instance: the first one plays in the folder itself). FUSE (fuse-overlayfs)
+    /// unless root.
+    pub fn folder(dir: &Path, saves: &Path, suffix: &str) -> Result<Mount> {
+        let dir = std::path::absolute(dir)?;
+        let base = mount_base(&dir, suffix);
+        let merged = base.join("merged");
+        let save = save_dir(&dir, saves, suffix);
+        let (upper, work) = (save.join("upper"), save.join("work"));
+        let fuse = !is_root();
+        unmount(&merged, fuse);
+        for d in [&merged, &upper, &work] {
+            std::fs::create_dir_all(d).with_context(|| format!("creating {}", d.display()))?;
+        }
+        let options = overlay_options(&dir, &upper, &work);
+        if fuse {
+            run(Command::new("fuse-overlayfs").arg("-o").arg(&options).arg(&merged))
+                .context("mounting the dump's overlay (install fuse-overlayfs, or run as root)")?;
+        } else {
+            run(Command::new("mount").args(["-t", "overlay", "overlay", "-o"]).arg(&options).arg(&merged))
+                .context("mounting the dump's overlay")?;
+        }
+        eprintln!("launcher: {} with an overlay on {} (writes in {})", dir.display(), merged.display(), save.display());
+        // (no lower mount of its own: an empty directory, removed with the others)
+        Ok(Mount { lower: base.join("lower"), merged, fuse })
+    }
+
     /// The game dump (writable).
     pub fn dir(&self) -> &Path {
         &self.merged
@@ -181,8 +214,10 @@ mod tests {
 
     #[test]
     fn save_dir_as_batocera() {
-        let d = save_dir(Path::new("/userdata/roms/typex/Valve Limit R.squashfs"), Path::new("/userdata/saves"));
+        let d = save_dir(Path::new("/userdata/roms/typex/Valve Limit R.squashfs"), Path::new("/userdata/saves"), "");
         assert_eq!(d, Path::new("/userdata/saves/typex/Valve Limit R"));
+        let d = save_dir(Path::new("/userdata/roms/typex/Valve Limit R.squashfs"), Path::new("/userdata/saves"), "-2");
+        assert_eq!(d, Path::new("/userdata/saves/typex/Valve Limit R-2"));
     }
 
     #[test]

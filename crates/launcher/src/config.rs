@@ -94,6 +94,10 @@ pub struct Profile {
     /// Font files of the dump (relative to its root) installed in the prefix.
     pub fonts: Vec<PathBuf>,
     pub env: BTreeMap<String, String>,
+    /// Split screen (`WAL_SPLITSCREEN`): environment over `env`, by instance (`"2"`: the second's,
+    /// a Banapass card of its own) or for each (`all`: no webcam).
+    #[serde(default)]
+    pub splitscreen_env: BTreeMap<String, BTreeMap<String, String>>,
     /// The game's own options for the GUI's Options tab (its environment variables).
     #[serde(default)]
     pub options: Vec<OptionGroup>,
@@ -512,6 +516,20 @@ impl Profile {
                     "Master cabinet IP",
                     "The master cabinet's address (its PC's, e.g. 192.168.1.20). Empty: found on the network \
                      (the master announces itself); set it when the network does not pass broadcasts.",
+                )
+            });
+        }
+        if self.env.contains_key(crate::split::ENV) && !declared(crate::split::ENV) {
+            common.push(GameOption {
+                kind: OptionKind::Choice,
+                choices: crate::split::MODES.iter().map(|m| m.to_string()).collect(),
+                ..option(
+                    crate::split::ENV,
+                    "Split screen",
+                    "Two players on this PC, each in an instance of the game of their own, linked as two \
+                     cabinets: player 1's controls play the first, player 2's the second. vertical: side by \
+                     side; horizontal: one above the other; monitors: each on a monitor of its own (the \
+                     primary monitor player 1's). Off: one game.",
                 )
             });
         }
@@ -949,6 +967,36 @@ options:
         // a game reading the cabinets' count at its start: shown too
         let p = load("system: ringedge\nenv: {WAL_LINK: \"0\", WAL_LINK_CABINETS: \"2\"}\n");
         assert_eq!(common_keys(&p), [LINK_ENV, CABINET_ENV, LINK_CABINETS_ENV, LINK_MASTER_ENV, VOLUME_ENV, OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+    }
+
+    #[test]
+    fn common_splitscreen_option() {
+        let load = |yaml: &str| {
+            let mut v: Value = serde_yaml_ng::from_str(DEFAULTS).expect("valid defaults.yaml");
+            merge(&mut v, serde_yaml_ng::from_str(yaml).unwrap());
+            Profile::from_value(v, Path::new("/x"), "test/game", vec![]).unwrap()
+        };
+        // a game able to run split: off by default, shown
+        let p = load("system: typex\nenv: {WAL_LINK: \"0\", WAL_SPLITSCREEN: \"off\"}\nsplitscreen_env: {all: {C: d}, \"2\": {A: b}}\n");
+        assert!(common_keys(&p).contains(&crate::split::ENV));
+        assert_eq!(crate::split::mode(&p), None);
+        assert_eq!(p.splitscreen_env["2"].get("A").map(String::as_str), Some("b"));
+        // on: instance 2 on the next port, cabinet 2, a prefix of its own, its own env
+        let mut p = load("system: typex\nenv: {WAL_SPLITSCREEN: \"vertical\"}\nsplitscreen_env: {all: {C: d}, \"2\": {A: b}}\n");
+        assert_eq!(crate::split::mode(&p), Some("vertical"));
+        crate::split::apply(&mut p, 2);
+        assert_eq!(p.port, 33701);
+        assert_eq!(p.env.get(CABINET_ENV).map(String::as_str), Some("2"));
+        assert_eq!(p.env.get("A").map(String::as_str), Some("b"));
+        assert_eq!(p.env.get("C").map(String::as_str), Some("d"));
+        let mut p1 = load("system: typex\nenv: {WAL_SPLITSCREEN: \"vertical\"}\nsplitscreen_env: {all: {C: d}, \"2\": {A: b}}\n");
+        crate::split::apply(&mut p1, 1);
+        assert_eq!(p1.env.get("A"), None);
+        assert_eq!(p1.env.get("C").map(String::as_str), Some("d"));
+        assert_eq!(p.prefix, Path::new("wine-prefix/full-split2"));
+        assert_eq!(p.prefix_archive, Path::new("wine-prefix/full"));
+        // another game: not shown
+        assert!(!common_keys(&load("system: typex\n")).contains(&crate::split::ENV));
     }
 
     #[test]

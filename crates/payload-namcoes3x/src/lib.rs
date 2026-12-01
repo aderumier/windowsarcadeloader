@@ -165,7 +165,10 @@ fn thread_input() {
     }
     // the NamCam: Wine's Media Foundation has no camera, the payload's
     if game_version().is_some() {
-        wal_payload_common::mfcamera::init();
+        // (NamCam off: no camera, the webcam left alone)
+        if std::env::var("WAL_NAMCOES3_NAMCAM").map_or(true, |v| v.trim() != "0") {
+            wal_payload_common::mfcamera::init();
+        }
         // its 1360x768 back buffer kept (resized to the window on a focus change: the picture in
         // a corner, white and smeared)
         wal_payload_common::dxgi_size::fixed_size();

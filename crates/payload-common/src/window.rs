@@ -12,6 +12,14 @@
 //! Challenge's Anark frontend: 4:3 in any window, its sides unpainted), a bezel (`WAL_BEZEL`)
 //! around it.
 //!
+//! Split screen (`WAL_SPLITSCREEN`, `WAL_SPLIT_INSTANCE`: the launcher's split screen mode, an
+//! instance of the game per player): the instance's top-level windows are popups placed in its
+//! part of the screen ([`split_part`]: side by side, one above the other, or its own monitor),
+//! the game's aspect (`WAL_SPLITSCREEN_ASPECT`) kept unless `WAL_KEEP_ASPECT_RATIO=0`. Over
+//! `WAL_WINDOW_SIZE`. For games drawing in a window (a full screen device takes the monitor).
+//! Composed by the launcher (`WAL_SPLIT_SHM`, [`crate::split_capture`]): the window keeps its
+//! part's size, off the screen.
+//!
 //! `WAL_WINDOW_POPUP=1`: the game's top-level windows are created as borderless popups
 //! (`WS_POPUP`, no caption, frame or system menu). Shikigami no Shiro III creates a plain
 //! overlapped window (style 0: Windows adds a caption and border) and makes its Direct3D 8
@@ -109,6 +117,20 @@ fn init_options() {
         }
         log!("window: top-level windows created as popups");
     }
+    // split screen (an instance of the game per player): this instance's part of the screen
+    if let Some((l, t, w, h)) = split_rect() {
+        LEFT.store(l, Ordering::Relaxed);
+        TOP.store(t, Ordering::Relaxed);
+        WIDTH.store(w as u32, Ordering::Relaxed);
+        HEIGHT.store(h as u32, Ordering::Relaxed);
+        POPUP.store(true, Ordering::Relaxed);
+        hook_create();
+        hook_game("SetWindowPos", set_window_pos as *const () as usize, &ORIG_SET_WINDOW_POS);
+        hook_game("MoveWindow", move_window as *const () as usize, &ORIG_MOVE_WINDOW);
+        SIZED.store(true, Ordering::Relaxed);
+        log!("window: split screen: top-level windows {w}x{h} at {l},{t}");
+        return;
+    }
     let Some((w, h)) = std::env::var("WAL_WINDOW_SIZE").ok().or_else(|| crate::border::config().map(|_| "screen".into())).and_then(|v| {
         if v.trim() == "screen" {
             // primary monitor size (no display mode change in window mode)
@@ -153,6 +175,103 @@ fn init_options() {
     hook_game("MoveWindow", move_window as *const () as usize, &ORIG_MOVE_WINDOW);
     SIZED.store(true, Ordering::Relaxed);
     log!("window: top-level windows sized {w}x{h}");
+}
+
+/// The split screen's modes (`WAL_SPLITSCREEN`, set by the launcher's split screen mode): its
+/// instances side by side (`vertical`), one above the other (`horizontal`) on the primary
+/// monitor, or each on a monitor of its own (`monitors`: the primary first, then the others from
+/// left to right; one monitor alone: side by side).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SplitMode {
+    Vertical,
+    Horizontal,
+    Monitors,
+}
+
+pub fn split_mode(value: &str) -> Option<SplitMode> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "vertical" => Some(SplitMode::Vertical),
+        "horizontal" => Some(SplitMode::Horizontal),
+        "monitors" => Some(SplitMode::Monitors),
+        _ => None,
+    }
+}
+
+/// The part (x, y, w, h) of `area` (x, y, w, h) instance `n` (1, 2) of `mode` gets, the
+/// largest centered rectangle of `aspect` in it when set.
+pub fn split_part(mode: SplitMode, n: usize, area: (i32, i32, i32, i32), aspect: Option<(u32, u32)>) -> (i32, i32, i32, i32) {
+    let (x, y, w, h) = area;
+    let i = n.clamp(1, 2) as i32 - 1;
+    let (x, y, w, h) = match mode {
+        SplitMode::Vertical => (x + i * (w / 2), y, w / 2, h),
+        SplitMode::Horizontal => (x, y + i * (h / 2), w, h / 2),
+        SplitMode::Monitors => (x, y, w, h),
+    };
+    match aspect.filter(|&(aw, ah)| aw > 0 && ah > 0) {
+        Some((aw, ah)) if w as i64 * ah as i64 > h as i64 * aw as i64 => {
+            let fw = (h as i64 * aw as i64 / ah as i64) as i32;
+            (x + (w - fw) / 2, y, fw, h)
+        }
+        Some((aw, ah)) => {
+            let fh = (w as i64 * ah as i64 / aw as i64) as i32;
+            (x, y + (h - fh) / 2, w, fh)
+        }
+        None => (x, y, w, h),
+    }
+}
+
+/// The monitors (x, y, w, h), the primary first, then from left to right and top to bottom.
+fn monitors() -> Vec<(i32, i32, i32, i32)> {
+    use windows_sys::Win32::Foundation::{LPARAM, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO};
+    unsafe extern "system" fn each(monitor: HMONITOR, _dc: HDC, _rect: *mut RECT, data: LPARAM) -> i32 {
+        let out = unsafe { &mut *(data as *mut Vec<(bool, (i32, i32, i32, i32))>) };
+        let mut info: MONITORINFO = unsafe { std::mem::zeroed() };
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
+            let r = info.rcMonitor;
+            out.push((info.dwFlags & 1 != 0, (r.left, r.top, r.right - r.left, r.bottom - r.top)));
+        }
+        1
+    }
+    let mut found: Vec<(bool, (i32, i32, i32, i32))> = Vec::new();
+    unsafe { EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), Some(each), &mut found as *mut _ as LPARAM) };
+    found.sort_by_key(|&(primary, (x, y, _, _))| (!primary, x, y));
+    found.into_iter().map(|(_, r)| r).collect()
+}
+
+/// Split screen (`WAL_SPLITSCREEN`, `WAL_SPLIT_INSTANCE`): this instance's window place and
+/// size, the game's aspect kept (`WAL_SPLITSCREEN_ASPECT`, unless `WAL_KEEP_ASPECT_RATIO=0`).
+fn split_rect() -> Option<(i32, i32, i32, i32)> {
+    let mode = split_mode(&std::env::var("WAL_SPLITSCREEN").ok()?)?;
+    let n: usize = std::env::var("WAL_SPLIT_INSTANCE").ok()?.trim().parse().ok()?;
+    let keep = !std::env::var("WAL_KEEP_ASPECT_RATIO").is_ok_and(|v| v.trim() == "0");
+    let aspect = std::env::var("WAL_SPLITSCREEN_ASPECT").ok().filter(|_| keep).and_then(|v| {
+        let (w, h) = v.split_once(':')?;
+        Some((w.trim().parse().ok()?, h.trim().parse().ok()?))
+    });
+    let primary = unsafe { (0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    let (mode, area) = match mode {
+        SplitMode::Monitors => {
+            let all = monitors();
+            log!("window: split screen: monitors {all:?}");
+            match all.get(n.saturating_sub(1)) {
+                Some(&m) if all.len() >= 2 => (mode, m),
+                _ => {
+                    log!("window: split screen: one monitor: side by side");
+                    (SplitMode::Vertical, all.first().copied().unwrap_or(primary))
+                }
+            }
+        }
+        _ => (mode, primary),
+    };
+    let (l, t, w, h) = split_part(mode, n, area, aspect);
+    // composed by the launcher (`split_capture`): the window off the screen (unmanaged, its
+    // place kept), its size its part's (a swap chain sized by its window)
+    if crate::split_capture::active() {
+        return Some((-16000, t.max(0), w, h));
+    }
+    Some((l, t, w, h))
 }
 
 static ORIG_SET_CURSOR: AtomicUsize = AtomicUsize::new(0);
@@ -527,8 +646,48 @@ pub(crate) fn remember_created(hwnd: HWND, parent: HWND, style: u32, w: i32, h: 
 }
 
 fn created_window(hwnd: HWND, parent: HWND, style: u32, w: i32, h: i32, forced: (i32, i32)) -> HWND {
+    if !hwnd.is_null() && top_level(parent) && style & WS_CHILD == 0 && crate::split_capture::active() {
+        keep_off_screen(hwnd);
+    }
     remember_created(hwnd, parent, style, w, h, forced);
     drop_menu(hwnd, parent)
+}
+
+/// Split screen composed by the launcher: the window procedures replaced by [`off_screen_proc`]
+/// (window, the game's procedure).
+static OFF_SCREEN: std::sync::Mutex<Vec<(usize, isize)>> = std::sync::Mutex::new(Vec::new());
+
+/// A game window kept hidden and off the screen whoever moves, sizes or shows it (Mario Kart
+/// Arcade GP DX's windows were put back over the whole screen, not by the game's own calls:
+/// a black full screen window over the launcher's).
+fn keep_off_screen(hwnd: HWND) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GWLP_WNDPROC, SetWindowLongPtrW, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
+    let old = unsafe { SetWindowLongPtrW(hwnd as _, GWLP_WNDPROC, off_screen_proc as *const () as usize as _) } as isize;
+    if old == 0 {
+        return;
+    }
+    OFF_SCREEN.lock().unwrap().push((hwnd as usize, old));
+    let (l, t, w, h) = (LEFT.load(Ordering::Relaxed), TOP.load(Ordering::Relaxed), WIDTH.load(Ordering::Relaxed) as i32, HEIGHT.load(Ordering::Relaxed) as i32);
+    unsafe { SetWindowPos(hwnd as _, std::ptr::null_mut(), l, t, w, h, SWP_HIDEWINDOW | SWP_NOACTIVATE | SWP_NOZORDER) };
+    log!("window: {hwnd:?} kept hidden off the screen (split screen)");
+}
+
+unsafe extern "system" fn off_screen_proc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CallWindowProcW, DefWindowProcW, SWP_SHOWWINDOW, WINDOWPOS};
+    const WM_WINDOWPOSCHANGING: u32 = 0x0046;
+    if msg == WM_WINDOWPOSCHANGING && lparam != 0 {
+        let pos = unsafe { &mut *(lparam as *mut WINDOWPOS) };
+        pos.x = LEFT.load(Ordering::Relaxed);
+        pos.y = TOP.load(Ordering::Relaxed);
+        pos.cx = WIDTH.load(Ordering::Relaxed) as i32;
+        pos.cy = HEIGHT.load(Ordering::Relaxed) as i32;
+        pos.flags &= !(SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    }
+    let orig = OFF_SCREEN.lock().unwrap().iter().find(|(w, _)| *w == hwnd as usize).map(|(_, p)| *p);
+    match orig {
+        Some(p) => unsafe { CallWindowProcW(std::mem::transmute::<isize, windows_sys::Win32::UI::WindowsAndMessaging::WNDPROC>(p), hwnd as _, msg, wparam, lparam) },
+        None => unsafe { DefWindowProcW(hwnd as _, msg, wparam, lparam) },
+    }
 }
 
 type CreateWindow<T> = unsafe extern "system" fn(u32, *const T, *const T, u32, i32, i32, i32, i32, HWND, P, P, P) -> HWND;

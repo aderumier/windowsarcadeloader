@@ -231,6 +231,11 @@ unsafe extern "system" fn create_swap_chain_hwnd(factory: P, device: P, hwnd: P,
 unsafe extern "system" fn present(swap: P, sync: u32, flags: u32) -> HRESULT {
     if flags & DXGI_PRESENT_TEST == 0 {
         compose(swap);
+        // split screen: the picture to the launcher, not shown
+        if crate::split_capture::present(swap) {
+            restore(swap);
+            return 0;
+        }
     }
     let orig: unsafe extern "system" fn(P, u32, u32) -> HRESULT =
         unsafe { std::mem::transmute(PRESENT.load(Ordering::Relaxed)) };
@@ -244,6 +249,10 @@ unsafe extern "system" fn present(swap: P, sync: u32, flags: u32) -> HRESULT {
 unsafe extern "system" fn present1(swap: P, sync: u32, flags: u32, params: P) -> HRESULT {
     if flags & DXGI_PRESENT_TEST == 0 {
         compose(swap);
+        if crate::split_capture::present(swap) {
+            restore(swap);
+            return 0;
+        }
     }
     let orig: unsafe extern "system" fn(P, u32, u32, P) -> HRESULT =
         unsafe { std::mem::transmute(PRESENT1.load(Ordering::Relaxed)) };

@@ -178,6 +178,9 @@ pub mod subwindow_d3d11;
 pub mod port_ffb;
 #[cfg(windows)]
 pub mod serial;
+// split screen: the game's pictures to the launcher's window
+#[cfg(windows)]
+pub mod split_capture;
 // Sega's Aime NFC card reader on a serial port
 #[cfg(windows)]
 pub mod sgreader;
@@ -267,6 +270,7 @@ pub fn start(name: &'static str) {
             if border::config().is_some() { border_d3d11::init(); }
             screenshot::init();
             window::init();
+            split_capture::init();
             workarea::init();
             glview::init();
             desktop::init();

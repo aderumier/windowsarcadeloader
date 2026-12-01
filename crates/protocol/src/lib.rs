@@ -18,6 +18,16 @@ use std::io::{self, Read, Write};
 
 pub mod border;
 
+/// Split screen composition: the shared picture file each instance's payload writes and the
+/// launcher shows (layout: payload-common `split_capture.rs`).
+pub mod split {
+    pub const HEADER: usize = 4096;
+    /// The largest picture: 2560x1600 RGBA.
+    pub const MAX_BYTES: usize = 2560 * 1600 * 4;
+    pub const SIZE: usize = HEADER + 2 * MAX_BYTES;
+    pub const MAGIC: u32 = u32::from_le_bytes(*b"WALS");
+}
+
 pub const VERSION: u16 = 1;
 pub const DEFAULT_PORT: u16 = 33700;
 pub const MAX_PLAYERS: usize = 4;
