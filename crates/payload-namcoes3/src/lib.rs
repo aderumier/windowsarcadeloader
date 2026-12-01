@@ -10,7 +10,8 @@
 //! `hasp_windows_x64_98199.dll` 5DX and `hasp_windows_x64_106482.dll` 5DX+ (`wmn5r.exe`,
 //! `wmmt5.rs`), `hasp_windows_x64_105293.dll` Time Crisis 5 (`RSLauncher.exe`,
 //! `TC5\Binaries\Win64\TimeCrisisGame-Win64-Shipping.exe`, `tc5.rs`, USIO board `usio.rs`).
-//! Mobile Suit Gundam Extreme Vs. 2 (`exvs2.rs`) loads it at its entry point. Tekken 7 and
+//! Mobile Suit Gundam Extreme Vs. 2 (`exvs2.rs`) and Taiko no Tatsujin Nijiro Version
+//! (`taiko.rs`) load it at their entry point. Tekken 7 and
 //! Pokkén Tournament import no cabinet library: the payload is their
 //! `xinput1_3.dll` (`tekken7.rs`, `pokken.rs`). Pac-Man Battle Royale Chompionship's
 //! recompiled `chomp.exe` loads it at its entry point (`chomp.rs`).
@@ -46,6 +47,7 @@ mod pokken;
 mod projector;
 mod sao;
 use wal_payload_common::sgreader;
+mod taiko;
 mod tc5;
 mod tekken7;
 mod touch;
@@ -114,6 +116,8 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
         let base = module_base();
         if exe.eq_ignore_ascii_case(chomp::GAME) {
             chomp::attach(base);
+        } else if exe.eq_ignore_ascii_case(taiko::GAME) {
+            taiko::attach(base);
         } else if exvs2::is_exvs2(&exe) {
             exvs2::attach(base);
         } else if gcb::is_gcb(&exe) {

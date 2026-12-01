@@ -10,6 +10,7 @@
 //! * `jojo`: JoJo's Bizarre Adventure: Last Survivor (JSON).
 //! * `sao`: Sword Art Online Arcade: Deep Explorer (ARTEMiS' `titles/sao`, Blowfish binary).
 //! * `exvs2`: Mobile Suit Gundam Extreme Vs. 2 (`nue.protocol.exvs`, plain HTTP).
+//! * `taiko`: Taiko no Tatsujin Nijiro Version (`taiko.proto`, the chassis requests).
 
 pub mod exvs2;
 pub mod graphene;
@@ -22,6 +23,7 @@ mod rpc;
 pub mod sao;
 pub mod spp;
 mod store;
+pub mod taiko;
 pub mod wmmt5;
 
 use std::io::{BufRead, BufReader, Read, Write};

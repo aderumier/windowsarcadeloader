@@ -2983,6 +2983,56 @@ GIB1 04.27, entry point 0x542110). What differs from OverBoost:
   records; `save_practice_result` (player level, navigators, mastery), `save_stage_result`
   received (no route battle high scores nor continue data kept).
 
+#### Taiko no Tatsujin Nijiro Version
+
+64-bit (`taiko.rs`): Direct3D 12, 2020, `Taiko.exe` 12.00 (ALL.Net SBWY, game code S121, the
+v12r00 endpoints), the BNA1 cabinet with its two drums; loaded at the entry point
+(`payload_loader`). bananatools' `taikohook` (public domain, written for 12.20) is the reference
+for the devices; each piece found in the game (it prints its own log on stdout, in the run log):
+
+- **Devices (AMFrameWork.dll's imports).** `nbamUsbFinder` (dongle serial `284111080001`);
+  `bnusio` (the USIO board): the test switch, the coin and service counters, the operator
+  menu's up / down / enter, each drum's four zones read as analog inputs 0..7 (P1 left rim,
+  left face, right face, right rim; P2 4..7) answered 0xFFFF for 40 ms per hit; `bngrw` (the
+  Banapassport reader: the common callbacks, plus `BngRwGetFwVersion` / `BngRwDevReset`, else
+  error 7-1); the Yoko QR reader on COM5 (the serial redirect: `31 00 00 00 55 00` per `57 00`
+  frame, else 8-1); XInput answered with no pad; `F:\amframework` / `G:\amframework` created
+  (else 21-10).
+- **Network.** AMFrameWork's `WSAAddressToStringW` loops forever on an adapter address Wine
+  leaves null (the watchdog then reboots: `ExitWindowsEx`, `wineboot --kill`): answered
+  `0.0.0.0`, and the reboot refused. The in-process AMCUS (ALL.Net uri / host as `host:port`,
+  no scheme). OpenSSL 1.0.2's `TLSv1_method` ordinals (170 / 172) moved to `TLSv1_2_method`
+  (350 / 341) for rustls, `SSL_CTX_set_verify` mode 0.
+- **Patches** (checked against the original bytes): the device check's dongle authentication
+  (+0x215d3f, the dongle looked up in the shop's CabinetInfo file, `jg` -> `jmp`, else 5-51);
+  the cabinet updater going back to idle after a first boot's startup authentication
+  (+0x42fb7: woken again, the initial data asked, CabinetInfo saved); the boot scene's 22-1
+  when the updater has not ended 3 s after boot (+0x213e84, the call removed: the updater takes
+  about 10 s); the shop's closing time (+0x4bf7d, the CLOSE TIME SETTING read as OFF: by default
+  the shop closes at 24:00 and from about 23:30 the Banapassport is refused, its icon NG and
+  "communication failed" at the entry).
+- **Sound.** WASAPI exclusive mode fails under Wine: no `nuscMain` mixer thread, the sound
+  banks never finish loading and every scene after the boot stays black. The sound start
+  (+0x552160) gets its settings with the exclusive byte (0x19) cleared: shared mode.
+- **Card.** `WAL_NAMCOES3_AUTO_CARD=1` (the profile's default) puts the card on the reader when
+  the entry scene starts (the scene logger: the scene manager's loop +0x216450, the current
+  scene's RTTI name); then left rim and a don confirm its use, as on the cabinet.
+- **Free play.** `PlayDataManager.IsFreePlay` (+0x1f69a0, the test mode's `ItemFreePlay`)
+  answers the common option (`WAL_FREEPLAY` / `WAL_NAMCOES3_FREEPLAY`; unset: the operator's
+  setting).
+- **Game server** (`wal_namcoes3srv::taiko`): HTTPS protobuf, routed by the `.php` name, one
+  request per connection (the client's close_notify awaited before ours, else "short read").
+  Startup authentication, heartbeat, bookkeeping, initial data (every song's default flag),
+  telops, folders, shop folders, song introductions, BAID check (new player: name entry and
+  `mydonentry`; known player: the profile, costumes, titles, the achievement panel type 1..5
+  and a non-empty generic info flag, else the scripts / game crash), user data (a default
+  option setting always present), self bests (an entry for every song asked, zero when never
+  played: the song starts only once its best has arrived), crowns (two bits per level per song
+  and the donderful crowns, both gzip: the game gunzips them), play results (gzip: bests,
+  crowns, recent songs, favourites, options, costume and title kept), challenge competitions,
+  AI battle data and scores, tokens, song purchase. Every song, title, tone and costume is
+  unlocked. The players in `F:\taikosrv` (one file per BAID).
+
 ### 6.3d Sega RingEdge (`crates/payload-ringedge`)
 
 RingEdge games (Virtua Tennis 4; RingEdge 2: Guilty Gear XX Accent Core Plus R) link Sega's amLib statically and import no driver DLL: the
@@ -10097,6 +10147,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `mobile-suit-gundam-extreme-vs-2-xboost` | Mobile Suit Gundam Extreme Vs. 2 XBoost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.50 (64-bit Direct3D 12, §6.3c): as Extreme Vs. 2, 4.50 patches, LM / cabinet IPv6 through the link (`ipv6_as_ipv4`), rank matches in the nue server |
 | `mobile-suit-gundam-extreme-vs-2-overboost` | Mobile Suit Gundam Extreme Vs. 2 OverBoost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.80 (64-bit Direct3D 12, §6.3c): as XBoost, 4.80 patches, PC check (keyboards, hardware) passed, IAuth v3, AMActivator library, class matches and player levels in the nue server |
 | `mobile-suit-gundam-extreme-vs-2-infinite-boost` | Mobile Suit Gundam Extreme Vs. 2 Infinite Boost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.90 (64-bit Direct3D 12, §6.3c): as OverBoost, 4.90 patches, the dump's original Banapassport library, practice results in the nue server |
+| `taiko-no-tatsujin-nijiro-version` | Taiko no Tatsujin Nijiro Version | namcoes3 | works (headless: boot online, card registration and load, songs played and scored), built-in game server with Banapassport cards, free play | 12.00 (64-bit Direct3D 12, §6.3c): USIO drums, WASAPI shared mode, dongle / updater / 22-1 / closing time patches |
 | `star-wars-battle-pod` | Star Wars Battle Pod - The Force Awakens | namcoes3 | boots (2026-10-06), not user-verified | 64-bit payload as the launcher's and the game's `hasp_windows_x64_100610.dll` (by ordinal, §6.3c): HASP serial, NA-JV board on COM3 (flight stick, throttle, trigger/weapon/view), USB key enumeration, projector check skipped, flat screen |
 | `wangan-midnight-maximum-tune-5` | Wangan Midnight Maximum Tune 5 | namcoes3 | works (user: game works; headless: cards, new player, car, race, save) | cabinet link across PCs (§6.8); `hasp_windows_x64_109906.dll` payload (§6.3c), JVS on COM3, emulated terminal, Banapass cards on COM4, built-in game server (wm5srv) |
 | `wangan-midnight-maximum-tune-5dx` | Wangan Midnight Maximum Tune 5DX | namcoes3 | works (user), full screen; cards and game server | cabinet link across PCs (§6.8); as `wangan-midnight-maximum-tune-5` with the 5DX version table and server schema |

@@ -3875,6 +3875,7 @@ version = "0.1.0"
 dependencies = [
  "aes",
  "blowfish",
+ "miniz_oxide 0.8.9",
  "rcgen",
  "ring",
  "rustls",

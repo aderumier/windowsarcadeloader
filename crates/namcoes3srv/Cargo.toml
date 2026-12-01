@@ -12,3 +12,5 @@ rcgen = { version = "0.13", default-features = false, features = ["ring"] }
 aes = "0.8"
 # Sword Art Online Arcade's protocol
 blowfish = "0.9"
+# Taiko no Tatsujin: play results and crowns (gzip)
+miniz_oxide = "0.8"
