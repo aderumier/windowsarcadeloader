@@ -1,6 +1,6 @@
 # Powerboat GT (Injoy Motion, Aquadelic GT engine, Run-ENG-V1.7.exe, Delphi, OpenGL, 32-bit) -
 # template, override values in userprofiles/arcadepc/powerboat-gt.yaml.
-# A motion seat boat racing game: a wheel, a throttle lever, start, nitro and a second button.
+# A motion seat boat racing game: a wheel, a throttle lever, start, nitro and fire.
 # The payload is the cabinet's shared memory library (MemAPI32.dll, WAL_ARCADEPC_BOARD=powerboat,
 # docs §6.3i): it answers for the cabinet's interface program (wheel, throttle, buttons, coins,
 # credits) and its motion seat program (race start), which are not run. The dump's
@@ -67,11 +67,11 @@ controls:
   lx: Wheel
   accel: Throttle forward
   brake: Throttle back
-  b1: Throttle (full)
-  b2: Throttle back (full)
-  b3: Nitro
-  b4: Second button
-  b5: Camera view
+  b5: Fire
+  b1: Nitro
+  b2: Camera view
+  b7: Throttle forward (full)
+  b8: Throttle back (full)
   left: Wheel full left
   right: Wheel full right
   start: Start / OK

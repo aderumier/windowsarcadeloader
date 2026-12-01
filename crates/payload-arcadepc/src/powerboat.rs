@@ -9,7 +9,7 @@
 //!   table, and the two other programs' parts answered from the virtual stick.
 //! - **Inputs.** 0x1c0 the wheel (0..65535, 0x8000 centred, higher right; the game's dead zone
 //!   of ±10000 is skipped so a pad steers at once), 0x1c1 the throttle (0x8000 at rest, lower
-//!   forward), 0x1c3 a second axis (centred), 0x1c4 start / OK, 0x1c5 a second button, 0x1c6
+//!   forward), 0x1c3 a second axis (centred), 0x1c4 start / OK, 0x1c5 the second button (fire), 0x1c6
 //!   nitro, 0x1c7 the camera (an index the game follows, stepped by the view button).
 //! - **Interface.** Credits from the coins (`..\OpMenu\GameInfo.db`: `CoinPlay`, `CoinCtu`)
 //!   or free play: start with credits sets 0x25c = 3 and 0x24 = 3 (the game starts), the
@@ -69,14 +69,16 @@ const NATIVES: &[(&str, Native)] = &[
     ("right", Native::Right),
 ];
 
+// panel positions (pad reference layout): fire on bottom 1 (A), nitro top 1 (X), view top 2
+// (Y), the throttle on bottom 3 / 4 (R2 / L2: the profile makes them the pad's analog lever)
 const DEFAULTS: &[(&str, &str)] = &[
     ("start", "start"),
-    ("b3", "nitro"),
-    ("b4", "button2"),
-    ("b5", "view"),
+    ("b5", "button2"),
+    ("b1", "nitro"),
+    ("b2", "view"),
     ("coin", "coin"),
-    ("b1", "accel"),
-    ("b2", "brake"),
+    ("b7", "accel"),
+    ("b8", "brake"),
     ("left", "left"),
     ("right", "right"),
 ];
