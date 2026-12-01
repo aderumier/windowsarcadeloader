@@ -5251,7 +5251,18 @@ stub, `_Frenzy Express GameFiles/` the repacker's leftovers.
 - **Music.** `xshow.dll` plays `show/*.mp3` through DirectShow graphs and loops them with
   `SetPositions(0)`: hung on GE's winedmo parser until the runner hotfix
   `winedmo-parser-rewind-after-eos` (§5.3).
-- **Not done.** Lamps and vibration (accepted, ignored).
+- **Force feedback (`setSteeringBar`, `setVibration`, game code at `0x41d250`).** The
+  handlebar's motor takes a code every frame of a race: even codes push the handlebar to the
+  right, odd ones to the left, the force growing every two codes (`0x06`/`0x07` the weakest,
+  `0x16`/`0x17` the strongest, 9 steps; `0` none). The game centers the handlebar with it (left
+  of the middle `0x0A`..`0x16` by the angle, its steps closer together with the speed: seen
+  `0x14`/`0x16` with the handlebar at `0x1C`, `0x15`/`0x17` at `0xE4`), jolts it on hits (`0x17`
+  then `0x16` for 100-300 ms) and shakes it (odd and even codes in turn each frame, `0x06` to
+  `0x13` by the speed). Sent as player 1's constant force. `setVibration(mode, on)`: `mode` 3
+  off, its bits 0x04 / 0x08 the race's two vibrations (`7`, `0x0B`), both (`0x0F`) the test
+  menu's, `on` the operator's vibration setting: 60 % for one bit, full for both
+  (`FFB_VIBRATION`). Not felt on a wheel; `WAL_ARCADEPC_FFB_LOG=1` logs the codes.
+- **Not done.** Lamps (accepted, ignored).
 
 #### Hog Wild
 
@@ -10356,7 +10367,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `zombie-crisis` | Zombie Crisis | arcadepc | user 100% (2026-10-26), 2 guns | SpiderZSoft (Unreal Engine 4.25, 64-bit, §6.3i): rebuilt dump; the payload is its `GamePort.dll` (`GetInstance`'s object); calibration identity in the dump's `uiback.sav` |
 | `bullseye-crack-shot` | Bullseye Crack Shot | arcadepc | user 100%, 1 gun | UDC's portrait game (Unity 2019.4, 64-bit, encrypted IL decrypted by its runtime, §6.3i): no board left in the dump: the payload plays its keyboard and mouse mode with the gun (`post_mouse`, `GetCursorPos`); 1080x1920 desktop, `Screen.SetResolution` full screen on it (UI effects at 1080-wide pixels), bezel, crosshair |
 | `hot-shots-fire-rescue` | Hot Shots Fire Rescue | arcadepc | user 100% (2026-10-26), 4 water cannons | Dacheng's UAF framework (Unity 2019.2 IL2CPP, 32-bit, §6.3i): rebuilt dump; the payload emulates the `io_board.dll` IO board and the SuperDog (`api_dsp_windows.dll`) through `GameAssembly.dll`'s `GetProcAddress`, `MoveGunController` jumped to the payload's (each cannon's place) |
-| `frenzy-express` | Frenzy Express | arcadepc | user 100% (2026-11-02) | Uniana (OpenGL, 32-bit, §6.3i): the payload is its `xio.dll` (`XIO` class, exported input bytes); pedals pushed by turns from one button or the accelerator; needs the runner's `winedmo-parser-rewind-after-eos` (music loop hang) |
+| `frenzy-express` | Frenzy Express | arcadepc | user 100% (2026-11-02); force feedback not felt on a wheel | Uniana (OpenGL, 32-bit, §6.3i): the payload is its `xio.dll` (`XIO` class, exported input bytes); pedals pushed by turns from one button or the accelerator; handlebar motor and vibration as force feedback; needs the runner's `winedmo-parser-rewind-after-eos` (music loop hang) |
 | `hog-wild` | Hog Wild | arcadepc | user 100% (2026-11-05) | Uniana (Direct3D 8, 32-bit, §6.3i): the payload is its `Interface.dll` (the original `CInterface` library forwarded, its parallel port board emulated: buttons, handle ADC); patches: the boot's volume serial check skipped (hung in Wine), the menus' handle reading restored; 4:3 window, black sides; no force feedback |
 | `space-warp-66` | Space Warp 66 | arcadepc | user 100% (2026-11-06), 1 spinner, bezel | Touchmagix (Unity 2019.3, Mono, 64-bit, OpenGL, §6.3i): the payload (`xinput1_3.dll`) emulates its two serial boards and answers its Linux commands; the spinner is the mouse, left stick or left / right; 9:16 window at the screen's height, the dump's bezel |
 | `pigs-might-fly` | Pigs Might Fly | arcadepc | user 100% (2026-11-06) | Gamewax (Direct3D 9, 32-bit, §6.3i): exe below the dump root (`.windowsloader`); the payload (`wal-loader`) is its USB board (vendor 0x1043), the game run without its Shell (`SHELLENABLE=0`, `/h=1`); upright portrait picture in the dump's bezel; no tickets paid; no operator menu |

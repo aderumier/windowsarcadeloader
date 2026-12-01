@@ -13,7 +13,21 @@
 //!
 //! The pedals are keys as the dump's keyboard library: a pedal held goes down 2 per update (to
 //! 0xFE), released comes back up 2. `pedal` (the accelerator pedal, `accel` past a quarter)
-//! presses them by turns. The other methods (lamps, vibration, the interface) do nothing.
+//! presses them by turns. The lamps and the interface do nothing.
+//!
+//! Force feedback (`setSteeringBar`, `setVibration`), sent to the launcher as player 1's
+//! outputs:
+//! * `setSteeringBar(v)`, every frame of a race (`0x41d250`): the handlebar's motor. Even codes
+//!   push the handlebar to the right, odd codes to the left, the force growing every two codes:
+//!   `0x06`/`0x07` the weakest, `0x16`/`0x17` the strongest (9 steps); `0` none. The game
+//!   centers the handlebar with it (left of the middle `0x0A`..`0x16` by the angle, its steps
+//!   closer together with the speed), jolts it on hits (`0x17` then `0x16`, 100-300 ms) and
+//!   shakes it (odd and even codes in turn, `0x06`..`0x13` by the speed).
+//! * `setVibration(mode, on)`: the vibration motor, `mode` 3 off; its bits 0x04 and 0x08 the
+//!   two vibrations of a race (`7`, `0x0B`), both (`0x0F`) the test menu's; `on` the operator's
+//!   vibration setting. One bit: 60 %, both: full.
+//!
+//! `WAL_ARCADEPC_FFB_LOG=1` logs the codes on change (the first 500).
 //!
 //! Natives: `start service test coin left right pedal_left pedal_right pedal brake
 //! brake_half`; the left stick steers.
@@ -22,8 +36,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use wal_payload_common::mapping::ButtonMap;
-use wal_payload_common::{input, log};
-use wal_protocol::Axis;
+use wal_payload_common::{input, log, send_output};
+use wal_protocol::{Axis, output};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Native {
@@ -157,9 +171,6 @@ pub extern "thiscall" fn xio_none(_this: This) {}
 #[unsafe(no_mangle)]
 pub extern "thiscall" fn xio_none1(_this: This, _a: u32) {}
 
-#[unsafe(no_mangle)]
-pub extern "thiscall" fn xio_none2(_this: This, _a: u32, _b: u32) {}
-
 /// `openInterface`: the board answers.
 #[unsafe(no_mangle)]
 pub extern "thiscall" fn xio_open(_this: This) -> i32 {
@@ -186,6 +197,76 @@ pub extern "thiscall" fn xio_reset_pedals(_this: This) {
     for b in [&XIO_L_ACCEL_DIF, &XIO_R_ACCEL_DIF, &XIO_L_ACCEL_DIF_LAST, &XIO_R_ACCEL_DIF_LAST, &XIO_L_ACCEL, &XIO_R_ACCEL] {
         b.store(0, Ordering::Relaxed);
     }
+}
+
+/// `setSteeringBar` code to a constant force (protocol scale, > 0 to the right).
+fn steering_force(code: u8) -> i32 {
+    if !(0x06..=0x17).contains(&code) {
+        return 0;
+    }
+    let level = (code >> 1) as i32 - 2;
+    let force = level * output::FFB_MAX / 9;
+    if code & 1 == 1 { -force } else { force }
+}
+
+/// `setVibration` mode and setting to a vibration strength (protocol scale).
+fn vibration(mode: u8, on: u32) -> i32 {
+    if on == 0 {
+        return 0;
+    }
+    match (mode & 0x0C).count_ones() {
+        0 => 0,
+        1 => output::FFB_MAX * 6 / 10,
+        _ => output::FFB_MAX,
+    }
+}
+
+/// Sends a force feedback output on change, and again a second after the last sent.
+fn send_ffb(slot: usize, id: u16, value: i32) {
+    static LAST: std::sync::Mutex<[(i32, Option<std::time::Instant>); 2]> = std::sync::Mutex::new([(0, None); 2]);
+    let mut last = LAST.lock().unwrap();
+    let (v, at) = last[slot];
+    if at.is_some_and(|t| v == value && t.elapsed().as_secs() < 1) {
+        return;
+    }
+    if at.is_none() {
+        log!("xio: first force feedback output {id} = {value}");
+    }
+    last[slot] = (value, Some(std::time::Instant::now()));
+    send_output(0, id, value);
+}
+
+/// `WAL_ARCADEPC_FFB_LOG=1`: a call logged when its values change.
+fn trace(name: &str, a: u32, b: u32) {
+    static ON: OnceLock<bool> = OnceLock::new();
+    static LAST: std::sync::Mutex<(u32, [(u32, u32); 2])> = std::sync::Mutex::new((0, [(u32::MAX, 0); 2]));
+    if !*ON.get_or_init(|| std::env::var("WAL_ARCADEPC_FFB_LOG").is_ok_and(|v| v.trim() == "1")) {
+        return;
+    }
+    let mut last = LAST.lock().unwrap();
+    let slot = (name == "setVibration") as usize;
+    let a = a & 0xFF;
+    // the handlebar logged with the code, a code change only
+    if last.0 >= 500 || last.1[slot].0 == a {
+        return;
+    }
+    last.0 += 1;
+    last.1[slot] = (a, b);
+    log!("xio: {name}({a:#04x}) [{b:#x}]");
+}
+
+/// `setSteeringBar`: the handlebar's motor.
+#[unsafe(no_mangle)]
+pub extern "thiscall" fn xio_steering_bar(_this: This, code: u32) {
+    trace("setSteeringBar", code, XIO_HANDLE.load(Ordering::Relaxed) as u32);
+    send_ffb(0, output::FFB_CONSTANT, steering_force(code as u8));
+}
+
+/// `setVibration`: the vibration motor.
+#[unsafe(no_mangle)]
+pub extern "thiscall" fn xio_vibration(_this: This, mode: u32, on: u32) {
+    trace("setVibration", mode, on);
+    send_ffb(1, output::FFB_VIBRATION, vibration(mode as u8, on));
 }
 
 /// `update`: the inputs of the last 1/60 s.
@@ -265,6 +346,19 @@ mod tests {
         assert_eq!(handle_step(0x30, false, false, 0), 0x50);
         assert_eq!(handle_step(0x80, false, false, 32767), 0xFE);
         assert_eq!(handle_step(0x80, false, false, -32768), 0x02);
+    }
+
+    #[test]
+    fn ffb() {
+        assert_eq!(steering_force(0), 0);
+        assert_eq!(steering_force(0x0A), 3 * 10000 / 9);
+        assert_eq!(steering_force(0x17), -10000);
+        assert_eq!(steering_force(0x16), 10000);
+        assert_eq!(steering_force(0x06), 10000 / 9);
+        assert_eq!(vibration(3, 1), 0);
+        assert_eq!(vibration(7, 1), 6000);
+        assert_eq!(vibration(0x0F, 1), 10000);
+        assert_eq!(vibration(0x0F, 0), 0);
     }
 
     #[test]

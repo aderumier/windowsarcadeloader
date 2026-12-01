@@ -23,8 +23,8 @@
     "?rightLamp@XIO@@QAEXE@Z" = xio_none1
     "?selectLamp@XIO@@QAEXH@Z" = xio_none1
     "?startLamp@XIO@@QAEXH@Z" = xio_none1
-    "?setSteeringBar@XIO@@QAEXE@Z" = xio_none1
-    "?setVibration@XIO@@QAEXEH@Z" = xio_none2
+    "?setSteeringBar@XIO@@QAEXE@Z" = xio_steering_bar
+    "?setVibration@XIO@@QAEXEH@Z" = xio_vibration
     "?g_bKeyImm@@3EA" = XIO_KEY_IMM DATA
     "?g_bKeyExc@@3EA" = XIO_KEY_EXC DATA
     "?g_bHandle@@3EA" = XIO_HANDLE DATA
