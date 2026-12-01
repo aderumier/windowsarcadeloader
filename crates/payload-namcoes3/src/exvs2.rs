@@ -1,8 +1,10 @@
 //! Mobile Suit Gundam Extreme Vs. 2 (Bandai Namco, 2018, Direct3D 12, 64-bit),
 //! `exvs2_exe_Release.exe` 4.00 (ALL.Net SBUZ, MUCHA GX21 29.31), Extreme Vs. 2 XBoost (2021),
-//! `vsac25_Release.exe` 4.50 (SBUZ, GXX1 27.35), and Extreme Vs. 2 OverBoost (2023),
-//! `vsac27_Release.exe` 4.80 (SBUZ, GOB1 25.11; its PC check passed: [`patches_480`]). The game imports nothing of
-//! ours: the payload is loaded at the executable's entry point (`wal-loader64`, profile
+//! `vsac25_Release.exe` 4.50 (SBUZ, GXX1 27.35), Extreme Vs. 2 OverBoost (2023),
+//! `vsac27_Release.exe` 4.80 (SBUZ, GOB1 25.11; its PC check passed: [`patches_480`]), and
+//! Extreme Vs. 2 Infinite Boost (2024), `vsac29_Release.exe` 4.90 (SBUZ, GIB1 04.27:
+//! [`patches_490`]). The game imports nothing of ours: the payload is loaded at the
+//! executable's entry point (`wal-loader64`, profile
 //! `payload_loader`). It reproduces the cabinet devices of bananatools' `exvs2hook` and
 //! EXVS2-POC's client hook (asesidaa/EXVS2-POC, reference only: no license):
 //!
@@ -61,7 +63,8 @@ struct Build {
     /// The LM's UDP port the cabinet waits for (taken: the LM is up): 4.00 its P2P terminal's,
     /// XBoost its IPv6 one with the cabinet (its P2P terminal on 45000 is up long before: its
     /// first boot on a desktop took 95 s more, the cabinet stopped on 21-01); OverBoost its
-    /// IPv6 one with the cabinet, 46000 (P2P terminal 47000, IPv6 50100 at once).
+    /// IPv6 one with the cabinet, 46000 (P2P terminal 47000, IPv6 50100 at once); Infinite Boost
+    /// 48000 (P2P terminal 49000, IPv6 50120).
     lm_port: u16,
     patches: fn(usize),
 }
@@ -114,6 +117,22 @@ const BUILDS: &[Build] = &[
         ipv6: true,
         lm_port: 46000,
         patches: patches_480,
+    },
+    Build {
+        exe: "vsac29_Release.exe",
+        entry: 0x542110,
+        name: "Infinite Boost 4.90",
+        game_ver: (4, 90),
+        game_cd: "GIB1",
+        cacfg_ver: "04.27",
+        cabinet: Role { name: "cabinet", client_type: 1, serial: "289514280001", net_id: "ABLN4280001" },
+        live_monitor: Role { name: "live monitor", client_type: 2, serial: "289511280001", net_id: "ABLN1280001" },
+        address: "192.168.85.65",
+        settings_dir: "29\\",
+        virtual_net: Some(([192, 168, 85], 64)),
+        ipv6: true,
+        lm_port: 48000,
+        patches: patches_490,
     },
 ];
 
@@ -307,11 +326,36 @@ fn patches_480(base: usize) {
         Some(t) => DEV_OPTION.store(t, Ordering::Relaxed),
         None => log!("exvs2: developer options not hooked"),
     }
+    pc_check(base, 0x452A60, b"\x48\x8b\xc4\x55\x41\x56");
+}
+
+/// Infinite Boost 4.90's patches (the EXVS2-POC fork's that ships with IB dumps): the content
+/// router, the client type, the bootparam.bin check, the opening reminder, the developer options
+/// and OverBoost's PC check (hardware, keyboards). No adapter check patch: the virtual network's
+/// cards pass them.
+fn patches_490(base: usize) {
+    // `(ip & 0xffffff) == 192.168.85.0` and the last number 64..95 -> true
+    patches::patch("content router", base, 0x6B0A10, b"\x8b\xc2\x25\xc0\xa8\x55\x00", &[0xB0, 0x01, 0xC3]);
+    // the client type query: the program's type
+    patches::patch("client type", base, 0x6DEB20, b"\x48\x89\x5c\x24\x08\x48", &[0xB8, role().client_type, 0x00, 0x00, 0x00, 0xC3]);
+    // bootparam.bin (another loader's file) not required
+    patches::patch("bootparam.bin check", base, 0x6DA63D, b"\x75\x51", &[0x90; 2]);
+    patches::patch("opening reminder", base, 0x986713 + 5, b"\x74\x67", &[0x74, 0x52]);
+    match unsafe { wal_payload_common::patches::detour(base + 0x6C7780, b"\x48\x89\x5c\x24\x08", dev_option as *const () as usize) } {
+        Some(t) => DEV_OPTION.store(t, Ordering::Relaxed),
+        None => log!("exvs2: developer options not hooked"),
+    }
+    pc_check(base, 0x44CC40, b"\x48\x89\x5c\x24\x08");
+}
+
+/// OverBoost's and Infinite Boost's PC check: the keyboards' keys hidden, the hardware check's
+/// result 0.
+fn pc_check(base: usize, hardware: usize, prologue: &[u8]) {
     match unsafe { iat::hook_module(base, "user32.dll", "GetRawInputDeviceInfoW", raw_input_info as *const () as usize) } {
         Some(o) => RAW_INPUT_INFO.store(o, Ordering::Relaxed),
         None => log!("exvs2: GetRawInputDeviceInfoW not hooked"),
     }
-    match unsafe { wal_payload_common::patches::detour(base + 0x452A60, b"\x48\x8b\xc4\x55\x41\x56", hardware_check as *const () as usize) } {
+    match unsafe { wal_payload_common::patches::detour(base + hardware, prologue, hardware_check as *const () as usize) } {
         Some(t) => HARDWARE_CHECK.store(t, Ordering::Relaxed),
         None => log!("exvs2: hardware check not hooked"),
     }

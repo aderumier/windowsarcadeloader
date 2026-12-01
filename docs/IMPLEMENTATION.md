@@ -2916,6 +2916,33 @@ The same payload and server for OverBoost (2023), `vsac27_Release.exe` 4.80 (SBU
   the battle results' player level (level before / after, experience gained) instead of the
   echelons.
 
+#### Mobile Suit Gundam Extreme Vs. 2 Infinite Boost
+
+The same payload and server for Infinite Boost (2024), `vsac29_Release.exe` 4.90 (SBUZ, MUCHA
+GIB1 04.27, entry point 0x542110). What differs from OverBoost:
+
+- **The dump.** IB dumps come with another loader's hook in place of the Banapassport library
+  (`bngrw.dll`, the original kept as `bngrw_orig.dll`): the profile puts the original in its
+  place (`files:`). The hook's settings files (`config.ini`, `card.ini`, `lmnfig.ini`), its
+  server (`Server\`) and its LM copy of the executable are not used.
+- **Identity.** Dongle serials `28951428nnnn` (cabinet) / `28951128nnnn` (LM), net ids
+  `ABLN4280001` / `ABLN1280001`, game version 4.90, test mode settings in `F:\29\` and `G:\29\`,
+  the rental (`29\time_rental`) removed before the cabinet starts.
+- **Patches of 4.90** (each checked against the original bytes): the content router
+  (+0x6b0a10, the address check answered true), the client type query (+0x6deb20, answered the
+  program's type), the `bootparam.bin` check (+0x6da63d), the opening reminder (+0x986718), the
+  developer options (+0x6c7780, as OverBoost's), and OverBoost's PC check: the hardware check
+  (+0x44cc40) answered 0, the keyboards answered without keys. No adapter check patch: the
+  virtual network's cards pass them.
+- **Network.** The LM's P2P terminal on UDP 49000, its IPv6 ports 48000 (the cabinet waits for
+  it) and 50120.
+- **Game server.** Infinite Boost told by `Response.SaveStageResult`
+  (`Version::InfiniteBoost`): OverBoost's game data with IB's new (330..335) and updated mobile
+  suits, 100 navigators, the route battles' level points and badges and the Xross Fes playable
+  all day (the IB fork of EXVS2-POC's server, a protocol reference); OverBoost's new card
+  records; `save_practice_result` (player level, navigators, mastery), `save_stage_result`
+  received (no route battle high scores nor continue data kept).
+
 ### 6.3d Sega RingEdge (`crates/payload-ringedge`)
 
 RingEdge games (Virtua Tennis 4; RingEdge 2: Guilty Gear XX Accent Core Plus R) link Sega's amLib statically and import no driver DLL: the
@@ -10009,8 +10036,9 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `jojos-bizarre-adventure-last-survivor` | JoJo's Bizarre Adventure - Last Survivor | namcoes3 | works offline (headless tests: system check, coins, start, PP purchase, mode select, operator menu), touch with the mouse, English text; no game server: national / store battles off | update 28.02 (64-bit UE4, §6.3c): the payload as the game's `xinput1_3.dll`, cabinet serial and AMActivator, USIO board with sticks, Aime reader (COM1) and display (COM2) of `libamw.dll`, tablet touch panel, store network (netsh, adapters, ping), English `Game.locres` |
 | `sword-art-online-deep-explorer` | Sword Art Online Arcade - Deep Explorer | namcoes3 | works (user: 100%), online with the built-in game server and Aime cards; Japanese text | SAO134 (64-bit Unity, §6.3c): `wal-loader64`, bananatools' saohook (USIO, Aime reader and display, dongle, satellite, touch, IAuth), ARTEMiS' SAO server |
 | `mobile-suit-gundam-extreme-vs-2` | Mobile Suit Gundam Extreme Vs. 2 | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.00 (64-bit Direct3D 12, §6.3c): `wal-loader64`, vkd3d-proton, LM + cabinet on the one-PC link, bananatools' exvs2hook / EXVS2-POC (dongle, NA-JV, bngrw, IAuth, patches), nue game server |
-| `mobile-suit-gundam-extreme-vs-2-xboost` | Mobile Suit Gundam Extreme Vs. 2 XBoost | namcoes3 | works (headless), Banapassport cards, free play; Japanese text | 4.50 (64-bit Direct3D 12, §6.3c): as Extreme Vs. 2, 4.50 patches, LM / cabinet IPv6 through the link (`ipv6_as_ipv4`), rank matches in the nue server |
-| `mobile-suit-gundam-extreme-vs-2-overboost` | Mobile Suit Gundam Extreme Vs. 2 OverBoost | namcoes3 | works (headless), Banapassport cards, free play; Japanese text | 4.80 (64-bit Direct3D 12, §6.3c): as XBoost, 4.80 patches, PC check (keyboards, hardware) passed, IAuth v3, AMActivator library, class matches and player levels in the nue server |
+| `mobile-suit-gundam-extreme-vs-2-xboost` | Mobile Suit Gundam Extreme Vs. 2 XBoost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.50 (64-bit Direct3D 12, §6.3c): as Extreme Vs. 2, 4.50 patches, LM / cabinet IPv6 through the link (`ipv6_as_ipv4`), rank matches in the nue server |
+| `mobile-suit-gundam-extreme-vs-2-overboost` | Mobile Suit Gundam Extreme Vs. 2 OverBoost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.80 (64-bit Direct3D 12, §6.3c): as XBoost, 4.80 patches, PC check (keyboards, hardware) passed, IAuth v3, AMActivator library, class matches and player levels in the nue server |
+| `mobile-suit-gundam-extreme-vs-2-infinite-boost` | Mobile Suit Gundam Extreme Vs. 2 Infinite Boost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.90 (64-bit Direct3D 12, §6.3c): as OverBoost, 4.90 patches, the dump's original Banapassport library, practice results in the nue server |
 | `star-wars-battle-pod` | Star Wars Battle Pod - The Force Awakens | namcoes3 | boots (2026-10-06), not user-verified | 64-bit payload as the launcher's and the game's `hasp_windows_x64_100610.dll` (by ordinal, §6.3c): HASP serial, NA-JV board on COM3 (flight stick, throttle, trigger/weapon/view), USB key enumeration, projector check skipped, flat screen |
 | `wangan-midnight-maximum-tune-5` | Wangan Midnight Maximum Tune 5 | namcoes3 | works (user: game works; headless: cards, new player, car, race, save) | cabinet link across PCs (§6.8); `hasp_windows_x64_109906.dll` payload (§6.3c), JVS on COM3, emulated terminal, Banapass cards on COM4, built-in game server (wm5srv) |
 | `wangan-midnight-maximum-tune-5dx` | Wangan Midnight Maximum Tune 5DX | namcoes3 | works (user), full screen; cards and game server | cabinet link across PCs (§6.8); as `wangan-midnight-maximum-tune-5` with the 5DX version table and server schema |

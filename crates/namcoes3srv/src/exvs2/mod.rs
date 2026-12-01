@@ -42,12 +42,14 @@ struct Server {
     lock: Mutex<()>,
 }
 
-/// The game's version: Extreme Vs. 2, XBoost (rank matches), OverBoost (class matches).
+/// The game's version: Extreme Vs. 2, XBoost (rank matches), OverBoost (class matches),
+/// Infinite Boost (route battles).
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 pub(crate) enum Version {
     Vs2,
     XBoost,
     OverBoost,
+    InfiniteBoost,
 }
 
 static SERVER: OnceLock<Server> = OnceLock::new();
@@ -155,7 +157,7 @@ impl Player {
             ),
         ];
         let mut record: Obj = vec![("pilot_id", V::U(id as u64))];
-        if version == Version::OverBoost {
+        if version >= Version::OverBoost {
             // OverBoost: player level 1, the first class (pilot) of the solo and team class
             // matches at the default rate
             record.extend([("player_level_id", V::U(1)), ("class_id_solo", V::U(1)), ("class_id_team", V::U(1)), ("rate_solo", V::F(1500.0)), ("rate_team", V::F(1500.0))]);
@@ -167,7 +169,7 @@ impl Player {
                 ("burst_type", V::U(match version {
                     Version::Vs2 => 2,
                     Version::XBoost => 1,
-                    Version::OverBoost => 0,
+                    Version::OverBoost | Version::InfiniteBoost => 0,
                 })),
                 ("cpu_level", V::U(1)),
                 ("ex_burst_gauge", V::U(0)),
@@ -175,7 +177,7 @@ impl Player {
                 ("command_guide_display", V::U(1)),
             ]),
         )];
-        if version == Version::OverBoost {
+        if version >= Version::OverBoost {
             // OverBoost: the solo and team class match records, the first class at the default
             // rate (EXVS2-POC's class match record)
             let class = || V::M(vec![("class_id", V::U(1)), ("rate", V::F(1500.0)), ("max_position", V::U(0))]);
@@ -301,6 +303,7 @@ fn answer(server: &Server, method: &str, req: &Obj, body: &Obj) -> (u64, Option<
                 Version::Vs2 => data::load_game_data(),
                 Version::XBoost => data::load_game_data_xboost(),
                 Version::OverBoost => data::load_game_data_overboost(),
+                Version::InfiniteBoost => data::load_game_data_infinite_boost(),
             }),
         ),
         "load_class_match" => (SUCCESS, Some(data::load_class_match())),
@@ -350,6 +353,13 @@ fn answer(server: &Server, method: &str, req: &Obj, body: &Obj) -> (u64, Option<
             save::training(server, body);
             (SUCCESS, Some(Vec::new()))
         }
+        // Infinite Boost: the practice's level, navigators and mastery; a route battle stage's
+        // result received (no high scores, no route left to continue)
+        "save_practice_result" => {
+            save::practice(server, body);
+            (SUCCESS, Some(Vec::new()))
+        }
+        "save_stage_result" => (SUCCESS, Some(Vec::new())),
         "save_vsm_result" | "save_vsc_result" => {
             save::battle(server, method == "save_vsc_result", body);
             (SUCCESS, Some(Vec::new()))
@@ -511,7 +521,9 @@ pub fn start(addr: &str, descriptor: &[u8], mms: &[u8], data_dir: &str, name: &s
     if let Err(e) = std::fs::create_dir_all(dir.join("players")) {
         log(&format!("exvs2: {}: {e}", dir.display()));
     }
-    let version = if schema.has_message("Response.LoadClassMatch") {
+    let version = if schema.has_message("Response.SaveStageResult") {
+        Version::InfiniteBoost
+    } else if schema.has_message("Response.LoadClassMatch") {
         Version::OverBoost
     } else if schema.has_message("Response.LoadRankMatch") {
         Version::XBoost

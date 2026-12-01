@@ -2,7 +2,8 @@
 //! (echelons) and their matching tables, the versus rules, the Triad CPU courses. The values are
 //! EXVS2-POC's (`Command/LoadGameData`, the echelon settings of its database migrations).
 
-use crate::graphene::{Obj, V};
+use super::set;
+use crate::graphene::{Obj, V, uint};
 
 /// The echelons: id, online match rank S / T / E, mobile suit adjustment, down / up default
 /// experience, win / lose correction rates, experience width, downgrade threshold.
@@ -374,6 +375,49 @@ fn fes_overboost(rule: u64) -> (Vec<u64>, u64) {
     };
     let timer = if matches!(rule, 13 | 14 | 23 | 24) { 240 } else { 210 };
     (blocklist.to_vec(), timer)
+}
+
+/// Infinite Boost's game data (the IB server fork of EXVS2-POC's): OverBoost's, its new and
+/// updated mobile suits, 100 navigators, the route battles' level points and badges, the Xross
+/// Fes playable all day.
+pub(crate) fn load_game_data_infinite_boost() -> Obj {
+    let mut data = load_game_data_overboost();
+    set(&mut data, "new_ms_id", V::Ints(vec![330, 331, 332, 333, 334, 335]));
+    set(&mut data, "release_guest_nav_id", V::Ints((1..=100).collect()));
+    set(
+        &mut data,
+        "update_ms_id",
+        V::Ints(vec![
+            19, 250, 142, 64, 112, 164, 108, 259, 90, 146, 265, 252, 191, 327, 318, 140, 269, 325, 288, 290, 294, 224, 97, 242, 5, 330, 279, 170, 165, 41, 156, 37, 127, 308, 293,
+            79, 253, 168, 166, 301, 292, 21, 8, 195, 176, 129, 270, 91, 289, 326, 331, 152, 187, 207, 300, 216, 205, 98,
+        ]),
+    );
+    for (name, value) in [
+        ("vs_player_level_point", V::U(10)),
+        ("cpu_player_level_point", V::U(5)),
+        ("class_win_badge_point", V::U(20)),
+        ("class_lose_badge_point", V::I(-10)),
+        ("class_win_badge_bonus1", V::U(5)),
+        ("class_win_badge_bonus2", V::I(10)),
+        ("class_lose_badge_bonus", V::U(5)),
+        ("root_win_badge_point1", V::U(10)),
+        ("root_win_badge_point2", V::U(20)),
+        ("root_win_badge_point3", V::U(30)),
+        ("root_win_badge_point4", V::U(40)),
+        ("root_lose_badge_point", V::I(-5)),
+        ("root_difficulty_badge_bonus1", V::U(0)),
+        ("root_difficulty_badge_bonus2", V::U(5)),
+        ("root_difficulty_badge_bonus3", V::U(10)),
+        ("root_pattern_id", V::U(1)),
+    ] {
+        set(&mut data, name, value);
+    }
+    if let Some((_, V::M(fes))) = data.iter_mut().find(|(n, _)| *n == "fes_setting") {
+        let (start, end) = (uint(fes, "start_date"), uint(fes, "end_date"));
+        set(fes, "playable_start_date", V::U(start));
+        set(fes, "playable_end_date", V::U(end));
+    }
+    data
 }
 
 /// OverBoost's game data (EXVS2-POC's `Server-Over`): every mobile suit and navigator released

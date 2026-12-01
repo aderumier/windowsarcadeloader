@@ -2,7 +2,8 @@
 //! the Triad CPU battles) written to the player, as EXVS2-POC's save commands do
 //! (`Command/SaveBattle`): GP, echelon, navigators' familiarity, the mobile suit's use count,
 //! the tag team's skill points, then the win / loss record (versus) or the Triad data (score,
-//! wanted, ribbons, courses).
+//! wanted, ribbons, courses). Infinite Boost's practices (`SavePracticeResult`): level,
+//! navigators, mastery.
 
 use super::{Player, Server, add, flag, find, ints, list, message, now, set, signed, store};
 use crate::graphene::{Obj, V, string, uint};
@@ -51,7 +52,24 @@ pub(super) fn battle(server: &Server, triad: bool, body: &Obj) {
     } else {
         (format!("echelon {}", uint(&player.record, "echelon_id")), signed(&player.record, "echelon_exp"))
     };
-    log(&format!("exvs2: pilot {} {} {}: GP +{gp}, {rank} ({exp} exp)", player.id, if triad { "Triad" } else { "versus" }, if win { "won" } else { "lost" }));
+    log(&format!("exvs2: pilot {} {} {}: GP +{gp}, {rank} ({exp} exp)", player.id, match (triad, server.version) { (false, _) => "versus", (true, super::Version::InfiniteBoost) => "route battle", _ => "Triad" }, if win { "won" } else { "lost" }));
+}
+
+/// Infinite Boost's practice (`SavePracticeResult`, as the IB server fork's): the player level,
+/// the navigators' familiarity and the mobile suit's mastery of the result, no GP nor record.
+pub(super) fn practice(server: &Server, body: &Obj) {
+    let (session, pilot_id) = (string(body, "session_id"), uint(body, "pilot_id"));
+    let Some(mut player) = find(server, |p| p.session == session && p.id as u64 == pilot_id) else {
+        log(&format!("exvs2: practice result of an unknown session (pilot {pilot_id})"));
+        return;
+    };
+    let result = message(body, "result");
+    player_level(&mut player, &result);
+    navigators(&mut player, &result);
+    mastery(&mut player, uint(&result, "skill_point_mobile_suit_id"));
+    player.last_played = now();
+    store(server, &player);
+    log(&format!("exvs2: pilot {} practice: level {} ({} exp)", player.id, uint(&player.record, "player_level_id"), uint(&player.record, "player_exp")));
 }
 
 /// OverBoost's player level (EXVS2-POC's `SavePlayerLevelCommand`): the result's level before
