@@ -479,6 +479,7 @@ Thanks to these projects, used as documentation and implementation references:
   * taitools (Taito Type X3 / NESiCAxLive): https://gitea.tendokyu.moe/TeamTofuShop/taitools
   * DemulShooter (light gun games): https://github.com/argonlefou/DemulShooter
   * FFBArcadePlugin (force feedback): https://github.com/Boomslangnz/FFBArcadePlugin
+  * windowsloader (Sega servo board force feedback, cross-PC cabinet link): https://github.com/njz3/windowsloader
   * OpenBanapassW5P (Banapass for Wangan Midnight Maximum Tune 5): https://github.com/kritbualad/OpenBanapassW5P
 * Game servers
   * ARTEMiS (ALL.Net server and per-title game servers): https://gitea.tendokyu.moe/Hay1tsme/artemis
