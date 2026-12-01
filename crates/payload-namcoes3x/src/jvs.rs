@@ -346,6 +346,11 @@ fn poll_flight(board: &mut Board, stick: &StickState, third: bool, accelerate: b
 
 /// Serial handler: raw bytes in, replies to the complete packets out.
 fn process(data: &[u8]) -> Vec<u8> {
+    // Mario Kart's steering motor board on COM1: its 10-byte commands (FF FF ...), no answer
+    if data.len() >= 10 && data[0] == 0xFF && data[1] == 0xFF {
+        super::motor_frame(data);
+        return Vec::new();
+    }
     let mut guard = BOARD.lock().unwrap();
     let Some(board) = guard.as_mut() else { return Vec::new() };
     let mut out = Vec::new();

@@ -231,6 +231,16 @@ The v1.18.16 dongle persistence helper uses `ret 4`, unlike v1.10.22's `ret`.
 Both versions have guarded offline Content Router bypasses. v1.18.16 also skips
 the router subsystem's error-registrar calls, including E05-02 when a LAN interface
 discovers a non-cabinet router; unrelated device errors still use the normal handler.
+Force feedback (`WAL_NAMCOES3_FFB_MODE`, the GUI's "Effect type"): `emulated` (default;
+`custom` before) makes effects from the race state in memory (v1.18.16 only); `real` plays the
+steering motor board's commands the game sends on COM1 (19200 bauds, every 8 ms, any version):
+`FF FF`, the spring's target (low byte, then 6 bits, `0x200` the middle), its stiffness
+(0..127), 0, a damper (0..127), 0, a vibration (signed), 0. In a race: the target at the middle
+with stiffness `0x23`..`0x32` and damper `0x17`..`0x32`, the target swung `0x080`..`0x380` on
+hits, the vibration `+0x3F` / `-0x3F` in turn. Played as the spring (its point
+`(target - 0x200) / 0x200`, higher to the right), the damper and the vibration as a constant
+force. The JVS handler on COM1 passes these frames to it (`jvs.rs`).
+
 The offline ShareK IPC
 adapter exposes the 61-slot dual COM interface from `ipccl.dll` (including the
 process-reboot getter v1.18.16 calls during startup); it does not connect to ShareK.
@@ -1818,7 +1828,17 @@ Driving games (Valve Limit R, Chase H.Q. 2, Battle Gear 4 Tuned, Wacky Races, D1
   skips its wheel calibration); `11` starts the position reports, then every command (motor
   forces) is answered `0x400 | pos` big endian (10 bits, 0 = full right; full left for Battle
   Gear 4: `WAL_TYPEX_WHEEL_AXIS=-lx`); before that
-  `8C A0`. Wheel = player 1's `lx` (`WAL_TYPEX_WHEEL_AXIS`). Forces are not forwarded yet.
+  `8C A0`. Wheel = player 1's `lx` (`WAL_TYPEX_WHEEL_AXIS`). Force feedback: the board makes
+  the forces from the effects the game sets: `01` a constant torque (`0x80` none, above to the
+  left), `0D` the game's own torque on the same scale (Battle Gear 4, every frame: with the
+  wheel turned left it falls below `0x80`, pushing it back), `02` friction and `04` damper
+  (played as the damper), `03` a centering spring (Battle Gear 4: stiffer with the speed,
+  `0x80` in its menus), `05` / `06` a vibration's frequency (Hz) and amplitude (on 0x7F;
+  Valve Limit R pulses it up to `0x32` at 8 Hz, with small `01` torque pulses). Sent as player
+  1's outputs (the two torques added); `WAL_TYPEX_WHEEL_FFB` percent, `WAL_TYPEX_WHEEL_LOG=1`
+  logs the commands. Battle Gear 4's profiles choose (`WAL_TYPEX_FFB_MODE`, the GUI's "Effect
+  type"): `real` these effects (default), `emulated` the forces made from its memory
+  (`WAL_TYPEX_FFB=battle-gear-4`, below).
 * Valve Limit R is a 4-cabinet link game: a race takes the cabinets of our link group, and
   without a network the lookup failed alike for every NETWORK-ID, so the three absent cabinets
   joined ("WAIT! CHALLENGER(S) STILL SELECTING" for minutes). Its profile patches the group
@@ -3235,7 +3255,9 @@ statically. System `wahlap`, payload `wal_wahlap.dll` installed as `usb_io.dll`.
   pad.
 - **Force feedback (`ffb.rs`).** `UsbIO_SetSteeringStatu(&{mode, 255, strength, a, b, 3})`: in a
   race the steering motor's centering strength, 0 at a standstill to ~750 at full speed (the
-  test menu drives the motor with `x * 500 + 500`): the centering spring. `UsbIO_SetRoadType`
+  test menu drives the motor with `x * 500 + 500`): the centering spring, pulling to the middle
+  of the window `a`..`b` the motor holds the wheel in (0..255, `0x7F`..`0x80` the center; a
+  race sets it -1..-1, unused: the center; the boot `0x7D`..`0x7E`). `UsbIO_SetRoadType`
   (0 road, 1 grass, 2 rough ground, 3 rumble strip) with the speed of
   `UsbIO_OutputCarStatuData` (`{speed 0..1, gear, ..}` floats): a vibration off the road. No
   left/right force is sent by the game. `WAL_WAHLAP_FFB_SPRING` / `_ROAD`: strengths in percent.
@@ -7545,9 +7567,14 @@ wal-loader.
   first setup) zoomed the 1360x768 picture, its right and bottom cut off. Ogre's render
   system (`RenderSystem_Direct3D9.dll`, loaded after the start) makes the window: the fake
   desktop's hooks reach the DLLs of the game's directory loaded later (`late_hooks.rs`), and
-  the window's client area answers in desktop units (`WAL_DESKTOP_CLIENT`). No force feedback:
-  the game writes its board two settings at the start and the cabinet's lamps, nothing in a
-  race.
+  the window's client area answers in desktop units (`WAL_DESKTOP_CLIENT`). Force feedback
+  (the game's OIS effects made the board's frames, `CForceFeedbackEffect_Game232`): `AA AA`,
+  the length, kind `06` a constant force (two durations in 1/900 s, the force s16
+  -10000..10000, > 0 to the right, sent again while it lasts) and kind `07` a vibration (its
+  duration, 63000 for until stopped, a second time, its strength s16, its frequency in
+  1/25 Hz). A race keeps several vibrations, one per frequency (2.9, 4.3, 7.2 and 9 Hz seen,
+  each stopped with a strength of 0): the strongest is played, each effect until its end.
+  No constant force seen in a headless race (no wall hit). `WAL_UNIS_FFB_LOG=1` logs them.
   Ogre creates the device from `RenderSystem_Direct3D9.dll`, loaded later by `OgreMain.dll`:
   the d3d9 shim's imports are now late hooks (`late_hooks.rs`), every DLL of the game's
   directory loaded later gets them.

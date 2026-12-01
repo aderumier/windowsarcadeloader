@@ -4,7 +4,7 @@
 //! The game (`configure/ApplicationCfg.ini`: `UseGame232 = 1`) reads its I/O board on COM1
 //! (19200 bauds, 8N1, overlapped): the board streams frames on its own, `AA AA`, 10 data bytes,
 //! their CRC-16 (Modbus: polynomial 0xA001, initial 0xFFFF, low byte first). The PC's frames
-//! (`AA AA`, a length, the lights and the wheel's force feedback) need no answer.
+//! (`AA AA`, a length, the lights and the wheel's force feedback, [`handler`]) need no answer.
 //!
 //! - **Data.** Bytes 0..5: three axes (16-bit, little endian, 0..1024; the game takes
 //!   `1 - raw / 1024`): the wheel, the gas, the brake; bytes 6..8: 20 buttons (bit n of the
@@ -48,10 +48,10 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use wal_payload_common::mapping::ButtonMap;
-use wal_payload_common::{input, log, serial};
+use wal_payload_common::{input, log, send_output, serial};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
-use wal_protocol::Axis;
+use wal_protocol::{Axis, output};
 
 const PORT: &str = "COM1";
 /// The board's frames, at most this often.
@@ -148,6 +148,7 @@ fn axis(value: f32) -> u16 {
 
 /// The board's frame when the game reads the port.
 fn idle() -> Vec<u8> {
+    expire();
     let mut guard = STATE.lock().unwrap();
     let state = guard.get_or_insert_with(|| State { last: Instant::now() - PERIOD, coin_held: false });
     if state.last.elapsed() < PERIOD {
@@ -182,11 +183,116 @@ fn idle() -> Vec<u8> {
     frame(&data)
 }
 
-/// The PC's frames (`AA AA`, length, command, data, CRC): two settings at the start (`01 05`,
-/// `04 01`), the cabinet's lamps (`09`, seven bytes: a lamp's number and its brightness). No
-/// force feedback in a race: nothing to answer.
-fn handler(_packet: &[u8]) -> Vec<u8> {
+/// The PC's frames (`AA AA`, their length: the kind, the data and the CRC, then those): two
+/// settings at the start (`01 05`, `04 01`), the cabinet's lamps (`09`, seven bytes: a lamp's
+/// number and its brightness) and the wheel's force feedback (the game's OIS effects made the
+/// board's, `CForceFeedbackEffect_Game232`), played by the launcher:
+/// * `06`: a constant force: two durations (u16, 1/900 s), the force (s16, -10000..10000, the
+///   game's gain applied, > 0 pushing the wheel to the right), sent again while it lasts;
+/// * `07`: a vibration: its duration (u16, 1/900 s; 63000, 70 s: until stopped), a second
+///   time, its strength (s16, -10000..10000) and its frequency (u16, 1/25 Hz).
+///
+/// Each effect stops at the end of its duration. The game keeps several vibrations, one per
+/// frequency (2.9, 4.3, 7.2 and 9 Hz seen in a race), each stopped with a strength of 0: the
+/// strongest is played. Nothing to answer. `WAL_UNIS_FFB_LOG=1` logs the effect frames.
+fn handler(packet: &[u8]) -> Vec<u8> {
+    let mut rx = RX.lock().unwrap();
+    rx.extend_from_slice(packet);
+    loop {
+        // a frame starts with AA AA
+        while rx.len() >= 2 && !(rx[0] == 0xAA && rx[1] == 0xAA) {
+            rx.remove(0);
+        }
+        if rx.len() < 3 || rx.len() < 3 + rx[2] as usize {
+            break;
+        }
+        let len = rx[2] as usize;
+        let f: Vec<u8> = rx.drain(..3 + len).collect();
+        if len >= 3 {
+            effect(f[3], &f[4..3 + len - 2]);
+        }
+    }
+    drop(rx);
+    expire();
     Vec::new()
+}
+
+static RX: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+/// The constant force playing, its end.
+static CONSTANT: Mutex<(i32, Option<Instant>)> = Mutex::new((0, None));
+/// The vibrations playing: frequency, strength, end.
+static VIBRATIONS: Mutex<Vec<(u16, i32, Instant)>> = Mutex::new(Vec::new());
+/// The vibration sent (strength, period).
+static VIBRATION_SENT: Mutex<(i32, i32)> = Mutex::new((0, 0));
+
+fn ffb_log() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("WAL_UNIS_FFB_LOG").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// A duration in 1/900 s.
+fn ticks(t: u16) -> Duration {
+    Duration::from_micros(t as u64 * 1_000_000 / 900)
+}
+
+/// An effect frame (its kind, its data).
+fn effect(kind: u8, data: &[u8]) {
+    let u16_at = |i: usize| u16::from_le_bytes([data[i], data[i + 1]]);
+    match (kind, data.len()) {
+        (0x06, 6..) => {
+            let (d1, d2, force) = (u16_at(0), u16_at(2), u16_at(4) as i16);
+            if ffb_log() {
+                log!("game232: constant force {force} for {d1}/{d2}");
+            }
+            let force = (force as i32).clamp(-output::FFB_MAX, output::FFB_MAX);
+            let mut c = CONSTANT.lock().unwrap();
+            if c.0 != force || c.1.is_none() {
+                send_output(0, output::FFB_CONSTANT, force);
+            }
+            *c = (force, (force != 0).then(|| Instant::now() + ticks(d1.max(d2))));
+        }
+        (0x07, 8..) => {
+            let (d1, d2, strength, freq) = (u16_at(0), u16_at(2), u16_at(4) as i16, u16_at(6));
+            if ffb_log() {
+                log!("game232: vibration {strength} at {freq}/25 Hz for {d1}/{d2}");
+            }
+            let strength = (strength as i32).abs().min(output::FFB_MAX);
+            let mut v = VIBRATIONS.lock().unwrap();
+            v.retain(|e| e.0 != freq);
+            if strength > 0 {
+                v.push((freq, strength, Instant::now() + ticks(d1.max(d2))));
+            }
+        }
+        (0x06 | 0x07, _) if ffb_log() => log!("game232: short effect frame {kind:02X} {data:02X?}"),
+        _ => {}
+    }
+}
+
+/// Stops the effects whose duration ended; sends the strongest vibration on change.
+fn expire() {
+    let now = Instant::now();
+    {
+        let mut c = CONSTANT.lock().unwrap();
+        if c.1.is_some_and(|end| now >= end) {
+            *c = (0, None);
+            send_output(0, output::FFB_CONSTANT, 0);
+        }
+    }
+    let strongest = {
+        let mut v = VIBRATIONS.lock().unwrap();
+        v.retain(|e| now < e.2);
+        // 1/25 Hz to a period in ms
+        v.iter().max_by_key(|e| e.1).map_or((0, 0), |e| (e.1, (25_000 / e.0.max(1) as i32).clamp(1, 60_000)))
+    };
+    let mut sent = VIBRATION_SENT.lock().unwrap();
+    if strongest.0 > 0 && strongest.1 != sent.1 {
+        send_output(0, output::FFB_VIBRATION_PERIOD, strongest.1);
+        sent.1 = strongest.1;
+    }
+    if strongest.0 != sent.0 {
+        send_output(0, output::FFB_VIBRATION, strongest.0);
+        sent.0 = strongest.0;
+    }
 }
 
 /// The checks after the WMI enumerations' `Next` (RVA, the code there, its `jl`'s offset).

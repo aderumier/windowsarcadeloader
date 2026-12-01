@@ -2,6 +2,9 @@
 //! as [`output`] states (the launcher plays them on player 1's wheel or gamepad). A thread reads
 //! the game every 16 ms and sends the effects on change, and again every second.
 //!
+//! Battle Gear 4 plays these only with `WAL_TYPEX_FFB_MODE=emulated` (else its steering board's
+//! effects, `wheel.rs`).
+//!
 //! `battle-gear-4` (Battle Gear 4 Tuned 2.08): the race flag (+0x4A9508), the wall and car
 //! contact flags (+0x42EBB2, +0x42EBB3) and the speed (float, +0x3F3000, km/h). In a race:
 //! centering spring; a wall or car hit on the left (wall 0x10, car 0x08) pushes the wheel to the
@@ -42,8 +45,19 @@ use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
+/// `WAL_TYPEX_FFB_MODE=emulated`: the forces made from the game's memory, not its steering
+/// board's effects.
+pub(crate) fn emulated() -> bool {
+    std::env::var("WAL_TYPEX_FFB_MODE").is_ok_and(|v| v.trim().eq_ignore_ascii_case("emulated"))
+}
+
 pub(crate) fn init() {
     let Ok(game) = std::env::var("WAL_TYPEX_FFB") else { return };
+    // Battle Gear 4: the steering board's own effects (wheel.rs) unless `emulated`
+    if game.trim().starts_with("battle-gear-4") && !emulated() {
+        log!("ffb: {} from its steering board (WAL_TYPEX_FFB_MODE=real)", game.trim());
+        return;
+    }
     let base = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
     let trace = std::env::var("WAL_TYPEX_FFB_TRACE").is_ok_and(|v| v == "1");
     match game.trim() {

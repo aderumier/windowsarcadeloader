@@ -28,8 +28,10 @@ env:
   WAL_DINPUT_WHEEL_Y_AXIS: brake
   WAL_DINPUT_WHEEL_Z_AXIS: accel
   WAL_NAMCOES3_FFB_SPRING: "0"
-  WAL_NAMCOES3_FFB_MODE: "custom"
-  # the custom effects' strengths in percent (the payload's defaults, shown by the GUI)
+  # force feedback: emulated (effects made from the race) or real (the steering motor board's
+  # commands the game sends on COM1)
+  WAL_NAMCOES3_FFB_MODE: "emulated"
+  # the emulated effects' strengths in percent (the payload's defaults, shown by the GUI)
   WAL_NAMCOES3_FFB_STEER: "25"
   WAL_NAMCOES3_FFB_SHAKE: "80"
   WAL_NAMCOES3_FFB_BOOST: "60"
@@ -127,9 +129,11 @@ options:
       - key: WAL_NAMCOES3_FFB_MODE
         label: Effect type
         kind: choice
-        choices: [real, custom]
+        choices: [emulated, real]
         description: >-
-          real: the game's own force feedback, passed through as is. custom: effects
+          real: the cabinet's own force feedback, the steering motor board's commands the
+          game sends on COM1 (a spring towards the position it asks, its stiffness, a
+          damper, a vibration). emulated: effects
           synthesized from the game state (steering, wall hits, drift, boost, surfaces,
           pickups).
       - key: WAL_NAMCOES3_FFB_STEER
@@ -137,43 +141,43 @@ options:
         kind: number
         min: 0
         max: 100
-        description: The constant force while steering (custom).
+        description: The constant force while steering (emulated).
       - key: WAL_NAMCOES3_FFB_SHAKE
         label: Impact
         kind: number
         min: 0
         max: 100
-        description: The shake on a wall, kart or item hit (custom).
+        description: The shake on a wall, kart or item hit (emulated).
       - key: WAL_NAMCOES3_FFB_BOOST
         label: Boost
         kind: number
         min: 0
         max: 100
-        description: The rumble of a nitro boost (custom).
+        description: The rumble of a nitro boost (emulated).
       - key: WAL_NAMCOES3_FFB_DRIFT
         label: Drift
         kind: number
         min: 0
         max: 100
-        description: The rumble while drifting (custom).
+        description: The rumble while drifting (emulated).
       - key: WAL_NAMCOES3_FFB_TERRAIN
         label: Surface
         kind: number
         min: 0
         max: 100
-        description: The rumble of the ground (dirt, grass, sand, water, ...) (custom).
+        description: The rumble of the ground (dirt, grass, sand, water, ...) (emulated).
       - key: WAL_NAMCOES3_FFB_PICKUP
         label: Pickup
         kind: number
         min: 0
         max: 100
-        description: The blip of a coin, a weapon or a landing (custom).
+        description: The blip of a coin, a weapon or a landing (emulated).
       - key: WAL_NAMCOES3_FFB_SPRING
         label: Wheel spring
         kind: number
         min: 0
         max: 10000
-        description: The wheel's centering force.
+        description: The wheel's centering force (emulated; real uses the game's own spring).
   - title: Debug
     options:
       - key: WAL_NAMCOES3_FFB_TRACE

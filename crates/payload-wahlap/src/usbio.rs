@@ -249,7 +249,16 @@ pub unsafe extern "C" fn usbio_set_steering_status(status: *const [i32; 6]) -> i
     if STEERING[0].swap(s[0], Ordering::Relaxed) != s[0] {
         log!("usbio: steering mode {s:?}");
     }
-    crate::ffb::steering(s[2]);
+    // the motor's window, logged when it changes (the first 50)
+    static WINDOW: std::sync::Mutex<(u32, [i32; 2])> = std::sync::Mutex::new((0, [0x7F, 0x80]));
+    let mut w = WINDOW.lock().unwrap();
+    if w.1 != [s[3], s[4]] && w.0 < 50 {
+        w.0 += 1;
+        w.1 = [s[3], s[4]];
+        log!("usbio: steering window {:#x}..{:#x} (strength {})", s[3], s[4], s[2]);
+    }
+    drop(w);
+    crate::ffb::steering(s[2], s[3], s[4]);
     1
 }
 

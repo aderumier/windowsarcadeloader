@@ -660,26 +660,71 @@ fn ffb_percent(var: &str, default: i32) -> i32 {
     std::env::var(var).ok().and_then(|v| v.trim().parse::<i32>().ok()).unwrap_or(default).clamp(0, 100)
 }
 
+/// `WAL_NAMCOES3_FFB_MODE=real`: the steering motor board's commands (else `emulated`).
+fn ffb_real() -> bool {
+    static REAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *REAL.get_or_init(|| std::env::var("WAL_NAMCOES3_FFB_MODE").is_ok_and(|v| v.trim().eq_ignore_ascii_case("real")))
+}
+
+/// Mario Kart's steering motor board on COM1 (19200 bauds, `WAL_NAMCOES3_FFB_MODE=real`): every
+/// 8 ms the game sends 10 bytes: `FF FF`, the spring's target position (low byte, then 6 bits;
+/// `0x200` the middle), its stiffness (0..127), 0, a damper (0..127), 0, a vibration (signed,
+/// -128..127), 0. Seen in a race: the target at the middle with stiffness `0x23`..`0x32` and a
+/// damper `0x17`..`0x32` while driving, the target swung between `0x080` and `0x380` on hits,
+/// the vibration `+0x3F` / `-0x3F` in turn (64-100 ms each). Played as the spring (stiffness,
+/// its point: `(target - 0x200) / 0x200` of the half travel, higher to the right), the damper
+/// and the vibration as a constant force (its own waveform). Every 8 ms the commands come: the
+/// outputs on change, and every second again.
+pub(crate) fn motor_frame(b: &[u8]) {
+    if !ffb_real() {
+        return;
+    }
+    let target = b[2] as i32 | (b[3] as i32 & 0x3F) << 8;
+    let (stiffness, damper, vibration) = (b[4].min(127) as i32, b[6].min(127) as i32, b[8] as i8 as i32);
+    let max = output::FFB_MAX;
+    let values = [
+        stiffness * max / 127,
+        ((target - 0x200) * max / 0x200).clamp(-max, max),
+        damper * max / 127,
+        (vibration * max / 128).clamp(-max, max),
+    ];
+    static LAST: std::sync::Mutex<([i32; 4], Option<std::time::Instant>)> = std::sync::Mutex::new(([i32::MIN; 4], None));
+    let mut last = LAST.lock().unwrap();
+    let refresh = last.1.is_none_or(|t| t.elapsed().as_secs() >= 1);
+    if refresh {
+        last.1 = Some(std::time::Instant::now());
+    }
+    let ids = [output::FFB_SPRING, output::FFB_SPRING_CENTER, output::FFB_DAMPER, output::FFB_CONSTANT];
+    for (i, id) in ids.into_iter().enumerate() {
+        if refresh || last.0[i] != values[i] {
+            if last.0[i] == i32::MIN {
+                wal_payload_common::log!("namcoes3: steering motor board: first output {id} = {}", values[i]);
+            }
+            last.0[i] = values[i];
+            wal_payload_common::send_output(0, id, values[i]);
+        }
+    }
+}
+
 fn force_feedback_loop() {
     let base = game_base();
     // These force-feedback offsets belong to v1.18.16, not v1.10.22.
     if game_version() != Some(MkdxVersion::V11816) { return; }
     let spring = std::env::var("WAL_NAMCOES3_FFB_SPRING").ok().and_then(|v| v.parse::<i32>().ok()).unwrap_or(0).clamp(0, 10000);
-    // `real` (default) passes through the game's own small FFB value. `custom` synthesizes
-    // effects from game state (surface, drift, boost, hits, ...) like the FFB Arcade Plugin's
-    // MarioKartGPDX1.18Custom.cpp — it feels much richer.
-    let custom = std::env::var("WAL_NAMCOES3_FFB_MODE").ok().is_some_and(|v| v.trim().eq_ignore_ascii_case("custom"));
-    let trace = std::env::var("WAL_NAMCOES3_FFB_TRACE").is_ok_and(|v| v == "1");
-    if custom {
-        wal_payload_common::log!(
-            "namcoes3: FFB mode custom (steer={} shake={} boost={} drift={} terrain={} pickup={})",
-            ffb_percent("WAL_NAMCOES3_FFB_STEER", 25), ffb_percent("WAL_NAMCOES3_FFB_SHAKE", 80),
-            ffb_percent("WAL_NAMCOES3_FFB_BOOST", 60), ffb_percent("WAL_NAMCOES3_FFB_DRIFT", 50),
-            ffb_percent("WAL_NAMCOES3_FFB_TERRAIN", 45), ffb_percent("WAL_NAMCOES3_FFB_PICKUP", 50),
-        );
-    } else {
-        wal_payload_common::log!("namcoes3: FFB mode real (game pass-through)");
+    // `real`: the steering motor board's commands on COM1 ([`motor_frame`]), nothing here.
+    // `emulated` (`custom` before): effects synthesized from game state (surface, drift, boost,
+    // hits, ...) like the FFB Arcade Plugin's MarioKartGPDX1.18Custom.cpp.
+    if ffb_real() {
+        wal_payload_common::log!("namcoes3: FFB mode real (the steering motor board's commands on COM1)");
+        return;
     }
+    let trace = std::env::var("WAL_NAMCOES3_FFB_TRACE").is_ok_and(|v| v == "1");
+    wal_payload_common::log!(
+        "namcoes3: FFB mode emulated (steer={} shake={} boost={} drift={} terrain={} pickup={})",
+        ffb_percent("WAL_NAMCOES3_FFB_STEER", 25), ffb_percent("WAL_NAMCOES3_FFB_SHAKE", 80),
+        ffb_percent("WAL_NAMCOES3_FFB_BOOST", 60), ffb_percent("WAL_NAMCOES3_FFB_DRIFT", 50),
+        ffb_percent("WAL_NAMCOES3_FFB_TERRAIN", 45), ffb_percent("WAL_NAMCOES3_FFB_PICKUP", 50),
+    );
     // Custom effect strengths as 0..=1.
     let steer   = ffb_percent("WAL_NAMCOES3_FFB_STEER", 25) as f32 / 100.0;
     let shake   = ffb_percent("WAL_NAMCOES3_FFB_SHAKE", 80) as f32 / 100.0;
@@ -713,7 +758,7 @@ fn force_feedback_loop() {
                 last_sig = sig;
             }
         }
-        let (constant, vibration) = if custom {
+        let (constant, vibration) = {
             // Edge detection for transient effects.
             if let Some(p) = prev {
                 let now = std::time::Instant::now();
@@ -750,14 +795,6 @@ fn force_feedback_loop() {
             let constant = (con.clamp(-1.0, 1.0) * output::FFB_MAX as f32) as i32;
             let vibration = (vib.clamp(0.0, 1.0) * output::FFB_MAX as f32) as i32;
             (constant, vibration)
-        } else {
-            let force = safe_read::<u32>(base + 0xAAEEA0)
-                .and_then(|ptr| safe_read::<u32>(ptr as usize + 8))
-                .and_then(|ptr| safe_read::<f32>(ptr as usize + 0xBC8))
-                .filter(|v| v.is_finite())
-                .unwrap_or(0.0)
-                .clamp(-1.0, 1.0);
-            ((force * output::FFB_MAX as f32) as i32, (force.abs() * output::FFB_MAX as f32) as i32)
         };
         let values = [constant, vibration];
         for (i, id) in [output::FFB_CONSTANT, output::FFB_VIBRATION].into_iter().enumerate() {
