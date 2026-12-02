@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 wal-protocol = { path = "../protocol" }
-wal-payload-common = { path = "../payload-common" }
+wal-payload-common = { path = "../payload-common", features = ["card-ui"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",

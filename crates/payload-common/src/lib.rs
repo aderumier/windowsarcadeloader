@@ -51,6 +51,8 @@ mod border_d3d11;
 #[cfg(windows)]
 mod border_d3d8;
 #[cfg(windows)]
+pub mod overlay_d3d8;
+#[cfg(windows)]
 pub mod rotate;
 #[cfg(windows)]
 pub mod rotate_d3d8;

@@ -193,6 +193,11 @@
 //! Deathsmiles II (`WAL_ARCADEPC_BOARD=cave`, x86 build): `cave.rs` emulates its COM3 I/O
 //! board.
 //!
+//! Dino King Battle - King of Jurassic (`WAL_ARCADEPC_BOARD=dinoking`, x86 build): `dinoking.rs`
+//! emulates its COM1 board (buttons, coins, card dispenser); `dinoking_binder.rs` is each
+//! player's card binder drawn over the game, its cards scanned with the game's developer keys
+//! (no camera).
+//!
 //! Omatsuri Yasan Kingyo Sukui and Ganso Takoyaki (`WAL_ARCADEPC_BOARD=omatsuri`, x86 build):
 //! `omatsuri.rs` emulates their COM3 I/O board and plays their touch screen (the mouse).
 //!
@@ -247,6 +252,10 @@ mod felix;
 mod gameport;
 #[cfg(target_arch = "x86")]
 mod gamewax;
+#[cfg(target_arch = "x86")]
+mod dinoking;
+#[cfg(target_arch = "x86")]
+mod dinoking_binder;
 #[cfg(target_arch = "x86")]
 mod gogodrummerbabe;
 #[cfg(target_arch = "x86_64")]
@@ -756,6 +765,11 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
             _ if board.trim() == "cuttherope" => {
                 pads::disconnect();
                 cuttherope::init();
+            }
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "dinoking" => {
+                pads::disconnect();
+                dinoking::init();
             }
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "gogodrummer" => {

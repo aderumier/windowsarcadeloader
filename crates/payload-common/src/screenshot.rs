@@ -1731,6 +1731,7 @@ mod d3d8 {
 
     unsafe extern "system" fn reset(dev: P, params: P) -> HRESULT {
         crate::border_d3d8::reset();
+        crate::overlay_d3d8::reset();
         crate::rotate_d3d8::reset();
         unsafe { override_size_at(params, WINDOWED) };
         unsafe { crate::rotate_d3d8::prepare(params, super::FOCUS_WINDOW.load(Ordering::Relaxed) as P) };
@@ -1744,6 +1745,8 @@ mod d3d8 {
         }
         super::pace_present();
         super::count_present();
+        // the payload's picture over the game (a card binder)
+        crate::overlay_d3d8::draw(dev);
         if let Some(path) = screenshot_due() {
             if let Err(e) = unsafe { capture(dev, &path) } {
                 log!("screenshot: {path}: {e}");

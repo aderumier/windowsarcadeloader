@@ -271,13 +271,65 @@ pub fn load_png(bytes: &[u8], w: u32, h: u32) -> Option<Picture> {
     Some(reduce(&data[..sw * sh * comps], sw, sh, comps, w, h))
 }
 
-/// A picture file (JPEG or PNG, by its signature) decoded and reduced to `w` x `h`.
+/// A picture file (JPEG or PNG by its signature, else a true-colour TGA) decoded and reduced
+/// to `w` x `h`.
 pub fn load_image(bytes: &[u8], w: u32, h: u32) -> Option<Picture> {
     if bytes.starts_with(b"\x89PNG") {
         load_png(bytes, w, h)
-    } else {
+    } else if bytes.starts_with(&[0xFF, 0xD8]) {
         load_jpeg(bytes, w, h)
+    } else {
+        load_tga(bytes, w, h)
     }
+}
+
+/// A true-colour TGA (24 or 32 bits, plain or run-length encoded: image types 2 / 10, the
+/// games' textures) decoded and reduced to `w` x `h`.
+pub fn load_tga(bytes: &[u8], w: u32, h: u32) -> Option<Picture> {
+    let header = bytes.get(..18)?;
+    let (kind, bpp, descriptor) = (header[2], header[16], header[17]);
+    if header[1] != 0 || !matches!(kind, 2 | 10) || !matches!(bpp, 24 | 32) {
+        return None;
+    }
+    let (sw, sh) = (u16::from_le_bytes([header[12], header[13]]) as usize, u16::from_le_bytes([header[14], header[15]]) as usize);
+    let comps = bpp as usize / 8;
+    let mut data = &bytes[18 + header[0] as usize..];
+    // the pixels as stored (BGR(A)), run-length packets expanded
+    let mut stored = Vec::with_capacity(sw * sh * comps);
+    if kind == 2 {
+        stored.extend_from_slice(data.get(..sw * sh * comps)?);
+    } else {
+        while stored.len() < sw * sh * comps {
+            let (&packet, rest) = data.split_first()?;
+            let n = (packet & 0x7F) as usize + 1;
+            if packet & 0x80 != 0 {
+                let pixel = rest.get(..comps)?;
+                for _ in 0..n {
+                    stored.extend_from_slice(pixel);
+                }
+                data = &rest[comps..];
+            } else {
+                stored.extend_from_slice(rest.get(..n * comps)?);
+                data = &rest[n * comps..];
+            }
+        }
+        stored.truncate(sw * sh * comps);
+    }
+    // RGBA rows from the top (descriptor bit 5: stored from the top)
+    let top_first = descriptor & 0x20 != 0;
+    let mut rgba = vec![0u8; sw * sh * 4];
+    for y in 0..sh {
+        let row = if top_first { y } else { sh - 1 - y };
+        for x in 0..sw {
+            let s = (row * sw + x) * comps;
+            let o = (y * sw + x) * 4;
+            rgba[o] = stored[s + 2];
+            rgba[o + 1] = stored[s + 1];
+            rgba[o + 2] = stored[s];
+            rgba[o + 3] = if comps == 4 { stored[s + 3] } else { 255 };
+        }
+    }
+    Some(reduce(&rgba, sw, sh, 4, w, h))
 }
 
 /// RGB(A) pixels (`comps` bytes each) reduced to `w` x `h` BGRA (area average).

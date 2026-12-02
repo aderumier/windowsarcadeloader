@@ -7437,6 +7437,52 @@ x64 payload). The game is installed in the NAND as the system menu (`User\Wii\ti
   character select, player 2's start and lever, the test menu (system configuration), free
   play set by the payload ("FREE PLAY", START without a coin).
 
+#### Dino King Battle - King of Jurassic
+
+Netdol / D-Gate's Korean dinosaur card battle game (2005, `Game.exe` "KingOfJurassic" 1.0062,
+Direct3D 8, 32-bit, 640x480 full screen; English texts). `.windowsloader`: `Game.exe`. Each
+player scans a dinosaur card and skill cards under the cabinet's camera, then plays
+rock-paper-scissors with three buttons (blue rock, yellow scissors, red paper). Board
+`dinoking` (`dinoking.rs`, `dinoking_binder.rs`), loaded at the entry point (`payload_loader`),
+the real keyboard and mouse filtered:
+
+- **COM1 board** (9600 8N1; COM1, else COM2), single bytes, received on the serial thread, the
+  window told with `0x401`, walked each frame (`0x407890` buttons, `0x407b60` dispenser,
+  `0x408830` coins, `0x409fa0` errors). Board to PC: 1P yellow / blue / red `E0 D0 C8`, 2P
+  `C4 C2 C1` (a "pressed" event each; no held state on the real board), their releases
+  `3C 3A 39` / `34 32 31` (the input test only); `A` the test switch, `B` coin / service, `0` its
+  release; dispenser `80` cards there (`85` empty), `88` card out (`82` jam). Never sent: `D`
+  (COIN ERROR) and `C0` (SERVICE SWITCH ERROR), which stop the game for good. PC to board:
+  `8C` dispenser status, `90` give a card (the starter card at each game start), lamps
+  (`A?` / `C?`), attract and coin settings (`20 48 60 1?`, `83 73` at the start).
+- **COM2** is a watchdog board (`0x482290`: `05 05DC`, then kicked each second): absent, the
+  game does without it.
+- **Cards.** The camera (a DirectShow capture graph, `0x429530`) feeds ColorZip's
+  `DecoderLib.dll` `czDecoder`: each card's colour code (the `ColorCode` column of
+  `Data\DB\DinoDB.txt`, `SkillDB.txt`). The profile's patch makes the camera's setup return
+  success without building the graph (no "ColorCode Device could not init" box, no camera
+  opened; the reads return nothing). The cards come from the game's own developer scan
+  (`0x41fea0`, every frame of the card scan): `GetAsyncKeyState` Shift + a key = dino card n,
+  Ctrl + a key = skill card n (`1`..`9`, then `A`..`Z`), answered by the payload for 150 ms. The
+  players scan in turn (1P, then 2P), so the keys need no player. Without a dino card the game
+  plays Ceratosaurus.
+- **Card binders** (`dinoking_binder.rs`): each player's, drawn over the game (the `card`
+  button, the game gets none of that player's colored buttons while it is open): the 39 cards
+  (18 dinosaurs, 21 skills; English names from the game's name textures) in tabs (all,
+  dinosaurs, skills, scissors, rock, paper); stick: move, blue: scan, yellow: next tab, red:
+  close. Pictures: the game's `Sprite\dino_NN.jpg` and hand emblems `3d\scan\mark_y/b/r.tga`
+  (TGA decoding added to `card_ui`). Drawn by `overlay_d3d8.rs` (new): a back-buffer-sized
+  BGRA canvas in a managed texture, alpha blended before each Direct3D 8 `Present`.
+- **Free play** (the common `WAL_FREEPLAY`, on by default): the operator menu's EventMode
+  (`EVENTMODE = TRUE` in the cabinet's `D:\DKOption.txt`, set at each start): a colored button
+  starts a game, no coins ("EVENT MODE" on screen).
+- **Display.** The 640x480 full-screen device windowed (`WAL_D3D9_WINDOWED_SIZE`), presented
+  4:3 in a borderless screen-sized window, black around.
+- Verified headless (2026-12-02): boot, attract, free play, the starter card, one-player easy,
+  binder scans (Albertosaurus, Running Power Slam taken by the game; a second dino card refused
+  by the game), battles won with the buttons (round 2, Special Skill Chance).
+- The user: 100% (2026-12-02, desktop: binder scans, battles).
+
 ### 6.3j UNIS (`crates/payload-unis`)
 
 UNIS's PC-based arcade games. System `unis`, payload `wal_unis.dll` (64-bit; `wal_unis32.dll`
@@ -10598,6 +10644,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `monsterous` | Monsterous | arcadepc | user 100% (2026-11-12), 1 player | Game Concepts' coin pusher screen game (SDL 1.2, 32-bit, §6.3i, board `monsterous`): the game's own desktop mode (its board simulated), the payload aims at its ten targets with the stick (a ring drawn), fires them (its digit keys), the gun or mouse aims (a cross, the Sinden frame), the bonus maze, the volumes, the coins, free play, the operator menu's switches; its 1280x768 picture stretched to the window |
 | `rerave` | ReRave | arcadepc | user 100% (2026-11-12), 1 touch (player 1 alone) | Step Revolution's touch screen rhythm game (Unity 3.5, 32-bit, §6.3i): the payload is the cabinet's RaveSvc service (coins, settings), replaces the SenseLock dongle checks, plays the touch with a touch screen, the gun or the mouse, free play as the game's Event Mode, a 1920x1080 desktop stretched |
 | `deathsmiles-ii` | Deathsmiles II | arcadepc | user 100% (2026-11-12), 2 players | Cave's shooting game (Direct3D 9, 32-bit, 640x480, §6.3i, board `cave`): the payload emulates the COM3 I/O board (4-byte messages on change: sticks, 3 buttons, start, service, test, coins), clears the file loader's allocation (a boot divide by zero), free play as the SYSTEM menu's COIN MODE |
+| `dino-king-battle` | Dino King Battle - King of Jurassic | arcadepc | user 100% (2026-12-02), 2 players | Netdol's Korean card battle game (Direct3D 8, 32-bit, 640x480, §6.3i, board `dinoking`): the payload emulates the COM1 board (buttons, coin, card dispenser), the camera card reader replaced by card binders drawn over the game (the game's developer scan keys), free play as the game's Event mode |
 | `omatsuri-yasan-kingyo-sukui` | Omatsuri Yasan Kingyo Sukui | arcadepc | user 100% (2026-11-15), 1 player | Cave's goldfish scooping touch game (Direct3D 9, 32-bit, 1024x768, §6.3i, board `omatsuri`): the payload emulates the COM3 I/O board (coins, service, test), plays the touch screen (cursor + DirectInput mouse button events), passes the machine check (`common.log`), native `d3dx9_36` (mesh crash), free play as credits kept at 1 |
 | `omatsuri-yasan-ganso-takoyaki` | Omatsuri Yasan Ganso Takoyaki | arcadepc | user 100% (2026-11-15), 1 player | Cave's takoyaki cooking touch game (Direct3D 9, 32-bit, 1024x768, §6.3i, board `omatsuri`): as Kingyo Sukui, plus the prize dispenser's answer |
 | `quake-arcade-tournament-edition` | Quake: Arcade Tournament Edition | arcadepc | user 100% (2026-11-15), 1 player | Lazer-Tron / LBE Systems' GLQuake cabinet (OpenGL 640x480, 32-bit, §6.3i, board `quakearcade`): its GCI board off (`-nogci`), the payload posts its arcade keys (`AUX1`..`AUX32` through the scan code table) and the mouse look, shows and fits the attract movies' window, `-basedir .` (a map path overflow), free play as the operator's free time, the mouse as the trackball (pedal axes) |

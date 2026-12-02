@@ -1,0 +1,74 @@
+# Dino King Battle - King of Jurassic (Game.exe "KingOfJurassic" 1.0062, a Korean dinosaur card
+# battle game, 2005: Direct3D 8, 640x480, 32-bit) - template, override values in
+# userprofiles/arcadepc/dino-king-battle.yaml.
+# One or two players: each scans a dino card and skill cards, then plays rock-paper-scissors
+# with three buttons (blue rock, yellow scissors, red paper). The payload emulates the cabinet's
+# COM1 board (buttons, coin switch, card dispenser) and replaces the camera card reader: each
+# player has a card binder drawn over the game (the 18 dinosaur and 21 skill cards, the game's
+# pictures), opened and closed with the card button (the game gets none of that player's
+# colored buttons while it is open): the stick chooses a card, blue scans it, yellow the next
+# tab (all, dinosaurs, skills, scissors, rock, paper), red closes it. Scan during the game's
+# card scan screen (1P, then 2P) (docs §6.3i).
+system: arcadepc
+name: Dino King Battle - King of Jurassic
+
+# loaded at the executable's entry point (the game imports no DLL of ours)
+payload_loader: true
+dll_overrides:
+  xinput1_3: "n,b"
+
+# the cabinet's drive: D:\DKOption.txt (the operator menu's settings, Flags\Flag.txt's
+# OptionPath)
+drives:
+  d: D
+
+env:
+  WAL_ARCADEPC_BOARD: dinoking
+  # The camera card reader's setup (0x429530: a DirectShow capture graph into ColorZip's
+  # decoder) returns success without a camera (mov eax, 1; ret 0xc): no "ColorCode Device could
+  # not init" box, no camera opened; the cards come from the payload.
+  WAL_PATCHES: "0x29530:B801000000C20C00"
+  # The 640x480 full-screen device made windowed, in a borderless window the size of the
+  # centered 4:3 rectangle of the screen, black around.
+  WAL_D3D9_WINDOWED_SIZE: 640x480
+  WAL_D3D9_ASPECT: "4:3"
+  WAL_WINDOW_POPUP: "1"
+  WAL_WINDOW_SIZE: aspect
+  WAL_BEZEL: black
+  WAL_DESKTOP_UNMANAGED: "1"
+  WAL_HIDE_CURSOR: "1"
+  # free play: the operator menu's EventMode (a colored button starts a game, no coins)
+  WAL_FREEPLAY: "1"
+
+input:
+  # the card binder on the pad's A (bottom row 1); the keyboard's F4 (1P, the launcher's
+  # default) and H (2P)
+  gamepad:
+    a: card
+  keyboard:
+    p2:
+      KEY_H: card
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          The operator menu's Event mode: a colored button starts a game, without coins. Off:
+          the operator menu's coins per game.
+
+controls:
+  b1: Blue (rock) / binder scan
+  b2: Yellow (scissors) / binder next tab
+  b3: Red (paper) / binder close
+  card: Card binder (open / close)
+  up: Binder up
+  down: Binder down
+  left: Binder left
+  right: Binder right
+  start: Blue (start)
+  coin: Coin
+  service: Coin / service
+  test: Operator menu
