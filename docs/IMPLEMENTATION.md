@@ -5753,6 +5753,41 @@ the entry point (`payload_loader`, `xinput1_3` native), board `robinhood` (`robi
   hit, tickets counted), the collect screen, the payout (`96`, then `0` answered), the admin
   switch's I/O check (the switches' names above); the user played it with a gun.
 
+#### Shell Game
+
+ICE's ticket redemption shell game (`data\game.exe` 1.41, "The Price is Right" licence,
+Direct3D 9, 32-bit, 1280x800), one player, three buttons (left, centre / select, right): the
+Robin Hood engine. The payload is loaded at the entry point (`payload_loader`, `xinput1_3`
+native), board `shellgame` (`shellgame.rs`):
+
+- **Working directory.** `.\game.ini` and `cfg\sg*.CFG` (the operator settings) are read from
+  the dump's root: the payload goes up one folder first, as for Robin Hood.
+- **Board.** `game.ini`'s `HIDENABLE=1` turns it on: the profile answers it (`WAL_INI_KEYS`;
+  the dump's community `game.ini` sets 0 for keyboard play). The game opens `COM1`, `COM2`...
+  until a board answers (9600 bauds, thread `0x45e010`). Packets of 10 bytes both ways:
+  `55 cmd sub w0 w1 w2 AA`, the words big-endian. Polls: `72 00` while offline (answered `C0`
+  with a 6-character version: online), then `64 02` and `71 02` every tick (answered `90 02`,
+  the switches, and `B0`, the dispenser). No answer needed for `13 n on` (lamps), `23 02 n`
+  (pay `n` tickets), `23 03` / `23 04` (coin meters). Switches (`90 02`, active low, `w1:w2`,
+  read at `0x45d690`): bit 3 coin 1, bit 2 coin 2, bit 5 service credit (counted per press by
+  the board thread), bit 9 test, bit 16 left, bit 18 centre, bit 19 right. `B0`'s `w1` is the
+  tickets still owed (`TICKETS OWED`): the payload pays at once (always 0).
+- **Dongle.** A HASP HL, its API linked in the executable (`hasp_login` `0x53bbc0`,
+  `hasp_read` `0x53c530`, `hasp_logout` `0x53bc30`, all stdcall), checked at boot (`0x45edc0`)
+  and again later (`0x45ef10`): 32 bytes of file `0xfff5` at offset 0x20 must hold `GWSG` at 0
+  and `UNIV` at 10, byte 16 the region + 1 (`SECURITY ERROR` otherwise). The profile's patches:
+  login returns 0 with handle 1, read writes the tags and region 1, logout returns 0. The dump
+  also has a community executable that skips both checks and reads the keyboard when
+  `HIDENABLE=0` (its `.pcinput` section): the profile works with either.
+- **Free play.** `coinfree` of the operator settings, loaded at `0x45d210`: `WAL_FREEPLAY`
+  replaces the loaded value (`mov ecx, 0/1` at `0x45d225`).
+- **Display.** DXVK's Direct3D 9 faults the GPU in the attract's 3D scenes (radv page faults
+  in `dxvk-submit`, a gfx ring reset, the picture frozen): dgVoodoo 2.79.3's `D3D9.dll` in the
+  dump's `data\` (Direct3D 9 on 11, DXVK's), `dgVoodoo.conf` borderless at the screen's size,
+  the aspect ratio kept.
+- Verified headless (both executables): the board online, attract, free play, select starts,
+  How to Play skipped, shuffles, picks, WIN / LOSE, tickets paid (`23 02 5`).
+
 #### Akuma Mortis Immortal
 
 A two-player lightgun game (`data\game.exe`, window class `NGUN`, Direct3D 9, 32-bit, 640x480).
@@ -10532,6 +10567,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `come-on-baby` | Come on Baby! | arcadepc | user 100% (2026-11-14), 2 players (stick, 2 buttons, start) | ExtraLine's party game (Glide 2, 32-bit, §6.3i): the parallel port board's reader replaced (sticks, buttons, operator keys), the menu's service select given its own edge detection, free play option over `eep.rom`'s coins, the C: serial check patched; the frame timer's mixed clocks made one (`GetTickCount` is `timeGetTime`: the title was never drawn); the dump's dgVoodoo 2.53 in its own window, its packed `SetWindowPos` kept on the centered 4:3, black bezel |
 | `come-on-baby-2` | Come On Baby! 2 Winter Championship | arcadepc | user 100% (2026-11-09), 2 players (stick, 2 buttons, start) | The sequel (DirectDraw / Direct3D 7 on d7vk, §6.3i): `comeonbaby.rs`'s second build (the parallel port reader, free play over `eep.rom`), the lamps' `out` writers and the C: serial check patched, the attract movie's `IDirectDrawVideo` setup skipped (the MPEG plays), the Korean operator menu in code page 949 |
 | `robin-hood` | Robin Hood | arcadepc | user 100% (2026-11-09), 1 gun | ICE's ticket redemption crossbow game (Direct3D 9, 32-bit, §6.3i): the serial board emulated (switches, coins, tickets paid at once), the crossbow's DirectInput joystick X from the gun's X position, the linked HASP HL API patched, free play option over `coinfree`, the dump's root as working directory |
+| `shell-game` | Shell Game | arcadepc | works (headless tests 2026-12-02: attract, free play, shuffles, picks, tickets), 1 player (3 buttons) | ICE's ticket redemption shell game (Direct3D 9, 32-bit, §6.3i): the Robin Hood engine; the serial board emulated (buttons, coins, tickets paid at once), the linked HASP HL API patched, `HIDENABLE` forced on, free play option over `coinfree`; dgVoodoo 2.79.3 (DXVK's Direct3D 9 faults the GPU) |
 | `akuma-mortis-immortal` | Akuma Mortis Immortal | arcadepc | user 100% (2026-11-09), 2 guns | Lightgun game (Direct3D 9, 32-bit, §6.3i): the parallel port gun board emulated (`inpout32`'s `Inp32` / `Out32`: aim, triggers, switches, a gun sample per shot), the Dinkey dongle's checks patched, free play option, crosshairs, the dump's bezel |
 | `dcop` | DCOP | arcadepc | user 100% (2026-11-09), 1 gun | Klockworks' live-action police shooter (Unity 2020.3, 64-bit, §6.3i): the game plays with the mouse (left shoots, right reloads, any key starts / continues: free play by design), played by the gun (`dcop.rs`: `post_mouse`, `GetCursorPos`); the dump's DemulShooter plugin kept (Uduino serial off, NVRAM saves, pause menu on 0), told to hide the game's cursor; common crosshair, 16:9 borderless window (other screens: a 1920x1080 desktop, fitted or stretched with KEEP ASPECT RATIO off) |
 | `ballistics` | Ballistics | arcadepc | user 100% (2026-11-09), 1 player (steering, throttle, buttons) | Grin's tube racer, arcade version (Direct3D 8 through dgVoodoo on DXVK, §6.3i): the cabinet's HAPP UGCI GameFrame as the common fake DirectInput joystick (by name, X steering, Y throttle, buttons by name) next to a DirectInput keyboard, coins as the coin program's `COINDROP` window messages, free play as the game's price 0, no hourly restart, the display settings dialog accepted, the D-Box seat's library not loaded, dgVoodoo's 4:3 picture, black sides |

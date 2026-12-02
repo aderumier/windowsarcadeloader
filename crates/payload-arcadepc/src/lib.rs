@@ -71,6 +71,9 @@
 //! Robin Hood (`WAL_ARCADEPC_BOARD=robinhood`, x86 build): `robinhood.rs` emulates its serial
 //! board (keys, coins, tickets); its crossbow is the common DirectInput joystick.
 //!
+//! Shell Game (`WAL_ARCADEPC_BOARD=shellgame`, x86 build): `shellgame.rs` emulates its serial
+//! board (the three buttons, coins, tickets), the same engine as Robin Hood.
+//!
 //! Bounty Hunter (`WAL_ARCADEPC_BOARD=bountyhunter`, x86 build): `bountyhunter.rs` emulates its
 //! COM1 board (the pads, coins), replaces its leak-tracking allocator and sets free play.
 //!
@@ -276,6 +279,8 @@ mod ngun;
 mod omatsuri;
 #[cfg(target_arch = "x86")]
 mod robinhood;
+#[cfg(target_arch = "x86")]
+mod shellgame;
 mod topgun2_landscape;
 mod pads;
 #[cfg(target_arch = "x86")]
@@ -475,6 +480,15 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
                 let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
                 wal_payload_common::input_filter::init(exe, |_| false);
                 robinhood::init();
+            }
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "shellgame" => {
+                pads::disconnect();
+                // the dongle's API
+                wal_payload_common::patches::apply();
+                let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
+                wal_payload_common::input_filter::init(exe, |_| false);
+                shellgame::init();
             }
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "bountyhunter" => {

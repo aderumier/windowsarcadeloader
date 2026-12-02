@@ -326,6 +326,8 @@
 - {game: senninha-gp, exe: interface.exe, size: 25600, md5: 67fe8ea54d8b874a7ca01d0681900fd9}
 - {game: senxin-aleste, exe: senxin_aleste_apm3.exe, size: 5610496, md5: de4518ba08d580bff83a213a9d8d0341}
 - {game: shanghai-iv-ryuumon-hiyaku, exe: Shanghai.exe, size: 653824, md5: d709e6c63164e1145ac5bee56400881e}
+- {game: shell-game, exe: data/game.exe, size: 2445312, md5: ff12c84fe947c1888b16c744ff823452}
+- {game: shell-game, exe: data/game.exe, size: 2445824, md5: 1b0682cc02264bbb4a12f080265ae1eb}
 - {game: shikigami-no-shiro-3, exe: game.exe, size: 2723840, md5: feb60d16e3b66d21e39bf7767bafb79c}
 - {game: shining-force-cross, exe: project_f-ringedge-release.exe, size: 16115200, md5: c86e1b3908ba2fbd939a6d71eda1c503}
 - {game: shining-force-cross-elysion, exe: project_f-ringedge-release.exe, size: 28001792, md5: c69f13756dd972c6020cb0ae8ec9c4ed}

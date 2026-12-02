@@ -1,0 +1,52 @@
+# Shell Game (data\game.exe 1.41, Direct3D 9, 32-bit, the Robin Hood engine) - template,
+# override values in userprofiles/arcadepc/shell-game.yaml.
+# A one-player ticket redemption game: follow the ball under the shells, pick one with the
+# cabinet's left / centre / right buttons. The payload emulates the cabinet's serial board
+# (buttons, coins, the ticket dispenser) (docs §6.3i).
+system: arcadepc
+name: Shell Game
+
+# loaded at the executable's entry point (the game imports no DLL of ours)
+payload_loader: true
+dll_overrides:
+  xinput1_3: "n,b"
+  # dgVoodoo 2.79.3's D3D9.dll (added to the dump's data\; Direct3D 9 on 11, DXVK's): with
+  # DXVK's Direct3D 9 the attract's 3D scenes fault the GPU (radv page faults, ring reset)
+  d3d9: "n,b"
+files:
+  # its settings: windowed borderless, the screen's size, the aspect ratio kept, no watermark
+  data/dgVoodoo.conf: systemprofiles/arcadepc/files/shell-game/dgVoodoo.conf
+
+env:
+  WAL_ARCADEPC_BOARD: shellgame
+  # The HASP HL API linked in the executable: hasp_login (0x53bbc0) logs in (handle 1, status
+  # 0), hasp_read (0x53c530) returns the memory's GWSG / UNIV tags and region 1, hasp_logout
+  # (0x53bc30) succeeds. (A community build of the executable skips the checks: harmless.)
+  WAL_PATCHES: "0x13bbc0:8B44240CC7000100000031C0C20C00,0x13c530:8B442414C70047575347C7400A554E4956C640100131C0C21400,0x13bc30:31C0C20400"
+  # game.ini: the cabinet's board on (a community game.ini turns it off for keyboard play)
+  WAL_INI_KEYS: "HIDENABLE=1"
+  # the PC keyboard's keys the game reads
+  WAL_KEYBOARD_STATE_DISABLE: "1"
+  # free play: the operator settings' coinfree
+  WAL_FREEPLAY: "1"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins. Off: the operator settings' coins per credit.
+
+controls:
+  left: Left shell
+  down: Centre shell
+  right: Right shell
+  b1: Left shell
+  b2: Centre shell
+  b3: Right shell
+  start: Centre shell
+  coin: Coin
+  service: Service credit
+  test: Test menu
