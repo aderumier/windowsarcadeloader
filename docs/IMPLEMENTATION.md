@@ -2988,31 +2988,67 @@ GIB1 04.27, entry point 0x542110). What differs from OverBoost:
 #### Synchronica
 
 32-bit (`crates/payload-namcoes3x/src/synchronica.rs`): Direct3D 11, 2015, `app\sync_release.exe`
-REV3.67.08 (ROM SYN300-1-NA-MPR0-X08, ALL.Net SDBB), the cabinet's 10-point touch screen. The
-payload is the game's `bngrw.dll` (the 32-bit module, chosen by the executable's link time and
-image size). No ARTEMiS, segatools or bananatools support and no open game server: the game runs
-in its own offline mode (guest play, no Banapassport profiles; the Multi mode needs a second
-linked cabinet).
+REV3.67.08 (ROM SYN300-1-NA-MPR0-X08, ALL.Net SDBB, MUCHA SYN1 67.08), the cabinet's 10-point
+touch screen. The payload is the game's `bngrw.dll` (the 32-bit module, chosen by the executable's
+link time and image size). No ARTEMiS, segatools or bananatools support and no open game server:
+the server (`crates/namcoes3srv/src/synchronica.rs`) follows the game's own `sync.proto` (proto2,
+recovered from the descriptor embedded in the executable) and its `.xtal` scripts (plain text in
+`data/`). Multi play (a second linked cabinet) stays off.
 
 - **Extra configuration.** The cabinet's launch script passes `boot_param.xml`'s `extra_conf`
   as the game's argument: `wal.ini` (profile `files`) is read before `app\user.ini` and
-  `app\config.ini`: a window, no cursor, the mouse not a touch (`enable_touch_emulation`),
-  `enable_force_offline_mode`, and `debug.enable_file_table` off (its "verify resource 0/75598"
-  never moves under Wine). Saves on F: and G: (the save library makes `save` in both, a missing
-  G: is an assertion), dumps H:, logs J:.
+  `app\config.ini` (the developers' settings: offline mode forced, card reader off, last
+  authentication off). It sets a window, no cursor, the mouse not a touch, online
+  (`enable_force_offline_mode = false`), `auth.enable_last_auth_checker` (off, the last
+  authentication reads as failed once online: error 15), `bngrw.enabled`, and
+  `debug.enable_file_table` off (its "verify resource 0/75598" never moves under Wine). Saves on
+  F: and G: (the save library makes `save` in both, a missing G: is an assertion), dumps H:,
+  logs J:.
 - **USB dongle.** The Namco key enumeration (0x863890, `(index, out) -> count`, the 0x628-byte
   record: id +0x22, serial +0x428) answers key 0x0c10, serial `273110000001`: the checker
   (0x4e5a50) wants 12 digits, "2731" then "1" (else 19-1).
+- **ALL.Net.** The AMCUS daemon (`IAuth`, `CoCreateInstance` of the executable hooked) is the
+  32-bit `amcus.rs`, now given the game's identity (`set_identity`: SDBB 1.00, SYN1, cacfg 67.08,
+  the dongle's serial in the cabinet config, else "dongle changed" 6, the game server as the
+  ALL.Net answer's uri / host). The game builds `https://<host>/sync_v01r03/chassis/<name>.php`.
+  The self check pings the content router 192.168.132.49 with ICMP (25-3 without an answer):
+  the ping thread's four failure writes (-1, 0x75f729..0x75f8e0) write 0 (success, its
+  `is_succeed`). The shop's hours, in the answer's time zone (+0900), turn the network and the
+  cards off: closing (0x550dc0, minutes before the test mode's close schedule) and ALL.Net
+  maintenance (0x550d90, 2:00-7:00) always false.
+- **Game server.** `127.0.0.1:9030` (the other Namco ES3 servers use 9002: a second game's
+  requests reached it), HTTPS (rustls, the game accepts the certificate). `result` 1 is the
+  success. `heartbeat` 1 / 1 (game and card servers up: else the card icon "カード使用不可"),
+  `songbit` every song, `chassisoperation` 16 zero bytes (`operation_info`, a null bit field is a
+  script error), `baidcheck` without a BAID for an unknown card (the game asks for a name, sends
+  `playerentry`, then `baidcheck` again), its generic counters with one per song at 2000 + id
+  (the entrance's check throws without them), `playerinfo` the record's fields 2..136 as they
+  are (every level and visible song unlocked, `WAL_SYNCHRONICA_UNLOCK_ALL`), `playerscore` the
+  bests of the level, `playresult` (at the end of the credit, after the atelier): sync points
+  gained, settings, the items got as ids (bits `id % 8` of byte `id / 8`, the order of the
+  game's `bit_string`: `sample_bit_string.xtal`), the stages' bests; the players in the dump's
+  `WindowsLoader\F\syncsrv\<baid>`.
+- **Banapassport reader.** The 32-bit `bngrw.dll` exports: LED, beep and send-URL requests call
+  their callback (the reader was in error without the LED's, the cards refused), the callbacks
+  run on the game's thread when it polls `BngRwIsCmdExec` (the commands executing until then;
+  100 ms later from a thread when not polled). `WAL_NAMCOES3_BNGRW_TRACE=1` logs the calls.
+  `WAL_NAMCOES3_AUTO_CARD=1` (the profile's default): a touch while the game waits for a card
+  (the title) puts the card on the reader and never reaches the game (`wm_touch_screen`'s
+  `set_intercept`); for 30 s after, the touches are the game's (it waits for a card again once
+  logged in, the "Touch to Play" lasts 20 s).
+- **Atelier.** After a card player's credit it loads every fragment's `texture/txt_bottle`
+  pictures; the dump has none for fragments 12 and 13: the load throws at every frame and the
+  credit never ends (the play never saved). The executable's `CreateFile` / `GetFileAttributes`
+  open them as fragment 14's. Copies of the files in the run directory instead (with the motif
+  movies) hung the boot before the warm-up, every machine.
 - **I/O board.** `wajvio.dll` opens COM3 itself: the NA-JV emulation (`jvs.rs`) is installed on
   its serial calls as well as the executable's (else 3-1). The test menu: select b6, enter b4.
 - **Touch screen.** `SM_DIGITIZER` / `SM_MAXIMUMTOUCHES` (else 23-2) and the executable's
   imports of `RegisterTouchWindow`, `GetTouchInputInfo`, `CloseTouchInputHandle` are the
-  payload's (`wm_touch_screen`, moved to payload-common from payload-nesica; `dwTime` now
-  filled). The window procedure (0x469b40, its object in `GWLP_USERDATA`) scales the touches
-  by the client size it takes from `WM_SIZE`: the window reaches its size while it is created
-  (the payload's window hooks), before the object is attached, so every touch was at infinity
-  (`debug.print_raw_touch` is a bit mask: 1 down, 2 up, 4 move). A `WM_SIZE` is sent once the
-  object is there.
+  payload's (`wm_touch_screen`, in payload-common; `dwTime` filled). The window procedure
+  (0x469b40, its object in `GWLP_USERDATA`) scales the touches by the client size it takes from
+  `WM_SIZE`: a `WM_SIZE` is sent once the object is there (else every touch is at infinity;
+  `debug.print_raw_touch` is a bit mask: 1 down, 2 up, 4 move).
 - **Free play.** The I/O manager's copy of the setting (0x7a0db5, `movzx edx, byte [ecx+4]`)
   is the common option; the setting itself ([[0x11f0b64]]+4) is kept at it for the test menu.
 
@@ -10268,7 +10304,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `mobile-suit-gundam-extreme-vs-2-overboost` | Mobile Suit Gundam Extreme Vs. 2 OverBoost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.80 (64-bit Direct3D 12, §6.3c): as XBoost, 4.80 patches, PC check (keyboards, hardware) passed, IAuth v3, AMActivator library, class matches and player levels in the nue server |
 | `mobile-suit-gundam-extreme-vs-2-infinite-boost` | Mobile Suit Gundam Extreme Vs. 2 Infinite Boost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.90 (64-bit Direct3D 12, §6.3c): as OverBoost, 4.90 patches, the dump's original Banapassport library, practice results in the nue server |
 | `taiko-no-tatsujin-nijiro-version` | Taiko no Tatsujin Nijiro Version | namcoes3 | works (user: 100%; boot online, card registration and load, songs played and scored, results saved), built-in game server with Banapassport cards, free play | 12.00 (64-bit Direct3D 12, §6.3c): USIO drums, WASAPI shared mode, dongle / updater / 22-1 / closing time patches |
-| `synchronica` | Synchronica | namcoes3 | works offline (headless), not user-verified | REV3.67.08 (32-bit Direct3D 11, §6.3c): USB dongle, NA-JV board, 10-finger WM_TOUCH, offline mode and file table off (extra config), free play |
+| `synchronica` | Synchronica | namcoes3 | works (headless: cards, saves), not user-verified | REV3.67.08 (32-bit Direct3D 11, §6.3c): USB dongle, NA-JV board, 10-finger WM_TOUCH, in-process ALL.Net (IAuth) and game server (`sync_v01r03`), Banapassport reader, shop hours and content router ping patched, free play |
 | `star-wars-battle-pod` | Star Wars Battle Pod - The Force Awakens | namcoes3 | boots (2026-10-06), not user-verified | 64-bit payload as the launcher's and the game's `hasp_windows_x64_100610.dll` (by ordinal, §6.3c): HASP serial, NA-JV board on COM3 (flight stick, throttle, trigger/weapon/view), USB key enumeration, projector check skipped, flat screen |
 | `wangan-midnight-maximum-tune-5` | Wangan Midnight Maximum Tune 5 | namcoes3 | works (user: game works; headless: cards, new player, car, race, save) | cabinet link across PCs (§6.8); `hasp_windows_x64_109906.dll` payload (§6.3c), JVS on COM3, emulated terminal, Banapass cards on COM4, built-in game server (wm5srv) |
 | `wangan-midnight-maximum-tune-5dx` | Wangan Midnight Maximum Tune 5DX | namcoes3 | works (user), full screen; cards and game server | cabinet link across PCs (§6.8); as `wangan-midnight-maximum-tune-5` with the 5DX version table and server schema |

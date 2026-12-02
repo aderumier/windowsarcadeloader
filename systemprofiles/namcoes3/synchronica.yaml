@@ -2,14 +2,16 @@
 # Template, override values in userprofiles/namcoes3/synchronica.yaml.
 # A rhythm game played on the cabinet's 10-point touch screen. The payload is the game's
 # bngrw.dll (the Banapassport reader) and answers the cabinet's USB dongle, NA-JV I/O board
-# (COM3) and touch screen (synchronica.rs). No game server: the game runs in its offline mode
-# (guest play).
+# (COM3), touch screen and ALL.Net authentication, and runs the game server (synchronica.rs,
+# wal_namcoes3srv::synchronica): Banapassport cards, the players in the dump's
+# WindowsLoader\F\syncsrv.
 system: namcoes3
 name: Synchronica
 
 # The cabinet's extra configuration (its boot_param.xml "extra_conf", wal.ini): read before
-# app\user.ini and app\config.ini. The offline mode, a window, the file table off (its
-# verification of the 75598 data files never ends under Wine).
+# app\user.ini and app\config.ini. A window, online (config.ini's developer settings force the
+# offline mode and turn the card reader off), the file table off (its verification of the 75598
+# data files never ends under Wine).
 args: ["wal.ini"]
 files:
   app/wal.ini: systemprofiles/namcoes3/files/synchronica/wal.ini
@@ -35,6 +37,12 @@ env:
   # touchscreen: the fingers where the picture shows)
   WAL_SYNCHRONICA_TOUCH: pad
   WAL_FREEPLAY: "1"
+  # the first touch on the title puts the Banapassport card on the reader (0: the card button)
+  WAL_NAMCOES3_AUTO_CARD: "1"
+  # the Banapassport card's 20-digit access code (empty: the payload's card)
+  WAL_NAMCOES3_ACCESS_CODE: ""
+  # every song and level unlocked for the players (0: the game's own unlocks)
+  WAL_SYNCHRONICA_UNLOCK_ALL: "1"
 
 options:
   - title: Game
@@ -56,6 +64,25 @@ options:
         kind: bool
         description: >-
           A small red dot where the mouse or player 1's gun touches.
+      - key: WAL_SYNCHRONICA_UNLOCK_ALL
+        label: Unlock every song
+        kind: bool
+        description: >-
+          Every song and difficulty is the players'. Off: the game's own unlocks.
+  - title: Banapassport card
+    options:
+      - key: WAL_NAMCOES3_AUTO_CARD
+        label: Insert the card automatically
+        kind: bool
+        description: >-
+          The first touch on the title puts the card on the reader (the player's profile, the
+          scores saved). Off: the card button (F4) puts it there, a touch alone plays as a guest.
+      - key: WAL_NAMCOES3_ACCESS_CODE
+        label: Access code
+        kind: text
+        description: >-
+          The card's 20-digit access code (another code: another player). Empty: the
+          payload's card.
 
 input:
   # the touchpad's or touchscreen's fingers touch the screen (several at once)
@@ -77,6 +104,8 @@ input:
     # the test menu's select and enter switches
     x: b6
     y: b4
+    # the Banapassport card on the reader (the title screen)
+    guide: card
 
 controls:
   lx: Touch position (x)
@@ -84,6 +113,7 @@ controls:
   b1: Touch the screen
   b6: Test menu select
   b4: Test menu enter
+  card: Banapassport card
   coin: Coin
   service: Service
   test: Test

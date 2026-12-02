@@ -3985,6 +3985,7 @@ dependencies = [
 name = "wal-payload-namcoes3x"
 version = "0.1.0"
 dependencies = [
+ "wal-namcoes3srv",
  "wal-payload-common",
  "wal-protocol",
  "windows-sys 0.61.2",

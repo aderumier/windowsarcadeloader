@@ -6,6 +6,8 @@
 //!   serial the dongle checker (0x4e5a50) accepts: 12 digits, "2731" (0xaab), then "1".
 //! * I/O board: NA-JV on COM3 (`jvs.rs`): the operator switches and the coin.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use wal_payload_common::log;
 use windows_sys::Win32::System::Diagnostics::Debug::FlushInstructionCache;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
@@ -47,15 +49,50 @@ pub(crate) fn init() {
     let mut jump = [0xB8, 0, 0, 0, 0, 0xFF, 0xE0];
     jump[1..5].copy_from_slice(&(usb_key_enum as *const () as usize as u32).to_le_bytes());
     unsafe { patch(USB_KEY_ENUM, &[0x55, 0x8b, 0xec, 0x81, 0xec, 0x6c, 0x06, 0x00, 0x00], &jump, "usb key enumeration") };
+    // The self check pings the shop's content router (192.168.132.49) with ICMP, which a Wine
+    // process cannot send (error 25-3): its failures (the thread's result -1) are a success (0).
+    for va in [0x75_f729, 0x75_f7b4, 0x75_f7ff, 0x75_f8e0] {
+        unsafe { patch(va, &[0xc7, 0x40, 0x20, 0xff, 0xff, 0xff, 0xff], &[0xc7, 0x40, 0x20, 0, 0, 0, 0], "content router ping") };
+    }
+    // The shop's hours, in the ALL.Net answer's time zone (Japan): its closing (0x550dc0, the
+    // test mode's close schedule, minutes before it: the announce and the close) and ALL.Net's
+    // maintenance (0x550d90, 2:00-7:00) turn the network and the cards off; never.
+    unsafe {
+        patch(0x55_0dc0, &[0x55, 0x8b, 0xec, 0x83, 0xe4], &[0x32, 0xc0, 0xc2, 0x04, 0x00], "shop closing time");
+        patch(0x55_0d90, &[0x51, 0x83, 0x3d], &[0x32, 0xc0, 0xc3], "ALL.Net maintenance time");
+    }
     wal_payload_common::input_filter::init(game_base(), |_| false);
     wal_payload_common::input_filter::own_mouse(game_base());
     touch_screen();
     // the I/O library opens the board's port itself
     let wajvio = unsafe { GetModuleHandleA(c"wajvio.dll".as_ptr().cast()) } as usize;
     crate::jvs::init(&[game_base(), wajvio]);
+    fragment_pictures();
     if let Some(free) = wal_payload_common::free_play("WAL_NAMCOES3_FREEPLAY") {
         free_play(free);
     }
+    // the ALL.Net auth daemon in-process (IAuth): the cabinet authenticated, online
+    crate::amcus::set_identity(crate::amcus::Identity { game_id: "SDBB", game_ver: "1.00", game_cd: "SYN1", cacfg_ver: (67, 8), server: GAME_SERVER, serial: "273110000001" });
+    unsafe {
+        if let Some(original) = wal_payload_common::iat::hook_module(game_base(), "ole32.dll", "CoCreateInstance", crate::co_create_instance as *const () as usize) {
+            crate::CO_CREATE_INSTANCE.store(original, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    game_server();
+}
+
+/// The game server's address, in the ALL.Net answer (its own port: the other Namco ES3 servers
+/// listen on 9002).
+const GAME_SERVER: &str = "127.0.0.1:9030";
+/// The game server's players.
+const SERVER_DIR: &str = "F:\\syncsrv";
+
+/// The game server (`wal_namcoes3srv::synchronica`): the players of the Banapassport cards.
+fn game_server() {
+    let flag = |name: &str, default: bool| std::env::var(name).map_or(default, |v| v.trim() != "0");
+    let name = std::env::var("WAL_NAMCOES3_PROFILE_NAME").ok().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "PLAYER".into());
+    let verbose = flag("WAL_NAMCOES3_SERVER_LOG", false);
+    wal_namcoes3srv::synchronica::start(GAME_SERVER, SERVER_DIR, &name, flag("WAL_SYNCHRONICA_UNLOCK_ALL", true), |line| log!("{line}"), verbose);
 }
 
 /// The game settings (test mode, `F:\save\game_setting.xml`): a pointer to the pointer to
@@ -93,6 +130,10 @@ fn touch_screen() {
         hook_module(base, "user32.dll", "CloseTouchInputHandle", touch::close_touch_input_handle as *const () as usize);
     }
     touch::start("synchronica", "WAL_SYNCHRONICA_TOUCH");
+    if std::env::var("WAL_NAMCOES3_AUTO_CARD").is_ok_and(|v| v.trim() == "1") {
+        touch::set_intercept(card_touch);
+        log!("synchronica: the first touch on the title puts the card on the reader");
+    }
     std::thread::spawn(window_size);
     // a dot where player 1's gun (the mouse) touches: the game shows no cursor
     if wal_payload_common::crosshairs(true) {
@@ -131,6 +172,131 @@ fn window_size() {
         log!("synchronica: window size {}x{} given to the game (its touches)", r.right, r.bottom);
         return;
     }
+}
+
+// --- the atelier's fragments 12 and 13 ---
+
+/// The real file functions under the hooks of [`fragment_pictures`].
+static CREATE_FILE_A: AtomicUsize = AtomicUsize::new(0);
+static CREATE_FILE_W: AtomicUsize = AtomicUsize::new(0);
+static ATTRIBUTES_A: AtomicUsize = AtomicUsize::new(0);
+static ATTRIBUTES_W: AtomicUsize = AtomicUsize::new(0);
+
+/// The atelier (after a card player's credit, before the play is saved) loads the pictures of
+/// every fragment of its list (`atelier.xtal`: `load_fragment_info_tex`), owned or not; the
+/// dump has none for fragments 12 and 13 (Anemone, I am not Alice.): the load throws at every
+/// frame, the credit never ends. Their `texture/txt_bottle` pictures (name, completed name,
+/// song title, traits) are opened as fragment 14's (copies in the run directory hang the boot).
+fn fragment_pictures() {
+    use wal_payload_common::iat::hook_module;
+    let base = game_base();
+    unsafe {
+        for (name, hook, real) in [
+            ("CreateFileA", create_file_a as *const () as usize, &CREATE_FILE_A),
+            ("CreateFileW", create_file_w as *const () as usize, &CREATE_FILE_W),
+            ("GetFileAttributesA", attributes_a as *const () as usize, &ATTRIBUTES_A),
+            ("GetFileAttributesW", attributes_w as *const () as usize, &ATTRIBUTES_W),
+        ] {
+            if let Some(original) = hook_module(base, "kernel32.dll", name, hook) {
+                real.store(original, Ordering::Relaxed);
+            }
+        }
+    }
+}
+
+/// `path` with fragment 12's or 13's `txt_bottle` picture named as fragment 14's, if it is one.
+fn fragment_path(path: &str) -> Option<String> {
+    let lower = path.to_ascii_lowercase().replace('/', "\\");
+    let (dir, file) = lower.rsplit_once('\\')?;
+    if !dir.ends_with("txt_bottle") || file.starts_with("next_") {
+        return None;
+    }
+    let new = file.replace("_12.", "_14.").replace("_13.", "_14.").replace("traits_f12_", "traits_f14_").replace("traits_f13_", "traits_f14_");
+    if new == file {
+        return None;
+    }
+    static LOGGED: std::sync::Once = std::sync::Once::new();
+    LOGGED.call_once(|| log!("synchronica: the atelier's fragments 12 and 13 shown with fragment 14's pictures"));
+    Some(format!("{}{new}", &path[..path.len() - file.len()]))
+}
+
+fn wide(path: *const u16) -> Option<String> {
+    if path.is_null() {
+        return None;
+    }
+    let len = (0..).take_while(|&i| unsafe { *path.add(i) } != 0).count();
+    Some(String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(path, len) }))
+}
+
+fn narrow(path: *const u8) -> Option<String> {
+    if path.is_null() {
+        return None;
+    }
+    Some(unsafe { std::ffi::CStr::from_ptr(path.cast()) }.to_string_lossy().into_owned())
+}
+
+type P = *mut core::ffi::c_void;
+
+unsafe extern "system" fn create_file_a(path: *const u8, access: u32, share: u32, security: P, disposition: u32, flags: u32, template: P) -> P {
+    let real: unsafe extern "system" fn(*const u8, u32, u32, P, u32, u32, P) -> P = unsafe { std::mem::transmute(CREATE_FILE_A.load(Ordering::Relaxed)) };
+    match narrow(path).and_then(|p| fragment_path(&p)) {
+        Some(p) => {
+            let c = std::ffi::CString::new(p).unwrap_or_default();
+            unsafe { real(c.as_ptr().cast(), access, share, security, disposition, flags, template) }
+        }
+        None => unsafe { real(path, access, share, security, disposition, flags, template) },
+    }
+}
+
+unsafe extern "system" fn create_file_w(path: *const u16, access: u32, share: u32, security: P, disposition: u32, flags: u32, template: P) -> P {
+    let real: unsafe extern "system" fn(*const u16, u32, u32, P, u32, u32, P) -> P = unsafe { std::mem::transmute(CREATE_FILE_W.load(Ordering::Relaxed)) };
+    match wide(path).and_then(|p| fragment_path(&p)) {
+        Some(p) => {
+            let w: Vec<u16> = p.encode_utf16().chain(Some(0)).collect();
+            unsafe { real(w.as_ptr(), access, share, security, disposition, flags, template) }
+        }
+        None => unsafe { real(path, access, share, security, disposition, flags, template) },
+    }
+}
+
+unsafe extern "system" fn attributes_a(path: *const u8) -> u32 {
+    let real: unsafe extern "system" fn(*const u8) -> u32 = unsafe { std::mem::transmute(ATTRIBUTES_A.load(Ordering::Relaxed)) };
+    match narrow(path).and_then(|p| fragment_path(&p)) {
+        Some(p) => {
+            let c = std::ffi::CString::new(p).unwrap_or_default();
+            unsafe { real(c.as_ptr().cast()) }
+        }
+        None => unsafe { real(path) },
+    }
+}
+
+unsafe extern "system" fn attributes_w(path: *const u16) -> u32 {
+    let real: unsafe extern "system" fn(*const u16) -> u32 = unsafe { std::mem::transmute(ATTRIBUTES_W.load(Ordering::Relaxed)) };
+    match wide(path).and_then(|p| fragment_path(&p)) {
+        Some(p) => {
+            let w: Vec<u16> = p.encode_utf16().chain(Some(0)).collect();
+            unsafe { real(w.as_ptr()) }
+        }
+        None => unsafe { real(path) },
+    }
+}
+
+/// `WAL_NAMCOES3_AUTO_CARD=1`: a touch while the game waits for a card (the title) puts the
+/// card on the reader instead of starting a guest game; the touch never reaches the game. The
+/// game waits for a card again once the player is logged in (another card on the title): for
+/// 30 s after an insertion (the login's "Touch to Play" lasts 20 s) the touches are the game's.
+fn card_touch() -> bool {
+    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap();
+    if last.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(30)) {
+        return false;
+    }
+    let inserted = crate::touch_card();
+    if inserted {
+        *last = Some(std::time::Instant::now());
+        log!("synchronica: card inserted by the title touch");
+    }
+    inserted
 }
 
 /// The USB key enumeration: one key, record `index` written to `out`.

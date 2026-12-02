@@ -7,8 +7,9 @@
 //! standalone cabinet that passed ALL.Net and MUCHA authentication.
 //!
 //! The method order, structure layouts and state values follow bananatools' `amcus/iauth.c`
-//! (public domain), with MKDX's identity (game SBZB / MK31). Each method's stack arguments
-//! match the game's 32-bit calls: one pointer (or one dword) after `this`.
+//! (public domain), with MKDX's identity (game SBZB / MK31) unless a game sets its own
+//! ([`set_identity`]: Synchronica). Each method's stack arguments match the game's 32-bit calls:
+//! one pointer (or one dword) after `this`.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -23,11 +24,34 @@ pub(crate) const CLSID: [u8; 16] = [
 
 const S_OK: i32 = 0;
 
-const GAME_ID: &str = "SBZB";
-const GAME_CD: &str = "MK31";
-const GAME_VER: &str = "1.10";
-const CACFG_VER: (i16, i16) = (18, 16);
-const CACFG_VER_STR: &str = "18.16";
+/// The game the daemon answers for.
+#[derive(Clone, Copy)]
+pub(crate) struct Identity {
+    pub(crate) game_id: &'static str,
+    pub(crate) game_ver: &'static str,
+    pub(crate) game_cd: &'static str,
+    /// The MUCHA (cacfg) version.
+    pub(crate) cacfg_ver: (i16, i16),
+    /// The game server in the ALL.Net answer (its uri and host).
+    pub(crate) server: &'static str,
+    /// The dongle's serial in the cabinet config (empty: Mario Kart's, per linked cabinet);
+    /// Synchronica checks it is its key's.
+    pub(crate) serial: &'static str,
+}
+
+/// Mario Kart Arcade GP DX's.
+const MKDX: Identity = Identity { game_id: "SBZB", game_ver: "1.10", game_cd: "MK31", cacfg_ver: (18, 16), server: "localhost", serial: "" };
+
+static IDENTITY: std::sync::OnceLock<Identity> = std::sync::OnceLock::new();
+
+/// Sets the game the daemon answers for (before the game creates it).
+pub(crate) fn set_identity(identity: Identity) {
+    let _ = IDENTITY.set(identity);
+}
+
+fn identity() -> Identity {
+    IDENTITY.get().copied().unwrap_or(MKDX)
+}
 
 // daemon_state
 const DAEMON_INIT: i32 = 5;
@@ -113,10 +137,11 @@ unsafe extern "system" fn get_updater_state(_this: P, out: *mut u8) -> i32 {
         put(out, m + 24, 43i32); // DLLAN_DISABLE
         put(out, m + 28, 52i32); // DLWAN_COMPLETE
         put(out, m + 32, 59i32); // DAEMON_IO_NONE
-        put(out, m + 36, CACFG_VER.0); // cacfg version
-        put(out, m + 38, CACFG_VER.1);
-        put(out, m + 40, CACFG_VER.0); // application version
-        put(out, m + 42, CACFG_VER.1);
+        let (major, minor) = identity().cacfg_ver;
+        put(out, m + 36, major); // cacfg version
+        put(out, m + 38, minor);
+        put(out, m + 40, major); // application version
+        put(out, m + 42, minor);
         put(out, m + 96, 1i32); // download check complete
         put(out, 168, 1i64); // clock status
         put(out, 184, 1u32); // AUTH_TYPE_ALLNET
@@ -138,7 +163,11 @@ unsafe extern "system" fn get_cabinet_config(_this: P, out: *mut u8) -> i32 {
         // 192.168.112.(10 + k)); alone, cabinet 1's
         let k = wal_payload_common::link::cabinet();
         put_str(out, 16, 16, &format!("ABGN678901{}", k % 10)); // PCB id
-        put_str(out, 32, 16, &format!("27101302000{}", k % 10)); // dongle serial
+        let serial = match identity().serial {
+            "" => format!("27101302000{}", k % 10),
+            s => s.to_string(),
+        };
+        put_str(out, 32, 16, &serial); // dongle serial
         let local = format!("192.168.112.{}", 10 + k);
         for (i, ip) in ["192.168.112.1", "192.168.112.1", local.as_str(), "255.255.255.0", "192.168.112.1", "192.168.112.1"]
             .iter()
@@ -165,10 +194,11 @@ unsafe extern "system" fn get_version_info(_this: P, out: *mut u8) -> i32 {
         std::ptr::write_bytes(out, 0, 316);
         put_str(out, 0, 4, "1");
         put_str(out, 4, 16, "ALL.NET");
-        put_str(out, 20, 8, GAME_ID);
-        put_str(out, 28, 8, GAME_VER);
-        put_str(out, 36, 8, GAME_CD);
-        put_str(out, 44, 8, CACFG_VER_STR);
+        let id = identity();
+        put_str(out, 20, 8, id.game_id);
+        put_str(out, 28, 8, id.game_ver);
+        put_str(out, 36, 8, id.game_cd);
+        put_str(out, 44, 8, &format!("{}.{:02}", id.cacfg_ver.0, id.cacfg_ver.1));
         put_str(out, 52, 4, "0");
         put_str(out, 56, 4, "PCB");
         put_str(out, 60, 256, "localhost");
@@ -183,8 +213,8 @@ unsafe extern "system" fn get_auth_server_resp(_this: P, out: *mut u8) -> i32 {
     }
     unsafe {
         std::ptr::write_bytes(out, 0, 2210);
-        put_str(out, 0, 257, "localhost");
-        put_str(out, 257, 257, "localhost");
+        put_str(out, 0, 257, identity().server);
+        put_str(out, 257, 257, identity().server);
         put_str(out, 514, 256, "Arcade");
         put_str(out, 770, 256, "Arcade");
         put_str(out, 1026, 16, "1");

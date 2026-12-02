@@ -58,6 +58,16 @@ struct Config {
 
 static CONFIG: std::sync::OnceLock<Config> = std::sync::OnceLock::new();
 
+/// A filter that takes a new finger for the payload ([`set_intercept`]).
+static INTERCEPT: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
+
+/// `intercept` runs for each new finger: when it returns true, the finger is the payload's and
+/// never reaches the game until it is lifted (Synchronica: the touch on the title that puts the
+/// Banapassport card on the reader).
+pub fn set_intercept(intercept: fn() -> bool) {
+    let _ = INTERCEPT.set(intercept);
+}
+
 /// Starts posting the touches (once the game registered its window), `name` the log prefix,
 /// `surface_env` the variable of the touch surface option.
 pub fn start(name: &'static str, surface_env: &'static str) {
@@ -210,6 +220,8 @@ fn touch_loop() {
     let name = CONFIG.get().map_or("wmtouch", |c| c.name);
     // the fingers down at the last message: id, screen point
     let mut last: Vec<(u32, (i32, i32))> = Vec::new();
+    // the fingers the payload took ([`set_intercept`]), until they are lifted
+    let mut taken: Vec<u32> = Vec::new();
     loop {
         std::thread::sleep(Duration::from_millis(8));
         let hwnd = gun::find_window();
@@ -217,8 +229,20 @@ fn touch_loop() {
             continue;
         }
         let (cw, ch) = client_size(hwnd);
-        let now: Vec<(u32, (i32, i32))> = fingers()
+        let down = fingers();
+        taken.retain(|id| down.iter().any(|(d, _)| d == id));
+        if let Some(intercept) = INTERCEPT.get() {
+            for (id, _) in &down {
+                let new = !last.iter().any(|(l, _)| l == id) && !taken.contains(id);
+                if new && intercept() {
+                    log!("{name}: finger {id} taken by the payload");
+                    taken.push(*id);
+                }
+            }
+        }
+        let now: Vec<(u32, (i32, i32))> = down
             .into_iter()
+            .filter(|(id, _)| !taken.contains(id))
             .map(|(id, (x, y))| {
                 let mut p = POINT { x: (x * cw as f32) as i32, y: (y * ch as f32) as i32 };
                 unsafe { ClientToScreen(hwnd, &mut p) };
