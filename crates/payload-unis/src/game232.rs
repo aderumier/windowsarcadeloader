@@ -192,9 +192,13 @@ fn idle() -> Vec<u8> {
 /// * `07`: a vibration: its duration (u16, 1/900 s; 63000, 70 s: until stopped), a second
 ///   time, its strength (s16, -10000..10000) and its frequency (u16, 1/25 Hz).
 ///
+/// * `07` without duration (both 0): every vibration stopped (the race start's rumble, until
+///   stopped, ends only so);
+/// * `08`: every effect stopped (the race's end).
+///
 /// Each effect stops at the end of its duration. The game keeps several vibrations, one per
-/// frequency (2.9, 4.3, 7.2 and 9 Hz seen in a race), each stopped with a strength of 0: the
-/// strongest is played. Nothing to answer. `WAL_UNIS_FFB_LOG=1` logs the effect frames.
+/// frequency (2.9, 3.6, 4.3, 7.2 and 9 Hz seen in a race), each stopped with a strength of 0:
+/// the strongest is played. Nothing to answer. `WAL_UNIS_FFB_LOG=1` logs the effect frames.
 fn handler(packet: &[u8]) -> Vec<u8> {
     let mut rx = RX.lock().unwrap();
     rx.extend_from_slice(packet);
@@ -242,7 +246,7 @@ fn effect(kind: u8, data: &[u8]) {
         (0x06, 6..) => {
             let (d1, d2, force) = (u16_at(0), u16_at(2), u16_at(4) as i16);
             if ffb_log() {
-                log!("game232: constant force {force} for {d1}/{d2}");
+                log!("game232: constant force {force} for {d1}/{d2} {data:02X?}");
             }
             let force = (force as i32).clamp(-output::FFB_MAX, output::FFB_MAX);
             let mut c = CONSTANT.lock().unwrap();
@@ -254,16 +258,36 @@ fn effect(kind: u8, data: &[u8]) {
         (0x07, 8..) => {
             let (d1, d2, strength, freq) = (u16_at(0), u16_at(2), u16_at(4) as i16, u16_at(6));
             if ffb_log() {
-                log!("game232: vibration {strength} at {freq}/25 Hz for {d1}/{d2}");
+                log!("game232: vibration {strength} at {freq}/25 Hz for {d1}/{d2} {data:02X?}");
             }
             let strength = (strength as i32).abs().min(output::FFB_MAX);
             let mut v = VIBRATIONS.lock().unwrap();
+            if d1 == 0 && d2 == 0 {
+                // no duration: every vibration stopped (the race start's rumble, 63000 long,
+                // ends so; never by a frame of its own frequency)
+                v.clear();
+                return;
+            }
             v.retain(|e| e.0 != freq);
             if strength > 0 {
                 v.push((freq, strength, Instant::now() + ticks(d1.max(d2))));
             }
         }
+        (0x08, _) => {
+            // every effect stopped (the race's end)
+            if ffb_log() {
+                log!("game232: effects stopped");
+            }
+            VIBRATIONS.lock().unwrap().clear();
+            let mut c = CONSTANT.lock().unwrap();
+            if c.0 != 0 {
+                send_output(0, output::FFB_CONSTANT, 0);
+            }
+            *c = (0, None);
+        }
         (0x06 | 0x07, _) if ffb_log() => log!("game232: short effect frame {kind:02X} {data:02X?}"),
+        // the lamps and 04 01 (sent all the time) aside
+        (k, _) if k != 0x09 && k != 0x04 && ffb_log() => log!("game232: frame {kind:02X} {data:02X?}"),
         _ => {}
     }
 }

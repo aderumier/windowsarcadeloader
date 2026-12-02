@@ -7626,7 +7626,10 @@ wal-loader.
   duration, 63000 for until stopped, a second time, its strength s16, its frequency in
   1/25 Hz). A race keeps several vibrations, one per frequency (2.9, 4.3, 7.2 and 9 Hz seen,
   each stopped with a strength of 0): the strongest is played, each effect until its end.
-  No constant force seen in a headless race (no wall hit). `WAL_UNIS_FFB_LOG=1` logs them.
+  A wall hit sends constant forces of about 4200 for 135/900 s. A vibration frame without
+  duration (both 0) stops every vibration (the race start's 3.6 Hz rumble, until stopped, ends
+  only so: kept, it shook the wheel the whole race); `08` stops every effect (the race's end).
+  `WAL_UNIS_FFB_LOG=1` logs them.
   The game sends no centering (its OIS effects are only these; its `AutoCenter` settings are
   the car's steering): the wheel's centering spring, `WAL_UNIS_WHEEL_SPRING` (percent, 50, the
   GUI's Wheel centering), sent every second.
