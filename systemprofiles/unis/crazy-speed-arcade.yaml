@@ -31,6 +31,9 @@ env:
   WAL_WINDOW_POPUP: "1"
   # the fitted window's client area answered in the desktop's units (1360x768): Ogre's view
   WAL_DESKTOP_CLIENT: "1"
+  # the wheel's centering spring, percent (the game sends none: the cabinet's wheel centers
+  # on its own)
+  WAL_UNIS_WHEEL_SPRING: "50"
 
 input:
   # the pads' triggers: RT the gas, LT the brake (the default layout has them as b7 / b8)
@@ -63,3 +66,15 @@ controls:
   down: Menu down (d-pad, Page Down)
   left: Menu left (d-pad)
   right: Menu right (d-pad)
+
+options:
+  - title: Force feedback
+    options:
+      - key: WAL_UNIS_WHEEL_SPRING
+        label: Wheel centering
+        kind: number
+        min: 0
+        max: 100
+        description: >-
+          The wheel's centering spring, in percent (0: none). The game sends only
+          collisions and vibrations; the cabinet's wheel centers on its own.

@@ -268,8 +268,27 @@ fn effect(kind: u8, data: &[u8]) {
     }
 }
 
+/// The wheel's centering (`WAL_UNIS_WHEEL_SPRING`, percent, default 50): the game sends none
+/// (its OIS effects are constant forces and vibrations; its `AutoCenter` settings are the car's
+/// steering, not the wheel's), the cabinet's wheel centers on its own. A spring, sent every
+/// second (a launcher connecting late).
+fn centering() {
+    static SPRING: OnceLock<i32> = OnceLock::new();
+    static SENT: Mutex<Option<Instant>> = Mutex::new(None);
+    let spring = *SPRING.get_or_init(|| {
+        let percent = std::env::var("WAL_UNIS_WHEEL_SPRING").ok().and_then(|v| v.trim().parse::<i32>().ok()).unwrap_or(50);
+        percent.clamp(0, 100) * output::FFB_MAX / 100
+    });
+    let mut sent = SENT.lock().unwrap();
+    if sent.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
+        *sent = Some(Instant::now());
+        send_output(0, output::FFB_SPRING, spring);
+    }
+}
+
 /// Stops the effects whose duration ended; sends the strongest vibration on change.
 fn expire() {
+    centering();
     let now = Instant::now();
     {
         let mut c = CONSTANT.lock().unwrap();

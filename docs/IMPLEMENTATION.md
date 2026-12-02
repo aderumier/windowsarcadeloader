@@ -7627,6 +7627,9 @@ wal-loader.
   1/25 Hz). A race keeps several vibrations, one per frequency (2.9, 4.3, 7.2 and 9 Hz seen,
   each stopped with a strength of 0): the strongest is played, each effect until its end.
   No constant force seen in a headless race (no wall hit). `WAL_UNIS_FFB_LOG=1` logs them.
+  The game sends no centering (its OIS effects are only these; its `AutoCenter` settings are
+  the car's steering): the wheel's centering spring, `WAL_UNIS_WHEEL_SPRING` (percent, 50, the
+  GUI's Wheel centering), sent every second.
   Ogre creates the device from `RenderSystem_Direct3D9.dll`, loaded later by `OgreMain.dll`:
   the d3d9 shim's imports are now late hooks (`late_hooks.rs`), every DLL of the game's
   directory loaded later gets them.
