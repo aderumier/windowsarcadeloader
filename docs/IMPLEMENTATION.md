@@ -143,10 +143,12 @@ Racing on `WAL_RINGEDGE_FFB=COM1`; Sega World Drivers Championship, Initial D Ze
 THE ARCADE on COM1), one emulation for all: 4-byte frames (command, two 7-bit values,
 checksum) answered in the board's answer mode (`FA`: one status byte, or four bytes with the
 set-up state, the encoder position, a command's values or a parameter read back; `FC` the
-4.05 s index search); `81` most force and `83` gain (both 0x40 cold: half the motor), `80`
+4.05 s index search); `81` most force and `83` gain (both relative to 0x40, their cold value: the game's full scale
+is the wheel's full force; `81 30` three quarters at most), `80`
 effects on/off and the short mode (the torque dropped 240 ms after the last frame), `84`
 torque, `85` sine (frequency in half hertz, amplitude), `86` damper, `87` / `88` / `8B` the
-spring's point, on/off and stiffness, `9D` / `9E` / `FB` parameter pages of torques played in
+spring's point, on/off and stiffness (0x40 cold: the board centers the wheel from power on;
+Sonic sets its point only, Initial D never touches it), `9D` / `9E` / `FB` parameter pages of torques played in
 steps. The board's output becomes the FFB outputs above (on change, every second again);
 `WAL_SERVOBOARD_LOG=1` logs the frames.
 

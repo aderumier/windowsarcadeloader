@@ -13,14 +13,14 @@
 //! * `80 a b`: `b` 0 every effect off, else on (on cold); `a` 1 the short mode: the torque
 //!   dropped 240 ms after the last frame, whatever the frame;
 //! * `81 v`: the most force, both ways (cold `0x40`); `83 v`: the gain (cold `0x40`): the
-//!   board's output is a level (on 127) times the gain / 127, held within the most force, on
-//!   127 of the motor's strength (cold: half);
+//!   output is a level (on 127) times the gain / 0x40, held within the most force / 0x40: the
+//!   game's full scale is the player's wheel's (a real board's motor gives half of it cold);
 //! * `84`: the torque, -128..=127, > 0 to the left;
 //! * `85 f a`: a sine, `f` its frequency in half hertz, `a` its amplitude (either 0: none);
 //! * `86 s c`: the damper, coefficient `c`, times 16 / `s` above `s` = 0x10 (`s` 0 taken as 1);
 //! * `87`: the spring's point, > 0 to the left, 128 counts about 90 degrees (a third of a 270
 //!   degree wheel's half travel per 64 counts); `88 v 00`: the spring on (`v` 0) or off;
-//!   `8B v`: its stiffness (0 cold: no spring until the game sets one), the most it pulls the
+//!   `8B v`: its stiffness (cold `0x40`: the board centers the wheel), the most it pulls the
 //!   board's full output;
 //! * `9D i p` selects parameter `i` of page `p` (16 x 16), `9E` writes it (14 bits); `FB 00 p`
 //!   plays page `p & 0x0F` (bit `0x10`: the other way): its torques 1 to 15 (around `0x80`)
@@ -56,6 +56,10 @@ const REPLY_PARAMETER: u8 = 0x1E;
 const REPLY_POSITION: u8 = 0x14;
 
 const COLD_LEVEL: i32 = 0x40;
+/// The spring's stiffness cold: the board centers the wheel from power on (Sonic & Sega
+/// All-Stars Racing turns the spring on and sets its point, never its stiffness; Initial D and
+/// Initial D THE ARCADE never touch it, the board centering their wheel).
+const COLD_SPRING: i32 = 0x40;
 const SHORT_MODE_MS: u64 = 240;
 const INDEX_SEARCH_MS: u64 = 4050;
 
@@ -139,7 +143,7 @@ impl Default for Board {
             sine: (0, 0),
             damper: (1, 0),
             spring_on: true,
-            spring_stiffness: 0,
+            spring_stiffness: COLD_SPRING,
             spring_point: 0,
             page: None,
             last_frame: 0,
@@ -165,7 +169,7 @@ impl Board {
         self.sine = (0, 0);
         self.damper = (1, 0);
         self.spring_on = true;
-        self.spring_stiffness = 0;
+        self.spring_stiffness = COLD_SPRING;
         self.spring_point = 0;
         self.page = None;
     }
@@ -275,10 +279,13 @@ impl Board {
         vec![head, b1, b2, (head ^ b1 ^ b2) & 0x7F]
     }
 
-    /// A level on 127 as the board's output, a fraction of its strength (-1..=1).
+    /// A level on 127 as the output, a fraction of the player's wheel's strength (-1..=1): the
+    /// game's full scale the wheel's (the launcher's gains set the feel), the gain and the most
+    /// force relative to their cold values (`81 30`: three quarters at most). The real motor's
+    /// half under the cold gain left out: Initial D's centering torques were too weak to feel.
     fn out(&self, level: f64) -> f64 {
-        let cap = self.cap as f64;
-        (level * self.gain as f64 / 127.0).clamp(-cap, cap) / 127.0
+        let cap = (self.cap as f64 / COLD_LEVEL as f64).min(1.0);
+        (level / 127.0 * self.gain as f64 / COLD_LEVEL as f64).clamp(-cap, cap)
     }
 
     /// The page's torque now (around 0); the page over: none playing.
@@ -459,14 +466,18 @@ mod tests {
     #[test]
     fn torque_gain_and_cap() {
         let mut b = Board::default();
-        // 84 01 7F: +127 (to the left); cold gain 0x40, cap 0x40: about half, to the left
+        // 84 01 7F: +127 (to the left); cold gain and most force: the wheel's full force, left
         write(&mut b, &[frame(0x84, 0x01, 0x7F)], 0);
-        assert_eq!(b.effects(0)[0], -5039);
-        write(&mut b, &[frame(0x83, 0x7F, 0), frame(0x81, 0x7F, 0)], 0);
         assert_eq!(b.effects(0)[0], -10000);
+        // Initial D's most force 0x30: three quarters
+        write(&mut b, &[frame(0x81, 0x30, 0x40)], 0);
+        assert_eq!(b.effects(0)[0], -7500);
+        // half the cold gain
+        write(&mut b, &[frame(0x81, 0x40, 0), frame(0x83, 0x20, 0)], 0);
+        assert_eq!(b.effects(0)[0], -5000);
         // 84 00 01: -127, to the right
         write(&mut b, &[frame(0x84, 0x00, 0x01)], 0);
-        assert_eq!(b.effects(0)[0], 10000);
+        assert_eq!(b.effects(0)[0], 5000);
         // effects off
         write(&mut b, &[frame(0x80, 0, 0)], 0);
         assert_eq!(b.effects(0)[0], 0);
@@ -475,15 +486,19 @@ mod tests {
     #[test]
     fn spring_damper_sine() {
         let mut b = Board::default();
-        write(&mut b, &[frame(0x83, 0x7F, 0), frame(0x81, 0x7F, 0)], 0);
-        assert_eq!(b.effects(0)[1], 0);
+        // the cold spring: centered, half the most it pulls
+        let e = b.effects(0);
+        assert_eq!((e[1], e[2], e[3]), (5039, 0, 10000));
         // stiffness, its point 64 counts to the left: a third of the half travel
         write(&mut b, &[frame(0x8B, 0x7F, 0), frame(0x87, 0x01, 0x40)], 0);
         let e = b.effects(0);
         assert_eq!((e[1], e[2], e[3]), (10000, -3333, 10000));
         write(&mut b, &[frame(0x88, 0x01, 0)], 0);
         assert_eq!(b.effects(0)[1], 0);
-        // damper 86 40 40: 0x40 * 16 / 0x40
+        // a reset: the cold spring again
+        write(&mut b, &[frame(0xFF, 0, 0)], 0);
+        assert_eq!(b.effects(0)[1], 5039);
+        // damper 86 40 40: 0x40 * 16 / 0x40, a level of 16
         write(&mut b, &[frame(0x86, 0x40, 0x40)], 0);
         assert_eq!(b.effects(0)[4], 1260);
         // sine at 10 Hz (20 half hertz)
@@ -494,7 +509,7 @@ mod tests {
     #[test]
     fn short_mode_and_page() {
         let mut b = Board::default();
-        write(&mut b, &[frame(0x83, 0x7F, 0), frame(0x81, 0x7F, 0), frame(0x80, 1, 1), frame(0x84, 0x01, 0x7F)], 0);
+        write(&mut b, &[frame(0x80, 1, 1), frame(0x84, 0x01, 0x7F)], 0);
         assert_eq!(b.effects(100)[0], -10000);
         assert_eq!(b.effects(300)[0], 0);
         // page 0: step 0x20 ms, its torque 1 0xC0 (+64, to the left)
