@@ -1,10 +1,10 @@
-# Shell Game (data\game.exe 1.41, Direct3D 9, 32-bit, the Robin Hood engine) - template,
-# override values in userprofiles/arcadepc/shell-game.yaml.
+# The Price is Right Shell Game (data\game.exe 1.41, Direct3D 9, 32-bit, the Robin Hood
+# engine) - template, override values in userprofiles/arcadepc/shell-game.yaml.
 # A one-player ticket redemption game: follow the ball under the shells, pick one with the
 # cabinet's left / centre / right buttons. The payload emulates the cabinet's serial board
 # (buttons, coins, the ticket dispenser) (docs §6.3i).
 system: arcadepc
-name: Shell Game
+name: The Price is Right Shell Game
 
 # loaded at the executable's entry point (the game imports no DLL of ours)
 payload_loader: true

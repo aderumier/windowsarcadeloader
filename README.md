@@ -401,7 +401,7 @@ frames (`RawDrive`); "not seen": wired, not seen working in a test.
 | `come-on-baby` | Come on Baby! | arcadepc | user 100% (2026-11-14), 2 players (stick, 2 buttons, start) |  |  | not in the test |  |
 | `come-on-baby-2` | Come On Baby! 2 Winter Championship | arcadepc | user 100% (2026-11-09), 2 players (stick, 2 buttons, start) |  |  | not in the test |  |
 | `robin-hood` | Robin Hood | arcadepc | user 100% (2026-11-09), 1 gun |  | recoil | not in the test |  |
-| `shell-game` | Shell Game | arcadepc | works (headless tests 2026-12-02), 1 player (3 buttons) |  |  | not in the test |  |
+| `shell-game` | The Price is Right Shell Game | arcadepc | works (headless tests 2026-12-02), 1 player (3 buttons) |  |  | not in the test |  |
 | `akuma-mortis-immortal` | Akuma Mortis Immortal | arcadepc | user 100% (2026-11-09), 2 guns |  | lamps, recoil, damage, life | not in the test |  |
 | `dcop` | DCOP | arcadepc | user 100% (2026-11-09), 1 gun |  | lamps, recoil, gun light, life, ammo | not in the test |  |
 | `ballistics` | Ballistics | arcadepc | user 100% (2026-11-09), 1 player (steering, throttle, buttons) |  |  | not in the test |  |

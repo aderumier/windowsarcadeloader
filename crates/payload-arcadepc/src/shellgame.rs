@@ -1,5 +1,5 @@
-//! Shell Game (`data\game.exe` 1.41, Direct3D 9, 32-bit, the same engine as Robin Hood):
-//! `WAL_ARCADEPC_BOARD=shellgame`, x86 build.
+//! The Price is Right Shell Game (`data\game.exe` 1.41, Direct3D 9, 32-bit, the same engine as
+//! Robin Hood): `WAL_ARCADEPC_BOARD=shellgame`, x86 build.
 //!
 //! - **Working directory.** The game reads `.\game.ini` and `cfg\sg*.CFG` from the dump's root
 //!   (the cabinet's `start.bat` runs `data\game.exe` from there); the launcher starts it in
