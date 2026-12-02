@@ -78,7 +78,7 @@ mod theatrhythm_player;
 mod theatrhythm_server;
 mod tetote;
 mod tetote_server;
-mod wmtouch;
+use wal_payload_common::wm_touch_screen as wmtouch;
 
 use std::ffi::c_void;
 use wal_payload_common::{log, patches};

@@ -2985,6 +2985,37 @@ GIB1 04.27, entry point 0x542110). What differs from OverBoost:
   records; `save_practice_result` (player level, navigators, mastery), `save_stage_result`
   received (no route battle high scores nor continue data kept).
 
+#### Synchronica
+
+32-bit (`crates/payload-namcoes3x/src/synchronica.rs`): Direct3D 11, 2015, `app\sync_release.exe`
+REV3.67.08 (ROM SYN300-1-NA-MPR0-X08, ALL.Net SDBB), the cabinet's 10-point touch screen. The
+payload is the game's `bngrw.dll` (the 32-bit module, chosen by the executable's link time and
+image size). No ARTEMiS, segatools or bananatools support and no open game server: the game runs
+in its own offline mode (guest play, no Banapassport profiles; the Multi mode needs a second
+linked cabinet).
+
+- **Extra configuration.** The cabinet's launch script passes `boot_param.xml`'s `extra_conf`
+  as the game's argument: `wal.ini` (profile `files`) is read before `app\user.ini` and
+  `app\config.ini`: a window, no cursor, the mouse not a touch (`enable_touch_emulation`),
+  `enable_force_offline_mode`, and `debug.enable_file_table` off (its "verify resource 0/75598"
+  never moves under Wine). Saves on F: and G: (the save library makes `save` in both, a missing
+  G: is an assertion), dumps H:, logs J:.
+- **USB dongle.** The Namco key enumeration (0x863890, `(index, out) -> count`, the 0x628-byte
+  record: id +0x22, serial +0x428) answers key 0x0c10, serial `273110000001`: the checker
+  (0x4e5a50) wants 12 digits, "2731" then "1" (else 19-1).
+- **I/O board.** `wajvio.dll` opens COM3 itself: the NA-JV emulation (`jvs.rs`) is installed on
+  its serial calls as well as the executable's (else 3-1). The test menu: select b6, enter b4.
+- **Touch screen.** `SM_DIGITIZER` / `SM_MAXIMUMTOUCHES` (else 23-2) and the executable's
+  imports of `RegisterTouchWindow`, `GetTouchInputInfo`, `CloseTouchInputHandle` are the
+  payload's (`wm_touch_screen`, moved to payload-common from payload-nesica; `dwTime` now
+  filled). The window procedure (0x469b40, its object in `GWLP_USERDATA`) scales the touches
+  by the client size it takes from `WM_SIZE`: the window reaches its size while it is created
+  (the payload's window hooks), before the object is attached, so every touch was at infinity
+  (`debug.print_raw_touch` is a bit mask: 1 down, 2 up, 4 move). A `WM_SIZE` is sent once the
+  object is there.
+- **Free play.** The I/O manager's copy of the setting (0x7a0db5, `movzx edx, byte [ecx+4]`)
+  is the common option; the setting itself ([[0x11f0b64]]+4) is kept at it for the test menu.
+
 #### Taiko no Tatsujin Nijiro Version
 
 64-bit (`taiko.rs`): Direct3D 12, 2020, `Taiko.exe` 12.00 (ALL.Net SBWY, game code S121, the
@@ -10156,6 +10187,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `mobile-suit-gundam-extreme-vs-2-overboost` | Mobile Suit Gundam Extreme Vs. 2 OverBoost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.80 (64-bit Direct3D 12, §6.3c): as XBoost, 4.80 patches, PC check (keyboards, hardware) passed, IAuth v3, AMActivator library, class matches and player levels in the nue server |
 | `mobile-suit-gundam-extreme-vs-2-infinite-boost` | Mobile Suit Gundam Extreme Vs. 2 Infinite Boost | namcoes3 | works (user: 100%), Banapassport cards, free play; Japanese text | 4.90 (64-bit Direct3D 12, §6.3c): as OverBoost, 4.90 patches, the dump's original Banapassport library, practice results in the nue server |
 | `taiko-no-tatsujin-nijiro-version` | Taiko no Tatsujin Nijiro Version | namcoes3 | works (user: 100%; boot online, card registration and load, songs played and scored, results saved), built-in game server with Banapassport cards, free play | 12.00 (64-bit Direct3D 12, §6.3c): USIO drums, WASAPI shared mode, dongle / updater / 22-1 / closing time patches |
+| `synchronica` | Synchronica | namcoes3 | works offline (headless), not user-verified | REV3.67.08 (32-bit Direct3D 11, §6.3c): USB dongle, NA-JV board, 10-finger WM_TOUCH, offline mode and file table off (extra config), free play |
 | `star-wars-battle-pod` | Star Wars Battle Pod - The Force Awakens | namcoes3 | boots (2026-10-06), not user-verified | 64-bit payload as the launcher's and the game's `hasp_windows_x64_100610.dll` (by ordinal, §6.3c): HASP serial, NA-JV board on COM3 (flight stick, throttle, trigger/weapon/view), USB key enumeration, projector check skipped, flat screen |
 | `wangan-midnight-maximum-tune-5` | Wangan Midnight Maximum Tune 5 | namcoes3 | works (user: game works; headless: cards, new player, car, race, save) | cabinet link across PCs (§6.8); `hasp_windows_x64_109906.dll` payload (§6.3c), JVS on COM3, emulated terminal, Banapass cards on COM4, built-in game server (wm5srv) |
 | `wangan-midnight-maximum-tune-5dx` | Wangan Midnight Maximum Tune 5DX | namcoes3 | works (user), full screen; cards and game server | cabinet link across PCs (§6.8); as `wangan-midnight-maximum-tune-5` with the 5DX version table and server schema |

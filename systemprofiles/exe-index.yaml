@@ -240,9 +240,9 @@
 - {game: million-arthur-arcana-blood, exe: game.exe, size: 66666496, md5: e6aa0b33e18821c14bcf67afa32bfbf1}
 - {game: mission-impossible-arcade, exe: Sega/MissionImpossible/MissionImpossible.exe, size: 650752, md5: 93136feda1218a44cb1b9745500727dc}
 - {game: mobile-suit-gundam-extreme-vs-2, exe: exvs2_exe_Release.exe, size: 31905280, md5: 471fb3b709037090fe4284ca10429592}
-- {game: mobile-suit-gundam-extreme-vs-2-xboost, exe: vsac25_Release.exe, size: 34009600, md5: b15c9ec8b0af65ef04af40347cfb56fe}
-- {game: mobile-suit-gundam-extreme-vs-2-overboost, exe: vsac27_Release.exe, size: 36626432, md5: 6b3878e4f5e9f8656f95cdf5942b6a26}
 - {game: mobile-suit-gundam-extreme-vs-2-infinite-boost, exe: vsac29_Release.exe, size: 40498688, md5: 033949ccf6c23145c69239302b09a497}
+- {game: mobile-suit-gundam-extreme-vs-2-overboost, exe: vsac27_Release.exe, size: 36626432, md5: 6b3878e4f5e9f8656f95cdf5942b6a26}
+- {game: mobile-suit-gundam-extreme-vs-2-xboost, exe: vsac25_Release.exe, size: 34009600, md5: b15c9ec8b0af65ef04af40347cfb56fe}
 - {game: monsterous, exe: PX.exe, size: 194664, md5: 68e5dfd24171a6a62d86465cbf87d4ec}
 - {game: music-gungun-2, exe: game.exe, size: 3257856, md5: 590677da06b758728a1dd607cbf032de}
 - {game: nascar-racing, exe: Shell/bin/AMPlayer.exe, size: 3796992, md5: ee7c7ec3495ad864247e897d82dd99d2}
@@ -364,6 +364,7 @@
 - {game: super-street-fighter-iv-ae, exe: game.exe, size: 5206016, md5: 67249c3f3f71e5af261ee61fd7fb9327}
 - {game: super-street-fighter-iv-ae-2012, exe: launcher.exe, size: 5336576, md5: eb013b8c0195177fa8f42ac81d90051f}
 - {game: super-street-fighter-iv-ae-cabinet, exe: launcher.exe, size: 5327360, md5: 73a1e660e0395791814e62f6e16b116a}
+- {game: synchronica, exe: app/sync_release.exe, size: 12289536, md5: b9285ee2b997a0f07137e2e900b55e8b}
 - {game: taiko-no-tatsujin-nijiro-version, exe: Executable/Release/Taiko.exe, size: 12726784, md5: 65356ed9fbbb7dcd8fef44bb51df55f6}
 - {game: taisen-hot-gimmick-5, exe: game.exe, size: 1712128, md5: ec10dc4aaaa178155781932977c1059a}
 - {game: tapping-skill-test, exe: GL_pc.exe, size: 3500032, md5: 784dee39276e768938f11bd9ed6d739e}

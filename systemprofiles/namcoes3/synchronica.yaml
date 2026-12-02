@@ -1,0 +1,89 @@
+# Synchronica (Bandai Namco, 2015, Direct3D 11, 32-bit) - ROM SYN300-1-NA-MPR0-X08, REV3.67.08.
+# Template, override values in userprofiles/namcoes3/synchronica.yaml.
+# A rhythm game played on the cabinet's 10-point touch screen. The payload is the game's
+# bngrw.dll (the Banapassport reader) and answers the cabinet's USB dongle, NA-JV I/O board
+# (COM3) and touch screen (synchronica.rs). No game server: the game runs in its offline mode
+# (guest play).
+system: namcoes3
+name: Synchronica
+
+# The cabinet's extra configuration (its boot_param.xml "extra_conf", wal.ini): read before
+# app\user.ini and app\config.ini. The offline mode, a window, the file table off (its
+# verification of the 75598 data files never ends under Wine).
+args: ["wal.ini"]
+files:
+  app/wal.ini: systemprofiles/namcoes3/files/synchronica/wal.ini
+
+tricks: [d3dx11_43, d3dcompiler_43]
+
+# Cabinet partitions: F: and G: saves (persistent_root, the save library's two copies), H:
+# dumps, J: logs.
+drives:
+  f: WindowsLoader/F
+  g: WindowsLoader/G
+  h: WindowsLoader/H
+  j: WindowsLoader/J
+
+env:
+  # the cabinet's 1920x1080 picture in a borderless window of the screen's size
+  WAL_WINDOW_POPUP: "1"
+  WAL_WINDOW_SIZE: screen
+  # a dot where the mouse (player 1's gun) touches: its size in percent of the screen height
+  WAL_CROSSHAIR: "1"
+  WAL_CROSSHAIR_SIZE: "1.5"
+  # the touch surface's fingers: pad (the whole touchpad is the game's picture) or screen (a
+  # touchscreen: the fingers where the picture shows)
+  WAL_SYNCHRONICA_TOUCH: pad
+  WAL_FREEPLAY: "1"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Credits are free. Off: a coin per credit (the test menu's price).
+      - key: WAL_SYNCHRONICA_TOUCH
+        label: Touch surface
+        kind: choice
+        choices: [pad, screen]
+        description: >-
+          pad: the whole touchpad is the game's picture (several fingers). screen: a
+          touchscreen, the fingers touch where the picture shows.
+      - key: WAL_CROSSHAIR
+        label: Touch pointer
+        kind: bool
+        description: >-
+          A small red dot where the mouse or player 1's gun touches.
+
+input:
+  # the touchpad's or touchscreen's fingers touch the screen (several at once)
+  touch: true
+  # the mouse (or a lightgun) points, its left button touches: player 2's mouse or gun is a
+  # second finger
+  guns_enabled: true
+  stick_as_dpad: false
+  # the gamepads move the touch pointer as a mouse cursor (the mouse or gun still points)
+  pad_pointer: [lx, ly]
+  gun:
+    BTN_LEFT: b1
+  gamepad:
+    # either stick moves the touch pointer, the panel's first bottom button (or top 3) touches
+    rightx: lx
+    righty: ly
+    a: b1
+    r1: b1
+    # the test menu's select and enter switches
+    x: b6
+    y: b4
+
+controls:
+  lx: Touch position (x)
+  ly: Touch position (y)
+  b1: Touch the screen
+  b6: Test menu select
+  b4: Test menu enter
+  coin: Coin
+  service: Service
+  test: Test

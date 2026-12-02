@@ -3,6 +3,8 @@
 //! supplies the launcher's virtual wheel and reports the game's memory based force feedback.
 //! Installed as `bnusio.dll` (Point Blank X), it is the USIO and gun board API (`bnusio.rs`).
 //! Loaded in Mach Storm's executable, it is that game's I/O board and patches (`machstorm.rs`).
+//! Synchronica's `bngrw.dll`, it answers its USB dongle, I/O board and touch screen
+//! (`synchronica.rs`).
 
 #![allow(non_snake_case)]
 
@@ -20,6 +22,7 @@ mod machstorm;
 mod netlog;
 mod profile;
 mod sdbh;
+mod synchronica;
 use windows_sys::Win32::Foundation::{HINSTANCE, TRUE};
 use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -591,6 +594,8 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         machstorm::init();
     } else if reason == DLL_PROCESS_ATTACH && sdbh::is_sdbh() {
         sdbh::init();
+    } else if reason == DLL_PROCESS_ATTACH && synchronica::is_synchronica() {
+        synchronica::init();
     } else if reason == DLL_PROCESS_ATTACH {
         thread_input();
         wal_payload_common::log!("namcoes3: 32-bit Banapass and DirectInput adapter loaded");

@@ -1,7 +1,8 @@
 //! Windows touches (`WM_TOUCH`) for the touch screen games (Tetote X Connect, Puzzle & Dragons
-//! Battle Tournament): the game is told a multi-touch digitizer is ready (`GetSystemMetrics`),
-//! its `RegisterTouchWindow` succeeds, and every 8 ms the fingers' presses, moves and releases
-//! are posted as one `WM_TOUCH`, read back with the payload's `GetTouchInputInfo`.
+//! Battle Tournament, Synchronica): the game is told a multi-touch digitizer is ready
+//! (`GetSystemMetrics`), its `RegisterTouchWindow` succeeds, and every 8 ms the fingers'
+//! presses, moves and releases are posted as one `WM_TOUCH`, read back with the payload's
+//! `GetTouchInputInfo`.
 //!
 //! The fingers (up to 10): each player's gun (`lx` / `ly`: the mouse or a lightgun, players 1
 //! and 2) while its `b1` is held, and the fingers on the player's touchpad or touchscreen (the
@@ -13,7 +14,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use wal_payload_common::{desktop, gun, log};
+use crate::{desktop, gun, log};
 use wal_protocol::button;
 use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
@@ -39,14 +40,14 @@ const TOUCH_SLOTS: usize = 64;
 
 /// A finger's event: id, flags, screen x, y.
 type Event = (u32, u32, i32, i32);
-/// Each posted `WM_TOUCH`'s events.
-static TOUCH_EVENTS: Mutex<Vec<Vec<Event>>> = Mutex::new(Vec::new());
+/// Each posted `WM_TOUCH`'s events, and when it was posted (`GetTickCount`).
+static TOUCH_EVENTS: Mutex<Vec<(u32, Vec<Event>)>> = Mutex::new(Vec::new());
 static TOUCH_SEQ: AtomicUsize = AtomicUsize::new(0);
 static REGISTERED: AtomicBool = AtomicBool::new(false);
 /// When a finger last touched the screen.
 static LAST_DOWN: Mutex<Option<Instant>> = Mutex::new(None);
 /// The original `GetSystemMetrics` (the caller's hook stores it).
-pub(crate) static GET_SYSTEM_METRICS: AtomicUsize = AtomicUsize::new(0);
+pub static GET_SYSTEM_METRICS: AtomicUsize = AtomicUsize::new(0);
 
 struct Config {
     /// The log lines' prefix (the game's module).
@@ -59,18 +60,18 @@ static CONFIG: std::sync::OnceLock<Config> = std::sync::OnceLock::new();
 
 /// Starts posting the touches (once the game registered its window), `name` the log prefix,
 /// `surface_env` the variable of the touch surface option.
-pub(crate) fn start(name: &'static str, surface_env: &'static str) {
+pub fn start(name: &'static str, surface_env: &'static str) {
     if CONFIG.set(Config { name, surface_env }).is_ok() {
         std::thread::spawn(touch_loop);
     }
 }
 
 /// When a finger last touched the screen.
-pub(crate) fn last_down() -> Option<Instant> {
+pub fn last_down() -> Option<Instant> {
     *LAST_DOWN.lock().unwrap()
 }
 
-pub(crate) unsafe extern "system" fn get_system_metrics(index: i32) -> i32 {
+pub unsafe extern "system" fn get_system_metrics(index: i32) -> i32 {
     match index {
         SM_DIGITIZER => DIGITIZER,
         SM_MAXIMUMTOUCHES => MAX_FINGERS as i32,
@@ -81,7 +82,7 @@ pub(crate) unsafe extern "system" fn get_system_metrics(index: i32) -> i32 {
     }
 }
 
-pub(crate) unsafe extern "system" fn register_touch_window(_hwnd: HWND, _flags: u32) -> i32 {
+pub unsafe extern "system" fn register_touch_window(_hwnd: HWND, _flags: u32) -> i32 {
     if !REGISTERED.swap(true, Ordering::Relaxed) {
         log!("{}: the game's touch window registered: the touches posted", CONFIG.get().map_or("wmtouch", |c| c.name));
     }
@@ -89,17 +90,17 @@ pub(crate) unsafe extern "system" fn register_touch_window(_hwnd: HWND, _flags: 
 }
 
 #[cfg_attr(target_pointer_width = "64", allow(dead_code))]
-pub(crate) unsafe extern "system" fn unregister_touch_window(_hwnd: HWND) -> i32 {
+pub unsafe extern "system" fn unregister_touch_window(_hwnd: HWND) -> i32 {
     1
 }
 
-pub(crate) unsafe extern "system" fn close_touch_input_handle(_input: P) -> i32 {
+pub unsafe extern "system" fn close_touch_input_handle(_input: P) -> i32 {
     1
 }
 
 /// `TOUCHINPUT` (48 bytes in 64-bit processes, 40 in 32-bit ones): x, y (hundredths of screen
 /// pixels), hSource, dwID, dwFlags, dwMask, dwTime, dwExtraInfo, cxContact, cyContact.
-pub(crate) unsafe extern "system" fn get_touch_input_info(input: P, count: u32, inputs: *mut u8, size: i32) -> i32 {
+pub unsafe extern "system" fn get_touch_input_info(input: P, count: u32, inputs: *mut u8, size: i32) -> i32 {
     const SIZE: usize = if cfg!(target_pointer_width = "64") { 48 } else { 40 };
     const ID: usize = 8 + size_of::<usize>();
     let h = input as usize;
@@ -107,7 +108,7 @@ pub(crate) unsafe extern "system" fn get_touch_input_info(input: P, count: u32, 
         return 0;
     }
     let events = TOUCH_EVENTS.lock().unwrap();
-    let Some(events) = events.get(h % TOUCH_SLOTS) else { return 0 };
+    let Some((time, events)) = events.get(h % TOUCH_SLOTS) else { return 0 };
     for (i, &(id, flags, x, y)) in events.iter().take(count as usize).enumerate() {
         unsafe {
             let at = inputs.add(i * size as usize);
@@ -117,6 +118,8 @@ pub(crate) unsafe extern "system" fn get_touch_input_info(input: P, count: u32, 
             put(4, y * 100);
             put(ID, id as i32);
             put(ID + 4, flags as i32);
+            // dwTime: Synchronica judges the notes' touches by it
+            put(ID + 12, *time as i32);
         }
     }
     1
@@ -190,13 +193,13 @@ fn surface_fingers(points: Vec<(f32, f32)>) -> Vec<(u32, (f32, f32))> {
 fn fingers() -> Vec<(u32, (f32, f32))> {
     let mut down = Vec::new();
     for p in 0..2 {
-        if wal_payload_common::input(p).pressed(button::B1)
+        if crate::input(p).pressed(button::B1)
             && let Some(at) = gun::gun_of_player_in_picture(p)
         {
             down.push((p as u32 + 1, at));
         }
     }
-    let points: Vec<(f32, f32)> = wal_payload_common::touches().into_iter().filter_map(surface_in_picture).collect();
+    let points: Vec<(f32, f32)> = crate::touches().into_iter().filter_map(surface_in_picture).collect();
     let room = MAX_FINGERS - down.len();
     down.extend(surface_fingers(points).into_iter().take(room));
     down
@@ -251,9 +254,9 @@ fn touch_loop() {
         {
             let mut slots = TOUCH_EVENTS.lock().unwrap();
             if slots.len() < TOUCH_SLOTS {
-                slots.resize(TOUCH_SLOTS, Vec::new());
+                slots.resize(TOUCH_SLOTS, (0, Vec::new()));
             }
-            slots[seq] = events;
+            slots[seq] = (unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount() }, events);
         }
         unsafe { PostMessageW(hwnd, WM_TOUCH, count, (TOUCH_MARK | seq) as isize) };
     }

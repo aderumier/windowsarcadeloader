@@ -125,6 +125,7 @@ pub mod input_filter;
 /// Windows touch input (WM_TOUCH) for a game window without a touch screen (Unity `Input.touches`).
 #[cfg(windows)]
 pub mod wm_touch;
+pub mod wm_touch_screen;
 // JSON values (servers' requests and answers)
 pub mod json;
 pub mod jvs;
