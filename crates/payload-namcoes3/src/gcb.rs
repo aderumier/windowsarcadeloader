@@ -19,10 +19,19 @@ use crate::{module, usio};
 
 pub(crate) const GAME: &str = "GAC_MasterArcade.exe";
 
-const SERIAL: &str = "284013030001";
-const NET_ID: &str = "ABLN3030001";
+/// The dongle's serial: the game's dongle check (+0x25f0a0, every `GAC.Device.UsbFinderCheckInterval`)
+/// wants 12 characters starting with 2748, the sixth 3 (a seat; 1: the shop's terminal), the
+/// cabinet config's network id `ABGN` + its last 7 and the same serial (else error 19-12, USB
+/// DONGLE ERROR: INVALID KEY).
+const SERIAL: &str = "274813030001";
+const NET_ID: &str = "ABGN3030001";
 const GAME_ID: &str = "SDBR";
 const GAME_CD: &str = "GCB1";
+
+/// The game server's data (players).
+const SERVER_DIR: &str = "F:\\gcbsrv";
+/// The player's Banapassport card (its access code).
+const CARD_FILE: &str = "F:\\banapass.txt";
 
 pub(crate) fn is_gcb(exe: &str) -> bool {
     exe.eq_ignore_ascii_case(GAME)
@@ -55,6 +64,10 @@ unsafe extern "system" fn get_system_metrics(index: i32) -> i32 {
     const SM_CMONITORS: i32 = 80;
     if index == SM_CMONITORS {
         return 2;
+    }
+    // the touch panel: a ready multi-touch digitizer (SM_DIGITIZER, SM_MAXIMUMTOUCHES)
+    if index == 94 || index == 95 {
+        return unsafe { wal_payload_common::wm_touch_screen::get_system_metrics(index) };
     }
     let real: unsafe extern "system" fn(i32) -> i32 = unsafe { std::mem::transmute(GET_SYSTEM_METRICS.load(Ordering::Relaxed)) };
     unsafe { real(index) }
@@ -200,6 +213,13 @@ const DEFAULT_MAP: &[(&str, &str)] = &[
 
 const SW_SERVICE: u32 = 0x4000;
 const SW_TEST: u32 = 0x80;
+/// The cabinet's state switches, always on (the game's USIO switches, +0x269ba0): the maintenance
+/// door closed (else "メンテナンスドアが開いています" over the game), the card dispenser ready
+/// (else error 22-11, card dispenser not found; 0x20000 jam, 0x10000 empty) and the box
+/// dispenser ready (0x400000 jam, 0x200000 empty).
+const SW_DOOR_CLOSED: u32 = 0x100_0000;
+const SW_CARD_DISPENSER_READY: u32 = 0x4_0000;
+const SW_BOX_DISPENSER_READY: u32 = 0x80_0000;
 
 struct State {
     map: ButtonMap<Native>,
@@ -214,7 +234,11 @@ static STATE: Mutex<Option<State>> = Mutex::new(None);
 fn usio_poll() -> usio::Inputs {
     let mut guard = STATE.lock().unwrap();
     let s = guard.get_or_insert_with(|| State { map: ButtonMap::new(NATIVES, DEFAULT_MAP), coins: 0, coin_held: false, test_on: false, test_held: false });
-    let stick: StickState = wal_payload_common::input(0);
+    let mut stick: StickState = wal_payload_common::input(0);
+    // the card binder open: player 1's buttons are its own
+    if crate::gcb_binder::open() {
+        stick.buttons &= wal_protocol::button::TEST | wal_protocol::button::COIN | wal_protocol::button::SERVICE;
+    }
     let mut sw = 0u32;
     let (mut coin, mut test) = (false, false);
     s.map.for_each_pressed(&stick, |n| match n {
@@ -235,6 +259,7 @@ fn usio_poll() -> usio::Inputs {
         s.coins = s.coins.wrapping_add(1) & 0x3FFF;
     }
     s.coin_held = coin;
+    sw |= SW_DOOR_CLOSED | SW_CARD_DISPENSER_READY | SW_BOX_DISPENSER_READY;
     usio::Inputs { switches: sw, coins: [s.coins, 0], analog: [0; 8] }
 }
 
@@ -254,6 +279,27 @@ unsafe extern "system" fn co_create_instance(clsid: *const u8, outer: *mut c_voi
     type F = unsafe extern "system" fn(*const u8, *mut c_void, u32, *const u8, *mut *mut c_void) -> i32;
     let real: F = unsafe { std::mem::transmute(CO_CREATE_INSTANCE.load(Ordering::Relaxed)) };
     unsafe { real(clsid, outer, context, iid, out) }
+}
+
+/// The arcade settings (+0x175c0f8, the test menu's COIN OPTIONS, saved in `arcadesetting.bin`):
+/// byte +3 free play. `WAL_NAMCOES3_FREEPLAY` / `WAL_FREEPLAY` (default on) kept there once the
+/// game loaded its settings (it reads them at boot, then keeps them in memory).
+fn free_play(base: usize) {
+    let Some(free) = wal_payload_common::free_play("WAL_NAMCOES3_FREEPLAY") else { return };
+    std::thread::spawn(move || {
+        let flag = (base + 0x175c0f8 + 3) as *mut u8;
+        let mut logged = false;
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            if unsafe { flag.read_volatile() } != free as u8 {
+                unsafe { flag.write_volatile(free as u8) };
+                if !logged {
+                    log!("gcb: free play {}", if free { "on" } else { "off" });
+                    logged = true;
+                }
+            }
+        }
+    });
 }
 
 pub(crate) fn attach(base: usize) {
@@ -281,10 +327,22 @@ pub(crate) fn attach(base: usize) {
         None => log!("gcb: sendto not hooked"),
     }
     crate::gcb_screens::init(base);
+    crate::gcb_devices::init(base);
+    crate::gcb_cards::init(base);
+    // the Banapassport reader (RWDEVICE): a PN532 reader on COM4, the player's card on its button
+    let card = crate::bpreader::player_card_in(CARD_FILE);
+    crate::bpreader::card_button(card);
+    if std::env::var("WAL_NAMCOES3_AUTO_CARD").is_ok_and(|v| v.trim() == "1") {
+        crate::bpreader::card_on_start(card);
+    }
+    crate::bpreader::init("COM4", &[base]);
     if std::env::var("WAL_NAMCOES3_GCB_TRACE").is_ok_and(|v| v == "1") {
         crate::gcb_trace::init(base);
     }
     crate::amcus::set_identity(crate::amcus::Identity { game_id: GAME_ID, game_cd: GAME_CD, game_ver: (34, 4), serial: SERIAL, scheme: "", path: "", net_id: NET_ID });
+    let verbose = std::env::var("WAL_NAMCOES3_SERVER_LOG").is_ok_and(|v| v == "1");
+    let name = std::env::var("WAL_NAMCOES3_PROFILE_NAME").ok().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "PLAYER".into());
+    wal_namcoes3srv::gcb::start(&crate::amcus::game_server(), SERVER_DIR, &name, |line| log!("{line}"), verbose);
     let winusio = module("winusio.dll");
     if winusio == 0 {
         log!("gcb: winusio.dll not loaded, no I/O board");
@@ -293,6 +351,7 @@ pub(crate) fn attach(base: usize) {
         usio::set_memory(0x12, &126u16.to_le_bytes());
         usio::set_memory(0x1800, b"NBGI.REAL_USIO\0");
     }
+    free_play(base);
     crate::game_pads_hidden(base);
     wal_payload_common::input_filter::init(base, |_| false);
 }

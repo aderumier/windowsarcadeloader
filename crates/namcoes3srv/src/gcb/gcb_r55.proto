@@ -1,0 +1,1291 @@
+syntax = "proto2";
+// Mobile Suit Gundam U.C. Card Builder title server protocol (nue.protocol.gcb.r55, protobuf-lite),
+// recovered from GAC_MasterArcade.exe build 13109 generated code (field numbers, types, required fields,
+// enum ranges). Field names: the nue framework ones where known, else f<number>.
+package gcb;
+
+message AcidResponse {
+  required E0_5 acid_error = 1;
+  required uint32 acid_result = 2;
+  optional AcidResponse_AcidCardDetail acid_card_detail = 3;
+  optional AcidResponse_AcidAccdDetail acid_accd_detail = 4;
+}
+message AcidResponse_AcidCardDetail {
+  optional uint32 mb_id = 1;
+  required uint32 am_id = 2;
+  optional string access_code = 3;
+  required uint32 publish_flag = 4;
+  required uint32 having_card_num = 5;
+  required string registed_country_name_code = 6;
+  optional uint32 purpose_id = 7;
+  optional uint32 region_id = 8;
+}
+message AcidResponse_AcidAccdDetail {
+  required uint32 am_id = 1;
+  required string access_code = 2;
+  required uint32 is_am_id = 3;
+}
+message BnidResponse {
+  required E1_9 memory_id = 1;
+  optional uint32 sequence_id = 2;
+  required string binary = 3;
+}
+message UnitInfo {
+  required uint32 local_address = 1;
+  required uint32 local_port = 2;
+  optional bool channel = 3;
+  optional bool timeout_sec = 4;
+}
+message MainUnitInfo {
+  optional UnitInfo download_info = 1;
+}
+message AssistTeamInfo {
+  repeated UnitInfo unit_info = 1;
+  optional E1_20 assist_team_id = 2;
+}
+message SaveDeckInfo {
+  repeated MainUnitInfo main_unit_info = 1;
+  repeated AssistTeamInfo assist_team_info = 2;
+  required uint32 main_unit_total_cost_num = 3;
+  required E1_2 map_type = 4;
+}
+message GhostDeckInfo {
+  optional E1_3 ghost_type = 1;
+  optional E1_2 map_type = 2;
+  optional uint32 player_id = 3;
+  optional string player_name = 4;
+  optional uint32 home_pref_code = 5;
+  optional uint32 class_id = 6;
+  optional Response_RegisterPcb_GameParameter_SpecialWaveLineInfo nickname_info = 7;
+  optional EmblemInfo emblem_info = 8;
+  repeated MainUnitInfo main_unit_info = 9;
+  repeated AssistTeamInfo assist_team_info = 10;
+}
+message PlayerResult {
+  required uint32 player_id = 1;
+  required uint64 last_played_at = 2;
+  required bool win_flg = 3;
+  required sint32 class_exp = 4;
+  required uint32 gp_point = 5;
+  required uint32 map_id = 6;
+  required uint32 elapsed_time = 7;
+  repeated PlayerResult_ResultDetailInfo result_detail_info = 8;
+  required uint32 class_id = 9;
+  required string player_name = 10;
+  required uint32 home_pref_code = 11;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo nickname_info = 12;
+  required EmblemInfo emblem_info = 13;
+}
+message PlayerResult_ResultDetailInfo {
+  optional UnitInfo player_unit_info = 1;
+  repeated PlayerResult_ResultDetailInfo_ResultDetailEnemyInfo result_detail_enemy_info = 2;
+}
+message PlayerResult_ResultDetailInfo_ResultDetailEnemyInfo {
+  required UnitInfo enemy_unit_info = 1;
+  required uint32 defeat_num = 2;
+  required uint32 first_defeat_time = 3;
+  required uint32 defeat_strike_operation = 4;
+  required uint32 defeat_strike_attack = 5;
+}
+message VersusResult {
+  required uint32 room_id = 1;
+  required bool slot_id = 2;
+}
+message RivalPlayerInfo {
+  required uint32 room_id = 1;
+  required uint32 slot_id = 2;
+  required uint32 heart_beat_interval = 3;
+}
+message UseBuyModeInfo {
+  required uint64 f1 = 1;
+  required E0_4 f2 = 2;
+  required uint64 f3 = 3;
+}
+message ClassInfo {
+  required uint32 class_id = 1;
+  required sint32 class_exp = 2;
+}
+message NicknameInfo {
+  required uint32 nickname_upper_id = 1;
+  required uint32 nickname_lower_id = 2;
+  required uint32 nickname_plate_id = 3;
+}
+message EmblemInfo {
+  required uint32 emblem_id = 1;
+  required uint32 emblem_plate_id = 2;
+  required uint32 emblem_icon_color1 = 3;
+  required uint32 emblem_icon_color2 = 4;
+  required uint32 emblem_plate_color = 5;
+}
+message SecretaryInfo {
+  required uint32 secretary_id = 1;
+}
+message AutoPilotResult {
+  required uint32 auto_pilot_exp = 1;
+  required E0_3 auto_pilot_type_1 = 2;
+  required E0_3 auto_pilot_type_2 = 3;
+  required E1_127 auto_pilot_type_3 = 4;
+}
+message Request {
+  required int32 type = 1;
+  required string request_id = 2;
+  required string pcb_serial = 10;
+  required string loc_id = 11;
+  optional uint32 am_id = 12;
+  optional Request_RegisterPcb register_pcb = 100;
+  optional Request_PreLoadCard pre_load_card = 101;
+  optional Request_LoadCard load_card = 102;
+  optional Request_RegisterCard register_card = 103;
+  optional Request_SavePlayerBattle save_player_battle = 104;
+  optional Request_LoadAccessCode load_access_code = 105;
+  optional Request_Ping ping = 106;
+  optional Request_CheckTime check_time = 107;
+  optional Request_SaveCharge save_charge = 108;
+  optional Request_BnpcLock bnpc_lock = 109;
+  optional Request_SaveWaveBattle save_wave_battle = 110;
+  optional Request_SavePeerNetworkInfo save_peer_network_info = 111;
+  optional Request_CheckInformation check_information = 112;
+  optional Request_LoadRanking load_ranking = 114;
+  optional Request_SaveLocalBattle save_local_battle = 115;
+  optional Request_UseBuyModeS use_buy_mode_s = 116;
+  optional Request_UseBuyModeT use_buy_mode_t = 117;
+  optional Request_LoadCardT load_card_t = 118;
+  optional Request_RegisterPcbAck register_pcb_ack = 119;
+  optional Request_SaveCardPayS save_card_pay_s = 120;
+  optional Request_SaveCardPayT save_card_pay_t = 121;
+  optional Request_SaveStarterPay save_starter_pay = 122;
+  optional Request_SaveTutorial save_tutorial = 123;
+  optional Request_VerifyBanacoin verify_banacoin = 124;
+  optional Request_ExecuteBanacoin execute_banacoin = 125;
+  optional Request_LoadBanacoin load_banacoin = 126;
+  optional Request_AlertBanacoin alert_banacoin = 127;
+  optional Request_AlertPlayerBattleInit alert_player_battle_init = 128;
+  optional Request_SaveUserPlayResearchData save_user_play_research_data = 129;
+  optional Request_SaveInsideDataS save_inside_data_s = 130;
+  optional Request_SaveInsideDataT save_inside_data_t = 131;
+  optional Request_LoadEmergencyMission load_emergency_mission = 132;
+  optional Request_LoadSeasonBattleData load_season_battle_data = 133;
+  optional Request_LoadGhost load_ghost = 134;
+  optional Request_SaveSeasonBattle save_season_battle = 135;
+}
+message Request_RegisterPcb {
+  required E0_2 pcb_type = 1;
+  required string loc_name = 2;
+  required string loc_nick = 3;
+  required uint32 pref_code = 4;
+  required string addr0 = 5;
+  required string addr1 = 6;
+  required string addr2 = 7;
+  required string addr3 = 8;
+  required string loc_id = 9;
+  required string country_code = 10;
+  required string game_id = 11;
+  required string game_ver = 12;
+  required string disk_ver = 13;
+}
+message Request_PreLoadCard {
+  required bool is_card = 1;
+  optional string access_code = 2;
+  required string chip_id = 3;
+  required string mucha_country_code = 4;
+}
+message Request_LoadCard {
+  required string session_id = 1;
+  required uint32 player_id = 2;
+}
+message Request_RegisterCard {
+  required bool is_card = 1;
+  optional string access_code = 2;
+  required string chip_id = 3;
+  required string mucha_country_code = 4;
+}
+message Request_SavePlayerBattle {
+  required string session_id = 1;
+  required PlayerResult player_result = 2;
+  required VersusResult versus_result = 3;
+  required SaveDeckInfo save_deck_info = 4;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo rival_player_info = 5;
+  required AutoPilotResult auto_pilot_result = 6;
+}
+message Request_LoadAccessCode {
+  required string mucha_version = 1;
+}
+message Request_Ping {
+  required uint64 response_at = 1;
+}
+message Request_CheckTime {
+}
+message Request_SaveCharge {
+  repeated Request_SaveCharge_ChargeData charge_data = 1;
+}
+message Request_SaveCharge_ChargeData {
+  required uint32 index = 1;
+  required string pcb_serial = 2;
+  required string charge_loc_id = 3;
+  required uint64 played_at = 4;
+  required E1_6 charge_type = 5;
+  required uint32 amount = 6;
+}
+message Request_BnpcLock {
+  optional uint32 player_id = 1;
+  optional string chip_id = 2;
+  optional uint32 am_id = 3;
+  required uint32 lock_timeout = 4;
+}
+message Request_SaveWaveBattle {
+  required string session_id = 1;
+  required PlayerResult player_result = 2;
+  required SaveDeckInfo save_deck_info = 3;
+  required Request_SaveWaveBattle_SaveWaveLineInfo save_wave_line_info = 4;
+  required bool unmatch_flg = 5;
+  required AutoPilotResult auto_pilot_result = 6;
+}
+message Request_SaveWaveBattle_SaveWaveLineInfo {
+  required uint32 wave_line_id = 1;
+  required uint32 wave_score = 2;
+  required uint32 wave_clear_rank_id = 3;
+  required bool wave_clear_flg = 4;
+  required bool special_wave_flg = 5;
+}
+message Request_SavePeerNetworkInfo {
+  repeated Request_SavePeerNetworkInfo_PeerNetworkInfo satellite_infos = 1;
+}
+message Request_SavePeerNetworkInfo_PeerNetworkInfo {
+  required string loc_id = 1;
+  required uint32 srtt = 2;
+  required uint32 rttvar = 3;
+  required uint32 worst_rtt = 4;
+  required uint32 packet_loss = 5;
+  required bool use_relay_flg = 6;
+}
+message Request_CheckInformation {
+}
+message Request_LoadRanking {
+}
+message Request_SaveLocalBattle {
+  required string session_id = 1;
+  required PlayerResult player_result = 2;
+  required VersusResult versus_result = 3;
+  required SaveDeckInfo save_deck_info = 4;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo rival_player_info = 5;
+  required AutoPilotResult auto_pilot_result = 6;
+}
+message Request_UseBuyModeS {
+  required string session_id = 1;
+  required uint32 player_id = 2;
+  repeated UseBuyModeInfo use_buy_mode_info = 3;
+}
+message Request_UseBuyModeT {
+  required string session_id = 1;
+  required uint32 player_id = 2;
+  repeated UseBuyModeInfo tutorial_data = 3;
+}
+message Request_LoadCardT {
+  required bool is_card = 1;
+  optional string access_code = 2;
+  required string chip_id = 3;
+  required string mucha_country_code = 4;
+}
+message Request_RegisterPcbAck {
+}
+message Request_SaveCardPayS {
+  required uint32 card_pay_num = 1;
+  required uint64 last_pay_at = 2;
+  required uint32 card_error_num = 3;
+}
+message Request_SaveCardPayT {
+  required uint32 starter_pay_num = 1;
+  required uint64 last_pay_at = 2;
+  required uint32 starter_error_num = 3;
+}
+message Request_SaveStarterPay {
+  required uint32 card_pay_num = 1;
+  required uint64 last_pay_at = 2;
+  required uint32 card_error_num = 3;
+}
+message Request_SaveTutorial {
+  required string session_id = 1;
+  required uint32 player_id = 2;
+  required bytes tutorial_data = 3;
+}
+message Request_VerifyBanacoin {
+  required string session_id = 1;
+  required string person_id = 2;
+  required uint32 pay_amount = 3;
+  required E1_4 pay_reason = 4;
+}
+message Request_ExecuteBanacoin {
+  required string player_id = 1;
+  required string chip_id = 2;
+  required uint32 am_id = 3;
+  required E1_4 lock_timeout = 4;
+}
+message Request_LoadBanacoin {
+  required bool is_card = 1;
+  optional string access_code = 2;
+  required string chip_id = 3;
+  required string mucha_country_code = 4;
+}
+message Request_AlertBanacoin {
+  required string person_id = 1;
+  required int32 banacoin_alert = 2;
+  optional string session_id = 3;
+  optional uint64 request_at = 4;
+}
+message Request_AlertPlayerBattleInit {
+  optional E1_9 player_battle_init_error = 1;
+  optional Request_AlertPlayerBattleInit_DiagnoseNATInfo diagnose_nat_info = 2;
+  optional sint32 ws2_error = 3;
+}
+message Request_AlertPlayerBattleInit_DiagnoseNATInfo {
+  required uint32 port = 1;
+  required uint32 send_count = 2;
+  required uint32 timeout = 3;
+  required E1_4 nat_mapping_type = 4;
+  required E1_4 nat_filtering_type = 5;
+}
+message Request_SaveUserPlayResearchData {
+  required string session_id = 1;
+  required string loc_id = 2;
+  required string pcb_serial = 3;
+  required E1_6 charge_type = 4;
+  required Request_SaveUserPlayResearchData_PlayerResearchInfo player_research_info = 5;
+  required Request_SaveUserPlayResearchData_EnemyResearchInfo enemy_research_info = 6;
+}
+message Request_SaveUserPlayResearchData_PlayerResearchInfo {
+  optional uint32 player_id = 1;
+  optional uint64 last_played_at = 2;
+  optional uint32 class_id = 3;
+  optional bool guest_mode_flg = 4;
+  optional uint32 total_win = 5;
+  optional uint32 total_lose = 6;
+  optional uint32 total_wave_play_num = 7;
+  optional uint32 total_wave_clear_num = 8;
+  optional uint32 play_mode_id = 9;
+  optional bool breakin_flg = 10;
+  optional uint32 wave_line_id = 11;
+  optional uint32 area_id = 12;
+  optional uint32 map_id = 13;
+  optional bool win_flg = 14;
+  optional uint32 gp_point = 15;
+  optional sint32 class_exp = 16;
+  optional uint32 elapsed_time = 17;
+  optional uint32 main_deck_build_time = 18;
+  optional uint32 assist_deck_build_time = 19;
+  optional uint32 total_play_time = 20;
+  optional bool troublesome_user_flg = 21;
+  optional uint32 card_operation_time = 22;
+  optional uint32 ui_button_touch_num = 23;
+  optional uint32 flat_panel_touch_num = 24;
+  optional uint32 total_card_operation_time = 25;
+  optional uint32 total_ui_button_touch_num = 26;
+  optional uint32 total_flat_panel_touch_num = 27;
+  optional uint32 tactical_gauge = 28;
+  optional uint32 tactical_gauge_ratio = 29;
+  optional uint32 wave_seq_id = 30;
+  optional uint32 matching_world_id = 31;
+  optional bool p2p_disconnect_flg = 32;
+  required int32 p2p_error = 33;
+  required uint32 auto_pilot_lv = 34;
+  required E0_3 auto_pilot_type_1 = 35;
+  required uint32 auto_pilot_tactics_change_num_1 = 36;
+  required uint32 auto_pilot_mode_change_num_1 = 37;
+  required E0_3 auto_pilot_type_2 = 38;
+  required uint32 auto_pilot_tactics_change_num_2 = 39;
+  required uint32 auto_pilot_mode_change_num_2 = 40;
+  required E0_3 auto_pilot_type_3 = 41;
+  required uint32 auto_pilot_tactics_change_num_3 = 42;
+  required uint32 auto_pilot_mode_change_num_3 = 43;
+  required bool unit1_digital_card_flg = 44;
+  required bool unit2_digital_card_flg = 45;
+  required bool unit3_digital_card_flg = 46;
+  required uint32 total_season_play_num = 47;
+  required uint32 total_season_clear_num = 48;
+  required uint32 season_play_num = 49;
+  required uint32 season_clear_num = 50;
+  required uint32 selected_difficulty = 51;
+  required sint32 season_point = 52;
+  required uint32 season_grade = 53;
+  required uint32 commander1_id = 54;
+  required uint32 commander2_id = 55;
+}
+message Request_SaveUserPlayResearchData_EnemyResearchInfo {
+  required uint32 player_id = 1;
+  required uint32 class_id = 2;
+  required bool guest_mode_flg = 3;
+  required string loc_id = 4;
+  required string pcb_serial = 5;
+  required uint32 tactical_gauge = 6;
+  required uint32 tactical_gauge_ratio = 7;
+  required bool troublesome_user_flg = 8;
+}
+message Request_SaveInsideDataS {
+  required E1_7 game_cost_type = 1;
+  required bool free_play_flg = 2;
+  required bool no_card_operation_flg = 3;
+  required bool satellite_extra_battle_flg = 4;
+  required E1_2 vs_mode_type = 5;
+}
+message Request_SaveInsideDataT {
+  required bool slot_id = 1;
+  required E1_2 heart_beat_interval = 2;
+}
+message Request_LoadEmergencyMission {
+}
+message Request_LoadSeasonBattleData {
+}
+message Request_LoadGhost {
+  required uint32 player_id = 1;
+  required uint32 class_id = 2;
+}
+message Request_SaveSeasonBattle {
+  required string session_id = 1;
+  required PlayerResult player_result = 2;
+  required SaveDeckInfo save_deck_info = 3;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo rival_player_info = 4;
+  required AutoPilotResult auto_pilot_result = 5;
+  required Request_SaveSeasonBattle_SeasonBattleResult season_battle_result = 6;
+}
+message Request_SaveSeasonBattle_SeasonBattleResult {
+  required sint32 pcb_no = 1;
+}
+message Response {
+  required int32 type = 1;
+  required string request_id = 2;
+  required E0_6 error = 20;
+  optional string error_msg = 21;
+  optional Response_RegisterPcb register_pcb = 100;
+  optional Response_PreLoadCard pre_load_card = 101;
+  optional Response_LoadCard load_card = 102;
+  optional Response_RegisterCard register_card = 103;
+  optional Response_SavePlayerBattle save_player_battle = 104;
+  optional Response_LoadAccessCode load_access_code = 105;
+  optional Response_Ping ping = 106;
+  optional Response_CheckTime check_time = 107;
+  optional Response_SaveCharge save_charge = 108;
+  optional Response_BnpcLock bnpc_lock = 109;
+  optional Response_SaveWaveBattle save_wave_battle = 110;
+  optional Response_SavePeerNetworkInfo save_peer_network_info = 111;
+  optional Response_CheckInformation check_information = 112;
+  optional Response_LoadRanking load_ranking = 114;
+  optional Response_SaveLocalBattle save_local_battle = 115;
+  optional Response_UseBuyModeS use_buy_mode_s = 116;
+  optional Response_UseBuyModeT use_buy_mode_t = 117;
+  optional Response_LoadCardT load_card_t = 118;
+  optional Response_RegisterPcbAck register_pcb_ack = 119;
+  optional Response_SaveCardPayS save_card_pay_s = 120;
+  optional Response_SaveCardPayT save_card_pay_t = 121;
+  optional Response_SaveStarterPay save_starter_pay = 122;
+  optional Response_SaveTutorial save_tutorial = 123;
+  optional Response_VerifyBanacoin verify_banacoin = 124;
+  optional Response_ExecuteBanacoin execute_banacoin = 125;
+  optional Response_LoadBanacoin load_banacoin = 126;
+  optional Response_AlertBanacoin alert_banacoin = 127;
+  optional Response_AlertPlayerBattleInit alert_player_battle_init = 128;
+  optional Response_SaveUserPlayResearchData save_user_play_research_data = 129;
+  optional Response_SaveInsideDataS save_inside_data_s = 130;
+  optional Response_SaveInsideDataT save_inside_data_t = 131;
+  optional Response_LoadEmergencyMission load_emergency_mission = 132;
+  optional Response_LoadSeasonBattleData load_season_battle_data = 133;
+  optional Response_LoadGhost load_ghost = 134;
+  optional Response_SaveSeasonBattle save_season_battle = 135;
+}
+message Response_RegisterPcb {
+  repeated Response_RegisterPcb_ServerInfo server_info = 1;
+  required Response_RegisterPcb_GameParameter game_parameter = 2;
+  required Response_RegisterPcb_ServerMaintenanceInfo server_maintenance_info = 3;
+  required bool charge_data_init_flg = 4;
+  required bool banacoin_available_loc = 5;
+  required E1_4 banacoin_state = 6;
+}
+message Response_RegisterPcb_ServerInfo {
+  required E0_3 server_type = 1;
+  required string uri = 2;
+  required uint32 port = 3;
+  optional string account_name = 4;
+  optional string account_pass = 5;
+}
+message Response_RegisterPcb_GameParameter {
+  required uint32 main_unit_cost_limit = 1;
+  required uint32 assist_team_cost_limit = 2;
+  repeated Response_RegisterPcb_GameParameter_BlankCardInfo blank_card_info = 3;
+  repeated Response_RegisterPcb_GameParameter_ClassTable class_table = 4;
+  required uint32 satellite_buy_mode_num = 5;
+  repeated Response_RegisterPcb_GameParameter_SpecialWaveLineInfo special_wave_line_info = 6;
+  repeated Mms_Request_CancelMatching battle_map_info = 7;
+  repeated Response_RegisterPcb_GameParameter_WaveLineInfo wave_line_info = 8;
+  required uint32 vsplay_buy_mode_num = 9;
+  repeated Response_RegisterPcb_GameParameter_AutoPilotLvTable auto_pilot_lv_table = 10;
+}
+message Response_RegisterPcb_GameParameter_BlankCardInfo {
+  required uint32 blank_card_id = 1;
+  required uint32 blank_card_assign_id = 2;
+  required uint64 opened_at = 3;
+  required uint64 expired_at = 4;
+}
+message Response_RegisterPcb_GameParameter_ClassTable {
+  required uint32 class_id = 1;
+  required sint32 max_exp = 2;
+  required sint32 min_exp = 3;
+  required sint32 promotion_exp = 4;
+  required sint32 demotion_exp = 5;
+  required float win_exp_rate = 6;
+  required float lose_exp_rate = 7;
+}
+message Response_RegisterPcb_GameParameter_SpecialWaveLineInfo {
+  required uint32 season_grade = 1;
+  required uint32 grade_up_point = 2;
+  required uint32 grade_up_battle_point = 3;
+}
+message Response_RegisterPcb_GameParameter_BattleMapInfo {
+  required uint64 map_change_at = 1;
+  required uint32 ground_map_id = 2;
+  required uint32 universe_map_id = 3;
+}
+message Response_RegisterPcb_GameParameter_WaveLineInfo {
+  required uint32 wave_line_id = 1;
+  required E0_3 breakin_type = 2;
+  required uint64 opened_at = 3;
+  required uint64 expired_at = 4;
+}
+message Response_RegisterPcb_GameParameter_AutoPilotLvTable {
+  required uint32 auto_pilot_lv = 1;
+  required uint32 max_exp = 2;
+}
+message Response_RegisterPcb_ServerMaintenanceInfo {
+  required uint64 maintenance_start_at = 1;
+  required uint64 maintenance_end_at = 2;
+}
+message Response_PreLoadCard {
+  optional string session_id = 1;
+  optional AcidResponse acid_response = 2;
+  optional uint32 mb_id = 3;
+  optional Response_PreLoadCard_LoadPlayer load_player = 4;
+}
+message Response_PreLoadCard_LoadPlayer {
+  required uint32 player_id = 1;
+  required string player_name = 2;
+  required uint64 last_played_at = 3;
+  required uint32 total_win = 4;
+  required uint32 total_lose = 5;
+  required uint32 total_srv_point = 6;
+  required uint32 lock_timeout = 7;
+  required Mms_Player_Parameter class_info = 8;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo nickname_info = 9;
+  required EmblemInfo emblem_info = 10;
+  required Mms_Response_EntryMatching secretary_info = 11;
+  repeated Response_PreLoadCard_LoadPlayer_QuestInfo quest_info = 12;
+  required uint32 total_wave_play_num = 13;
+  required uint32 total_wave_clear_num = 14;
+  required uint32 home_pref_code = 15;
+  required E0_3 mobile_user_type = 16;
+  required uint64 last_battle_at = 17;
+  required uint32 touch_panel_sensitivity_num = 18;
+  optional Response_PreLoadCard_LoadPlayer_PlayerSeasonInfo player_season_info = 19;
+  required uint32 total_season_play_num = 20;
+  required uint32 total_season_clear_num = 21;
+}
+message Response_PreLoadCard_LoadPlayer_QuestInfo {
+  optional uint32 target_char_card_id = 1;
+  optional uint32 target_mech_card_id = 2;
+  required string additional_bonus_text = 3;
+  optional uint32 player_char_card_id = 4;
+  optional uint32 player_mech_card_id = 5;
+}
+message Response_PreLoadCard_LoadPlayer_PlayerSeasonInfo {
+  required uint32 season_point = 1;
+  required uint32 max_season_point = 2;
+  required uint32 commander1_id = 3;
+  required uint32 commander2_id = 4;
+  required uint32 season_play_num = 5;
+  required uint32 season_clear_num = 6;
+}
+message Response_LoadCard {
+  required string session_id = 1;
+  required Response_LoadCard_LoadDeckInfo load_deck_info = 2;
+  optional Response_LoadCard_WebSettingInfo web_setting_info = 3;
+  repeated Response_LoadCard_WaveLineInfo wave_line_info = 4;
+  required uint32 special_wave_ticket_num = 5;
+  required bytes tutorial_data = 6;
+  required Response_LoadCard_AutoPilotInfo auto_pilot_info = 7;
+}
+message Response_LoadCard_LoadDeckInfo {
+  repeated AssistTeamInfo assist_team_info = 1;
+  repeated Mms_Response_MatchingSetting custom_card_info = 2;
+  repeated UnitInfo digital_main_unit_info = 3;
+}
+message Response_LoadCard_LoadDeckInfo_CustomCardInfo {
+}
+message Response_LoadCard_WebSettingInfo {
+  optional Mms_Response_MatchingSetting custom_bgm = 1;
+  optional Response_LoadCard_WebSettingInfo_LedColorInfo led_color_info = 2;
+}
+message Response_LoadCard_WebSettingInfo_CustomBgm {
+}
+message Response_LoadCard_WebSettingInfo_LedColorInfo {
+  required uint32 led_color_r = 1;
+  required uint32 led_color_g = 2;
+  required uint32 led_color_b = 3;
+  required uint64 led_color_expire = 4;
+}
+message Response_LoadCard_WaveLineInfo {
+  required uint32 wave_line_id = 1;
+  required uint32 wave_clear_num = 2;
+  required uint32 wave_high_score = 3;
+  required uint32 wave_clear_rank_id = 4;
+}
+message Response_LoadCard_AutoPilotInfo {
+  required uint32 auto_pilot_lv = 1;
+  required uint32 auto_pilot_exp = 2;
+  required E0_3 auto_pilot_type_1 = 3;
+  required E0_3 auto_pilot_type_2 = 4;
+  required E1_127 auto_pilot_type_3 = 5;
+}
+message Response_RegisterCard {
+  optional string session_id = 1;
+  optional AcidResponse acid_response = 2;
+  optional uint32 player_id = 3;
+}
+message Response_SavePlayerBattle {
+}
+message Response_LoadAccessCode {
+  optional AcidResponse acid_response = 1;
+  optional string access_code = 2;
+}
+message Response_Ping {
+  required uint64 response_at = 1;
+  required bool game_server = 2;
+  required bool bnid_server = 3;
+  required bool acid_server = 4;
+  required bool matchmaking_server = 5;
+}
+message Response_CheckTime {
+  required uint64 request_at = 1;
+}
+message Response_SaveCharge {
+  repeated Response_SaveCharge_SaveChargeResult save_charge_result = 1;
+}
+message Response_SaveCharge_SaveChargeResult {
+  required E0_2 hc2_error = 1;
+  optional string hc2_error_msg = 2;
+}
+message Response_BnpcLock {
+}
+message Response_SaveWaveBattle {
+}
+message Response_SavePeerNetworkInfo {
+}
+message Response_CheckInformation {
+  repeated Response_CheckInformation_InformationInfo information_info = 1;
+  optional Response_CheckInformation_AttractCmInfo attract_cm_info = 2;
+}
+message Response_CheckInformation_InformationInfo {
+  required uint32 information_id = 1;
+  required string image_uri = 2;
+  required uint64 opened_at = 3;
+  required uint64 expired_at = 4;
+  required uint32 disp_order = 5;
+  required uint64 updated_at = 6;
+}
+message Response_CheckInformation_AttractCmInfo {
+  required string chip_id = 1;
+}
+message Response_LoadRanking {
+  repeated Response_LoadRanking_BpRankingInfo bp_ranking_info = 1;
+  repeated Response_LoadRanking_SpRankingInfo sp_ranking_info = 2;
+}
+message Response_LoadRanking_BpRankingInfo {
+  repeated Response_LoadRanking_BattlePointInfo battle_point_info = 1;
+  required uint64 season_started_at = 2;
+  required uint64 season_finish_at = 3;
+}
+message Response_LoadRanking_BattlePointInfo {
+  required uint32 rank_no = 1;
+  required uint32 player_id = 2;
+  required string player_name = 3;
+  required string home_spot_name = 4;
+  required uint32 home_pref_code = 5;
+  required Mms_Player_Parameter class_info = 6;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo nickname_info = 7;
+  required EmblemInfo emblem_info = 8;
+  required uint32 total_srv_point = 9;
+}
+message Response_LoadRanking_SpRankingInfo {
+  repeated Response_LoadRanking_SeasonPointInfo season_point_info = 1;
+  required uint64 season_started_at = 2;
+  required uint64 season_finish_at = 3;
+}
+message Response_LoadRanking_SeasonPointInfo {
+  required uint32 rank_no = 1;
+  required uint32 player_id = 2;
+  required string player_name = 3;
+  required string home_spot_name = 4;
+  required uint32 home_pref_code = 5;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo nickname_info = 7;
+  required EmblemInfo emblem_info = 8;
+  required E1_5 season_grade = 9;
+  required uint32 total_season_point = 10;
+}
+message Response_SaveLocalBattle {
+}
+message Response_UseBuyModeS {
+}
+message Response_UseBuyModeT {
+}
+message Response_LoadCardT {
+  optional string session_id = 1;
+  optional AcidResponse acid_response = 2;
+  optional uint32 mb_id = 3;
+  optional Response_LoadCardT_LoadPlayerT load_player_t = 4;
+  repeated MainUnitInfo main_unit_info = 5;
+}
+message Response_LoadCardT_LoadPlayerT {
+  required uint32 buy_mode_num = 1;
+  required uint32 player_id = 2;
+  required string player_name = 3;
+  required uint64 last_played_at = 4;
+  required uint32 total_win = 5;
+  required uint32 total_lose = 6;
+  required uint32 total_srv_point = 7;
+  required uint32 total_wave_play_num = 8;
+  required uint32 total_wave_clear_num = 9;
+  required Mms_Player_Parameter class_info = 10;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo nickname_info = 11;
+  required EmblemInfo emblem_info = 12;
+  required Mms_Response_EntryMatching secretary_info = 13;
+  required uint32 lock_timeout = 14;
+  required E0_3 mobile_user_type = 15;
+  optional Response_LoadCardT_LoadPlayerT_PlayerSeasonInfoT player_season_info_t = 16;
+}
+message Response_LoadCardT_LoadPlayerT_PlayerSeasonInfoT {
+  required uint32 satellite_extra_battle_flg = 1;
+  required E1_5 vs_mode_type = 2;
+}
+message Response_RegisterPcbAck {
+}
+message Response_SaveCardPayS {
+}
+message Response_SaveCardPayT {
+}
+message Response_SaveStarterPay {
+}
+message Response_SaveTutorial {
+}
+message Response_VerifyBanacoin {
+  optional BnidResponse download_infos = 1;
+}
+message Response_ExecuteBanacoin {
+  required BnidResponse acid_response = 1;
+  required string access_code = 2;
+}
+message Response_LoadBanacoin {
+  required AcidResponse acid_response = 1;
+  required BnidResponse bnid_response = 2;
+  required string session_id = 3;
+  optional string person_id = 4;
+}
+message Response_AlertBanacoin {
+}
+message Response_AlertPlayerBattleInit {
+}
+message Response_SaveUserPlayResearchData {
+}
+message Response_SaveInsideDataS {
+}
+message Response_SaveInsideDataT {
+}
+message Response_LoadEmergencyMission {
+  repeated Response_LoadEmergencyMission_EmMissionInfo unit_info = 1;
+}
+message Response_LoadEmergencyMission_EmMissionInfo {
+  required uint32 wave_id = 1;
+  required uint32 disp_order = 2;
+  required uint64 opened_at = 3;
+  required uint64 expired_at = 4;
+  required uint32 map_id = 5;
+  required string mission_code = 6;
+  required string mission_sub_title_text = 7;
+  required string overview_text = 8;
+  required uint32 difficulty_num = 9;
+  required E0_3 breakin_type = 10;
+  required uint32 player_tactical_cost_num = 11;
+  required uint32 enemy_tactical_cost_num = 12;
+  required uint32 enemy_initial_tactics_level_num = 13;
+  required uint32 time_limit = 14;
+  required uint32 main_unit_cost_limit = 15;
+  repeated Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo main_unit_info = 16;
+  repeated Response_LoadEmergencyMission_EmMissionInfo_AssistTeamInfo assist_team_info = 17;
+  required uint32 score_rank_s = 18;
+  required uint32 score_rank_a = 19;
+  required uint32 score_rank_b = 20;
+}
+message Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo {
+  required UnitInfo unit_info = 1;
+  required E1_3 ai_type = 2;
+  required uint32 initial_tactics_point = 3;
+  required uint32 tactical_cost_num = 4;
+  required uint32 respawn_wait_time = 5;
+  required uint32 respawn_max_num = 6;
+  required uint32 defeat_score_num = 7;
+  required uint32 unit_hp_limit = 8;
+  required sint32 attack_up = 9;
+  required sint32 damage_up = 10;
+  required sint32 move_speed_up = 11;
+  required sint32 rotation_speed_up = 12;
+  required sint32 lock_area_width_up = 13;
+  required sint32 lock_area_length_up = 14;
+  repeated Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo_AddBuffInfo add_buff_info = 15;
+}
+message Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo_AddBuffInfo {
+  required E1_41 season_point = 1;
+  required sint32 season_grade = 2;
+}
+message Response_LoadEmergencyMission_EmMissionInfo_AssistTeamInfo {
+  optional uint32 room_id = 1;
+  repeated UnitInfo client_info = 2;
+}
+message Response_LoadSeasonBattleData {
+  optional Response_LoadSeasonBattleData_SeasonBattleData season_battle_data = 1;
+  repeated GhostDeckInfo ghost_deck_info = 2;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData {
+  required uint32 season_id = 1;
+  required uint64 opened_at = 2;
+  required uint64 expired_at = 3;
+  repeated Response_LoadSeasonBattleData_SeasonBattleData_SeasonPointInfo season_point_info = 4;
+  repeated Response_LoadSeasonBattleData_SeasonBattleData_GradeUpInfo grade_up_info = 5;
+  repeated Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo commander_info = 6;
+  repeated Mms_Response_EntryMatching reward_point_info = 7;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_SeasonPointInfo {
+  required E1_5 season_grade = 1;
+  required sint32 season_mode_hard_win_num = 2;
+  required sint32 season_mode_hard_lose_num = 3;
+  required sint32 season_mode_normal_win_num = 4;
+  required sint32 season_mode_normal_lose_num = 5;
+  required sint32 season_mode_easy_win_num = 6;
+  required sint32 season_mode_easy_lose_num = 7;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_GradeUpInfo {
+  required E1_5 wave_line_id = 1;
+  required uint32 all_user_play_num = 2;
+  required uint32 all_user_clear_num = 3;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo {
+  required E1_5 season_grade = 1;
+  required uint32 commander_id = 2;
+  required uint32 add_commander_id = 3;
+  repeated Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo_AddCommanderInfo add_commander_info = 4;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo_AddCommanderInfo {
+  required E1_3 room_id = 1;
+  required uint32 room_state = 2;
+  required uint32 player_max_length = 3;
+  required uint32 channel_id = 4;
+  required uint32 map_category_id = 5;
+  required uint32 slots = 6;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_RewardInfo {
+  required uint32 reboot_requested = 1;
+}
+message Response_LoadGhost {
+  repeated GhostDeckInfo peer_network_info = 1;
+}
+message Response_SaveSeasonBattle {
+}
+message Mms_Request {
+  required int32 f1 = 1;
+  required string f2 = 2;
+  optional Mms_Response_MatchingSetting f100 = 100;
+  optional Mms_Request_IssueNodeId f101 = 101;
+  optional Mms_Request_EntryMatching f102 = 102;
+  optional Mms_Request_CheckMatching f103 = 103;
+  optional Mms_Request_CancelMatching f104 = 104;
+  optional Mms_Request_MatchingSetting f200 = 200;
+}
+message Mms_Request_Ping {
+}
+message Mms_Request_IssueNodeId {
+  required string pcb_serial = 1;
+  required string loc_id = 2;
+  required uint32 issue_at = 3;
+  optional uint32 issue_count = 4;
+}
+message Mms_Request_EntryMatching {
+  required uint32 f1 = 1;
+  required Mms_Client f2 = 2;
+  required Mms_Player f3 = 3;
+  optional Mms_World f4 = 4;
+  repeated Mms_Request_EntryMatching_Group f5 = 5;
+  optional uint32 f6 = 6;
+  required uint32 f7 = 7;
+  optional uint32 f8 = 8;
+  optional uint32 f9 = 9;
+  required uint32 f10 = 10;
+  repeated uint32 f11 = 11;
+  repeated string f12 = 12;
+}
+message Mms_Request_EntryMatching_Group {
+  required uint32 f1 = 1;
+  required Mms_Client f2 = 2;
+  required Mms_Player f3 = 3;
+}
+message Mms_Request_CheckMatching {
+  required uint64 f1 = 1;
+  required uint32 f2 = 2;
+}
+message Mms_Request_CancelMatching {
+  required uint64 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+}
+message Mms_Request_MatchingSetting {
+  required uint32 f1 = 1;
+  required Mms_World f2 = 2;
+  repeated Mms_Request_MatchingSetting_Condition f3 = 3;
+}
+message Mms_Request_MatchingSetting_Condition {
+  required uint32 attribute_id = 1;
+  required E0_2 type = 2;
+  required sint32 parameter = 3;
+  required E0_6 operator_id = 4;
+  required bool relative = 5;
+}
+message Mms_Response {
+  required int32 f1 = 1;
+  required string f2 = 2;
+  required int32 f3 = 3;
+  optional Mms_Response_MatchingSetting f100 = 100;
+  optional Mms_Response_IssueNodeId f101 = 101;
+  optional Mms_Response_EntryMatching f102 = 102;
+  optional Mms_Response_CheckMatching f103 = 103;
+  optional Mms_Response_MatchingSetting f104 = 104;
+  optional Mms_Response_MatchingSetting f200 = 200;
+}
+message Mms_Response_Ping {
+}
+message Mms_Response_IssueNodeId {
+  repeated uint64 f1 = 1;
+}
+message Mms_Response_EntryMatching {
+  required uint32 poling_interval = 1;
+}
+message Mms_Response_CheckMatching {
+  optional uint32 f1 = 1;
+  optional uint32 f2 = 2;
+  repeated Mms_Response_CheckMatching_MatchedClient f3 = 3;
+}
+message Mms_Response_CheckMatching_MatchedClient {
+  required uint32 f1 = 1;
+  required Mms_Client f2 = 2;
+}
+message Mms_Response_CancelMatching {
+}
+message Mms_Response_MatchingSetting {
+}
+message Mms_Client {
+  required uint64 f1 = 1;
+  required string f2 = 2;
+  required string f3 = 3;
+  optional string f4 = 4;
+  required uint32 f5 = 5;
+  optional uint32 f6 = 6;
+  optional uint32 f7 = 7;
+  optional uint32 f8 = 8;
+  optional uint32 f9 = 9;
+  required E0_4 f100 = 100;
+  required E0_4 f101 = 101;
+  optional E0_4 f102 = 102;
+  repeated Mms_Client_Property f200 = 200;
+}
+message Mms_Client_Property {
+  required uint32 f1 = 1;
+  required string f2 = 2;
+}
+message Mms_Player {
+  optional uint32 f1 = 1;
+  repeated Mms_Player_Parameter f2 = 2;
+}
+message Mms_Player_Parameter {
+  required uint32 property_id = 1;
+  required sint32 property_value = 2;
+}
+message Mms_World {
+  required string mucha_game_id = 1;
+  required uint32 version = 2;
+  required uint32 world_id = 3;
+}
+enum E0_2 {
+  E0_2_V0 = 0;
+  E0_2_V1 = 1;
+}
+enum E0_3 {
+  E0_3_V0 = 0;
+  E0_3_V1 = 1;
+  E0_3_V2 = 2;
+}
+enum E0_4 {
+  E0_4_V0 = 0;
+  E0_4_V1 = 1;
+  E0_4_V2 = 2;
+  E0_4_V3 = 3;
+}
+enum E0_5 {
+  E0_5_V0 = 0;
+  E0_5_V1 = 1;
+  E0_5_V2 = 2;
+  E0_5_V3 = 3;
+  E0_5_V4 = 4;
+}
+enum E0_6 {
+  E0_6_V0 = 0;
+  E0_6_V1 = 1;
+  E0_6_V2 = 2;
+  E0_6_V3 = 3;
+  E0_6_V4 = 4;
+  E0_6_V5 = 5;
+}
+enum E1_127 {
+  E1_127_V1 = 1;
+  E1_127_V2 = 2;
+  E1_127_V3 = 3;
+  E1_127_V4 = 4;
+  E1_127_V5 = 5;
+  E1_127_V6 = 6;
+  E1_127_V7 = 7;
+  E1_127_V8 = 8;
+  E1_127_V9 = 9;
+  E1_127_V10 = 10;
+  E1_127_V11 = 11;
+  E1_127_V12 = 12;
+  E1_127_V13 = 13;
+  E1_127_V14 = 14;
+  E1_127_V15 = 15;
+  E1_127_V16 = 16;
+  E1_127_V17 = 17;
+  E1_127_V18 = 18;
+  E1_127_V19 = 19;
+  E1_127_V20 = 20;
+  E1_127_V21 = 21;
+  E1_127_V22 = 22;
+  E1_127_V23 = 23;
+  E1_127_V24 = 24;
+  E1_127_V25 = 25;
+  E1_127_V26 = 26;
+  E1_127_V27 = 27;
+  E1_127_V28 = 28;
+  E1_127_V29 = 29;
+  E1_127_V30 = 30;
+  E1_127_V31 = 31;
+  E1_127_V32 = 32;
+  E1_127_V33 = 33;
+  E1_127_V34 = 34;
+  E1_127_V35 = 35;
+  E1_127_V36 = 36;
+  E1_127_V37 = 37;
+  E1_127_V38 = 38;
+  E1_127_V39 = 39;
+  E1_127_V40 = 40;
+  E1_127_V41 = 41;
+  E1_127_V42 = 42;
+  E1_127_V43 = 43;
+  E1_127_V44 = 44;
+  E1_127_V45 = 45;
+  E1_127_V46 = 46;
+  E1_127_V47 = 47;
+  E1_127_V48 = 48;
+  E1_127_V49 = 49;
+  E1_127_V50 = 50;
+  E1_127_V51 = 51;
+  E1_127_V52 = 52;
+  E1_127_V53 = 53;
+  E1_127_V54 = 54;
+  E1_127_V55 = 55;
+  E1_127_V56 = 56;
+  E1_127_V57 = 57;
+  E1_127_V58 = 58;
+  E1_127_V59 = 59;
+  E1_127_V60 = 60;
+  E1_127_V61 = 61;
+  E1_127_V62 = 62;
+  E1_127_V63 = 63;
+  E1_127_V64 = 64;
+  E1_127_V65 = 65;
+  E1_127_V66 = 66;
+  E1_127_V67 = 67;
+  E1_127_V68 = 68;
+  E1_127_V69 = 69;
+  E1_127_V70 = 70;
+  E1_127_V71 = 71;
+  E1_127_V72 = 72;
+  E1_127_V73 = 73;
+  E1_127_V74 = 74;
+  E1_127_V75 = 75;
+  E1_127_V76 = 76;
+  E1_127_V77 = 77;
+  E1_127_V78 = 78;
+  E1_127_V79 = 79;
+  E1_127_V80 = 80;
+  E1_127_V81 = 81;
+  E1_127_V82 = 82;
+  E1_127_V83 = 83;
+  E1_127_V84 = 84;
+  E1_127_V85 = 85;
+  E1_127_V86 = 86;
+  E1_127_V87 = 87;
+  E1_127_V88 = 88;
+  E1_127_V89 = 89;
+  E1_127_V90 = 90;
+  E1_127_V91 = 91;
+  E1_127_V92 = 92;
+  E1_127_V93 = 93;
+  E1_127_V94 = 94;
+  E1_127_V95 = 95;
+  E1_127_V96 = 96;
+  E1_127_V97 = 97;
+  E1_127_V98 = 98;
+  E1_127_V99 = 99;
+  E1_127_V100 = 100;
+  E1_127_V101 = 101;
+  E1_127_V102 = 102;
+  E1_127_V103 = 103;
+  E1_127_V104 = 104;
+  E1_127_V105 = 105;
+  E1_127_V106 = 106;
+  E1_127_V107 = 107;
+  E1_127_V108 = 108;
+  E1_127_V109 = 109;
+  E1_127_V110 = 110;
+  E1_127_V111 = 111;
+  E1_127_V112 = 112;
+  E1_127_V113 = 113;
+  E1_127_V114 = 114;
+  E1_127_V115 = 115;
+  E1_127_V116 = 116;
+  E1_127_V117 = 117;
+  E1_127_V118 = 118;
+  E1_127_V119 = 119;
+  E1_127_V120 = 120;
+  E1_127_V121 = 121;
+  E1_127_V122 = 122;
+  E1_127_V123 = 123;
+  E1_127_V124 = 124;
+  E1_127_V125 = 125;
+  E1_127_V126 = 126;
+  E1_127_V127 = 127;
+}
+enum E1_2 {
+  E1_2_V1 = 1;
+  E1_2_V2 = 2;
+}
+enum E1_20 {
+  E1_20_V1 = 1;
+  E1_20_V2 = 2;
+  E1_20_V3 = 3;
+  E1_20_V4 = 4;
+  E1_20_V5 = 5;
+  E1_20_V6 = 6;
+  E1_20_V7 = 7;
+  E1_20_V8 = 8;
+  E1_20_V9 = 9;
+  E1_20_V10 = 10;
+  E1_20_V11 = 11;
+  E1_20_V12 = 12;
+  E1_20_V13 = 13;
+  E1_20_V14 = 14;
+  E1_20_V15 = 15;
+  E1_20_V16 = 16;
+  E1_20_V17 = 17;
+  E1_20_V18 = 18;
+  E1_20_V19 = 19;
+  E1_20_V20 = 20;
+}
+enum E1_3 {
+  E1_3_V1 = 1;
+  E1_3_V2 = 2;
+  E1_3_V3 = 3;
+}
+enum E1_4 {
+  E1_4_V1 = 1;
+  E1_4_V2 = 2;
+  E1_4_V3 = 3;
+  E1_4_V4 = 4;
+}
+enum E1_41 {
+  E1_41_V1 = 1;
+  E1_41_V2 = 2;
+  E1_41_V3 = 3;
+  E1_41_V4 = 4;
+  E1_41_V5 = 5;
+  E1_41_V6 = 6;
+  E1_41_V7 = 7;
+  E1_41_V8 = 8;
+  E1_41_V9 = 9;
+  E1_41_V10 = 10;
+  E1_41_V11 = 11;
+  E1_41_V12 = 12;
+  E1_41_V13 = 13;
+  E1_41_V14 = 14;
+  E1_41_V15 = 15;
+  E1_41_V16 = 16;
+  E1_41_V17 = 17;
+  E1_41_V18 = 18;
+  E1_41_V19 = 19;
+  E1_41_V20 = 20;
+  E1_41_V21 = 21;
+  E1_41_V22 = 22;
+  E1_41_V23 = 23;
+  E1_41_V24 = 24;
+  E1_41_V25 = 25;
+  E1_41_V26 = 26;
+  E1_41_V27 = 27;
+  E1_41_V28 = 28;
+  E1_41_V29 = 29;
+  E1_41_V30 = 30;
+  E1_41_V31 = 31;
+  E1_41_V32 = 32;
+  E1_41_V33 = 33;
+  E1_41_V34 = 34;
+  E1_41_V35 = 35;
+  E1_41_V36 = 36;
+  E1_41_V37 = 37;
+  E1_41_V38 = 38;
+  E1_41_V39 = 39;
+  E1_41_V40 = 40;
+  E1_41_V41 = 41;
+}
+enum E1_5 {
+  E1_5_V1 = 1;
+  E1_5_V2 = 2;
+  E1_5_V3 = 3;
+  E1_5_V4 = 4;
+  E1_5_V5 = 5;
+}
+enum E1_6 {
+  E1_6_V1 = 1;
+  E1_6_V2 = 2;
+  E1_6_V3 = 3;
+  E1_6_V4 = 4;
+  E1_6_V5 = 5;
+  E1_6_V6 = 6;
+}
+enum E1_7 {
+  E1_7_V1 = 1;
+  E1_7_V2 = 2;
+  E1_7_V3 = 3;
+  E1_7_V4 = 4;
+  E1_7_V5 = 5;
+  E1_7_V6 = 6;
+  E1_7_V7 = 7;
+}
+enum E1_9 {
+  E1_9_V1 = 1;
+  E1_9_V2 = 2;
+  E1_9_V3 = 3;
+  E1_9_V4 = 4;
+  E1_9_V5 = 5;
+  E1_9_V6 = 6;
+  E1_9_V7 = 7;
+  E1_9_V8 = 8;
+  E1_9_V9 = 9;
+}

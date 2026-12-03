@@ -1,0 +1,1011 @@
+message AcidResponse {
+  required enum0_5 f1 = 1;
+  required uint32 f2 = 2;
+  optional AcidResponse_AcidCardDetail f3 = 3;
+  optional AcidResponse_AcidAccdDetail f4 = 4;
+}
+message AcidResponse_AcidCardDetail {
+  optional uint32 f1 = 1;
+  required uint32 f2 = 2;
+  optional string f3 = 3;
+  required uint32 f4 = 4;
+  required uint32 f5 = 5;
+  required string f6 = 6;
+  optional uint32 f7 = 7;
+  optional uint32 f8 = 8;
+}
+message AcidResponse_AcidAccdDetail {
+  required uint32 f1 = 1;
+  required string f2 = 2;
+  required uint32 f3 = 3;
+}
+message BnidResponse {
+  required enum1_9 f1 = 1;
+  optional uint32 f2 = 2;
+  required string f3 = 3;
+}
+message UnitInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  optional bool f3 = 3;
+  optional bool f4 = 4;
+}
+message MainUnitInfo {
+  optional UnitInfo f1 = 1;
+}
+message AssistTeamInfo {
+  repeated UnitInfo f1 = 1;
+  optional enum1_20 f2 = 2;
+}
+message SaveDeckInfo {
+  repeated MainUnitInfo f1 = 1;
+  repeated AssistTeamInfo f2 = 2;
+  required uint32 f3 = 3;
+  required enum1_2 f4 = 4;
+}
+message GhostDeckInfo {
+  optional enum1_3 f1 = 1;
+  optional enum1_2 f2 = 2;
+  optional uint32 f3 = 3;
+  optional string f4 = 4;
+  optional uint32 f5 = 5;
+  optional uint32 f6 = 6;
+  optional Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f7 = 7;
+  optional EmblemInfo f8 = 8;
+  repeated MainUnitInfo f9 = 9;
+  repeated AssistTeamInfo f10 = 10;
+}
+message PlayerResult {
+  required uint32 f1 = 1;
+  required uint64 f2 = 2;
+  required bool f3 = 3;
+  required sint32 f4 = 4;
+  required uint32 f5 = 5;
+  required uint32 f6 = 6;
+  required uint32 f7 = 7;
+  repeated PlayerResult_ResultDetailInfo f8 = 8;
+  required uint32 f9 = 9;
+  required string f10 = 10;
+  required uint32 f11 = 11;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f12 = 12;
+  required EmblemInfo f13 = 13;
+}
+message PlayerResult_ResultDetailInfo {
+  optional UnitInfo f1 = 1;
+  repeated PlayerResult_ResultDetailInfo_ResultDetailEnemyInfo f2 = 2;
+}
+message PlayerResult_ResultDetailInfo_ResultDetailEnemyInfo {
+  required UnitInfo f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  required uint32 f4 = 4;
+  required uint32 f5 = 5;
+}
+message VersusResult {
+  required uint32 f1 = 1;
+  required bool f2 = 2;
+}
+message RivalPlayerInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+}
+message UseBuyModeInfo {
+  required uint64 f1 = 1;
+  required enum0_4 f2 = 2;
+  required uint64 f3 = 3;
+}
+message ClassInfo {
+  required uint32 f1 = 1;
+  required sint32 f2 = 2;
+}
+message NicknameInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+}
+message EmblemInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  required uint32 f4 = 4;
+  required uint32 f5 = 5;
+}
+message SecretaryInfo {
+  required uint32 f1 = 1;
+}
+message AutoPilotResult {
+  required uint32 f1 = 1;
+  required enum0_3 f2 = 2;
+  required enum0_3 f3 = 3;
+  required enum1_127 f4 = 4;
+}
+message Request {
+  required int32 f1 = 1;
+  required string f2 = 2;
+  required string f10 = 10;
+  required string f11 = 11;
+  optional uint32 f12 = 12;
+  optional Request_RegisterPcb f100 = 100;
+  optional Request_LoadBanacoin f101 = 101;
+  optional Request_LoadCard f102 = 102;
+  optional Request_LoadBanacoin f103 = 103;
+  optional Request_SaveLocalBattle f104 = 104;
+  optional Response_CheckInformation_AttractCmInfo f105 = 105;
+  optional Response_CheckTime f106 = 106;
+  optional mms.Response_MatchingSetting f107 = 107;
+  optional Request_SaveCharge f108 = 108;
+  optional Request_BnpcLock f109 = 109;
+  optional Request_SaveWaveBattle f110 = 110;
+  optional Request_SavePeerNetworkInfo f111 = 111;
+  optional mms.Response_MatchingSetting f112 = 112;
+  optional mms.Response_MatchingSetting f114 = 114;
+  optional Request_SaveLocalBattle f115 = 115;
+  optional Request_UseBuyModeT f116 = 116;
+  optional Request_UseBuyModeT f117 = 117;
+  optional Request_LoadBanacoin f118 = 118;
+  optional mms.Response_MatchingSetting f119 = 119;
+  optional Request_SaveStarterPay f120 = 120;
+  optional Request_SaveStarterPay f121 = 121;
+  optional UNKNOWN f122 = 122;
+  optional UNKNOWN f123 = 123;
+  optional UNKNOWN f124 = 124;
+  optional UNKNOWN f125 = 125;
+  optional UNKNOWN f126 = 126;
+  optional Request_AlertBanacoin f127 = 127;
+  optional Request_AlertPlayerBattleInit f128 = 128;
+  optional Request_SaveUserPlayResearchData f129 = 129;
+  optional UNKNOWN f130 = 130;
+  optional UNKNOWN f131 = 131;
+  optional UNKNOWN f132 = 132;
+  optional UNKNOWN f133 = 133;
+  optional UNKNOWN f134 = 134;
+  optional Request_SaveSeasonBattle f135 = 135;
+}
+message Request_RegisterPcb {
+  required enum0_2 f1 = 1;
+  required string f2 = 2;
+  required string f3 = 3;
+  required uint32 f4 = 4;
+  required string f5 = 5;
+  required string f6 = 6;
+  required string f7 = 7;
+  required string f8 = 8;
+  required string f9 = 9;
+  required string f10 = 10;
+  required string f11 = 11;
+  required string f12 = 12;
+  required string f13 = 13;
+}
+message Request_PreLoadCard {
+  required bool f1 = 1;
+  optional string f2 = 2;
+  required string f3 = 3;
+  required string f4 = 4;
+}
+message Request_LoadCard {
+  required string f1 = 1;
+  required uint32 f2 = 2;
+}
+message Request_RegisterCard {
+  required bool f1 = 1;
+  optional string f2 = 2;
+  required string f3 = 3;
+  required string f4 = 4;
+}
+message Request_SavePlayerBattle {
+  required string f1 = 1;
+  required PlayerResult f2 = 2;
+  required VersusResult f3 = 3;
+  required SaveDeckInfo f4 = 4;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f5 = 5;
+  required AutoPilotResult f6 = 6;
+}
+message Request_LoadAccessCode {
+  required string f1 = 1;
+}
+message Request_Ping {
+  required uint64 f1 = 1;
+}
+message Request_CheckTime {
+}
+message Request_SaveCharge {
+  repeated Request_SaveCharge_ChargeData f1 = 1;
+}
+message Request_SaveCharge_ChargeData {
+  required uint32 f1 = 1;
+  required string f2 = 2;
+  required string f3 = 3;
+  required uint64 f4 = 4;
+  required enum1_6 f5 = 5;
+  required uint32 f6 = 6;
+}
+message Request_BnpcLock {
+  optional uint32 f1 = 1;
+  optional string f2 = 2;
+  optional uint32 f3 = 3;
+  required uint32 f4 = 4;
+}
+message Request_SaveWaveBattle {
+  required string f1 = 1;
+  required PlayerResult f2 = 2;
+  required SaveDeckInfo f3 = 3;
+  required Request_SaveWaveBattle_SaveWaveLineInfo f4 = 4;
+  required bool f5 = 5;
+  required AutoPilotResult f6 = 6;
+}
+message Request_SaveWaveBattle_SaveWaveLineInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  required bool f4 = 4;
+  required bool f5 = 5;
+}
+message Request_SavePeerNetworkInfo {
+  repeated Request_SavePeerNetworkInfo_PeerNetworkInfo f1 = 1;
+}
+message Request_SavePeerNetworkInfo_PeerNetworkInfo {
+  required string f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  required uint32 f4 = 4;
+  required uint32 f5 = 5;
+  required bool f6 = 6;
+}
+message Request_CheckInformation {
+}
+message Request_LoadRanking {
+}
+message Request_SaveLocalBattle {
+  required string f1 = 1;
+  required PlayerResult f2 = 2;
+  required VersusResult f3 = 3;
+  required SaveDeckInfo f4 = 4;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f5 = 5;
+  required AutoPilotResult f6 = 6;
+}
+message Request_UseBuyModeS {
+  required string f1 = 1;
+  required uint32 f2 = 2;
+  repeated UseBuyModeInfo f3 = 3;
+}
+message Request_UseBuyModeT {
+  required string f1 = 1;
+  required uint32 f2 = 2;
+  repeated UseBuyModeInfo f3 = 3;
+}
+message Request_LoadCardT {
+  required bool f1 = 1;
+  optional string f2 = 2;
+  required string f3 = 3;
+  required string f4 = 4;
+}
+message Request_RegisterPcbAck {
+}
+message Request_SaveCardPayS {
+  required uint32 f1 = 1;
+  required uint64 f2 = 2;
+  required uint32 f3 = 3;
+}
+message Request_SaveCardPayT {
+  required uint32 f1 = 1;
+  required uint64 f2 = 2;
+  required uint32 f3 = 3;
+}
+message Request_SaveStarterPay {
+  required uint32 f1 = 1;
+  required uint64 f2 = 2;
+  required uint32 f3 = 3;
+}
+message Request_SaveTutorial {
+  required string f1 = 1;
+  required uint32 f2 = 2;
+  required bytes f3 = 3;
+}
+message Request_VerifyBanacoin {
+  required string f1 = 1;
+  required string f2 = 2;
+  required uint32 f3 = 3;
+  required enum1_4 f4 = 4;
+}
+message Request_ExecuteBanacoin {
+  required string f1 = 1;
+  required string f2 = 2;
+  required uint32 f3 = 3;
+  required enum1_4 f4 = 4;
+}
+message Request_LoadBanacoin {
+  required bool f1 = 1;
+  optional string f2 = 2;
+  required string f3 = 3;
+  required string f4 = 4;
+}
+message Request_AlertBanacoin {
+  required string f1 = 1;
+  required int32 f2 = 2;
+  optional string f3 = 3;
+  optional uint64 f4 = 4;
+}
+message Request_AlertPlayerBattleInit {
+  optional enum1_9 f1 = 1;
+  optional Request_AlertPlayerBattleInit_DiagnoseNATInfo f2 = 2;
+  optional sint32 f3 = 3;
+}
+message Request_AlertPlayerBattleInit_DiagnoseNATInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  required enum1_4 f4 = 4;
+  required enum1_4 f5 = 5;
+}
+message Request_SaveUserPlayResearchData {
+  required string f1 = 1;
+  required string f2 = 2;
+  required string f3 = 3;
+  required enum1_6 f4 = 4;
+  required Request_SaveUserPlayResearchData_PlayerResearchInfo f5 = 5;
+  required Request_SaveUserPlayResearchData_EnemyResearchInfo f6 = 6;
+}
+message Request_SaveUserPlayResearchData_PlayerResearchInfo {
+  optional uint32 f1 = 1;
+  optional uint64 f2 = 2;
+  optional uint32 f3 = 3;
+  optional bool f4 = 4;
+  optional uint32 f5 = 5;
+  optional uint32 f6 = 6;
+  optional uint32 f7 = 7;
+  optional uint32 f8 = 8;
+  optional uint32 f9 = 9;
+  optional bool f10 = 10;
+  optional uint32 f11 = 11;
+  optional uint32 f12 = 12;
+  optional uint32 f13 = 13;
+  optional bool f14 = 14;
+  optional uint32 f15 = 15;
+  optional sint32 f16 = 16;
+  optional uint32 f17 = 17;
+  optional uint32 f18 = 18;
+  optional uint32 f19 = 19;
+  optional uint32 f20 = 20;
+  optional bool f21 = 21;
+  optional uint32 f22 = 22;
+  optional uint32 f23 = 23;
+  optional uint32 f24 = 24;
+  optional uint32 f25 = 25;
+  optional uint32 f26 = 26;
+  optional uint32 f27 = 27;
+  optional uint32 f28 = 28;
+  optional uint32 f29 = 29;
+  optional uint32 f30 = 30;
+  optional uint32 f31 = 31;
+  optional bool f32 = 32;
+  required int32 f33 = 33;
+  required uint32 f34 = 34;
+  required enum0_3 f35 = 35;
+  required uint32 f36 = 36;
+  required uint32 f37 = 37;
+  required enum0_3 f38 = 38;
+  required uint32 f39 = 39;
+  required uint32 f40 = 40;
+  required enum0_3 f41 = 41;
+  required uint32 f42 = 42;
+  required uint32 f43 = 43;
+  required bool f44 = 44;
+  required bool f45 = 45;
+  required bool f46 = 46;
+  required uint32 f47 = 47;
+  required uint32 f48 = 48;
+  required uint32 f49 = 49;
+  required uint32 f50 = 50;
+  required uint32 f51 = 51;
+  required sint32 f52 = 52;
+  required uint32 f53 = 53;
+  required uint32 f54 = 54;
+  required uint32 f55 = 55;
+}
+message Request_SaveUserPlayResearchData_EnemyResearchInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required bool f3 = 3;
+  required string f4 = 4;
+  required string f5 = 5;
+  required uint32 f6 = 6;
+  required uint32 f7 = 7;
+  required bool f8 = 8;
+}
+message Request_SaveInsideDataS {
+  required enum1_7 f1 = 1;
+  required bool f2 = 2;
+  required bool f3 = 3;
+  required bool f4 = 4;
+  required enum1_2 f5 = 5;
+}
+message Request_SaveInsideDataT {
+  required bool f1 = 1;
+  required enum1_2 f2 = 2;
+}
+message Request_LoadEmergencyMission {
+}
+message Request_LoadSeasonBattleData {
+}
+message Request_LoadGhost {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+}
+message Request_SaveSeasonBattle {
+  required string f1 = 1;
+  required PlayerResult f2 = 2;
+  required SaveDeckInfo f3 = 3;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f4 = 4;
+  required AutoPilotResult f5 = 5;
+  required Request_SaveSeasonBattle_SeasonBattleResult f6 = 6;
+}
+message Request_SaveSeasonBattle_SeasonBattleResult {
+  required sint32 f1 = 1;
+}
+message Response {
+  required int32 f1 = 1;
+  required string f2 = 2;
+  required enum0_6 f20 = 20;
+  optional string f21 = 21;
+  optional Response_RegisterPcb f100 = 100;
+  optional Response_PreLoadCard f101 = 101;
+  optional Response_LoadCard f102 = 102;
+  optional Response_RegisterCard f103 = 103;
+  optional mms.Response_MatchingSetting f104 = 104;
+  optional Response_LoadAccessCode f105 = 105;
+  optional Response_Ping f106 = 106;
+  optional Response_CheckTime f107 = 107;
+  optional Response_SaveCharge f108 = 108;
+  optional mms.Response_MatchingSetting f109 = 109;
+  optional mms.Response_MatchingSetting f110 = 110;
+  optional mms.Response_MatchingSetting f111 = 111;
+  optional Response_CheckInformation f112 = 112;
+  optional Response_LoadRanking f114 = 114;
+  optional mms.Response_MatchingSetting f115 = 115;
+  optional mms.Response_MatchingSetting f116 = 116;
+  optional mms.Response_MatchingSetting f117 = 117;
+  optional Response_LoadCardT f118 = 118;
+  optional mms.Response_MatchingSetting f119 = 119;
+  optional mms.Response_MatchingSetting f120 = 120;
+  optional mms.Response_MatchingSetting f121 = 121;
+  optional mms.Response_MatchingSetting f122 = 122;
+  optional UNKNOWN f123 = 123;
+  optional UNKNOWN f124 = 124;
+  optional UNKNOWN f125 = 125;
+  optional UNKNOWN f126 = 126;
+  optional UNKNOWN f127 = 127;
+  optional mms.Response_MatchingSetting f128 = 128;
+  optional mms.Response_MatchingSetting f129 = 129;
+  optional mms.Response_MatchingSetting f130 = 130;
+  optional UNKNOWN f131 = 131;
+  optional UNKNOWN f132 = 132;
+  optional UNKNOWN f133 = 133;
+  optional UNKNOWN f134 = 134;
+  optional UNKNOWN f135 = 135;
+}
+message Response_RegisterPcb {
+  repeated Response_RegisterPcb_ServerInfo f1 = 1;
+  required Response_RegisterPcb_GameParameter f2 = 2;
+  required Response_RegisterPcb_ServerMaintenanceInfo f3 = 3;
+  required bool f4 = 4;
+  required bool f5 = 5;
+  required enum1_4 f6 = 6;
+}
+message Response_RegisterPcb_ServerInfo {
+  required enum0_3 f1 = 1;
+  required string f2 = 2;
+  required uint32 f3 = 3;
+  optional string f4 = 4;
+  optional string f5 = 5;
+}
+message Response_RegisterPcb_GameParameter {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  repeated Response_RegisterPcb_GameParameter_BlankCardInfo f3 = 3;
+  repeated Response_RegisterPcb_GameParameter_ClassTable f4 = 4;
+  required uint32 f5 = 5;
+  repeated Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f6 = 6;
+  repeated mms.Request_CancelMatching f7 = 7;
+  repeated Response_RegisterPcb_GameParameter_WaveLineInfo f8 = 8;
+  required uint32 f9 = 9;
+  repeated Response_RegisterPcb_GameParameter_AutoPilotLvTable f10 = 10;
+}
+message Response_RegisterPcb_GameParameter_BlankCardInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint64 f3 = 3;
+  required uint64 f4 = 4;
+}
+message Response_RegisterPcb_GameParameter_ClassTable {
+  required uint32 f1 = 1;
+  required sint32 f2 = 2;
+  required sint32 f3 = 3;
+  required sint32 f4 = 4;
+  required sint32 f5 = 5;
+  required fixed32 f6 = 6;
+  required fixed32 f7 = 7;
+}
+message Response_RegisterPcb_GameParameter_SpecialWaveLineInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+}
+message Response_RegisterPcb_GameParameter_BattleMapInfo {
+  required uint64 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+}
+message Response_RegisterPcb_GameParameter_WaveLineInfo {
+  required uint32 f1 = 1;
+  required enum0_3 f2 = 2;
+  required uint64 f3 = 3;
+  required uint64 f4 = 4;
+}
+message Response_RegisterPcb_GameParameter_AutoPilotLvTable {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+}
+message Response_RegisterPcb_ServerMaintenanceInfo {
+  required uint64 f1 = 1;
+  required uint64 f2 = 2;
+}
+message Response_PreLoadCard {
+  optional string f1 = 1;
+  optional AcidResponse f2 = 2;
+  optional uint32 f3 = 3;
+  optional Response_PreLoadCard_LoadPlayer f4 = 4;
+}
+message Response_PreLoadCard_LoadPlayer {
+  required uint32 f1 = 1;
+  required string f2 = 2;
+  required uint64 f3 = 3;
+  required uint32 f4 = 4;
+  required uint32 f5 = 5;
+  required uint32 f6 = 6;
+  required uint32 f7 = 7;
+  required mms.Player_Parameter f8 = 8;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f9 = 9;
+  required EmblemInfo f10 = 10;
+  required mms.Response_EntryMatching f11 = 11;
+  repeated Response_PreLoadCard_LoadPlayer_QuestInfo f12 = 12;
+  required uint32 f13 = 13;
+  required uint32 f14 = 14;
+  required uint32 f15 = 15;
+  required enum0_3 f16 = 16;
+  required uint64 f17 = 17;
+  required uint32 f18 = 18;
+  optional Response_PreLoadCard_LoadPlayer_PlayerSeasonInfo f19 = 19;
+  required uint32 f20 = 20;
+  required uint32 f21 = 21;
+}
+message Response_PreLoadCard_LoadPlayer_QuestInfo {
+  optional uint32 f1 = 1;
+  optional uint32 f2 = 2;
+  required string f3 = 3;
+  optional uint32 f4 = 4;
+  optional uint32 f5 = 5;
+}
+message Response_PreLoadCard_LoadPlayer_PlayerSeasonInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  required uint32 f4 = 4;
+  required uint32 f5 = 5;
+  required uint32 f6 = 6;
+}
+message Response_LoadCard {
+  required string f1 = 1;
+  required Response_LoadCard_LoadDeckInfo f2 = 2;
+  optional Response_LoadCard_WebSettingInfo f3 = 3;
+  repeated Response_LoadCard_WaveLineInfo f4 = 4;
+  required uint32 f5 = 5;
+  required bytes f6 = 6;
+  required Response_LoadCard_AutoPilotInfo f7 = 7;
+}
+message Response_LoadCard_LoadDeckInfo {
+  repeated AssistTeamInfo f1 = 1;
+  repeated mms.Response_MatchingSetting f2 = 2;
+  repeated UnitInfo f3 = 3;
+}
+message Response_LoadCard_LoadDeckInfo_CustomCardInfo {
+}
+message Response_LoadCard_WebSettingInfo {
+  optional mms.Response_MatchingSetting f1 = 1;
+  optional Response_LoadCard_WebSettingInfo_LedColorInfo f2 = 2;
+}
+message Response_LoadCard_WebSettingInfo_CustomBgm {
+}
+message Response_LoadCard_WebSettingInfo_LedColorInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  required uint64 f4 = 4;
+}
+message Response_LoadCard_WaveLineInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  required uint32 f4 = 4;
+}
+message Response_LoadCard_AutoPilotInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required enum0_3 f3 = 3;
+  required enum0_3 f4 = 4;
+  required enum1_127 f5 = 5;
+}
+message Response_RegisterCard {
+  optional string f1 = 1;
+  optional AcidResponse f2 = 2;
+  optional uint32 f3 = 3;
+}
+message Response_SavePlayerBattle {
+}
+message Response_LoadAccessCode {
+  optional AcidResponse f1 = 1;
+  optional string f2 = 2;
+}
+message Response_Ping {
+  required uint64 f1 = 1;
+  required bool f2 = 2;
+  required bool f3 = 3;
+  required bool f4 = 4;
+  required bool f5 = 5;
+}
+message Response_CheckTime {
+  required uint64 f1 = 1;
+}
+message Response_SaveCharge {
+  repeated Response_SaveCharge_SaveChargeResult f1 = 1;
+}
+message Response_SaveCharge_SaveChargeResult {
+  required enum0_2 f1 = 1;
+  optional string f2 = 2;
+}
+message Response_BnpcLock {
+}
+message Response_SaveWaveBattle {
+}
+message Response_SavePeerNetworkInfo {
+}
+message Response_CheckInformation {
+  repeated Response_CheckInformation_InformationInfo f1 = 1;
+  optional Response_CheckInformation_AttractCmInfo f2 = 2;
+}
+message Response_CheckInformation_InformationInfo {
+  required uint32 f1 = 1;
+  required string f2 = 2;
+  required uint64 f3 = 3;
+  required uint64 f4 = 4;
+  required uint32 f5 = 5;
+  required uint64 f6 = 6;
+}
+message Response_CheckInformation_AttractCmInfo {
+  required string f1 = 1;
+}
+message Response_LoadRanking {
+  repeated Response_LoadRanking_BpRankingInfo f1 = 1;
+  repeated Response_LoadRanking_SpRankingInfo f2 = 2;
+}
+message Response_LoadRanking_BpRankingInfo {
+  repeated Response_LoadRanking_BattlePointInfo f1 = 1;
+  required uint64 f2 = 2;
+  required uint64 f3 = 3;
+}
+message Response_LoadRanking_BattlePointInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required string f3 = 3;
+  required string f4 = 4;
+  required uint32 f5 = 5;
+  required mms.Player_Parameter f6 = 6;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f7 = 7;
+  required EmblemInfo f8 = 8;
+  required uint32 f9 = 9;
+}
+message Response_LoadRanking_SpRankingInfo {
+  repeated Response_LoadRanking_SeasonPointInfo f1 = 1;
+  required uint64 f2 = 2;
+  required uint64 f3 = 3;
+}
+message Response_LoadRanking_SeasonPointInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required string f3 = 3;
+  required string f4 = 4;
+  required uint32 f5 = 5;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f7 = 7;
+  required EmblemInfo f8 = 8;
+  required enum1_5 f9 = 9;
+  required uint32 f10 = 10;
+}
+message Response_SaveLocalBattle {
+}
+message Response_UseBuyModeS {
+}
+message Response_UseBuyModeT {
+}
+message Response_LoadCardT {
+  optional string f1 = 1;
+  optional AcidResponse f2 = 2;
+  optional uint32 f3 = 3;
+  optional Response_LoadCardT_LoadPlayerT f4 = 4;
+  repeated MainUnitInfo f5 = 5;
+}
+message Response_LoadCardT_LoadPlayerT {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required string f3 = 3;
+  required uint64 f4 = 4;
+  required uint32 f5 = 5;
+  required uint32 f6 = 6;
+  required uint32 f7 = 7;
+  required uint32 f8 = 8;
+  required uint32 f9 = 9;
+  required mms.Player_Parameter f10 = 10;
+  required Response_RegisterPcb_GameParameter_SpecialWaveLineInfo f11 = 11;
+  required EmblemInfo f12 = 12;
+  required mms.Response_EntryMatching f13 = 13;
+  required uint32 f14 = 14;
+  required enum0_3 f15 = 15;
+  optional Response_LoadCardT_LoadPlayerT_PlayerSeasonInfoT f16 = 16;
+}
+message Response_LoadCardT_LoadPlayerT_PlayerSeasonInfoT {
+  required uint32 f1 = 1;
+  required enum1_5 f2 = 2;
+}
+message Response_RegisterPcbAck {
+}
+message Response_SaveCardPayS {
+}
+message Response_SaveCardPayT {
+}
+message Response_SaveStarterPay {
+}
+message Response_SaveTutorial {
+}
+message Response_VerifyBanacoin {
+  optional BnidResponse f1 = 1;
+}
+message Response_ExecuteBanacoin {
+  required BnidResponse f1 = 1;
+  required string f2 = 2;
+}
+message Response_LoadBanacoin {
+  required AcidResponse f1 = 1;
+  required BnidResponse f2 = 2;
+  required string f3 = 3;
+  optional string f4 = 4;
+}
+message Response_AlertBanacoin {
+}
+message Response_AlertPlayerBattleInit {
+}
+message Response_SaveUserPlayResearchData {
+}
+message Response_SaveInsideDataS {
+}
+message Response_SaveInsideDataT {
+}
+message Response_LoadEmergencyMission {
+  repeated Response_LoadEmergencyMission_EmMissionInfo f1 = 1;
+}
+message Response_LoadEmergencyMission_EmMissionInfo {
+  required uint32 f1 = 1;
+  required uint32 f2 = 2;
+  required uint64 f3 = 3;
+  required uint64 f4 = 4;
+  required uint32 f5 = 5;
+  required string f6 = 6;
+  required string f7 = 7;
+  required string f8 = 8;
+  required uint32 f9 = 9;
+  required enum0_3 f10 = 10;
+  required uint32 f11 = 11;
+  required uint32 f12 = 12;
+  required uint32 f13 = 13;
+  required uint32 f14 = 14;
+  required uint32 f15 = 15;
+  repeated Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo f16 = 16;
+  repeated Response_LoadEmergencyMission_EmMissionInfo_AssistTeamInfo f17 = 17;
+  required uint32 f18 = 18;
+  required uint32 f19 = 19;
+  required uint32 f20 = 20;
+}
+message Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo {
+  required UnitInfo f1 = 1;
+  required enum1_3 f2 = 2;
+  required uint32 f3 = 3;
+  required uint32 f4 = 4;
+  required uint32 f5 = 5;
+  required uint32 f6 = 6;
+  required uint32 f7 = 7;
+  required uint32 f8 = 8;
+  required sint32 f9 = 9;
+  required sint32 f10 = 10;
+  required sint32 f11 = 11;
+  required sint32 f12 = 12;
+  required sint32 f13 = 13;
+  required sint32 f14 = 14;
+  repeated Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo_AddBuffInfo f15 = 15;
+}
+message Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo_AddBuffInfo {
+  required enum1_41 f1 = 1;
+  required sint32 f2 = 2;
+}
+message Response_LoadEmergencyMission_EmMissionInfo_AssistTeamInfo {
+  optional uint32 f1 = 1;
+  repeated UnitInfo f2 = 2;
+}
+message Response_LoadSeasonBattleData {
+  optional Response_LoadSeasonBattleData_SeasonBattleData f1 = 1;
+  repeated GhostDeckInfo f2 = 2;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData {
+  required uint32 f1 = 1;
+  required uint64 f2 = 2;
+  required uint64 f3 = 3;
+  repeated Response_LoadSeasonBattleData_SeasonBattleData_SeasonPointInfo f4 = 4;
+  repeated Response_LoadSeasonBattleData_SeasonBattleData_GradeUpInfo f5 = 5;
+  repeated Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo f6 = 6;
+  repeated mms.Response_EntryMatching f7 = 7;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_SeasonPointInfo {
+  required enum1_5 f1 = 1;
+  required sint32 f2 = 2;
+  required sint32 f3 = 3;
+  required sint32 f4 = 4;
+  required sint32 f5 = 5;
+  required sint32 f6 = 6;
+  required sint32 f7 = 7;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_GradeUpInfo {
+  required enum1_5 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo {
+  required enum1_5 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  repeated Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo_AddCommanderInfo f4 = 4;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo_AddCommanderInfo {
+  required enum1_3 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+  required uint32 f4 = 4;
+  required uint32 f5 = 5;
+  required uint32 f6 = 6;
+}
+message Response_LoadSeasonBattleData_SeasonBattleData_RewardInfo {
+  required uint32 f1 = 1;
+}
+message Response_LoadGhost {
+  repeated GhostDeckInfo f1 = 1;
+}
+message Response_SaveSeasonBattle {
+}
+message mms.Request {
+  required int32 f1 = 1;
+  required string f2 = 2;
+  optional mms.Response_MatchingSetting f100 = 100;
+  optional mms.Request_IssueNodeId f101 = 101;
+  optional mms.Request_EntryMatching f102 = 102;
+  optional mms.Request_CheckMatching f103 = 103;
+  optional mms.Request_CancelMatching f104 = 104;
+  optional mms.Request_MatchingSetting f200 = 200;
+}
+message mms.Request_Ping {
+}
+message mms.Request_IssueNodeId {
+  required string f1 = 1;
+  required string f2 = 2;
+  required uint32 f3 = 3;
+  optional uint32 f4 = 4;
+}
+message mms.Request_EntryMatching {
+  required uint32 f1 = 1;
+  required mms.Client f2 = 2;
+  required mms.Player f3 = 3;
+  optional mms.World f4 = 4;
+  repeated mms.Request_EntryMatching_Group f5 = 5;
+  optional uint32 f6 = 6;
+  required uint32 f7 = 7;
+  optional uint32 f8 = 8;
+  optional uint32 f9 = 9;
+  required uint32 f10 = 10;
+  repeated uint32 f11 = 11;
+  repeated string f12 = 12;
+}
+message mms.Request_EntryMatching_Group {
+  required uint32 f1 = 1;
+  required mms.Client f2 = 2;
+  required mms.Player f3 = 3;
+}
+message mms.Request_CheckMatching {
+  required uint64 f1 = 1;
+  required uint32 f2 = 2;
+}
+message mms.Request_CancelMatching {
+  required uint64 f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+}
+message mms.Request_MatchingSetting {
+  required uint32 f1 = 1;
+  required mms.World f2 = 2;
+  repeated mms.Request_MatchingSetting_Condition f3 = 3;
+}
+message mms.Request_MatchingSetting_Condition {
+  required uint32 f1 = 1;
+  required enum0_2 f2 = 2;
+  required sint32 f3 = 3;
+  required enum0_6 f4 = 4;
+  required bool f5 = 5;
+}
+message mms.Response {
+  required int32 f1 = 1;
+  required string f2 = 2;
+  required int32 f3 = 3;
+  optional mms.Response_MatchingSetting f100 = 100;
+  optional mms.Response_IssueNodeId f101 = 101;
+  optional mms.Response_EntryMatching f102 = 102;
+  optional mms.Response_CheckMatching f103 = 103;
+  optional mms.Response_MatchingSetting f104 = 104;
+  optional mms.Response_MatchingSetting f200 = 200;
+}
+message mms.Response_Ping {
+}
+message mms.Response_IssueNodeId {
+  repeated uint64 f1 = 1;
+}
+message mms.Response_EntryMatching {
+  required uint32 f1 = 1;
+}
+message mms.Response_CheckMatching {
+  optional uint32 f1 = 1;
+  optional uint32 f2 = 2;
+  repeated mms.Response_CheckMatching_MatchedClient f3 = 3;
+}
+message mms.Response_CheckMatching_MatchedClient {
+  required uint32 f1 = 1;
+  required mms.Client f2 = 2;
+}
+message mms.Response_CancelMatching {
+}
+message mms.Response_MatchingSetting {
+}
+message mms.Client {
+  required uint64 f1 = 1;
+  required string f2 = 2;
+  required string f3 = 3;
+  optional string f4 = 4;
+  required uint32 f5 = 5;
+  optional uint32 f6 = 6;
+  optional uint32 f7 = 7;
+  optional uint32 f8 = 8;
+  optional uint32 f9 = 9;
+  required enum0_4 f100 = 100;
+  required enum0_4 f101 = 101;
+  optional enum0_4 f102 = 102;
+  repeated mms.Client_Property f200 = 200;
+}
+message mms.Client_Property {
+  required uint32 f1 = 1;
+  required string f2 = 2;
+}
+message mms.Player {
+  optional uint32 f1 = 1;
+  repeated mms.Player_Parameter f2 = 2;
+}
+message mms.Player_Parameter {
+  required uint32 f1 = 1;
+  required sint32 f2 = 2;
+}
+message mms.World {
+  required string f1 = 1;
+  required uint32 f2 = 2;
+  required uint32 f3 = 3;
+}

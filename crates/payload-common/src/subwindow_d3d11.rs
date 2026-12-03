@@ -274,6 +274,11 @@ impl Resources {
             // ClearRenderTargetView: black
             com!(context, 50, fn(P, *const f32) -> (), rtv, [0.0f32, 0.0, 0.0, 1.0].as_ptr());
         }
+        // a screen not shown (an empty place): nothing drawn
+        if rect[2] <= 0.0 || rect[3] <= 0.0 {
+            release(rtv);
+            return;
+        }
         let viewport = [rect[0] * w, rect[1] * h, rect[2] * w, rect[3] * h, 0.0, 1.0];
         let mut previous: P = std::ptr::null_mut();
         com!(self.context1, 131, fn(P, *mut P) -> (), self.state, &mut previous);

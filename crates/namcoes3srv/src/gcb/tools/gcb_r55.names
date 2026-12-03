@@ -1,0 +1,159 @@
+AcidResponse 140a78770 2 1=acid_error 2=acid_result 3=acid_card_detail 4=acid_accd_detail
+AcidResponse_AcidCardDetail 140a789e0 10 1=mb_id 2=am_id 3=access_code 4=publish_flag 5=having_card_num 6=registed_country_name_code 7=purpose_id 8=region_id
+AcidResponse_AcidAccdDetail 140a788a0 4 1=am_id 2=access_code 3=is_am_id
+BnidResponse 140a75540 4 1=memory_id 2=sequence_id 3=binary
+UnitInfo 140a759e0 4 1=local_address 2=local_port 3=channel 4=timeout_sec
+MainUnitInfo 140a72420 2 1=download_info
+AssistTeamInfo 140a76f50 3 1=unit_info 2=assist_team_id
+SaveDeckInfo 140a840c0 6 1=main_unit_info 2=assist_team_info 3=main_unit_total_cost_num 4=map_type
+GhostDeckInfo 140a79260 11 1=ghost_type 2=map_type 3=player_id 4=player_name 5=home_pref_code 6=class_id 7=nickname_info 8=emblem_info 9=main_unit_info 10=assist_team_info
+PlayerResult 140a79680 13 1=player_id 2=last_played_at 3=win_flg 4=class_exp 5=gp_point 6=map_id 7=elapsed_time 8=result_detail_info 9=class_id 10=player_name 11=home_pref_code 12=nickname_info 13=emblem_info
+PlayerResult_ResultDetailInfo 140a79a40 4 1=player_unit_info 2=result_detail_enemy_info
+PlayerResult_ResultDetailInfo_ResultDetailEnemyInfo 140a79ae0 6 1=enemy_unit_info 2=defeat_num 3=first_defeat_time 4=defeat_strike_operation 5=defeat_strike_attack
+VersusResult 140a75c20 2 1=room_id 2=slot_id
+RivalPlayerInfo 140a76510 3 1=room_id 2=slot_id 3=heart_beat_interval
+UseBuyModeInfo - 0
+ClassInfo 140a78fc0 99 1=class_id 2=class_exp
+NicknameInfo 140a79550 99 1=nickname_upper_id 2=nickname_lower_id 3=nickname_plate_id
+EmblemInfo 140a790a0 5 1=emblem_id 2=emblem_plate_id 3=emblem_icon_color1 4=emblem_icon_color2 5=emblem_plate_color
+SecretaryInfo 140a841f0 99 1=secretary_id
+AutoPilotResult 140a78cc0 99 1=auto_pilot_exp 2=auto_pilot_type_1 3=auto_pilot_type_2 4=auto_pilot_type_3
+Request - 0
+Request_RegisterPcb 140a7b3c0 20 1=pcb_type 2=loc_name 3=loc_nick 4=pref_code 5=addr0 6=addr1 7=addr2 8=addr3 9=loc_id 10=country_code 11=game_id 12=game_ver 13=disk_ver
+Request_PreLoadCard 140a7b210 7 1=is_card 2=access_code 3=chip_id 4=mucha_country_code
+Request_LoadCard 140a7af90 3 1=session_id 2=player_id
+Request_RegisterCard 140a7b210 7 1=is_card 2=access_code 3=chip_id 4=mucha_country_code
+Request_SavePlayerBattle 140a7bea0 12 1=session_id 2=player_result 3=versus_result 4=save_deck_info 5=rival_player_info 6=auto_pilot_result
+Request_LoadAccessCode 140a72a70 2 1=mucha_version
+Request_Ping 140a72b10 1 1=response_at
+Request_CheckTime - 0
+Request_SaveCharge 140a7b9a0 99 1=charge_data
+Request_SaveCharge_ChargeData 140a7ba10 3 1=index 2=pcb_serial 3=charge_loc_id 4=played_at 5=charge_type 6=amount
+Request_BnpcLock 140a7ab40 5 1=player_id 2=chip_id 3=am_id 4=lock_timeout
+Request_SaveWaveBattle 140a7d930 11 1=session_id 2=player_result 3=save_deck_info 4=save_wave_line_info 5=unmatch_flg 6=auto_pilot_result
+Request_SaveWaveBattle_SaveWaveLineInfo 140a7daf0 99 1=wave_line_id 2=wave_score 3=wave_clear_rank_id 4=wave_clear_flg 5=special_wave_flg
+Request_SavePeerNetworkInfo 140a72880 2 1=satellite_infos
+Request_SavePeerNetworkInfo_PeerNetworkInfo 140a7c0b0 7 1=loc_id 2=srtt 3=rttvar 4=worst_rtt 5=packet_loss 6=use_relay_flg
+Request_CheckInformation - 0
+Request_LoadRanking - 0
+Request_SaveLocalBattle 140a7c2d0 12 1=session_id 2=player_result 3=versus_result 4=save_deck_info 5=rival_player_info 6=auto_pilot_result
+Request_UseBuyModeS 140a7dcb0 5 1=session_id 2=player_id 3=use_buy_mode_info
+Request_UseBuyModeT 140a7c7e0 5 1=session_id 2=player_id 3=tutorial_data
+Request_LoadCardT 140a7b210 7 1=is_card 2=access_code 3=chip_id 4=mucha_country_code
+Request_RegisterPcbAck - 0
+Request_SaveCardPayS 140a7b870 3 1=card_pay_num 2=last_pay_at 3=card_error_num
+Request_SaveCardPayT 140a7c6b0 3 1=starter_pay_num 2=last_pay_at 3=starter_error_num
+Request_SaveStarterPay 140a7b870 3 1=card_pay_num 2=last_pay_at 3=card_error_num
+Request_SaveTutorial 140a7c7e0 99 1=session_id 2=player_id 3=tutorial_data
+Request_VerifyBanacoin 140a7ad30 1 1=session_id 2=person_id 3=pay_amount 4=pay_reason
+Request_ExecuteBanacoin 140a7ab40 1 1=player_id 2=chip_id 3=am_id 4=lock_timeout
+Request_LoadBanacoin 140a7b210 7 1=is_card 2=access_code 3=chip_id 4=mucha_country_code
+Request_AlertBanacoin 140a7a730 1 1=person_id 2=banacoin_alert 3=session_id 4=request_at
+Request_AlertPlayerBattleInit 140a7a8d0 4 1=player_battle_init_error 2=diagnose_nat_info 3=ws2_error
+Request_AlertPlayerBattleInit_DiagnoseNATInfo 140a7a9d0 5 1=port 2=send_count 3=timeout 4=nat_mapping_type 5=nat_filtering_type
+Request_SaveUserPlayResearchData 140a7c930 11 1=session_id 2=loc_id 3=pcb_serial 4=charge_type 5=player_research_info 6=enemy_research_info
+Request_SaveUserPlayResearchData_PlayerResearchInfo 140a7cdc0 55 1=player_id 2=last_played_at 3=class_id 4=guest_mode_flg 5=total_win 6=total_lose 7=total_wave_play_num 8=total_wave_clear_num 9=play_mode_id 10=breakin_flg 11=wave_line_id 12=area_id 13=map_id 14=win_flg 15=gp_point 16=class_exp 17=elapsed_time 18=main_deck_build_time 19=assist_deck_build_time 20=total_play_time 21=troublesome_user_flg 22=card_operation_time 23=ui_button_touch_num 24=flat_panel_touch_num 25=total_card_operation_time 26=total_ui_button_touch_num 27=total_flat_panel_touch_num 28=tactical_gauge 29=tactical_gauge_ratio 30=wave_seq_id 31=matching_world_id 32=p2p_disconnect_flg 33=p2p_error 34=auto_pilot_lv 35=auto_pilot_type_1 36=auto_pilot_tactics_change_num_1 37=auto_pilot_mode_change_num_1 38=auto_pilot_type_2 39=auto_pilot_tactics_change_num_2 40=auto_pilot_mode_change_num_2 41=auto_pilot_type_3 42=auto_pilot_tactics_change_num_3 43=auto_pilot_mode_change_num_3 44=unit1_digital_card_flg 45=unit2_digital_card_flg 46=unit3_digital_card_flg 47=total_season_play_num 48=total_season_clear_num 49=season_play_num 50=season_clear_num 51=selected_difficulty 52=season_point 53=season_grade 54=commander1_id 55=commander2_id
+Request_SaveUserPlayResearchData_EnemyResearchInfo 140a7cb00 10 1=player_id 2=class_id 3=guest_mode_flg 4=loc_id 5=pcb_serial 6=tactical_gauge 7=tactical_gauge_ratio 8=troublesome_user_flg
+Request_SaveInsideDataS 140a7bc10 99 1=game_cost_type 2=free_play_flg 3=no_card_operation_flg 4=satellite_extra_battle_flg 5=vs_mode_type
+Request_SaveInsideDataT 140a769e0 2 1=slot_id 2=heart_beat_interval
+Request_LoadEmergencyMission - 0
+Request_LoadSeasonBattleData - 0
+Request_LoadGhost 140a7b090 2 1=player_id 2=class_id
+Request_SaveSeasonBattle 140a7c470 12 1=session_id 2=player_result 3=save_deck_info 4=rival_player_info 5=auto_pilot_result 6=season_battle_result
+Request_SaveSeasonBattle_SeasonBattleResult 140a72380 1 1=pcb_no
+Response - 0
+Response_RegisterPcb 140a82dd0 5 1=server_info 2=game_parameter 3=server_maintenance_info 4=charge_data_init_flg 5=banacoin_available_loc 6=banacoin_state
+Response_RegisterPcb_ServerInfo 140a83aa0 8 1=server_type 2=uri 3=port 4=account_name 5=account_pass
+Response_RegisterPcb_GameParameter 140a82fb0 16 1=main_unit_cost_limit 2=assist_team_cost_limit 3=blank_card_info 4=class_table 5=satellite_buy_mode_num 6=special_wave_line_info 7=battle_map_info 8=wave_line_info 9=vsplay_buy_mode_num 10=auto_pilot_lv_table
+Response_RegisterPcb_GameParameter_BlankCardInfo 140a83410 4 1=blank_card_id 2=blank_card_assign_id 3=opened_at 4=expired_at
+Response_RegisterPcb_GameParameter_ClassTable 140a83580 99 1=class_id 2=max_exp 3=min_exp 4=promotion_exp 5=demotion_exp 6=win_exp_rate 7=lose_exp_rate
+Response_RegisterPcb_GameParameter_SpecialWaveLineInfo 140a81ad0 3 1=season_grade 2=grade_up_point 3=grade_up_battle_point
+Response_RegisterPcb_GameParameter_BattleMapInfo 140a832e0 3 1=map_change_at 2=ground_map_id 3=universe_map_id
+Response_RegisterPcb_GameParameter_WaveLineInfo 140a83900 4 1=wave_line_id 2=breakin_type 3=opened_at 4=expired_at
+Response_RegisterPcb_GameParameter_AutoPilotLvTable 140a83200 99 1=auto_pilot_lv 2=max_exp
+Response_RegisterPcb_ServerMaintenanceInfo 140a83cc0 2 1=maintenance_start_at 2=maintenance_end_at
+Response_PreLoadCard 140a82110 7 1=session_id 2=acid_response 3=mb_id 4=load_player
+Response_PreLoadCard_LoadPlayer 140a82290 24 1=player_id 2=player_name 3=last_played_at 4=total_win 5=total_lose 6=total_srv_point 7=lock_timeout 8=class_info 9=nickname_info 10=emblem_info 11=secretary_info 12=quest_info 13=total_wave_play_num 14=total_wave_clear_num 15=home_pref_code 16=mobile_user_type 17=last_battle_at 18=touch_panel_sensitivity_num 19=player_season_info 20=total_season_play_num 21=total_season_clear_num
+Response_PreLoadCard_LoadPlayer_QuestInfo 140a82a70 6 1=target_char_card_id 2=target_mech_card_id 3=additional_bonus_text 4=player_char_card_id 5=player_mech_card_id
+Response_PreLoadCard_LoadPlayer_PlayerSeasonInfo 140a82870 99 1=season_point 2=max_season_point 3=commander1_id 4=commander2_id 5=season_play_num 6=season_clear_num
+Response_LoadCard 140a7efa0 8 1=session_id 2=load_deck_info 3=web_setting_info 4=wave_line_info 5=special_wave_ticket_num 6=tutorial_data 7=auto_pilot_info
+Response_LoadCard_LoadDeckInfo 140a7fb20 6 1=assist_team_info 2=custom_card_info 3=digital_main_unit_info
+Response_LoadCard_LoadDeckInfo_CustomCardInfo - 0
+Response_LoadCard_WebSettingInfo 140a7fd40 99 1=custom_bgm 2=led_color_info
+Response_LoadCard_WebSettingInfo_CustomBgm - 0
+Response_LoadCard_WebSettingInfo_LedColorInfo 140a7fe30 99 1=led_color_r 2=led_color_g 3=led_color_b 4=led_color_expire
+Response_LoadCard_WaveLineInfo 140a7fbd0 99 1=wave_line_id 2=wave_clear_num 3=wave_high_score 4=wave_clear_rank_id
+Response_LoadCard_AutoPilotInfo 140a7f900 5 1=auto_pilot_lv 2=auto_pilot_exp 3=auto_pilot_type_1 4=auto_pilot_type_2 5=auto_pilot_type_3
+Response_RegisterCard 140a82c90 5 1=session_id 2=acid_response 3=player_id
+Response_SavePlayerBattle - 0
+Response_LoadAccessCode 140a7ed30 4 1=acid_response 2=access_code
+Response_Ping 140a81f50 5 1=response_at 2=game_server 3=bnid_server 4=acid_server 5=matchmaking_server
+Response_CheckTime 140a7b170 1 1=request_at
+Response_SaveCharge 140a83da0 99 1=save_charge_result
+Response_SaveCharge_SaveChargeResult 140a83e10 99 1=hc2_error 2=hc2_error_msg
+Response_BnpcLock - 0
+Response_SaveWaveBattle - 0
+Response_SavePeerNetworkInfo - 0
+Response_CheckInformation 140a7e860 99 1=information_info 2=attract_cm_info
+Response_CheckInformation_InformationInfo 140a7e9a0 99 1=information_id 2=image_uri 3=opened_at 4=expired_at 5=disp_order 6=updated_at
+Response_CheckInformation_AttractCmInfo 140a7aef0 2 1=chip_id
+Response_LoadRanking 140a80c50 4 1=bp_ranking_info 2=sp_ranking_info
+Response_LoadRanking_BpRankingInfo 140a80fa0 4 1=battle_point_info 2=season_started_at 3=season_finish_at
+Response_LoadRanking_BattlePointInfo 140a80ce0 10 1=rank_no 2=player_id 3=player_name 4=home_spot_name 5=home_pref_code 6=class_info 7=nickname_info 8=emblem_info 9=total_srv_point
+Response_LoadRanking_SpRankingInfo 140a813b0 4 1=season_point_info 2=season_started_at 3=season_finish_at
+Response_LoadRanking_SeasonPointInfo 140a810b0 9 1=rank_no 2=player_id 3=player_name 4=home_spot_name 5=home_pref_code 7=nickname_info 8=emblem_info 9=season_grade 10=total_season_point
+Response_SaveLocalBattle - 0
+Response_UseBuyModeS - 0
+Response_UseBuyModeT - 0
+Response_LoadCardT 140a7f1b0 9 1=session_id 2=acid_response 3=mb_id 4=load_player_t 5=main_unit_info
+Response_LoadCardT_LoadPlayerT 140a7f350 22 1=buy_mode_num 2=player_id 3=player_name 4=last_played_at 5=total_win 6=total_lose 7=total_srv_point 8=total_wave_play_num 9=total_wave_clear_num 10=class_info 11=nickname_info 12=emblem_info 13=secretary_info 14=lock_timeout 15=mobile_user_type 16=player_season_info_t
+Response_LoadCardT_LoadPlayerT_PlayerSeasonInfoT 140a7bdb0 2 1=satellite_extra_battle_flg 2=vs_mode_type
+Response_RegisterPcbAck - 0
+Response_SaveCardPayS - 0
+Response_SaveCardPayT - 0
+Response_SaveStarterPay - 0
+Response_SaveTutorial - 0
+Response_VerifyBanacoin 140a728f0 2 1=download_infos
+Response_ExecuteBanacoin 140a7ed30 4 1=acid_response 2=access_code
+Response_LoadBanacoin 140a7ee30 3 1=acid_response 2=bnid_response 3=session_id 4=person_id
+Response_AlertBanacoin - 0
+Response_AlertPlayerBattleInit - 0
+Response_SaveUserPlayResearchData - 0
+Response_SaveInsideDataS - 0
+Response_SaveInsideDataT - 0
+Response_LoadEmergencyMission 140a77110 2 1=unit_info
+Response_LoadEmergencyMission_EmMissionInfo 140a80010 25 1=wave_id 2=disp_order 3=opened_at 4=expired_at 5=map_id 6=mission_code 7=mission_sub_title_text 8=overview_text 9=difficulty_num 10=breakin_type 11=player_tactical_cost_num 12=enemy_tactical_cost_num 13=enemy_initial_tactics_level_num 14=time_limit 15=main_unit_cost_limit 16=main_unit_info 17=assist_team_info 18=score_rank_s 19=score_rank_a 20=score_rank_b
+Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo 140a806c0 17 1=unit_info 2=ai_type 3=initial_tactics_point 4=tactical_cost_num 5=respawn_wait_time 6=respawn_max_num 7=defeat_score_num 8=unit_hp_limit 9=attack_up 10=damage_up 11=move_speed_up 12=rotation_speed_up 13=lock_area_width_up 14=lock_area_length_up 15=add_buff_info
+Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo_AddBuffInfo 140a7f7f0 2 1=season_point 2=season_grade
+Response_LoadEmergencyMission_EmMissionInfo_AssistTeamInfo 140a75b50 3 1=room_id 2=client_info
+Response_LoadSeasonBattleData 140a814c0 4 1=season_battle_data 2=ghost_deck_info
+Response_LoadSeasonBattleData_SeasonBattleData 140a81570 11 1=season_id 2=opened_at 3=expired_at 4=season_point_info 5=grade_up_info 6=commander_info 7=reward_point_info
+Response_LoadSeasonBattleData_SeasonBattleData_SeasonPointInfo 140a81cd0 7 1=season_grade 2=season_mode_hard_win_num 3=season_mode_hard_lose_num 4=season_mode_normal_win_num 5=season_mode_normal_lose_num 6=season_mode_easy_win_num 7=season_mode_easy_lose_num
+Response_LoadSeasonBattleData_SeasonBattleData_GradeUpInfo 140a837d0 3 1=wave_line_id 2=all_user_play_num 3=all_user_clear_num
+Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo 140a81730 5 1=season_grade 2=commander_id 3=add_commander_id 4=add_commander_info
+Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo_AddCommanderInfo 140a766b0 6 1=room_id 2=room_state 3=player_max_length 4=channel_id 5=map_category_id 6=slots
+Response_LoadSeasonBattleData_SeasonBattleData_RewardInfo 140a72960 1 1=reboot_requested
+Response_LoadGhost 140a7c040 2 1=peer_network_info
+Response_SaveSeasonBattle - 0
+mms.Request - 0
+mms.Request_Ping - 0
+mms.Request_IssueNodeId 140a86cc0 3 1=pcb_serial 2=loc_id 3=issue_at 4=issue_count
+mms.Request_EntryMatching - 0
+mms.Request_EntryMatching_Group - 0
+mms.Request_CheckMatching - 0
+mms.Request_CancelMatching - 0
+mms.Request_MatchingSetting - 0
+mms.Request_MatchingSetting_Condition 140a86f50 5 1=attribute_id 2=type 3=parameter 4=operator_id 5=relative
+mms.Response - 0
+mms.Response_Ping - 0
+mms.Response_IssueNodeId - 0
+mms.Response_EntryMatching 140a87580 1 1=poling_interval
+mms.Response_CheckMatching - 0
+mms.Response_CheckMatching_MatchedClient - 0
+mms.Response_CancelMatching - 0
+mms.Response_MatchingSetting - 0
+mms.Client - 0
+mms.Client_Property - 0
+mms.Player - 0
+mms.Player_Parameter 140a861c0 2 1=property_id 2=property_value
+mms.World 140a87690 4 1=mucha_game_id 2=version 3=world_id

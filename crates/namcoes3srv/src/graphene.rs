@@ -31,6 +31,8 @@ enum Kind {
     /// sint32, sint64 (zigzag).
     SInt,
     Bytes,
+    /// `bytes` fields of a schema read with [`Schema::raw_bytes`]: [`V::B`].
+    Raw,
     /// A message, by its full name inside the package (`LoadUserResponseData.FighterInfo`).
     Message(String),
     Float,
@@ -62,6 +64,9 @@ pub struct Schema {
     enums: BTreeMap<String, u64>,
     /// The protocol's package (`graphene.protobuf`, `jackal.protobuf`).
     pub(crate) package: String,
+    /// `bytes` fields decoded as [`V::B`] (Mobile Suit Gundam U.C. Card Builder's binary
+    /// fields), else as lossy strings.
+    raw_bytes: bool,
 }
 
 impl Schema {
@@ -99,7 +104,8 @@ impl Schema {
                     let Some(fd) = Message::parse(b) else { continue };
                     let type_name = || fd.string(6).unwrap_or_default().trim_start_matches(prefix).to_string();
                     let kind = match fd.uint(5).unwrap_or(0) {
-                        9 | 12 => Kind::Bytes,
+                        9 => Kind::Bytes,
+                        12 => Kind::Raw,
                         17 | 18 => Kind::SInt,
                         11 => Kind::Message(type_name()),
                         14 => Kind::Enum(type_name()),
@@ -148,6 +154,12 @@ impl Schema {
 
     fn fields(&self, message: &str) -> &[Field] {
         self.messages.get(message).map_or(&[], |f| f.as_slice())
+    }
+
+    /// `bytes` fields decoded as [`V::B`] from now on.
+    pub(crate) fn raw_bytes(mut self) -> Schema {
+        self.raw_bytes = true;
+        self
     }
 
     /// The protocol has the message `message` (full name inside the package).
@@ -206,12 +218,13 @@ impl Schema {
                 (Some(V::I(v)), Kind::Int) => w = w.uint(field.number, *v as u64),
                 (Some(V::I(v)), Kind::SInt) => w = w.sint(field.number, *v),
                 (Some(V::U(v)), Kind::SInt) => w = w.sint(field.number, *v as i64),
-                (Some(V::S(s)), Kind::Bytes) => w = w.bytes(field.number, s.as_bytes()),
+                (Some(V::S(s)), Kind::Bytes | Kind::Raw) => w = w.bytes(field.number, s.as_bytes()),
+                (Some(V::B(b)), Kind::Bytes | Kind::Raw) => w = w.bytes(field.number, b),
                 (None, kind) if field.required => {
                     w = match kind {
                         Kind::Int => w.uint(field.number, 0),
                         Kind::SInt => w.sint(field.number, 0),
-                        Kind::Bytes => w.bytes(field.number, b""),
+                        Kind::Bytes | Kind::Raw => w.bytes(field.number, b""),
                         Kind::Message(m) => w.bytes(field.number, &self.encode(m, &Vec::new())),
                         Kind::Enum(e) => w.uint(field.number, self.enums.get(e).copied().unwrap_or(0)),
                         Kind::Float => w.float(field.number, 0.0),
@@ -238,7 +251,8 @@ impl Schema {
             }
             let one = |v: &Value| match (&field.kind, v) {
                 (Kind::Message(sub), Value::Bytes(b)) => V::M(self.decode(sub, b)),
-                (Kind::Bytes, Value::Bytes(b)) => V::S(String::from_utf8_lossy(b).into_owned()),
+                (Kind::Raw, Value::Bytes(b)) if self.raw_bytes => V::B(b.to_vec()),
+                (Kind::Bytes | Kind::Raw, Value::Bytes(b)) => V::S(String::from_utf8_lossy(b).into_owned()),
                 (Kind::SInt, Value::Varint(x)) => V::I(((*x >> 1) as i64) ^ -((*x & 1) as i64)),
                 (Kind::Float, Value::Fixed32(x)) => V::F(f32::from_bits(*x) as f64),
                 (Kind::Double, Value::Fixed64(x)) => V::F(f64::from_bits(*x)),
@@ -327,6 +341,8 @@ pub enum V {
     Ints(Vec<u64>),
     /// float, double.
     F(f64),
+    /// A `bytes` field ([`Schema::raw_bytes`]).
+    B(Vec<u8>),
 }
 
 /// A message's fields by name.

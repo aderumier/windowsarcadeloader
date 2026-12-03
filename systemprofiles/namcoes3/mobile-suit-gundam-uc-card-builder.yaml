@@ -9,6 +9,12 @@ name: Mobile Suit Gundam U.C. Card Builder
 payload_loader: true
 payload_install: [wal_namcoes3.dll]
 
+# The cabinet's save partitions: F: and G: (nbamsavdat: bookkeeping, settings, charges, in two
+# copies), F: also the game server's players (gcbsrv) and the Banapassport card.
+drives:
+  f: WindowsLoader/F
+  g: WindowsLoader/G
+
 # The shop's server, which the shop's terminal runs (TenpoServer: the shop's seats, downloads,
 # in-shop matching): the seat looks for it at boot (UDP broadcast, port 12010).
 background: ["WatchdogForServer_vc2012.exe -portNo 12001 -muchaVersion 34.04 -memoryName ServerWatchdogMem -noServerWindow true"]
@@ -19,6 +25,12 @@ env:
   WAL_WINDOW_POPUP: "1"
   WAL_NAMCOES3_GCB_SCREENS: split
   WAL_NAMCOES3_GCB_KEEP_ASPECT: "1"
+  # the touch surface's fingers: pad (the whole touchpad is the touch screen) or screen (a
+  # touchscreen: the fingers where the touch screen shows)
+  WAL_NAMCOES3_GCB_TOUCH: pad
+  # a red dot where the mouse (player 1's gun) points: its size in percent of the screen height
+  WAL_CROSSHAIR: "1"
+  WAL_CROSSHAIR_SIZE: "1.5"
 
 options:
   - title: Screens
@@ -35,8 +47,50 @@ options:
         label: Keep the screens' 16:9 shape
         kind: bool
         description: Off stretches each screen over its half of the monitor.
+  - title: Touch
+    options:
+      - key: WAL_NAMCOES3_GCB_TOUCH
+        label: Touch surface
+        kind: choice
+        choices: [pad, screen]
+        description: >-
+          pad: the whole touchpad is the touch screen (several fingers: several cards moved at
+          once). screen: a touchscreen, the fingers touch where the touch screen shows.
+      - key: WAL_CROSSHAIR
+        label: Touch pointer
+        kind: bool
+        description: A small red dot where the mouse or player 1's gun points.
+  - title: Cards
+    options:
+      - key: WAL_NAMCOES3_AUTO_CARD
+        label: Insert the Banapassport card automatically
+        kind: bool
+        description: >-
+          The card is on the reader for 8 seconds, a second after start is pressed. Off: hold
+          the card button.
+      - key: WAL_NAMCOES3_PROFILE_NAME
+        label: Player name
+        kind: text
+        description: A new card's player name (12 characters at most).
+      - key: WAL_NAMCOES3_ACCESS_CODE
+        label: Access code
+        kind: text
+        description: >-
+          The Banapassport card's 20-digit access code. Empty: a card made once for this dump
+          (WindowsLoader\F\banapass.txt).
+      - key: WAL_NAMCOES3_GCB_DECK
+        label: Cards on the table at start
+        kind: text
+        description: >-
+          Empty (default): the table starts empty, its cards taken from the card binder. Else
+          the units (a mechanic and a character card each) on the deck building slots at start,
+          m<id>+c<id> separated by commas (ids of param\cardidhash.bnd).
 
 input:
+  # the touchpad's or touchscreen's fingers touch the touch screen (several at once)
+  touch: true
+  # the mouse (or a lightgun) points, its left button touches
+  guns_enabled: true
   gamepad:
     a: b1
     b: b2
@@ -50,3 +104,27 @@ input:
     dpdown: down
     dpleft: left
     dpright: right
+    # the view (both screens, the main one, the touch one), the card binder, its pages, the
+    # Banapassport card
+    guide: b6
+    r2: b5
+    l1: b7
+    r1: b8
+    l2: card
+  keyboard:
+    p1:
+      KEY_TAB: b6
+      KEY_B: b5
+      KEY_PAGEUP: b7
+      KEY_PAGEDOWN: b8
+      KEY_F3: card
+      KEY_F4: card
+
+controls:
+  lx: "Pointer on the screens (the mouse): touches the touch screen, drags the cards"
+  b1: "Touch / drag a card (Manual units follow their character card; a card dropped at the left edge leaves the table)"
+  b5: "Card binder (open / close; a press on a card puts it on the table)"
+  b6: "View: both screens, main screen full, touch screen full"
+  b7: Binder previous page
+  b8: Binder next page
+  card: Banapassport card

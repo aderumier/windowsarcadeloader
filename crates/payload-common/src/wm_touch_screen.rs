@@ -44,6 +44,17 @@ type Event = (u32, u32, i32, i32);
 static TOUCH_EVENTS: Mutex<Vec<(u32, Vec<Event>)>> = Mutex::new(Vec::new());
 static TOUCH_SEQ: AtomicUsize = AtomicUsize::new(0);
 static REGISTERED: AtomicBool = AtomicBool::new(false);
+/// The touches' window and the part of the player's picture it shows (fractions: left, top,
+/// width, height) when they are not the game window's whole picture ([`set_target`]).
+static TARGET: std::sync::OnceLock<fn() -> Option<(usize, [f32; 4])>> = std::sync::OnceLock::new();
+
+/// The touches go to the window `target` names, the fingers in its part of the picture (Mobile
+/// Suit Gundam U.C. Card Builder: its touch screen's window, hidden, its picture drawn on the
+/// right half of the main one); fingers elsewhere are not posted.
+pub fn set_target(target: fn() -> Option<(usize, [f32; 4])>) {
+    let _ = TARGET.set(target);
+}
+
 /// When a finger last touched the screen.
 static LAST_DOWN: Mutex<Option<Instant>> = Mutex::new(None);
 /// The original `GetSystemMetrics` (the caller's hook stores it).
@@ -60,6 +71,24 @@ static CONFIG: std::sync::OnceLock<Config> = std::sync::OnceLock::new();
 
 /// A filter that takes a new finger for the payload ([`set_intercept`]).
 static INTERCEPT: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
+/// The same with the finger: its id and place ([`set_intercept_at`]).
+static INTERCEPT_AT: std::sync::OnceLock<fn(u32, (f32, f32)) -> bool> = std::sync::OnceLock::new();
+/// The fingers down at the last message (id, fractions of the target's part of the picture),
+/// the payload's taken ones too.
+static DOWN: Mutex<Vec<(u32, (f32, f32))>> = Mutex::new(Vec::new());
+
+/// As [`set_intercept`], `intercept(id, place)` given the new finger (its place in fractions of
+/// the target's part of the picture: Mobile Suit Gundam U.C. Card Builder's cards dragged by
+/// the fingers on them).
+pub fn set_intercept_at(intercept: fn(u32, (f32, f32)) -> bool) {
+    let _ = INTERCEPT_AT.set(intercept);
+}
+
+/// The fingers down now: id (the guns 1, 2; the touch surface's from 10), place (fractions of
+/// the target's part of the picture, [`set_target`]).
+pub fn fingers_down() -> Vec<(u32, (f32, f32))> {
+    DOWN.lock().unwrap().clone()
+}
 
 /// `intercept` runs for each new finger: when it returns true, the finger is the payload's and
 /// never reaches the game until it is lifted (Synchronica: the touch on the title that puts the
@@ -150,11 +179,15 @@ fn client_size(hwnd: HWND) -> (i32, i32) {
 /// A point of the player's touch surface (0..65535 across it) in the game's picture: the whole
 /// surface is the picture (a touchpad, by default), or with the surface option `screen` the
 /// surface is the screen and the picture its part (a touchscreen: the finger where it shows).
+/// The touch surface is a touchscreen (the game's surface option `screen`), else a touchpad.
+fn surface_is_screen() -> bool {
+    static SCREEN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *SCREEN.get_or_init(|| CONFIG.get().is_some_and(|c| std::env::var(c.surface_env).is_ok_and(|v| v.trim() == "screen")))
+}
+
 fn surface_in_picture((x, y): (u16, u16)) -> Option<(f32, f32)> {
     let (x, y) = (x as f32 / 65535.0, y as f32 / 65535.0);
-    static SCREEN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let screen = SCREEN.get_or_init(|| CONFIG.get().is_some_and(|c| std::env::var(c.surface_env).is_ok_and(|v| v.trim() == "screen")));
-    if !*screen {
+    if !surface_is_screen() {
         return Some((x.min(0.9999), y.min(0.9999)));
     }
     let (sw, sh) = gun::screen_size();
@@ -224,19 +257,48 @@ fn touch_loop() {
     let mut taken: Vec<u32> = Vec::new();
     loop {
         std::thread::sleep(Duration::from_millis(8));
-        let hwnd = gun::find_window();
+        let target = TARGET.get().and_then(|f| f());
+        let hwnd = match target {
+            Some((w, _)) => w as HWND,
+            None => gun::find_window(),
+        };
         if hwnd.is_null() || !REGISTERED.load(Ordering::Relaxed) {
             continue;
         }
-        let (cw, ch) = client_size(hwnd);
-        let down = fingers();
+        let (cw, ch) = match target {
+            Some(_) => {
+                let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                unsafe { GetClientRect(hwnd, &mut r) };
+                (r.right, r.bottom)
+            }
+            None => client_size(hwnd),
+        };
+        let mut down = fingers();
+        if let Some((_, [l, t, w, h])) = target {
+            // a touchpad: the whole pad is the target's part of the picture
+            if !surface_is_screen() {
+                for (id, (x, y)) in down.iter_mut() {
+                    if *id >= 10 {
+                        (*x, *y) = (l + *x * w, t + *y * h);
+                    }
+                }
+            }
+            down = down
+                .into_iter()
+                .filter_map(|(id, (x, y))| {
+                    let (u, v) = ((x - l) / w, (y - t) / h);
+                    ((0.0..1.0).contains(&u) && (0.0..1.0).contains(&v)).then_some((id, (u, v)))
+                })
+                .collect();
+        }
         taken.retain(|id| down.iter().any(|(d, _)| d == id));
-        if let Some(intercept) = INTERCEPT.get() {
-            for (id, _) in &down {
-                let new = !last.iter().any(|(l, _)| l == id) && !taken.contains(id);
-                if new && intercept() {
+        *DOWN.lock().unwrap() = down.clone();
+        if INTERCEPT.get().is_some() || INTERCEPT_AT.get().is_some() {
+            for &(id, at) in &down {
+                let new = !last.iter().any(|(l, _)| *l == id) && !taken.contains(&id);
+                if new && (INTERCEPT.get().is_some_and(|f| f()) || INTERCEPT_AT.get().is_some_and(|f| f(id, at))) {
                     log!("{name}: finger {id} taken by the payload");
-                    taken.push(*id);
+                    taken.push(id);
                 }
             }
         }

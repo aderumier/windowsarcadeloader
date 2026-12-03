@@ -1,0 +1,1340 @@
+
+›º
+gcb_r55.protogcb"Ò
+AcidResponse(
+
+acid_error (2	.gcb.E0_5R	acidError
+acid_result (R
+acidResultJ
+acid_card_detail (2 .gcb.AcidResponse_AcidCardDetailRacidCardDetailJ
+acid_accd_detail (2 .gcb.AcidResponse_AcidAccdDetailRacidAccdDetail"¨
+AcidResponse_AcidCardDetail
+mb_id (RmbId
+am_id (RamId
+access_code (	R
+accessCode!
+publish_flag (RpublishFlag&
+having_card_num (RhavingCardNum;
+registed_country_name_code (	RregistedCountryNameCode
+
+purpose_id (R	purposeId
+	region_id (RregionId"m
+AcidResponse_AcidAccdDetail
+am_id (RamId
+access_code (	R
+accessCode
+is_am_id (RisAmId"o
+BnidResponse&
+	memory_id (2	.gcb.E1_9RmemoryId
+sequence_id (R
+sequenceId
+binary (	Rbinary"â
+UnitInfo#
+local_address (RlocalAddress
+
+local_port (R	localPort
+channel (Rchannel
+timeout_sec (R
+timeoutSec"B
+MainUnitInfo2
+download_info (2.gcb.UnitInfoRdownloadInfo"n
+AssistTeamInfo*
+	unit_info (2.gcb.UnitInfoRunitInfo0
+assist_team_id (2
+.gcb.E1_20RassistTeamId"‰
+SaveDeckInfo7
+main_unit_info (2.gcb.MainUnitInfoRmainUnitInfo=
+assist_team_info (2.gcb.AssistTeamInfoRassistTeamInfo6
+main_unit_total_cost_num (RmainUnitTotalCostNum$
+map_type (2	.gcb.E1_2RmapType"Í
+GhostDeckInfo(
+
+ghost_type (2	.gcb.E1_3R	ghostType$
+map_type (2	.gcb.E1_2RmapType
+	player_id (RplayerId
+player_name (	R
+playerName$
+home_pref_code (RhomePrefCode
+class_id (RclassId`
+nickname_info (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRnicknameInfo0
+emblem_info (2.gcb.EmblemInfoR
+emblemInfo7
+main_unit_info	 (2.gcb.MainUnitInfoRmainUnitInfo=
+assist_team_info
+ (2.gcb.AssistTeamInfoRassistTeamInfo"§
+PlayerResult
+	player_id (RplayerId$
+last_played_at (RlastPlayedAt
+win_flg (RwinFlg
+	class_exp (RclassExp
+gp_point (RgpPoint
+map_id (RmapId!
+elapsed_time (RelapsedTimeP
+result_detail_info (2".gcb.PlayerResult_ResultDetailInfoRresultDetailInfo
+class_id	 (RclassId
+player_name
+ (	R
+playerName$
+home_pref_code (RhomePrefCode`
+nickname_info (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRnicknameInfo0
+emblem_info (2.gcb.EmblemInfoR
+emblemInfo"À
+PlayerResult_ResultDetailInfo7
+player_unit_info (2.gcb.UnitInfoRplayerUnitInfoq
+result_detail_enemy_info (28.gcb.PlayerResult_ResultDetailInfo_ResultDetailEnemyInfoRresultDetailEnemyInfo"°
+3PlayerResult_ResultDetailInfo_ResultDetailEnemyInfo5
+enemy_unit_info (2.gcb.UnitInfoRenemyUnitInfo
+
+defeat_num (R	defeatNum*
+first_defeat_time (RfirstDefeatTime6
+defeat_strike_operation (RdefeatStrikeOperation0
+defeat_strike_attack (RdefeatStrikeAttack"@
+VersusResult
+room_id (RroomId
+slot_id (RslotId"s
+RivalPlayerInfo
+room_id (RroomId
+slot_id (RslotId.
+heart_beat_interval (RheartBeatInterval"K
+UseBuyModeInfo
+f1 (Rf1
+f2 (2	.gcb.E0_4Rf2
+f3 (Rf3"C
+	ClassInfo
+class_id (RclassId
+	class_exp (RclassExp"í
+NicknameInfo*
+nickname_upper_id (RnicknameUpperId*
+nickname_lower_id (RnicknameLowerId*
+nickname_plate_id (RnicknamePlateId"€
+
+EmblemInfo
+	emblem_id (RemblemId&
+emblem_plate_id (RemblemPlateId,
+emblem_icon_color1 (RemblemIconColor1,
+emblem_icon_color2 (RemblemIconColor2,
+emblem_plate_color (RemblemPlateColor"2
+SecretaryInfo!
+secretary_id (RsecretaryId"€
+AutoPilotResult$
+auto_pilot_exp (RautoPilotExp4
+auto_pilot_type_1 (2	.gcb.E0_3RautoPilotType14
+auto_pilot_type_2 (2	.gcb.E0_3RautoPilotType26
+auto_pilot_type_3 (2.gcb.E1_127RautoPilotType3"˙
+Request
+type (Rtype
+
+request_id (	R	requestId
+
+pcb_serial
+ (	R	pcbSerial
+loc_id (	RlocId
+am_id (RamId;
+register_pcbd (2.gcb.Request_RegisterPcbRregisterPcb<
+pre_load_carde (2.gcb.Request_PreLoadCardRpreLoadCard2
+	load_cardf (2.gcb.Request_LoadCardRloadCard>
+register_cardg (2.gcb.Request_RegisterCardRregisterCardK
+save_player_battleh (2.gcb.Request_SavePlayerBattleRsavePlayerBattleE
+load_access_codei (2.gcb.Request_LoadAccessCodeRloadAccessCode%
+pingj (2.gcb.Request_PingRping5
+
+check_timek (2.gcb.Request_CheckTimeR	checkTime8
+save_chargel (2.gcb.Request_SaveChargeR
+saveCharge2
+	bnpc_lockm (2.gcb.Request_BnpcLockRbnpcLockE
+save_wave_battlen (2.gcb.Request_SaveWaveBattleRsaveWaveBattleU
+save_peer_network_infoo (2 .gcb.Request_SavePeerNetworkInfoRsavePeerNetworkInfoJ
+check_informationp (2.gcb.Request_CheckInformationRcheckInformation;
+load_rankingr (2.gcb.Request_LoadRankingRloadRankingH
+save_local_battles (2.gcb.Request_SaveLocalBattleRsaveLocalBattle=
+use_buy_mode_st (2.gcb.Request_UseBuyModeSRuseBuyModeS=
+use_buy_mode_tu (2.gcb.Request_UseBuyModeTRuseBuyModeT6
+load_card_tv (2.gcb.Request_LoadCardTR	loadCardTE
+register_pcb_ackw (2.gcb.Request_RegisterPcbAckRregisterPcbAck@
+save_card_pay_sx (2.gcb.Request_SaveCardPaySRsaveCardPayS@
+save_card_pay_ty (2.gcb.Request_SaveCardPayTRsaveCardPayTE
+save_starter_payz (2.gcb.Request_SaveStarterPayRsaveStarterPay>
+save_tutorial{ (2.gcb.Request_SaveTutorialRsaveTutorialD
+verify_banacoin| (2.gcb.Request_VerifyBanacoinRverifyBanacoinG
+execute_banacoin} (2.gcb.Request_ExecuteBanacoinRexecuteBanacoin>
+load_banacoin~ (2.gcb.Request_LoadBanacoinRloadBanacoinA
+alert_banacoin (2.gcb.Request_AlertBanacoinRalertBanacoin\
+alert_player_battle_initÄ (2".gcb.Request_AlertPlayerBattleInitRalertPlayerBattleInitf
+save_user_play_research_dataÅ (2%.gcb.Request_SaveUserPlayResearchDataRsaveUserPlayResearchDataJ
+save_inside_data_sÇ (2.gcb.Request_SaveInsideDataSRsaveInsideDataSJ
+save_inside_data_tÉ (2.gcb.Request_SaveInsideDataTRsaveInsideDataTX
+load_emergency_missionÑ (2!.gcb.Request_LoadEmergencyMissionRloadEmergencyMissionY
+load_season_battle_dataÖ (2!.gcb.Request_LoadSeasonBattleDataRloadSeasonBattleData6
+
+load_ghostÜ (2.gcb.Request_LoadGhostR	loadGhostL
+save_season_battleá (2.gcb.Request_SaveSeasonBattleRsaveSeasonBattle"Ô
+Request_RegisterPcb$
+pcb_type (2	.gcb.E0_2RpcbType
+loc_name (	RlocName
+loc_nick (	RlocNick
+	pref_code (RprefCode
+addr0 (	Raddr0
+addr1 (	Raddr1
+addr2 (	Raddr2
+addr3 (	Raddr3
+loc_id	 (	RlocId!
+country_code
+ (	RcountryCode
+game_id (	RgameId
+game_ver (	RgameVer
+disk_ver (	RdiskVer"ñ
+Request_PreLoadCard
+is_card (RisCard
+access_code (	R
+accessCode
+chip_id (	RchipId,
+mucha_country_code (	RmuchaCountryCode"N
+Request_LoadCard
+
+session_id (	R	sessionId
+	player_id (RplayerId"ó
+Request_RegisterCard
+is_card (RisCard
+access_code (	R
+accessCode
+chip_id (	RchipId,
+mucha_country_code (	RmuchaCountryCode"ç
+Request_SavePlayerBattle
+
+session_id (	R	sessionId6
+player_result (2.gcb.PlayerResultRplayerResult6
+versus_result (2.gcb.VersusResultRversusResult7
+save_deck_info (2.gcb.SaveDeckInfoRsaveDeckInfog
+rival_player_info (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRrivalPlayerInfo@
+auto_pilot_result (2.gcb.AutoPilotResultRautoPilotResult"=
+Request_LoadAccessCode#
+mucha_version (	RmuchaVersion"/
+Request_Ping
+response_at (R
+responseAt"
+Request_CheckTime"Y
+Request_SaveChargeC
+charge_data (2".gcb.Request_SaveCharge_ChargeDataR
+chargeData"Ÿ
+Request_SaveCharge_ChargeData
+index (Rindex
+
+pcb_serial (	R	pcbSerial"
+charge_loc_id (	RchargeLocId
+	played_at (RplayedAt*
+charge_type (2	.gcb.E1_6R
+chargeType
+amount (Ramount"Ä
+Request_BnpcLock
+	player_id (RplayerId
+chip_id (	RchipId
+am_id (RamId!
+lock_timeout (RlockTimeout"Ë
+Request_SaveWaveBattle
+
+session_id (	R	sessionId6
+player_result (2.gcb.PlayerResultRplayerResult7
+save_deck_info (2.gcb.SaveDeckInfoRsaveDeckInfo[
+save_wave_line_info (2,.gcb.Request_SaveWaveBattle_SaveWaveLineInfoRsaveWaveLineInfo
+unmatch_flg (R
+unmatchFlg@
+auto_pilot_result (2.gcb.AutoPilotResultRautoPilotResult"Á
+'Request_SaveWaveBattle_SaveWaveLineInfo 
+wave_line_id (R
+waveLineId
+
+wave_score (R	waveScore+
+wave_clear_rank_id (RwaveClearRankId$
+wave_clear_flg (RwaveClearFlg(
+special_wave_flg (RspecialWaveFlg"x
+Request_SavePeerNetworkInfoY
+satellite_infos (20.gcb.Request_SavePeerNetworkInfo_PeerNetworkInfoRsatelliteInfos"“
++Request_SavePeerNetworkInfo_PeerNetworkInfo
+loc_id (	RlocId
+srtt (Rsrtt
+rttvar (Rrttvar
+	worst_rtt (RworstRtt
+packet_loss (R
+packetLoss"
+use_relay_flg (RuseRelayFlg"
+Request_CheckInformation"
+Request_LoadRanking"å
+Request_SaveLocalBattle
+
+session_id (	R	sessionId6
+player_result (2.gcb.PlayerResultRplayerResult6
+versus_result (2.gcb.VersusResultRversusResult7
+save_deck_info (2.gcb.SaveDeckInfoRsaveDeckInfog
+rival_player_info (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRrivalPlayerInfo@
+auto_pilot_result (2.gcb.AutoPilotResultRautoPilotResult"ë
+Request_UseBuyModeS
+
+session_id (	R	sessionId
+	player_id (RplayerId>
+use_buy_mode_info (2.gcb.UseBuyModeInfoRuseBuyModeInfo"ã
+Request_UseBuyModeT
+
+session_id (	R	sessionId
+	player_id (RplayerId8
+tutorial_data (2.gcb.UseBuyModeInfoRtutorialData"î
+Request_LoadCardT
+is_card (RisCard
+access_code (	R
+accessCode
+chip_id (	RchipId,
+mucha_country_code (	RmuchaCountryCode"
+Request_RegisterPcbAck"~
+Request_SaveCardPayS 
+card_pay_num (R
+cardPayNum
+last_pay_at (R	lastPayAt$
+card_error_num (RcardErrorNum"ä
+Request_SaveCardPayT&
+starter_pay_num (RstarterPayNum
+last_pay_at (R	lastPayAt*
+starter_error_num (RstarterErrorNum"Ä
+Request_SaveStarterPay 
+card_pay_num (R
+cardPayNum
+last_pay_at (R	lastPayAt$
+card_error_num (RcardErrorNum"w
+Request_SaveTutorial
+
+session_id (	R	sessionId
+	player_id (RplayerId#
+tutorial_data (RtutorialData"ù
+Request_VerifyBanacoin
+
+session_id (	R	sessionId
+	person_id (	RpersonId
+
+pay_amount (R	payAmount(
+
+pay_reason (2	.gcb.E1_4R	payReason"í
+Request_ExecuteBanacoin
+	player_id (	RplayerId
+chip_id (	RchipId
+am_id (RamId,
+lock_timeout (2	.gcb.E1_4RlockTimeout"ó
+Request_LoadBanacoin
+is_card (RisCard
+access_code (	R
+accessCode
+chip_id (	RchipId,
+mucha_country_code (	RmuchaCountryCode"ô
+Request_AlertBanacoin
+	person_id (	RpersonId%
+banacoin_alert (RbanacoinAlert
+
+session_id (	R	sessionId
+
+request_at (R	requestAt"‡
+Request_AlertPlayerBattleInitB
+player_battle_init_error (2	.gcb.E1_9RplayerBattleInitError^
+diagnose_nat_info (22.gcb.Request_AlertPlayerBattleInit_DiagnoseNATInfoRdiagnoseNatInfo
+	ws2_error (Rws2Error"Í
+-Request_AlertPlayerBattleInit_DiagnoseNATInfo
+port (Rport
+
+send_count (R	sendCount
+timeout (Rtimeout3
+nat_mapping_type (2	.gcb.E1_4RnatMappingType7
+nat_filtering_type (2	.gcb.E1_4RnatFilteringType"¯
+ Request_SaveUserPlayResearchData
+
+session_id (	R	sessionId
+loc_id (	RlocId
+
+pcb_serial (	R	pcbSerial*
+charge_type (2	.gcb.E1_6R
+chargeTypej
+player_research_info (28.gcb.Request_SaveUserPlayResearchData_PlayerResearchInfoRplayerResearchInfog
+enemy_research_info (27.gcb.Request_SaveUserPlayResearchData_EnemyResearchInfoRenemyResearchInfo"ª
+3Request_SaveUserPlayResearchData_PlayerResearchInfo
+	player_id (RplayerId$
+last_played_at (RlastPlayedAt
+class_id (RclassId$
+guest_mode_flg (RguestModeFlg
+	total_win (RtotalWin
+
+total_lose (R	totalLose-
+total_wave_play_num (RtotalWavePlayNum/
+total_wave_clear_num (RtotalWaveClearNum 
+play_mode_id	 (R
+playModeId
+breakin_flg
+ (R
+breakinFlg 
+wave_line_id (R
+waveLineId
+area_id (RareaId
+map_id (RmapId
+win_flg (RwinFlg
+gp_point (RgpPoint
+	class_exp (RclassExp!
+elapsed_time (RelapsedTime/
+main_deck_build_time (RmainDeckBuildTime3
+assist_deck_build_time (RassistDeckBuildTime&
+total_play_time (RtotalPlayTime0
+troublesome_user_flg (RtroublesomeUserFlg.
+card_operation_time (RcardOperationTime-
+ui_button_touch_num (RuiButtonTouchNum/
+flat_panel_touch_num (RflatPanelTouchNum9
+total_card_operation_time (RtotalCardOperationTime8
+total_ui_button_touch_num (RtotalUiButtonTouchNum:
+total_flat_panel_touch_num (RtotalFlatPanelTouchNum%
+tactical_gauge (RtacticalGauge0
+tactical_gauge_ratio (RtacticalGaugeRatio
+wave_seq_id (R	waveSeqId*
+matching_world_id (RmatchingWorldId,
+p2p_disconnect_flg  (Rp2pDisconnectFlg
+	p2p_error! (Rp2pError"
+auto_pilot_lv" (RautoPilotLv4
+auto_pilot_type_1# (2	.gcb.E0_3RautoPilotType1C
+auto_pilot_tactics_change_num_1$ (RautoPilotTacticsChangeNum1=
+auto_pilot_mode_change_num_1% (RautoPilotModeChangeNum14
+auto_pilot_type_2& (2	.gcb.E0_3RautoPilotType2C
+auto_pilot_tactics_change_num_2' (RautoPilotTacticsChangeNum2=
+auto_pilot_mode_change_num_2( (RautoPilotModeChangeNum24
+auto_pilot_type_3) (2	.gcb.E0_3RautoPilotType3C
+auto_pilot_tactics_change_num_3* (RautoPilotTacticsChangeNum3=
+auto_pilot_mode_change_num_3+ (RautoPilotModeChangeNum33
+unit1_digital_card_flg, (Runit1DigitalCardFlg3
+unit2_digital_card_flg- (Runit2DigitalCardFlg3
+unit3_digital_card_flg. (Runit3DigitalCardFlg1
+total_season_play_num/ (RtotalSeasonPlayNum3
+total_season_clear_num0 (RtotalSeasonClearNum&
+season_play_num1 (RseasonPlayNum(
+season_clear_num2 (RseasonClearNum/
+selected_difficulty3 (RselectedDifficulty!
+season_point4 (RseasonPoint!
+season_grade5 (RseasonGrade#
+commander1_id6 (Rcommander1Id#
+commander2_id7 (Rcommander2Id"”
+2Request_SaveUserPlayResearchData_EnemyResearchInfo
+	player_id (RplayerId
+class_id (RclassId$
+guest_mode_flg (RguestModeFlg
+loc_id (	RlocId
+
+pcb_serial (	R	pcbSerial%
+tactical_gauge (RtacticalGauge0
+tactical_gauge_ratio (RtacticalGaugeRatio0
+troublesome_user_flg (RtroublesomeUserFlg"ã
+Request_SaveInsideDataS/
+game_cost_type (2	.gcb.E1_7RgameCostType"
+free_play_flg (RfreePlayFlg1
+no_card_operation_flg (RnoCardOperationFlg;
+satellite_extra_battle_flg (RsatelliteExtraBattleFlg+
+vs_mode_type (2	.gcb.E1_2R
+vsModeType"m
+Request_SaveInsideDataT
+slot_id (RslotId9
+heart_beat_interval (2	.gcb.E1_2RheartBeatInterval"
+Request_LoadEmergencyMission"
+Request_LoadSeasonBattleData"K
+Request_LoadGhost
+	player_id (RplayerId
+class_id (RclassId"π
+Request_SaveSeasonBattle
+
+session_id (	R	sessionId6
+player_result (2.gcb.PlayerResultRplayerResult7
+save_deck_info (2.gcb.SaveDeckInfoRsaveDeckInfog
+rival_player_info (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRrivalPlayerInfo@
+auto_pilot_result (2.gcb.AutoPilotResultRautoPilotResultb
+season_battle_result (20.gcb.Request_SaveSeasonBattle_SeasonBattleResultRseasonBattleResult"D
++Request_SaveSeasonBattle_SeasonBattleResult
+pcb_no (RpcbNo"ë
+Response
+type (Rtype
+
+request_id (	R	requestId
+error (2	.gcb.E0_6Rerror
+	error_msg (	RerrorMsg<
+register_pcbd (2.gcb.Response_RegisterPcbRregisterPcb=
+pre_load_carde (2.gcb.Response_PreLoadCardRpreLoadCard3
+	load_cardf (2.gcb.Response_LoadCardRloadCard?
+register_cardg (2.gcb.Response_RegisterCardRregisterCardL
+save_player_battleh (2.gcb.Response_SavePlayerBattleRsavePlayerBattleF
+load_access_codei (2.gcb.Response_LoadAccessCodeRloadAccessCode&
+pingj (2.gcb.Response_PingRping6
+
+check_timek (2.gcb.Response_CheckTimeR	checkTime9
+save_chargel (2.gcb.Response_SaveChargeR
+saveCharge3
+	bnpc_lockm (2.gcb.Response_BnpcLockRbnpcLockF
+save_wave_battlen (2.gcb.Response_SaveWaveBattleRsaveWaveBattleV
+save_peer_network_infoo (2!.gcb.Response_SavePeerNetworkInfoRsavePeerNetworkInfoK
+check_informationp (2.gcb.Response_CheckInformationRcheckInformation<
+load_rankingr (2.gcb.Response_LoadRankingRloadRankingI
+save_local_battles (2.gcb.Response_SaveLocalBattleRsaveLocalBattle>
+use_buy_mode_st (2.gcb.Response_UseBuyModeSRuseBuyModeS>
+use_buy_mode_tu (2.gcb.Response_UseBuyModeTRuseBuyModeT7
+load_card_tv (2.gcb.Response_LoadCardTR	loadCardTF
+register_pcb_ackw (2.gcb.Response_RegisterPcbAckRregisterPcbAckA
+save_card_pay_sx (2.gcb.Response_SaveCardPaySRsaveCardPaySA
+save_card_pay_ty (2.gcb.Response_SaveCardPayTRsaveCardPayTF
+save_starter_payz (2.gcb.Response_SaveStarterPayRsaveStarterPay?
+save_tutorial{ (2.gcb.Response_SaveTutorialRsaveTutorialE
+verify_banacoin| (2.gcb.Response_VerifyBanacoinRverifyBanacoinH
+execute_banacoin} (2.gcb.Response_ExecuteBanacoinRexecuteBanacoin?
+load_banacoin~ (2.gcb.Response_LoadBanacoinRloadBanacoinB
+alert_banacoin (2.gcb.Response_AlertBanacoinRalertBanacoin]
+alert_player_battle_initÄ (2#.gcb.Response_AlertPlayerBattleInitRalertPlayerBattleInitg
+save_user_play_research_dataÅ (2&.gcb.Response_SaveUserPlayResearchDataRsaveUserPlayResearchDataK
+save_inside_data_sÇ (2.gcb.Response_SaveInsideDataSRsaveInsideDataSK
+save_inside_data_tÉ (2.gcb.Response_SaveInsideDataTRsaveInsideDataTY
+load_emergency_missionÑ (2".gcb.Response_LoadEmergencyMissionRloadEmergencyMissionZ
+load_season_battle_dataÖ (2".gcb.Response_LoadSeasonBattleDataRloadSeasonBattleData7
+
+load_ghostÜ (2.gcb.Response_LoadGhostR	loadGhostM
+save_season_battleá (2.gcb.Response_SaveSeasonBattleRsaveSeasonBattle"Ø
+Response_RegisterPcbE
+server_info (2$.gcb.Response_RegisterPcb_ServerInfoR
+serverInfoN
+game_parameter (2'.gcb.Response_RegisterPcb_GameParameterRgameParameterg
+server_maintenance_info (2/.gcb.Response_RegisterPcb_ServerMaintenanceInfoRserverMaintenanceInfo/
+charge_data_init_flg (RchargeDataInitFlg4
+banacoin_available_loc (RbanacoinAvailableLoc0
+banacoin_state (2	.gcb.E1_4RbanacoinState"π
+Response_RegisterPcb_ServerInfo*
+server_type (2	.gcb.E0_3R
+serverType
+uri (	Ruri
+port (Rport!
+account_name (	RaccountName!
+account_pass (	RaccountPass"¢
+"Response_RegisterPcb_GameParameter/
+main_unit_cost_limit (RmainUnitCostLimit3
+assist_team_cost_limit (RassistTeamCostLimit]
+blank_card_info (25.gcb.Response_RegisterPcb_GameParameter_BlankCardInfoRblankCardInfoS
+class_table (22.gcb.Response_RegisterPcb_GameParameter_ClassTableR
+classTable3
+satellite_buy_mode_num (RsatelliteBuyModeNump
+special_wave_line_info (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRspecialWaveLineInfoG
+battle_map_info (2.gcb.Mms_Request_CancelMatchingRbattleMapInfoZ
+wave_line_info (24.gcb.Response_RegisterPcb_GameParameter_WaveLineInfoRwaveLineInfo-
+vsplay_buy_mode_num	 (RvsplayBuyModeNumg
+auto_pilot_lv_table
+ (28.gcb.Response_RegisterPcb_GameParameter_AutoPilotLvTableRautoPilotLvTable"√
+0Response_RegisterPcb_GameParameter_BlankCardInfo"
+blank_card_id (RblankCardId/
+blank_card_assign_id (RblankCardAssignId
+	opened_at (RopenedAt
+
+expired_at (R	expiredAt"ä
+-Response_RegisterPcb_GameParameter_ClassTable
+class_id (RclassId
+max_exp (RmaxExp
+min_exp (RminExp#
+promotion_exp (RpromotionExp!
+demotion_exp (RdemotionExp 
+win_exp_rate (R
+winExpRate"
+lose_exp_rate (RloseExpRate"¥
+6Response_RegisterPcb_GameParameter_SpecialWaveLineInfo!
+season_grade (RseasonGrade$
+grade_up_point (RgradeUpPoint1
+grade_up_battle_point (RgradeUpBattlePoint"¢
+0Response_RegisterPcb_GameParameter_BattleMapInfo"
+map_change_at (RmapChangeAt"
+ground_map_id (RgroundMapId&
+universe_map_id (RuniverseMapId"Ω
+/Response_RegisterPcb_GameParameter_WaveLineInfo 
+wave_line_id (R
+waveLineId,
+breakin_type (2	.gcb.E0_3RbreakinType
+	opened_at (RopenedAt
+
+expired_at (R	expiredAt"r
+3Response_RegisterPcb_GameParameter_AutoPilotLvTable"
+auto_pilot_lv (RautoPilotLv
+max_exp (RmaxExp"å
+*Response_RegisterPcb_ServerMaintenanceInfo0
+maintenance_start_at (RmaintenanceStartAt,
+maintenance_end_at (RmaintenanceEndAt"…
+Response_PreLoadCard
+
+session_id (	R	sessionId6
+acid_response (2.gcb.AcidResponseRacidResponse
+mb_id (RmbIdE
+load_player (2$.gcb.Response_PreLoadCard_LoadPlayerR
+loadPlayer"ﬁ
+Response_PreLoadCard_LoadPlayer
+	player_id (RplayerId
+player_name (	R
+playerName$
+last_played_at (RlastPlayedAt
+	total_win (RtotalWin
+
+total_lose (R	totalLose&
+total_srv_point (RtotalSrvPoint!
+lock_timeout (RlockTimeout8
+
+class_info (2.gcb.Mms_Player_ParameterR	classInfo`
+nickname_info	 (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRnicknameInfo0
+emblem_info
+ (2.gcb.EmblemInfoR
+emblemInfoF
+secretary_info (2.gcb.Mms_Response_EntryMatchingRsecretaryInfoM
+
+quest_info (2..gcb.Response_PreLoadCard_LoadPlayer_QuestInfoR	questInfo-
+total_wave_play_num (RtotalWavePlayNum/
+total_wave_clear_num (RtotalWaveClearNum$
+home_pref_code (RhomePrefCode3
+mobile_user_type (2	.gcb.E0_3RmobileUserType$
+last_battle_at (RlastBattleAt=
+touch_panel_sensitivity_num (RtouchPanelSensitivityNumc
+player_season_info (25.gcb.Response_PreLoadCard_LoadPlayer_PlayerSeasonInfoRplayerSeasonInfo1
+total_season_play_num (RtotalSeasonPlayNum3
+total_season_clear_num (RtotalSeasonClearNum"õ
+)Response_PreLoadCard_LoadPlayer_QuestInfo-
+target_char_card_id (RtargetCharCardId-
+target_mech_card_id (RtargetMechCardId2
+additional_bonus_text (	RadditionalBonusText-
+player_char_card_id (RplayerCharCardId-
+player_mech_card_id (RplayerMechCardId"õ
+0Response_PreLoadCard_LoadPlayer_PlayerSeasonInfo!
+season_point (RseasonPoint(
+max_season_point (RmaxSeasonPoint#
+commander1_id (Rcommander1Id#
+commander2_id (Rcommander2Id&
+season_play_num (RseasonPlayNum(
+season_clear_num (RseasonClearNum"√
+Response_LoadCard
+
+session_id (	R	sessionIdI
+load_deck_info (2#.gcb.Response_LoadCard_LoadDeckInfoRloadDeckInfoO
+web_setting_info (2%.gcb.Response_LoadCard_WebSettingInfoRwebSettingInfoI
+wave_line_info (2#.gcb.Response_LoadCard_WaveLineInfoRwaveLineInfo5
+special_wave_ticket_num (RspecialWaveTicketNum#
+tutorial_data (RtutorialDataL
+auto_pilot_info (2$.gcb.Response_LoadCard_AutoPilotInfoRautoPilotInfo"
+Response_LoadCard_LoadDeckInfo=
+assist_team_info (2.gcb.AssistTeamInfoRassistTeamInfoK
+custom_card_info (2!.gcb.Mms_Response_MatchingSettingRcustomCardInfoB
+digital_main_unit_info (2.gcb.UnitInfoRdigitalMainUnitInfo"/
+-Response_LoadCard_LoadDeckInfo_CustomCardInfo"æ
+ Response_LoadCard_WebSettingInfo@
+
+custom_bgm (2!.gcb.Mms_Response_MatchingSettingR	customBgmX
+led_color_info (22.gcb.Response_LoadCard_WebSettingInfo_LedColorInfoRledColorInfo",
+*Response_LoadCard_WebSettingInfo_CustomBgm"π
+-Response_LoadCard_WebSettingInfo_LedColorInfo
+led_color_r (R	ledColorR
+led_color_g (R	ledColorG
+led_color_b (R	ledColorB(
+led_color_expire (RledColorExpire"Ω
+Response_LoadCard_WaveLineInfo 
+wave_line_id (R
+waveLineId$
+wave_clear_num (RwaveClearNum&
+wave_high_score (RwaveHighScore+
+wave_clear_rank_id (RwaveClearRankId"è
+Response_LoadCard_AutoPilotInfo"
+auto_pilot_lv (RautoPilotLv$
+auto_pilot_exp (RautoPilotExp4
+auto_pilot_type_1 (2	.gcb.E0_3RautoPilotType14
+auto_pilot_type_2 (2	.gcb.E0_3RautoPilotType26
+auto_pilot_type_3 (2.gcb.E1_127RautoPilotType3"ã
+Response_RegisterCard
+
+session_id (	R	sessionId6
+acid_response (2.gcb.AcidResponseRacidResponse
+	player_id (RplayerId"
+Response_SavePlayerBattle"r
+Response_LoadAccessCode6
+acid_response (2.gcb.AcidResponseRacidResponse
+access_code (	R
+accessCode"¬
+Response_Ping
+response_at (R
+responseAt
+game_server (R
+gameServer
+bnid_server (R
+bnidServer
+acid_server (R
+acidServer-
+matchmaking_server (RmatchmakingServer"3
+Response_CheckTime
+
+request_at (R	requestAt"n
+Response_SaveChargeW
+save_charge_result (2).gcb.Response_SaveCharge_SaveChargeResultRsaveChargeResult"r
+$Response_SaveCharge_SaveChargeResult&
+	hc2_error (2	.gcb.E0_2Rhc2Error"
+hc2_error_msg (	Rhc2ErrorMsg"
+Response_BnpcLock"
+Response_SaveWaveBattle"
+Response_SavePeerNetworkInfo"Ã
+Response_CheckInformationY
+information_info (2..gcb.Response_CheckInformation_InformationInfoRinformationInfoT
+attract_cm_info (2,.gcb.Response_CheckInformation_AttractCmInfoRattractCmInfo"È
+)Response_CheckInformation_InformationInfo%
+information_id (RinformationId
+	image_uri (	RimageUri
+	opened_at (RopenedAt
+
+expired_at (R	expiredAt
+
+disp_order (R	dispOrder
+
+updated_at (R	updatedAt"B
+'Response_CheckInformation_AttractCmInfo
+chip_id (	RchipId"∏
+Response_LoadRankingO
+bp_ranking_info (2'.gcb.Response_LoadRanking_BpRankingInfoRbpRankingInfoO
+sp_ranking_info (2'.gcb.Response_LoadRanking_SpRankingInfoRspRankingInfo"—
+"Response_LoadRanking_BpRankingInfoU
+battle_point_info (2).gcb.Response_LoadRanking_BattlePointInfoRbattlePointInfo*
+season_started_at (RseasonStartedAt(
+season_finish_at (RseasonFinishAt"ø
+$Response_LoadRanking_BattlePointInfo
+rank_no (RrankNo
+	player_id (RplayerId
+player_name (	R
+playerName$
+home_spot_name (	RhomeSpotName$
+home_pref_code (RhomePrefCode8
+
+class_info (2.gcb.Mms_Player_ParameterR	classInfo`
+nickname_info (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRnicknameInfo0
+emblem_info (2.gcb.EmblemInfoR
+emblemInfo&
+total_srv_point	 (RtotalSrvPoint"—
+"Response_LoadRanking_SpRankingInfoU
+season_point_info (2).gcb.Response_LoadRanking_SeasonPointInfoRseasonPointInfo*
+season_started_at (RseasonStartedAt(
+season_finish_at (RseasonFinishAt"π
+$Response_LoadRanking_SeasonPointInfo
+rank_no (RrankNo
+	player_id (RplayerId
+player_name (	R
+playerName$
+home_spot_name (	RhomeSpotName$
+home_pref_code (RhomePrefCode`
+nickname_info (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRnicknameInfo0
+emblem_info (2.gcb.EmblemInfoR
+emblemInfo,
+season_grade	 (2	.gcb.E1_5RseasonGrade,
+total_season_point
+ (RtotalSeasonPoint"
+Response_SaveLocalBattle"
+Response_UseBuyModeS"
+Response_UseBuyModeT"Ç
+Response_LoadCardT
+
+session_id (	R	sessionId6
+acid_response (2.gcb.AcidResponseRacidResponse
+mb_id (RmbIdG
+load_player_t (2#.gcb.Response_LoadCardT_LoadPlayerTRloadPlayerT7
+main_unit_info (2.gcb.MainUnitInfoRmainUnitInfo"¿
+Response_LoadCardT_LoadPlayerT 
+buy_mode_num (R
+buyModeNum
+	player_id (RplayerId
+player_name (	R
+playerName$
+last_played_at (RlastPlayedAt
+	total_win (RtotalWin
+
+total_lose (R	totalLose&
+total_srv_point (RtotalSrvPoint-
+total_wave_play_num (RtotalWavePlayNum/
+total_wave_clear_num	 (RtotalWaveClearNum8
+
+class_info
+ (2.gcb.Mms_Player_ParameterR	classInfo`
+nickname_info (2;.gcb.Response_RegisterPcb_GameParameter_SpecialWaveLineInfoRnicknameInfo0
+emblem_info (2.gcb.EmblemInfoR
+emblemInfoF
+secretary_info (2.gcb.Mms_Response_EntryMatchingRsecretaryInfo!
+lock_timeout (RlockTimeout3
+mobile_user_type (2	.gcb.E0_3RmobileUserTypef
+player_season_info_t (25.gcb.Response_LoadCardT_LoadPlayerT_PlayerSeasonInfoTRplayerSeasonInfoT"ú
+0Response_LoadCardT_LoadPlayerT_PlayerSeasonInfoT;
+satellite_extra_battle_flg (RsatelliteExtraBattleFlg+
+vs_mode_type (2	.gcb.E1_5R
+vsModeType"
+Response_RegisterPcbAck"
+Response_SaveCardPayS"
+Response_SaveCardPayT"
+Response_SaveStarterPay"
+Response_SaveTutorial"S
+Response_VerifyBanacoin8
+download_infos (2.gcb.BnidResponseRdownloadInfos"s
+Response_ExecuteBanacoin6
+acid_response (2.gcb.BnidResponseRacidResponse
+access_code (	R
+accessCode"√
+Response_LoadBanacoin6
+acid_response (2.gcb.AcidResponseRacidResponse6
+bnid_response (2.gcb.BnidResponseRbnidResponse
+
+session_id (	R	sessionId
+	person_id (	RpersonId"
+Response_AlertBanacoin" 
+Response_AlertPlayerBattleInit"#
+!Response_SaveUserPlayResearchData"
+Response_SaveInsideDataS"
+Response_SaveInsideDataT"n
+Response_LoadEmergencyMissionM
+	unit_info (20.gcb.Response_LoadEmergencyMission_EmMissionInfoRunitInfo"∆
++Response_LoadEmergencyMission_EmMissionInfo
+wave_id (RwaveId
+
+disp_order (R	dispOrder
+	opened_at (RopenedAt
+
+expired_at (R	expiredAt
+map_id (RmapId!
+mission_code (	RmissionCode3
+mission_sub_title_text (	RmissionSubTitleText#
+overview_text (	RoverviewText%
+difficulty_num	 (RdifficultyNum,
+breakin_type
+ (2	.gcb.E0_3RbreakinType7
+player_tactical_cost_num (RplayerTacticalCostNum5
+enemy_tactical_cost_num (RenemyTacticalCostNumD
+enemy_initial_tactics_level_num (RenemyInitialTacticsLevelNum
+
+time_limit (R	timeLimit/
+main_unit_cost_limit (RmainUnitCostLimitc
+main_unit_info (2=.gcb.Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfoRmainUnitInfoi
+assist_team_info (2?.gcb.Response_LoadEmergencyMission_EmMissionInfo_AssistTeamInfoRassistTeamInfo 
+score_rank_s (R
+scoreRankS 
+score_rank_a (R
+scoreRankA 
+score_rank_b (R
+scoreRankB"·
+8Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo*
+	unit_info (2.gcb.UnitInfoRunitInfo"
+ai_type (2	.gcb.E1_3RaiType2
+initial_tactics_point (RinitialTacticsPoint*
+tactical_cost_num (RtacticalCostNum*
+respawn_wait_time (RrespawnWaitTime&
+respawn_max_num (RrespawnMaxNum(
+defeat_score_num (RdefeatScoreNum"
+unit_hp_limit (RunitHpLimit
+	attack_up	 (RattackUp
+	damage_up
+ (RdamageUp"
+move_speed_up (RmoveSpeedUp*
+rotation_speed_up (RrotationSpeedUp+
+lock_area_width_up (RlockAreaWidthUp-
+lock_area_length_up (RlockAreaLengthUpm
+add_buff_info (2I.gcb.Response_LoadEmergencyMission_EmMissionInfo_MainUnitInfo_AddBuffInfoRaddBuffInfo"ò
+DResponse_LoadEmergencyMission_EmMissionInfo_MainUnitInfo_AddBuffInfo-
+season_point (2
+.gcb.E1_41RseasonPoint!
+season_grade (RseasonGrade"Ö
+:Response_LoadEmergencyMission_EmMissionInfo_AssistTeamInfo
+room_id (RroomId.
+client_info (2.gcb.UnitInfoR
+clientInfo"æ
+Response_LoadSeasonBattleDataa
+season_battle_data (23.gcb.Response_LoadSeasonBattleData_SeasonBattleDataRseasonBattleData:
+ghost_deck_info (2.gcb.GhostDeckInfoRghostDeckInfo"ñ
+.Response_LoadSeasonBattleData_SeasonBattleData
+	season_id (RseasonId
+	opened_at (RopenedAt
+
+expired_at (R	expiredAto
+season_point_info (2C.gcb.Response_LoadSeasonBattleData_SeasonBattleData_SeasonPointInfoRseasonPointInfoc
+grade_up_info (2?.gcb.Response_LoadSeasonBattleData_SeasonBattleData_GradeUpInfoRgradeUpInfoh
+commander_info (2A.gcb.Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfoRcommanderInfoK
+reward_point_info (2.gcb.Mms_Response_EntryMatchingRrewardPointInfo"Ã
+>Response_LoadSeasonBattleData_SeasonBattleData_SeasonPointInfo,
+season_grade (2	.gcb.E1_5RseasonGrade6
+season_mode_hard_win_num (RseasonModeHardWinNum8
+season_mode_hard_lose_num (RseasonModeHardLoseNum:
+season_mode_normal_win_num (RseasonModeNormalWinNum<
+season_mode_normal_lose_num (RseasonModeNormalLoseNum6
+season_mode_easy_win_num (RseasonModeEasyWinNum8
+season_mode_easy_lose_num (RseasonModeEasyLoseNum"¡
+:Response_LoadSeasonBattleData_SeasonBattleData_GradeUpInfo+
+wave_line_id (2	.gcb.E1_5R
+waveLineId)
+all_user_play_num (RallUserPlayNum+
+all_user_clear_num (RallUserClearNum"º
+<Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo,
+season_grade (2	.gcb.E1_5RseasonGrade!
+commander_id (RcommanderId(
+add_commander_id (RaddCommanderIdÄ
+add_commander_info (2R.gcb.Response_LoadSeasonBattleData_SeasonBattleData_CommanderInfo_AddCommanderInfoRaddCommanderInfo"õ
+MResponse_LoadSeasonBattleData_SeasonBattleData_CommanderInfo_AddCommanderInfo"
+room_id (2	.gcb.E1_3RroomId
+
+room_state (R	roomState*
+player_max_length (RplayerMaxLength
+
+channel_id (R	channelId&
+map_category_id (RmapCategoryId
+slots (Rslots"f
+9Response_LoadSeasonBattleData_SeasonBattleData_RewardInfo)
+reboot_requested (RrebootRequested"T
+Response_LoadGhost>
+peer_network_info (2.gcb.GhostDeckInfoRpeerNetworkInfo"
+Response_SaveSeasonBattle"Í
+Mms_Request
+f1 (Rf1
+f2 (	Rf25
+f100d (2!.gcb.Mms_Response_MatchingSettingRf1000
+f101e (2.gcb.Mms_Request_IssueNodeIdRf1012
+f102f (2.gcb.Mms_Request_EntryMatchingRf1022
+f103g (2.gcb.Mms_Request_CheckMatchingRf1033
+f104h (2.gcb.Mms_Request_CancelMatchingRf1045
+f200» (2 .gcb.Mms_Request_MatchingSettingRf200"
+Mms_Request_Ping"ã
+Mms_Request_IssueNodeId
+
+pcb_serial (	R	pcbSerial
+loc_id (	RlocId
+issue_at (RissueAt
+issue_count (R
+issueCount"π
+Mms_Request_EntryMatching
+f1 (Rf1
+f2 (2.gcb.Mms_ClientRf2
+f3 (2.gcb.Mms_PlayerRf3
+f4 (2.gcb.Mms_WorldRf44
+f5 (2$.gcb.Mms_Request_EntryMatching_GroupRf5
+f6 (Rf6
+f7 (Rf7
+f8 (Rf8
+f9	 (Rf9
+f10
+ (Rf10
+f11 (Rf11
+f12 (	Rf12"s
+Mms_Request_EntryMatching_Group
+f1 (Rf1
+f2 (2.gcb.Mms_ClientRf2
+f3 (2.gcb.Mms_PlayerRf3";
+Mms_Request_CheckMatching
+f1 (Rf1
+f2 (Rf2"L
+Mms_Request_CancelMatching
+f1 (Rf1
+f2 (Rf2
+f3 (Rf3"â
+Mms_Request_MatchingSetting
+f1 (Rf1
+f2 (2.gcb.Mms_WorldRf2:
+f3 (2*.gcb.Mms_Request_MatchingSetting_ConditionRf3"œ
+%Mms_Request_MatchingSetting_Condition!
+attribute_id (RattributeId
+type (2	.gcb.E0_2Rtype
+	parameter (R	parameter*
+operator_id (2	.gcb.E0_6R
+operatorId
+relative (Rrelative"Å
+Mms_Response
+f1 (Rf1
+f2 (	Rf2
+f3 (Rf35
+f100d (2!.gcb.Mms_Response_MatchingSettingRf1001
+f101e (2.gcb.Mms_Response_IssueNodeIdRf1013
+f102f (2.gcb.Mms_Response_EntryMatchingRf1023
+f103g (2.gcb.Mms_Response_CheckMatchingRf1035
+f104h (2!.gcb.Mms_Response_MatchingSettingRf1046
+f200» (2!.gcb.Mms_Response_MatchingSettingRf200"
+Mms_Response_Ping"*
+Mms_Response_IssueNodeId
+f1 (Rf1"E
+Mms_Response_EntryMatching'
+poling_interval (RpolingInterval"{
+Mms_Response_CheckMatching
+f1 (Rf1
+f2 (Rf2=
+f3 (2-.gcb.Mms_Response_CheckMatching_MatchedClientRf3"[
+(Mms_Response_CheckMatching_MatchedClient
+f1 (Rf1
+f2 (2.gcb.Mms_ClientRf2"
+Mms_Response_CancelMatching"
+Mms_Response_MatchingSetting"®
+
+Mms_Client
+f1 (Rf1
+f2 (	Rf2
+f3 (	Rf3
+f4 (	Rf4
+f5 (Rf5
+f6 (Rf6
+f7 (Rf7
+f8 (Rf8
+f9	 (Rf9
+f100d (2	.gcb.E0_4Rf100
+f101e (2	.gcb.E0_4Rf101
+f102f (2	.gcb.E0_4Rf102-
+f200» (2.gcb.Mms_Client_PropertyRf200"5
+Mms_Client_Property
+f1 (Rf1
+f2 (	Rf2"G
+
+Mms_Player
+f1 (Rf1)
+f2 (2.gcb.Mms_Player_ParameterRf2"^
+Mms_Player_Parameter
+property_id (R
+propertyId%
+property_value (RpropertyValue"d
+	Mms_World"
+mucha_game_id (	RmuchaGameId
+version (Rversion
+world_id (RworldId* 
+E0_2
+E0_2_V0 
+E0_2_V1*-
+E0_3
+E0_3_V0 
+E0_3_V1
+E0_3_V2*:
+E0_4
+E0_4_V0 
+E0_4_V1
+E0_4_V2
+E0_4_V3*G
+E0_5
+E0_5_V0 
+E0_5_V1
+E0_5_V2
+E0_5_V3
+E0_5_V4*T
+E0_6
+E0_6_V0 
+E0_6_V1
+E0_6_V2
+E0_6_V3
+E0_6_V4
+E0_6_V5*ã
+E1_127
+	E1_127_V1
+	E1_127_V2
+	E1_127_V3
+	E1_127_V4
+	E1_127_V5
+	E1_127_V6
+	E1_127_V7
+	E1_127_V8
+	E1_127_V9	
+
+E1_127_V10
+
+
+E1_127_V11
+
+E1_127_V12
+
+E1_127_V13
+
+E1_127_V14
+
+E1_127_V15
+
+E1_127_V16
+
+E1_127_V17
+
+E1_127_V18
+
+E1_127_V19
+
+E1_127_V20
+
+E1_127_V21
+
+E1_127_V22
+
+E1_127_V23
+
+E1_127_V24
+
+E1_127_V25
+
+E1_127_V26
+
+E1_127_V27
+
+E1_127_V28
+
+E1_127_V29
+
+E1_127_V30
+
+E1_127_V31
+
+E1_127_V32 
+
+E1_127_V33!
+
+E1_127_V34"
+
+E1_127_V35#
+
+E1_127_V36$
+
+E1_127_V37%
+
+E1_127_V38&
+
+E1_127_V39'
+
+E1_127_V40(
+
+E1_127_V41)
+
+E1_127_V42*
+
+E1_127_V43+
+
+E1_127_V44,
+
+E1_127_V45-
+
+E1_127_V46.
+
+E1_127_V47/
+
+E1_127_V480
+
+E1_127_V491
+
+E1_127_V502
+
+E1_127_V513
+
+E1_127_V524
+
+E1_127_V535
+
+E1_127_V546
+
+E1_127_V557
+
+E1_127_V568
+
+E1_127_V579
+
+E1_127_V58:
+
+E1_127_V59;
+
+E1_127_V60<
+
+E1_127_V61=
+
+E1_127_V62>
+
+E1_127_V63?
+
+E1_127_V64@
+
+E1_127_V65A
+
+E1_127_V66B
+
+E1_127_V67C
+
+E1_127_V68D
+
+E1_127_V69E
+
+E1_127_V70F
+
+E1_127_V71G
+
+E1_127_V72H
+
+E1_127_V73I
+
+E1_127_V74J
+
+E1_127_V75K
+
+E1_127_V76L
+
+E1_127_V77M
+
+E1_127_V78N
+
+E1_127_V79O
+
+E1_127_V80P
+
+E1_127_V81Q
+
+E1_127_V82R
+
+E1_127_V83S
+
+E1_127_V84T
+
+E1_127_V85U
+
+E1_127_V86V
+
+E1_127_V87W
+
+E1_127_V88X
+
+E1_127_V89Y
+
+E1_127_V90Z
+
+E1_127_V91[
+
+E1_127_V92\
+
+E1_127_V93]
+
+E1_127_V94^
+
+E1_127_V95_
+
+E1_127_V96`
+
+E1_127_V97a
+
+E1_127_V98b
+
+E1_127_V99c
+E1_127_V100d
+E1_127_V101e
+E1_127_V102f
+E1_127_V103g
+E1_127_V104h
+E1_127_V105i
+E1_127_V106j
+E1_127_V107k
+E1_127_V108l
+E1_127_V109m
+E1_127_V110n
+E1_127_V111o
+E1_127_V112p
+E1_127_V113q
+E1_127_V114r
+E1_127_V115s
+E1_127_V116t
+E1_127_V117u
+E1_127_V118v
+E1_127_V119w
+E1_127_V120x
+E1_127_V121y
+E1_127_V122z
+E1_127_V123{
+E1_127_V124|
+E1_127_V125}
+E1_127_V126~
+E1_127_V127* 
+E1_2
+E1_2_V1
+E1_2_V2*™
+E1_20
+E1_20_V1
+E1_20_V2
+E1_20_V3
+E1_20_V4
+E1_20_V5
+E1_20_V6
+E1_20_V7
+E1_20_V8
+E1_20_V9	
+	E1_20_V10
+
+	E1_20_V11
+	E1_20_V12
+	E1_20_V13
+	E1_20_V14
+	E1_20_V15
+	E1_20_V16
+	E1_20_V17
+	E1_20_V18
+	E1_20_V19
+	E1_20_V20*-
+E1_3
+E1_3_V1
+E1_3_V2
+E1_3_V3*:
+E1_4
+E1_4_V1
+E1_4_V2
+E1_4_V3
+E1_4_V4*Â
+E1_41
+E1_41_V1
+E1_41_V2
+E1_41_V3
+E1_41_V4
+E1_41_V5
+E1_41_V6
+E1_41_V7
+E1_41_V8
+E1_41_V9	
+	E1_41_V10
+
+	E1_41_V11
+	E1_41_V12
+	E1_41_V13
+	E1_41_V14
+	E1_41_V15
+	E1_41_V16
+	E1_41_V17
+	E1_41_V18
+	E1_41_V19
+	E1_41_V20
+	E1_41_V21
+	E1_41_V22
+	E1_41_V23
+	E1_41_V24
+	E1_41_V25
+	E1_41_V26
+	E1_41_V27
+	E1_41_V28
+	E1_41_V29
+	E1_41_V30
+	E1_41_V31
+	E1_41_V32 
+	E1_41_V33!
+	E1_41_V34"
+	E1_41_V35#
+	E1_41_V36$
+	E1_41_V37%
+	E1_41_V38&
+	E1_41_V39'
+	E1_41_V40(
+	E1_41_V41)*G
+E1_5
+E1_5_V1
+E1_5_V2
+E1_5_V3
+E1_5_V4
+E1_5_V5*T
+E1_6
+E1_6_V1
+E1_6_V2
+E1_6_V3
+E1_6_V4
+E1_6_V5
+E1_6_V6*a
+E1_7
+E1_7_V1
+E1_7_V2
+E1_7_V3
+E1_7_V4
+E1_7_V5
+E1_7_V6
+E1_7_V7*{
+E1_9
+E1_9_V1
+E1_9_V2
+E1_9_V3
+E1_9_V4
+E1_9_V5
+E1_9_V6
+E1_9_V7
+E1_9_V8
+E1_9_V9	

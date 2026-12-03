@@ -59,6 +59,15 @@ pub fn more_players(count: usize, position: fn(usize) -> Option<(f32, f32)>) {
     let _ = PLAYERS.set((count.min(1 + COLORS.len()), position));
 }
 
+/// The window whose picture gets the dots (`None`: every swap chain's).
+static WINDOW: OnceLock<fn() -> Option<usize>> = OnceLock::new();
+
+/// Draws the dots in one window's picture only (Mobile Suit Gundam U.C. Card Builder: the main
+/// window, which shows the hidden touch screen window's picture too).
+pub fn only_window(window: fn() -> Option<usize>) {
+    let _ = WINDOW.set(window);
+}
+
 /// Draws `dot` over the game's picture from its first frame on.
 pub fn init(dot: Dot) {
     if DOT.set(dot).is_ok() {
@@ -223,6 +232,13 @@ impl Drop for Resources {
 
 fn overlay(swap: P) {
     let Some(dot) = DOT.get() else { return };
+    if let Some(window) = WINDOW.get() {
+        // IDXGISwapChain::GetDesc: DXGI_SWAP_CHAIN_DESC, its OutputWindow at 48
+        let mut desc = [0u64; 9];
+        if com!(swap, 12, fn(*mut u64) -> HRESULT, desc.as_mut_ptr()) < 0 || window() != Some(desc[6] as usize) {
+            return;
+        }
+    }
     let mut dots: Vec<((f32, f32), [f32; 3])> = (dot.position)().map(|p| (p, dot.color)).into_iter().collect();
     if let Some((count, position)) = PLAYERS.get() {
         let now = Instant::now();
