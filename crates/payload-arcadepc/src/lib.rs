@@ -99,6 +99,10 @@
 //! XInput pads (sticks, triggers, buttons; the mouse turns the view) and a coin-op title through
 //! Mono (credits, the PC menu and pause menu never opened).
 //!
+//! Allied Tank Attack (`WAL_ARCADEPC_BOARD=tankattack`, x86 build): `tankattack.rs` takes the
+//! game's I/O layer over in Mono (the cabinet's `MemAPI32.dll` registers, `VectorUtility.dll`, the
+//! I/O program: controls, coins and credits, starts and continues).
+//!
 //! Subway Surfers Arcade (`WAL_ARCADEPC_BOARD=subway`): `subway.rs` posts its cabinet's keys and
 //! the hoverboard's double tap, and is its lamps' silent Arduino.
 //!
@@ -326,6 +330,8 @@ mod segarally2;
 mod softkey;
 mod spacewarp;
 mod subway;
+#[cfg(target_arch = "x86")]
+mod tankattack;
 mod teamplay;
 mod topgun;
 mod uaf;
@@ -692,6 +698,8 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
                 subway::init();
             }
             _ if board.trim() == "afterlife" => afterlife::init(unity),
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "tankattack" => tankattack::init(unsafe { GetModuleHandleW(std::ptr::null()) } as usize),
             _ if board.trim() == "mame" => {
                 pads::disconnect();
                 mame::init();

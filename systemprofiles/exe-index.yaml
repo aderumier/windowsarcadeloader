@@ -9,6 +9,7 @@
 - {game: akai-katana-shin, exe: Game.exe, size: 25059328, md5: 2c01c38ca47200ba50a5010f652f80d8}
 - {game: akuma-mortis-immortal, exe: data/game.exe, size: 978944, md5: 4143b362a0cced0f6633974c710d91f9}
 - {game: aliens-extermination, exe: aliens.exe, size: 89698304, md5: edca00df45460b19b68f1d274af87d6f}
+- {game: allied-tank-attack, exe: TankII-single.exe, size: 6817792, md5: c5e10b4ce7083a527dbf7a36dd598b95}
 - {game: aquapazza, exe: Game.exe, size: 4755456, md5: 6447aa591b61c6cbed66dc353089153e}
 - {game: arcana-heart-2, exe: game.exe, size: 2383872, md5: 485a0149d85ea4549b9d8982d9815548}
 - {game: arcana-heart-3-lmss, exe: game.exe, size: 73940992, md5: 46de28a80b8e0f73b89efbf6da16585e}

@@ -6825,6 +6825,56 @@ retail game (its `Run.exe`, menus, a save): not used.
   select, boat select videos, a race (throttle, steering, nitro), results, continue screen,
   name entry.
 
+#### Allied Tank Attack
+
+Injoy Motion's Tank Attack II (`TankII-single.exe`, Unity 3.3, Mono, Direct3D 9, 32-bit, DXVK).
+On the cabinet an I/O program fed the game through `MemAPI32.dll`'s shared memory (`WinPC32`:
+`GDEGetBit` / `GDESetBit`, register 0x30, as Powerboat GT): the controls encoded at 911-916 and
+decoded through `VectorUtility.dll` (`WinPC32.MyProtectCode`, loaded by `LoadLibrary`;
+`InitialVector3` failing quits the game), the start / continue request at 456, the page at 36,
+the seat belts at 457, the emergency button at 458, the motion seat at 30-35 and 399. Neither
+library nor the I/O program is in the dump. The dump as first received carried a community PC
+package (its own `MemAPI32.dll`, `MyMemAPI.dll`, `VectorUtility.dll`, `Plugins\Memapi32.dll`
+emulating that board, the `ta_setup.exe` launcher, `tankattack.ini`, a bezel, the executable
+patched large address aware): removed, the executable's header restored (flag and checksum);
+`WINE_LARGE_ADDRESS_AWARE=1` gives the address space a level needs. Board `tankattack`
+(`tankattack.rs`, x86 build, the payload as `xinput1_3.dll` loaded at the entry point).
+
+- **I/O layer.** A thread waits for Mono's `Assembly-CSharp` (before the first scene's scripts)
+  and replaces ([`Mono::replace`], x86: cdecl) `WinPC32.Initialize` / `CloseVram` /
+  `GDEGetBit_WinPC32` / `GDESetBit_WinPC32` (the payload's registers: `MemAPI32.dll` never
+  loaded), `MyProtectCode.InitialVector3` (true), `FreeVector3`, `GetVector3Version` /
+  `SetVector3Version` (nothing: `VectorUtility.dll` never loaded) and
+  `WinPC32_Connecter.DecodeController` (each frame): the I/O program. It fills `m_ControlData`,
+  the decoded controls `GetWinPC32BitsData` reads: the yokes (0 / 1 player 1's turn / cannon,
+  2 / 3 player 2's, 0..65535, 32767 centered, high turns right and lowers the cannon), change
+  weapon 4 / 5, fire 6 / 7, credits 8 (games), coins 9 (short of a credit: `UICoin` shows both),
+  starts 10 / 11, coins per game / continue 12 / 13, free play 14, language 15, the pedals
+  16 / 17 (above 0: pressed). The page 36 is 4 while a game can start (a credit, free play) or
+  is on, else 2: the title's opening movie turns to HOW TO PLAY, whose start is taken, only on
+  4. A start, a continue or player 2's (`SubPlayCount`: 456 = 1) takes its coins, answered
+  456 = 0; the game over's idle request (36 = 5) ends the game. Seat belts fastened (457 = 3).
+- **Controls.** Players 1 and 2 from their virtual sticks: the yoke on the left stick (x turns,
+  y up raises the cannon, the right stick's y too; the directions at full deflection), fire,
+  change weapon, start; player 1's pedals (forward, brake; also the `accel` / `brake` axes).
+  Native `coin` adds a coin, `service` a credit. Prices `WAL_TANKATTACK_COIN_PLAY` /
+  `_CONTINUE`, free play `WAL_FREEPLAY` (off by default). The real keyboard is filtered
+  (`input_filter` on the executable: the game's debug keys, Esc, Tab, Left Ctrl free play).
+- **Screen.** Unity 3.3 has no command line options; it reads its size from the registry
+  (`HKCU\Software\InjoyMotion\Tanks_II`, `Screenmanager Resolution Width` / `Height`, `Is
+  Fullscreen mode`), 16:9 only (a 1280x1024 fullscreen became 1280x720). The payload writes the
+  screen's largest 16:9 size, windowed; the window options (`WAL_WINDOW_POPUP`,
+  `WAL_WINDOW_SIZE=picture`, `WAL_D3D9_ASPECT=16:9`, `WAL_KEEP_ASPECT_RATIO=0`) make it a popup
+  over the screen, the game's own `MoveWindow` (a Mono `DllImport`, `Procedures.Start`) is the
+  payload's (no move), and a thread puts the window back over the screen after Unity sizes it to
+  its picture: stretched on a 4:3 screen.
+- Unity 3.3 writes `TankII-single_Data\output_log.txt` (in the dump's data folder).
+- User: works (2026-12-06 with the package's library; 2026-12-10 with the payload's I/O layer).
+  Verified headless (2026-12-10, free play off): attract, a coin, HOW TO PLAY, start, mode /
+  tank / gun / route select, the story mission (driving, turning, the cannon up, firing,
+  destroyed and respawned), the time out's CONTINUE countdown, a second coin taken as the
+  continue after the failure screen.
+
 #### Afterlife Arcade
 
 Team 5's zombie survival FPS (`Afterlife Arcade.exe`, Unity 2018.2, Mono, 64-bit, DXVK), the PC
