@@ -27,7 +27,7 @@ dll_overrides:
 env:
   WAL_ARCADEPC_BOARD: afterlife
   # mouse pixels a second turning the view at full speed (the right stick's full tilt)
-  WAL_AFTERLIFE_MOUSE_SPEED: "1500"
+  WAL_AFTERLIFE_MOUSE_SPEED: "400"
 
 options:
   - title: Game
@@ -43,7 +43,7 @@ options:
       - key: WAL_AFTERLIFE_MOUSE_SPEED
         label: Mouse view speed
         kind: number
-        min: 300
+        min: 100
         max: 6000
         description: >-
           Mouse pixels a second that turn the view at full speed: lower turns faster.
