@@ -3459,7 +3459,16 @@ System `europar` (also `segaeuropa-r`), payload `wal_europar.dll` installed as `
   `WAL_EUROPAR_FFB` percent.
 - **Settings (`settings.rs`).** `WAL_EUROPAR_RESOLUTION` answers its `Resolution` read
   (`0x466ac5`: 640x480, 800x600, 1024x768, 1280x1024, else 1600x1200), full screen, scaled
-  by Wine.
+  by Wine. Its 2D layout is 640x480 scaled to the mode, except the car select strip: its 6
+  icons' x places (`0x52d7a4`: 15, 116, 219, 320, 423, 524) are divided by the mode's width
+  (`0x474380`, at `0x46066d` and `0x4608ab`), their size scaled: above 640x480 they overlapped
+  in the screen's left. The profile's `WAL_PATCHES` divides them by 640 (`mov eax, 640`).
+- **Sound.** Effects and speech through DirectSound; the music (`SND/MUSIC/*/*.MPC` banks of
+  MS ADPCM WAVs, `Sound/Pc/Mus.c`, `0x4a0540`) and the menu sounds through two DirectMusic
+  performances (`0x49f370`: `InitAudio`, the loader). Microsoft's DirectMusic (the prefix's)
+  needs Microsoft's dsound (`tricks: [dsound]`): with Wine's, `InitAudio` failed, the music
+  flag (`0x7fab00`) and the effects performance (`0x612b18`) stayed off, no music and no menu
+  sounds (coin, start, car change). Wine's DirectMusic initialises but plays silence.
 - **Input.** DirectInput (keyboard, joysticks) is the common fake without devices
   (`WAL_DINPUT_DISABLE`, which also covers `DirectInput8Create` resolved by `GetProcAddress`).
 - **Test menu (`testmenu.rs`, not enabled yet).** The operator menu is the GameShell's: TEST
