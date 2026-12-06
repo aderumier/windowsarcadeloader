@@ -5,13 +5,13 @@
 //! big-endian structure, zlib packed (`allnet::set_title_rd2`), and reads the answer the same
 //! way (`NetData*Response::Binary2Class`: exactly the structure's size, else refused). Each
 //! structure starts with the protocol version (`0x65D9ABBB` Shining Force Cross 2009,
-//! `0xC93D8B0E` Raid 1.05, `0xDDBC372D` Elysion Ver.C: the answers' sizes and the structures'
-//! layouts per game, [`PROTOCOLS`]) and its command: a request's even, its
+//! `0xC93D8B0E` Raid 1.05, `0xDDBC372D` Elysion Ver.C, `0x07803A76` Exlesia: the answers' sizes
+//! and the structures' layouts per game, [`PROTOCOLS`]) and its command: a request's even, its
 //! answer's the next odd one. The player's data is the card's: `start_response` hands back the
 //! `card_body` the request read from the card, the game writes the card itself.
 //!
 //! `WAL_RINGEDGE_SFC_UNCOMPRESS=<rva>`: the game's call to zlib's `uncompress` for the answers
-//! (`NrsHttp`, 0x8aad1a in Raid, 0x9e74ea in Elysion) passes an uninitialized output length (4 under Wine: every
+//! (`NrsHttp`, 0x8aad1a in Raid, 0x9e74ea in Elysion, 0xa0a52a in Exlesia) passes an uninitialized output length (4 under Wine: every
 //! answer refused, `Z_BUF_ERROR`): the call goes to [`uncompress`], the output buffer's size.
 //!
 //! `WAL_RINGEDGE_SFC_NETWORK=<rva>`: the shop network the game expects its address in (the
@@ -29,7 +29,8 @@
 //! keys, by default; Shining Force Cross 2009's card task asks the keys just pressed, 0x24).
 //!
 //! `WAL_RINGEDGE_SFC_CARD_AUTO=1`: the card put in 3 s after player 1's first start (the card input
-//! still ejects it).
+//! still ejects it); `WAL_RINGEDGE_SFC_CARD_AUTO_DELAY=<seconds>` another delay (Exlesia's menu
+//! comes up to 5 s after the start: a press before it is taken but lost).
 //!
 //! `WAL_RINGEDGE_SFC_NEW_CARD=<drive>:<format version>:<size>:<offset>=<byte>,...`: a new card
 //! in that drive's root when it holds none (the profile's card drive: the player's card, kept
@@ -249,6 +250,7 @@ fn card() {
     // press at boot is lost: the card scene waits for its own insertion; Shining Force Cross
     // 2009's first start in the attract only opens its title screen, which takes the press)
     let mut auto = std::env::var("WAL_RINGEDGE_SFC_CARD_AUTO").is_ok_and(|v| v.trim() == "1");
+    let delay = std::env::var("WAL_RINGEDGE_SFC_CARD_AUTO_DELAY").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(3);
     std::thread::spawn(move || {
         let (mut held, mut start_held) = (false, false);
         let mut auto_at: Option<std::time::Instant> = None;
@@ -257,7 +259,7 @@ fn card() {
             let pressed = input.pressed(wal_protocol::button::CARD);
             let start = input.pressed(wal_protocol::button::START);
             if auto && start && !start_held {
-                auto_at = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
+                auto_at = Some(std::time::Instant::now() + std::time::Duration::from_secs(delay));
                 auto = false;
             }
             let due = auto_at.is_some_and(|t| std::time::Instant::now() >= t);
@@ -375,6 +377,40 @@ const PROTOCOLS: &[Protocol] = &[
             (0x26, "jedi_regist", 0x10),
             (0x28, "jedi_unregist", 0x10),
             (0x2a, "client_error_log", 0x79c),
+        ],
+    },
+    // Exlesia (2013-05-19): Elysion's with guild_info, a 8430 byte card_body
+    Protocol {
+        version: 0x0780_3A76,
+        request_fields: 66,
+        card_key: 56,
+        header: 16,
+        card_body: 8430,
+        vs_ip: Some(144),
+        commands: &[
+            (0x00, "init", 0x1b8),
+            (0x02, "ping", 0x7a0),
+            (0x04, "start", 0x2b3b),
+            (0x06, "end", 0x4e),
+            (0x08, "item", 0x20fe),
+            (0x0a, "recognize", 0x64),
+            (0x0c, "passcode_result", 0x10),
+            (0x0e, "shop", 0x2408),
+            (0x10, "game_conf", 0xd0e),
+            (0x12, "event_info", 0x1eb),
+            (0x14, "campaign_info", 0x98),
+            (0x16, "boost_mode_info", 0x26),
+            (0x18, "assist_mode_info", 0x50),
+            (0x1a, "guild_info", 0x1f8),
+            (0x1c, "fnet_regist", 0x10),
+            (0x1e, "fnet_unregist", 0x10),
+            (0x20, "reissue_entry", 0x14),
+            (0x22, "reissue_exec", 0x213a),
+            (0x24, "get_avatar_info", 0x2136),
+            (0x26, "auto_save", 0x4e),
+            (0x28, "jedi_regist", 0x10),
+            (0x2a, "jedi_unregist", 0x10),
+            (0x2c, "client_error_log", 0x79c),
         ],
     },
 ];

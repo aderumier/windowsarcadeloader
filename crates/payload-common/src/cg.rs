@@ -30,6 +30,9 @@
 //!
 //! 64-bit games (Nu: no hot patch prologues): the swaps through GLUT's `SwapBuffers` import.
 //!
+//! `WAL_RINGEDGE_CG_TEXTURE_COLOR=<farc>:<family>,...`: those fragment programs of the game's shader
+//! archive output their base texture's color ([`texture_color_programs`]).
+//!
 //! Debugging: `WAL_RINGEDGE_CG_LOG=1` logs each compile and Cg's listing of the failed ones;
 //! `WAL_RINGEDGE_CG_DUMP=1` writes each compiled program to `cgdump\`;
 //! `WAL_RINGEDGE_GL_SHOT=<seconds>` writes the back buffer every `<seconds>` (`glshot-NNNN.bmp`,
@@ -1071,8 +1074,60 @@ unsafe extern "system" fn begin(mode: u32) {
 /// The programs (target, id) reading `program.env` themselves: [`env_parameters`].
 static READS_ENV: std::sync::Mutex<std::collections::BTreeSet<(u32, u32)>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
 
+/// `WAL_RINGEDGE_CG_TEXTURE_COLOR=<farc>:<family>,...`: the fragment programs of these families
+/// in the game's shader archive (`rom\shader.farc`, entries `<family>.<variant>.fp`), as the
+/// game gives them to GL.
+fn texture_color_programs() -> &'static std::collections::HashSet<Vec<u8>> {
+    static SET: OnceLock<std::collections::HashSet<Vec<u8>>> = OnceLock::new();
+    SET.get_or_init(|| {
+        let mut set = std::collections::HashSet::new();
+        let Ok(spec) = std::env::var("WAL_RINGEDGE_CG_TEXTURE_COLOR") else { return set };
+        let Some((path, families)) = spec.rsplit_once(':') else { return set };
+        let families: Vec<&str> = families.split(',').map(str::trim).collect();
+        let Ok(farc) = std::fs::read(path) else {
+            log!("cg: texture color: no {path}");
+            return set;
+        };
+        // FArc: "FArc", the directory's size, the alignment, then name\0 + offset + size (big endian)
+        let be = |at: usize| farc.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize);
+        let (Some(dir), true) = (be(4), farc.starts_with(b"FArc")) else { return set };
+        let mut at = 12;
+        while at < 8 + dir {
+            let Some(end) = farc[at..].iter().position(|&b| b == 0).map(|n| at + n) else { break };
+            let name = String::from_utf8_lossy(&farc[at..end]).into_owned();
+            let (Some(off), Some(size)) = (be(end + 1), be(end + 5)) else { break };
+            at = end + 9;
+            if name.ends_with(".fp") && families.iter().any(|f| name.split('.').next() == Some(f)) {
+                if let Some(body) = farc.get(off..off + size) {
+                    set.insert(program_key(body));
+                }
+            }
+        }
+        log!("cg: texture color: {} programs of {families:?}", set.len());
+        set
+    })
+}
+
+/// A program's text without trailing NULs and white space.
+fn program_key(text: &[u8]) -> Vec<u8> {
+    let end = text.iter().rposition(|&b| b != 0 && !b.is_ascii_whitespace()).map_or(0, |n| n + 1);
+    text[..end].to_vec()
+}
+
 unsafe extern "system" fn program_string(target: u32, format: u32, len: i32, text: *const u8) {
     let original = unsafe { std::slice::from_raw_parts(text, len.max(0) as usize) };
+    // WAL_RINGEDGE_CG_TEXTURE_COLOR: the color the base texture's (Shining Force Cross Exlesia's
+    // characters and plants: their lit color black on Mesa, unexplained; the same line its
+    // predecessor Elysion's dumped shader.farc carries), the computed alpha kept
+    let textured: Option<Vec<u8>> = (target == 0x8804 && texture_color_programs().contains(&program_key(original))).then(|| {
+        let key = program_key(original);
+        let at = key.windows(3).rposition(|w| w == b"END").unwrap_or(key.len());
+        let mut t = key[..at].to_vec();
+        t.extend_from_slice(b"TEX oCol.xyz, fragment.texcoord[0], texture[0], 2D;\nEND\n");
+        t
+    });
+    let original: &[u8] = textured.as_deref().unwrap_or(original);
+    let (text, len) = (original.as_ptr(), original.len() as i32);
     {
         let program = (target, BOUND[(target == 0x8804) as usize].load(Ordering::Relaxed) as u32);
         let mut reads = READS_ENV.lock().unwrap();
