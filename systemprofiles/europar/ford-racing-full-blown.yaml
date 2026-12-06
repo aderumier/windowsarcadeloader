@@ -22,9 +22,18 @@ input:
       KEY_UP: accel
       KEY_DOWN: brake
 
+# Its music (SND/MUSIC banks) and its menu sounds (coin, start, car change) play through
+# DirectMusic: the prefix's Microsoft DirectMusic asks dsound for an interface Wine's lacks
+# (InitAudio failed: no music, no menu sounds), so Microsoft's dsound for this game.
+tricks: [dsound]
+
 env:
   # it reads the PC keyboard and joysticks through DirectInput (loaded at run time)
   WAL_DINPUT_DISABLE: "1"
+  # the car select strip's 6 icons: their x places (0x52d7a4, 640x480 pixels: 15, 116 ...
+  # 524) were divided by the screen's width (0x474380), their size scaled: above 640x480 they
+  # overlapped in the left of the screen. Divided by 640 instead (mov eax, 640).
+  WAL_PATCHES: "0x6066d:B880020000,0x608ab:B880020000"
   # full screen at 1024x768 (the cabinet's 640x480 is the dump's setting), 4:3 scaled by Wine
   WAL_EUROPAR_RESOLUTION: 1024x768
   # free play (over data/gamesettings.ini's): off, a coin per game
