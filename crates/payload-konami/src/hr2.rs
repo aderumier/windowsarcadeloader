@@ -3,7 +3,8 @@
 //!
 //! * Elo: `EloGetScreenInfo` one screen, `EloGetBeep` / `EloSetBeep` done. The touch screen is
 //!   the Windows mouse to the game: its window's mouse messages (a `WH_GETMESSAGE` hook), posted
-//!   from the cursor and the `touch` native ([`touch_thread`]); the real mouse's are dropped.
+//!   from player 1's pointer and the `touch` native ([`touch_thread`]); the real mouse's are
+//!   dropped. `WAL_CROSSHAIR=1`: a red dot where it touches (the common crosshairs).
 //! * The cabinet I/O is a "MiCom" serial bus on COM2 (57600 8N1, `yaqexio/micom`): frames
 //!   `0xAA node type cmd seq len data.. sum` (sum of the bytes after `0xAA`; `0xAA` / `0xFF`
 //!   escaped as `0xFF, !byte`). The bus starts with `0xAA` bytes the boards echo. Answers carry
@@ -876,6 +877,8 @@ pub fn init() {
     }
     wal_payload_common::input_filter::own_mouse(0);
     std::thread::spawn(touch_thread);
+    // a red dot where the pointer touches (the common crosshair option, `WAL_CROSSHAIR`)
+    wal_payload_common::crosshair::init();
     log!("konami: Horse Riders 2 game station (MiCom I/O board, creco cameras, Elo touch screen emulated)");
 }
 
