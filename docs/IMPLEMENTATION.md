@@ -6910,6 +6910,46 @@ retail game (its `Run.exe`, menus, a save): not used.
   select, boat select videos, a race (throttle, steering, nitro), results, continue screen,
   name entry.
 
+#### SuperSpeed
+
+Golden Dragon Amusements' driving game (2012, `Bin\Release\SuperSpeed.exe`, Ogre 1.7, CEGUI,
+PhysX 3, Direct3D 9, 32-bit, MSVC 9 / MFC 9). Board `superspeed` (`superspeed.rs`, x86 build,
+the payload as `xinput1_3.dll` loaded at the entry point). The dump carries a community fix
+(`dinput8.dll`, `ss_setup.exe`, `ss_launcher.ini`, its logs): the profile hides it, the game runs
+unmodified but for the payload's patches.
+
+- **Board.** COM1, 115200 bauds 8N1, request / answer (20 ms, 100 ms for the security check),
+  packets `FF FF 00 <command>`, checksums the 8-bit sum of the data. `CC` (the poll, ~500 per
+  second) answered `DD`: steering, gas, brake (16-bit big endian; 100 / 514 / 929 left / centre
+  / right, gas 87-876, brake 419-765: `ComSetting.xml`'s factory ranges), two button bytes
+  (active high; byte 6: `01` menu up, `02` right, `04` down, `08` left, `10` START, `20` VIEW,
+  `40` gear up, `80` gear down; byte 7: `01` the operator's settings menu, `02` adjust), the
+  coins since the last report. `AB 01` acknowledges the coins (no answer). `BB` (the
+  calibration, four words) and `AA` (lamps, motor) are answered `EE 01`.
+- **Board security.** Every 60 s (attract included) the game sends `AF` and 8 random bytes;
+  the answer `AE` r0..r7: r0 free, `r[i] = c[i-1] ^ T[idx(s)]`, s the previous byte (xor c7
+  after the first), `idx(s) = (((s>>2)+(s>>6))&7)*8 + ((s+(s>>4))&7)`, T the game's 64-byte
+  table (RVA 0x1c7c18, read in memory). Four failed checks in a row: the game quits.
+- **Dongle.** A thread reads a USB key about every second and the game quits without it: the
+  comparison (RVA 0x15ca40) is `mov al, 1; ret`.
+- **Console.** The engine (`GameEngine_st.dll`) opens a console for its debug output, a window
+  over the game: its `AllocConsole` succeeds without one.
+- **Display.** Ogre's `Renderers.cfg` (hidden) is the payload's: windowed 1920x1080, FSAA off
+  (the renderer breaks with it), VSync (`WAL_SUPERSPEED_VSYNC=0`: off).
+  `WAL_D3D9_WINDOWED_SIZE` / `WAL_DESKTOP_SIZE` 1920x1080 with `WAL_DESKTOP_CLIENT` (as Crazy
+  Speed Arcade: Ogre refuses a mode the adapter lacks and sizes its view from the client
+  area), a popup window over the screen (stretched on a 4:3 screen). The d3d9 screenshot shim
+  sees nothing (Ogre's late-loaded renderer): `gamescopectl screenshot` in headless tests.
+- **Inputs.** OIS's DirectInput is the fake one without devices (`WAL_DINPUT_DISABLE`), the
+  window messages filtered. Pads: RT gas, LT brake, b1 view, b2 / start START, b3 / b4 gear up
+  / down, the d-pad the menus, service the adjust key, test the settings menu.
+- **Free play** (`WAL_FREEPLAY`): `<free val>` of `Media\SuperSpeed\Config\GameSetting.xml`
+  ("FREE MODE" on screen). The game saves its settings and statistics in that folder (the
+  dump's). The card reader (`CRT_288.dll`, COM3) is unused (`usecard` 0): "NO CARD USER".
+- Verified headless (2026-12-06): attract, title, coin (CREDIT 1) and start with free play off,
+  free play, menus (mode, car, colour, transmission, cup), a race (steering, gas, brake,
+  nitro), results; the board's security checks answered.
+
 #### Allied Tank Attack
 
 Injoy Motion's Tank Attack II (`TankII-single.exe`, Unity 3.3, Mono, Direct3D 9, 32-bit, DXVK).

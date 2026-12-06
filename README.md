@@ -25,7 +25,7 @@ emulating each cabinet's I/O, dongle and network services in the game process.
 * Documentation: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) (implementation),
   [DESIGN.md](DESIGN.md) (research notes)
 
-## Games (417)
+## Games (418)
 
 Status: as verified by hand (docs/IMPLEMENTATION.md). Regression test: the game's latest
 automated run (started, still running, a window, a picture, sound; attract mode, coin and start
@@ -405,6 +405,7 @@ frames (`RawDrive`); "not seen": wired, not seen working in a test.
 | `robin-hood` | Robin Hood | arcadepc | user 100% (2026-11-09), 1 gun |  | recoil | not in the test |  |
 | `shell-game` | The Price is Right Shell Game | arcadepc | user 100% (2026-12-02), 1 player (3 buttons) |  |  | not in the test |  |
 | `afterlife-arcade` | Afterlife Arcade | arcadepc | user: works (2026-12-06, with the community coin-op mod); 2026-12-10 the mod removed (original game), coin-op title through Mono: headless INSERT COIN, credits, 1 player and 2 players split screen, no PC or pause menu; pads (twin stick), mouse turns the view |  |  | not in the test |  |
+| `superspeed` | SuperSpeed | arcadepc | headless: attract, coin / free play, menus, a race (wheel, pedals, buttons), board security; user test pending |  |  | not in the test |  |
 | `allied-tank-attack` | Allied Tank Attack | arcadepc | user: works (2026-12-10, the community package removed: the payload is the I/O program in Mono); headless: attract, coins, start, gun / mode select, story mission, continue; 2 players (yoke, pedals, buttons) |  |  | not in the test |  |
 | `zombie-land` | Zombie Land | arcadepc | headless (2026-12-06): attract, coin, free play, start, a 1P game, gun aim and trigger; 4 guns |  |  | not in the test |  |
 | `akuma-mortis-immortal` | Akuma Mortis Immortal | arcadepc | user 100% (2026-11-09), 2 guns |  | lamps, recoil, damage, life | not in the test |  |
