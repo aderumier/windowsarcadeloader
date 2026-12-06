@@ -7043,9 +7043,29 @@ without it the game runs on): `ZombieInputBridge`, a TCP server on `127.0.0.1:33
 - **Free play.** `Root.GameMode.Free Play` in `StreamingAssets\SetUp\TOP_htGameSetting.ini` (the
   operator menu's) set from `WAL_FREEPLAY` (rewritten only when it differs). The game writes its
   logs and coin counters in `StreamingAssets` (the dump's).
+- **No board.** The package also removed the board's polling: `Framework_UART_Manager.Read` /
+  `OnDisable` (`UART.Routine` -> `TOPUSB.USB_Routine`, `CloseUSB`) are bare `ret`s and
+  `ADMapTools.GetUartDataRate` (the guns' 8-bit `nPADX` / `nPADY`) only calls
+  `DesktopControls.Aim`: an emulated `TOPUSB.dll` would never be called. The original
+  `Assembly-CSharp.dll` (not in the dump) would be needed for that.
+- **Outputs** (`WAL_OUTPUTS`). The game still writes the board's outputs (the names of
+  `TOP_UART_Write.ini`), each `<Name>value</Name>` added to the static
+  `Framework_UART_Manager.UART_strHardWareOutput`, which its `Update` parses each frame
+  (`SetMCUData`, into `UART_Write_ControlData`: read only by the removed polling) and empties.
+  `SetMCUData` is replaced (`Mono::replace`, `this` on the stack) by a parser to the network
+  outputs: `nPSureButtonLight` `Pn_LmpStart`, `nPGunLight` `Pn_LmpGun`, `nPShakeMotor` (the
+  weapon's `UartGunPower` while it fires, 0 after) `Pn_GunMotor` + `Pn_GunRecoil` (on while it
+  runs) + `Pn_CtmRecoil` (pulses), `nPBlowerControl` `Pn_AirFront`; `GameStates0..3`,
+  `MachineSideLight1..3`, `MachineRGB..`, `SeatLight`, `BoxLight`, `Ticket..` by their names.
+  The hook waits for Mono's root domain before `mono_image_loaded` (earlier: a crash in it), and
+  attaches from a thread started then: this `mono.dll` crashes in `mono_thread_attach` for a
+  thread created before its garbage collector started.
 - The package's ReShade (`dxgi.dll`, its ini, log and shaders) is hidden.
 - Verified headless (2026-12-06, 1920x1080): attract demo, coin and start through the bridge, a
-  player 1 game (intro, mission), the gun aimed at the upper left and firing there.
+  player 1 game (intro, mission), the gun aimed at the upper left and firing there. Outputs: the
+  four start lamps blinking in attract (steady once players 1 and 2 joined), gun lamps,
+  `SeatLight`, the cabinet lights, `GameStates0` 1 on player 1's start, `P1/P2_GunMotor` 35 with
+  `Pn_GunRecoil` / `Pn_CtmRecoil` while both guns fire.
 
 #### Afterlife Arcade
 

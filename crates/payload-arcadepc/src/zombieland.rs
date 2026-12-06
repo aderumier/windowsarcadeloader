@@ -23,14 +23,27 @@
 //! play option.
 //!
 //! Natives: `trigger start coin` (each player), `menu up down left right` (the operator's).
+//!
+//! Outputs (`WAL_OUTPUTS`): the game still writes the cabinet board's outputs, each as
+//! `<Name>value</Name>` added to `Framework_UART_Manager.UART_strHardWareOutput` (the names of
+//! `TOP_UART_Write.ini`), and `Framework_UART_Manager.Update` parses them each frame
+//! (`SetMCUData`, into `UART_Write_ControlData`, which only the package's removed board polling
+//! read). `SetMCUData` is replaced: the same string to the network outputs. `nPSureButtonLight`
+//! `Pn_LmpStart`, `nPGunLight` `Pn_LmpGun`, `nPShakeMotor` (the gun's motor, its power while
+//! the gun fires, 0 after) `Pn_GunMotor`, `Pn_GunRecoil` (on while it runs) and `Pn_CtmRecoil`
+//! (pulses while it runs), `nPBlowerControl` `Pn_AirFront`; the others (`GameStates0..3`,
+//! `MachineSideLight1..3`, `MachineRGB..`, `SeatLight`, `BoxLight`, `Ticket..`) by their own
+//! names.
 
 use std::io::Write;
 use std::net::TcpStream;
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use wal_payload_common::mapping::ButtonMap;
-use wal_payload_common::{gun, input, log};
+use wal_payload_common::mono::{self, P, mono};
+use wal_payload_common::{gun, input, log, outputs};
 
 const PLAYERS: usize = 4;
 const PORT: u16 = 33610;
@@ -183,10 +196,115 @@ fn free_play() {
     log!("zombieland: free play {}", if free { "on" } else { "off" });
 }
 
+/// The address of `Framework_UART_Manager.UART_strHardWareOutput` (a string reference).
+static HARDWARE_OUTPUT: AtomicUsize = AtomicUsize::new(0);
+
+/// A managed string's characters (at most `max`).
+fn managed_string(s: *const u8, max: usize) -> String {
+    if s.is_null() {
+        return String::new();
+    }
+    // its length (i32) after the object header, then its UTF-16 characters
+    let len = unsafe { mono::read::<i32>(s, 2 * size_of::<usize>()) }.clamp(0, max as i32) as usize;
+    let chars: Vec<u16> = (0..len).map(|i| unsafe { mono::read::<u16>(s, 2 * size_of::<usize>() + 4 + 2 * i) }).collect();
+    String::from_utf16_lossy(&chars)
+}
+
+/// One output the game wrote, by the board's name, to the network outputs.
+fn output(name: &str, value: i32) {
+    let player = |suffix: &str| {
+        name.strip_suffix(suffix)
+            .and_then(|n| n.strip_suffix('P'))
+            .and_then(|n| n.parse::<usize>().ok())
+            .filter(|n| (1..=PLAYERS).contains(n))
+    };
+    if let Some(n) = player("SureButtonLight") {
+        outputs::set(&format!("P{n}_LmpStart"), value);
+    } else if let Some(n) = player("GunLight") {
+        outputs::set(&format!("P{n}_LmpGun"), value);
+    } else if let Some(n) = player("ShakeMotor") {
+        outputs::set(&format!("P{n}_GunMotor"), value);
+        outputs::set(&format!("P{n}_GunRecoil"), (value > 0) as i32);
+        if value > 0 {
+            outputs::set(&format!("P{n}_CtmRecoil"), 1);
+        }
+    } else if let Some(n) = player("BlowerControl") {
+        outputs::set(&format!("P{n}_AirFront"), value);
+    } else {
+        outputs::set(name, value);
+    }
+}
+
+/// `Framework_UART_Manager.SetMCUData` (each frame, from its `Update`, which then empties the
+/// string): the outputs written since the last frame, `<Name>value</Name>` each.
+extern "C" fn set_mcu_data(_this: P) {
+    let slot = HARDWARE_OUTPUT.load(Ordering::Relaxed);
+    if slot == 0 {
+        return;
+    }
+    let text = managed_string(unsafe { *(slot as *const *const u8) }, 1 << 16);
+    let mut rest = text.as_str();
+    while let Some(open) = rest.find('<') {
+        rest = &rest[open + 1..];
+        let Some(close) = rest.find('>') else { break };
+        let name = &rest[..close];
+        rest = &rest[close + 1..];
+        if name.starts_with('/') {
+            continue;
+        }
+        let Some(end) = rest.find('<') else { break };
+        if let Ok(value) = rest[..end].trim().parse::<i32>() {
+            output(name, value);
+        }
+    }
+}
+
+/// Once Mono has loaded the game: `SetMCUData` replaced (the outputs).
+fn outputs_hook() {
+    let start = Instant::now();
+    let (m, image) = loop {
+        // mono.dll is loaded before Unity starts it: its images only after the root domain
+        if let Some(m) = mono().filter(|m| !m.domain().is_null()) {
+            let image = m.image("Assembly-CSharp");
+            if !image.is_null() {
+                break (m, image);
+            }
+        }
+        if start.elapsed() > Duration::from_secs(120) {
+            log!("zombieland: Assembly-CSharp not loaded: no outputs");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    // attached from a thread started now: this mono.dll (Unity 5.2) crashes attaching a thread
+    // created before its garbage collector started (unknown to it)
+    let image = image as usize;
+    let _ = std::thread::spawn(move || hook_set_mcu_data(m, image as P)).join();
+}
+
+fn hook_set_mcu_data(m: &'static mono::Mono, image: P) {
+    if !m.attach() {
+        log!("zombieland: Mono thread attach failed: no outputs");
+        return;
+    }
+    let class = m.class(image, "", "Framework_UART_Manager");
+    let slot = m.static_addr(class, m.field(class, "UART_strHardWareOutput"));
+    if slot.is_null() {
+        log!("zombieland: Framework_UART_Manager.UART_strHardWareOutput not found: no outputs");
+        return;
+    }
+    HARDWARE_OUTPUT.store(slot as usize, Ordering::Relaxed);
+    let replaced = m.replace(m.method(class, "SetMCUData", 0), set_mcu_data as *const () as usize);
+    log!("zombieland: Framework_UART_Manager.SetMCUData {}", if replaced { "replaced: the outputs" } else { "not replaced: no outputs" });
+}
+
 pub(crate) fn init(player: usize) {
     settings();
     free_play();
     wal_payload_common::input_filter::init(player, |_| false);
     std::thread::spawn(bridge);
+    if outputs::enabled() {
+        std::thread::spawn(outputs_hook);
+    }
     log!("zombieland: four guns, start / coin keys and the operator's keys over the game's bridge");
 }
