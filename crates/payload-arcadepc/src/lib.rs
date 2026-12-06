@@ -95,6 +95,10 @@
 //! mode (the coin targets aimed with the stick and fired, coins, the operator switches), drops
 //! SDL's real input events and stretches its picture.
 //!
+//! Afterlife Arcade (`WAL_ARCADEPC_BOARD=afterlife`): `afterlife.rs` gives its coin-op mod two
+//! full XInput pads (sticks, triggers, buttons; the mouse turns the view), its operator key and
+//! its `CoinOp.ini` settings.
+//!
 //! Subway Surfers Arcade (`WAL_ARCADEPC_BOARD=subway`): `subway.rs` posts its cabinet's keys and
 //! the hoverboard's double tap, and is its lamps' silent Arduino.
 //!
@@ -219,6 +223,7 @@
 
 #![allow(non_snake_case)]
 
+mod afterlife;
 #[cfg(target_arch = "x86")]
 mod arcticthunder;
 mod gun_outputs;
@@ -686,6 +691,7 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
                 pads::disconnect();
                 subway::init();
             }
+            _ if board.trim() == "afterlife" => afterlife::init(unity),
             _ if board.trim() == "mame" => {
                 pads::disconnect();
                 mame::init();

@@ -6825,6 +6825,40 @@ retail game (its `Run.exe`, menus, a save): not used.
   select, boat select videos, a race (throttle, steering, nitro), results, continue screen,
   name entry.
 
+#### Afterlife Arcade
+
+Team 5's zombie survival FPS (`Afterlife Arcade.exe`, Unity 2018.2, Mono, 64-bit, DXVK) with a
+community coin-op mod: its `Assembly-CSharp.dll` patched to call `CoinOp.dll` (title screen with
+INSERT COIN / FREE PLAY, credits, the game started by START, no PC menus or pause, an operator
+menu on `F2`, 2 players in split screen), whose `CoinOpInput` reads XInput pads
+(XInputDotNetPure's `XInputInterface.dll`, which loads `xinput1_3.dll`), a DualShock 4 over HID,
+the keyboard and mouse. Board `afterlife` (`afterlife.rs`, the payload as `xinput1_3.dll`,
+`xinput1_4` and `windows.gaming.input` disabled).
+
+- **Pads.** `pads::custom(afterlife::gamepad)`: players 1 and 2 are full XInput pads from their
+  virtual sticks (both sticks, triggers, every button; natives `a b x y lb rb lt rt back start
+  l3 r3 dup ddown dleft dright menu`). The panel follows the reference pad layout with the PC
+  game's own buttons (X reload, Y weapon, A jump, B interact, RT shoot, LT aim) and the stick
+  clicks it uses on the free shoulders (R1 knife = R3, L1 run = L3). coin and service = BACK
+  (the mod's pad coin), start = START (player 2's at the title starts 2 players).
+- **Mouse.** The launcher's mouse is player 1's "gun", its position a wrapping counter on
+  `accel` / `brake`; its speed (over at least 10 ms: Unity and the mod both poll) is added to the
+  right stick (`WAL_AFTERLIFE_MOUSE_SPEED` pixels a second = full tilt). The real keyboard and
+  mouse are filtered (`input_filter`); native `menu` (test) posts `F2` to the Unity window.
+- **Unity's Configuration dialog** (the player's resolution dialog, on in the build): a payload
+  thread clicks its `Play!` (`#32770` window titled "... Configuration"), as the mod's
+  `aa_setup.exe` launcher does.
+- **CoinOp.ini.** The mod writes its settings and counters beside the executable (and a scene
+  dump, `CoinOp_scene.txt`, from the title screen): the profile hides both from the run
+  directory (`hide`), the game's own files are made there. Before Mono starts the payload sets
+  `FreePlay` (`WAL_FREEPLAY`), `DS4Direct=0` (the real DualShock never read), `EscQuit=0`,
+  `PadCoin=1`, `AutoStart=0` (the mod's default without the file is on), `KeyboardMouse=1`.
+  The payload never deletes a file there: Wine's delete of a run directory link removes the
+  dump's file (the target), not the link.
+- Verified headless (2026-12-06): dialog skipped, FREE PLAY title, start, walk to the door
+  (prompt "PRESS B"), view turn and shot, operator menu with test (settings as written), player
+  2's start in game: split screen; the dump's files unchanged.
+
 #### Subway Surfers Arcade
 
 An arcade conversion of Kiloo / SYBO's Subway Surfers (`SubwaySurfers.exe`, Unity 2022.3, Mono

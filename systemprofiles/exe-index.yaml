@@ -5,6 +5,7 @@
 - {game: action-deka, exe: deka.exe, size: 2375680, md5: 945046931f511da3039748a2449c2773}
 - {game: after-dark, exe: GamePlayer.exe, size: 4814336, md5: 714035288bf85593293648825fb2418e, marker: CommPort.dll, marker_size: 194048}
 - {game: after-dark-2-3, exe: GamePlayer.exe, size: 4814336, md5: 714035288bf85593293648825fb2418e, marker: 1.vmo, marker_size: 182869}
+- {game: afterlife-arcade, exe: Afterlife Arcade.exe, size: 648704, md5: 407f7e9b8a5c696fe8b64e23d66a65ae}
 - {game: akai-katana-shin, exe: Game.exe, size: 25059328, md5: 2c01c38ca47200ba50a5010f652f80d8}
 - {game: akuma-mortis-immortal, exe: data/game.exe, size: 978944, md5: 4143b362a0cced0f6633974c710d91f9}
 - {game: aliens-extermination, exe: aliens.exe, size: 89698304, md5: edca00df45460b19b68f1d274af87d6f}

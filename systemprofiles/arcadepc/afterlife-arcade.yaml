@@ -1,0 +1,90 @@
+# Afterlife Arcade (Team 5, Unity 2018.2 / Mono, 64-bit, Afterlife Arcade.exe) with its
+# community coin-op mod (CoinOp.dll: title with INSERT COIN / FREE PLAY, credits, no PC menus,
+# operator menu on F2) - template, override values in userprofiles/arcadepc/afterlife-arcade.yaml.
+# A zombie survival FPS, 1 or 2 players (split screen). The mod reads XInput pads: the payload
+# (xinput1_3.dll) gives players 1 and 2 full pads (both sticks, triggers, buttons), the mouse
+# turns the view, the real keyboard and mouse are filtered; it clicks through Unity's
+# Configuration dialog and keeps CoinOp.ini as a file of the run directory
+# (WAL_ARCADEPC_BOARD=afterlife, docs §6.3i).
+system: arcadepc
+name: Afterlife Arcade
+
+# the files the mod writes beside the executable (its settings and counters, a scene dump): the
+# run directory's own, not links into the dump
+hide: [CoinOp.ini, CoinOp_scene.txt]
+
+# Unity's log on the launcher's output
+args: [-logFile, Player.log]
+
+# Unity reads pads through Windows.Gaming.Input, else XInput (xinput1_4.dll first): both
+# disabled, it loads the payload (xinput1_3.dll) at start; the mod's XInputInterface.dll loads
+# it too.
+dll_overrides:
+  windows.gaming.input: ""
+  xinput1_4: ""
+  xinput1_3: "n,b"
+
+env:
+  WAL_ARCADEPC_BOARD: afterlife
+  # mouse pixels a second turning the view at full speed (the right stick's full tilt)
+  WAL_AFTERLIFE_MOUSE_SPEED: "1500"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins (the mod's FREE PLAY). Off: a coin is a credit, 1 player
+          takes 1, 2 players 2 (the operator menu, test button, sets the prices).
+  - title: Controls
+    options:
+      - key: WAL_AFTERLIFE_MOUSE_SPEED
+        label: Mouse view speed
+        kind: number
+        min: 300
+        max: 6000
+        description: >-
+          Mouse pixels a second that turn the view at full speed: lower turns faster.
+
+input:
+  # the left stick moves (analog), the d-pad moves too (the mod's D-PAD MOVES)
+  stick_as_dpad: false
+  # the mouse turns the view: its position a wrapping counter on the pedal axes (unused here),
+  # its speed the right stick's deflection; left button shoots, right aims, middle changes weapon
+  guns_enabled: true
+  guns_mice: 1
+  mouse_screen: [32768, 32768]
+  mouse_wrap: true
+  gun:
+    x: accel
+    y: brake
+    BTN_LEFT: b7
+    BTN_RIGHT: b8
+    BTN_MIDDLE: b2
+
+# Pad: the PC game's own layout (panel = the reference pad layout: X Y R1 L1 / A B R2 L2), the
+# stick clicks it uses on the free shoulders (R1 knife, L1 run). coin = BACK (a credit), test =
+# F2 (operator menu: d-pad, A ok, B back).
+controls:
+  lx: Move (x)
+  ly: Move (y)
+  rx: Look (x)
+  ry: Look (y)
+  up: Move forward
+  down: Move back
+  left: Move left
+  right: Move right
+  b1: Reload
+  b2: Change weapon
+  b3: Knife
+  b4: Run
+  b5: Jump
+  b6: Interact / buy / rebuild / revive
+  b7: Shoot
+  b8: Aim
+  start: Start (player 2 at the title = 2 players)
+  coin: Coin
+  service: Coin
+  test: Operator menu
