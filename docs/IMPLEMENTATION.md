@@ -4551,6 +4551,41 @@ names (`ibb.rs`; the UDP link between cabinets fails to open, the cabinet runs a
 - **Input.** The game's DirectInput keyboard (`data/xml/IBBconf.xml`'s debug keys) gets no
   device (`WAL_DINPUT_DISABLE=1`).
 
+#### Mocap Sports (IMS)
+
+MOCAP SPORTS (2009-11-05 build `IMS:U:A:A:2009110503`, Direct3D 9, 1024x768) is `ims.exe`:
+baseball, tennis and boxing played with two motion controllers. `libacio.dll` is the payload
+(the card readers and the two IMSI controllers); the game also loads `dllibacio.dll` with
+`LoadLibraryW` (its HBHI board: test, service, coins, the players' START, security plug
+`GQIMSJAA`), which gets the payload again (`ims.rs`); its `libbms.dll` imports (BM-System) are
+pointed at the payload's functions. The dump's `d3d9.dll` is a third-party PC layer: hidden.
+
+- **Controllers.** `ac_io_imsi_get_control_status_buffer(node, buf)`, nodes 0x10 / 0x11 (players
+  1 / 2), 0x30 bytes: +4 bit 0x40 button 1 (the test menu's OPTION BUTTON), +6 bit 0x40 button 2;
+  +0xa/+0xb the stick (u8; x right, y down), mapped onto the game's calibration read from its
+  controller objects (0x5f2b34/0x5f2b38 +0x58..+0x5b; the dump's setting.dat has 0x1c..0xe4:
+  the menus move past 65% of it, edge triggered); +0xc/+0xd a 2-axis rate sensor (0x80 at rest);
+  +0x10/+0x14/+0x18 a 3-axis accelerometer (x, z, y; 2048 = 1 g, 0 at rest: the game reads
+  `|x|+|y|+|z| > 1 g` as moving). The boot measures the centres from 10 steady polls.
+- **Swings.** The game high-passes the accelerometer (`f = 0.9 f + delta / 2048`) and reads a
+  swing past 1.0 on one axis (0x4b6b00): x+ overhand (pitch, serve), y+ upward, z+ / z- forehand
+  / backhand; the sports also read the absolute values (swing strength). A gesture button sends
+  one pulse on its axis: 3 g in 2 polls, held 4, back to 0 in 40 (a faster fall reads as the
+  opposite swing).
+- **Boot.** Patched: the JOYSTICK CALIBRATION check (setting.dat's flag, error 0x35), the CLOCK
+  check (error 0x3e), SYSTEM DATA CHECK 1 (`ims.exe`'s SHA-1 trailer, 0x36) and 2
+  (`ValidCheck.dat`'s file hashes, 0x37). The sound setup (0x492d70) reads each wave device's
+  volume with the device number as its handle (`waveOutGetVolume(0)`), which Wine refuses: the
+  boot failed and its cleanup crashed in the font manager (`ims.exe+0x7fab0`). The game's
+  `waveOutGetVolume/SetVolume` are answered by the payload (the PC's volume untouched). Its
+  DirectMusic needs Microsoft's (`tricks`, with dsound: Wine's lacks an interface dmusic asks for).
+- **Picture.** It resets its device to a 1024x768 full screen mode: windowed 1024x768
+  (`WAL_D3D9_WINDOWED_SIZE`) in a screen-sized window, shown 16:9 (`WAL_D3D9_ASPECT`: the
+  cabinet's wide monitor widens its squeezed picture).
+- **Free play.** The test menu's FREE PLAY is settings item 13 (0x5f2aac, its first byte),
+  held at the common free play option from the board's first polls (before the game hands its
+  coin options to BM-System).
+
 #### Bishi Bashi Champ Online (E99)
 
 Bishi Bashi Champ Online (2005 build `E99:J:A:C`, Direct3D 8, 640x480) is

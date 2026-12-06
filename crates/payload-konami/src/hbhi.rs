@@ -98,6 +98,9 @@ fn packet() -> [u8; 15] {
     if crate::ibb::active() {
         return crate::ibb::packet();
     }
+    if crate::ims::active() {
+        return crate::ims::packet();
+    }
     if crate::hpm::active() {
         return crate::hpm::packet();
     }
