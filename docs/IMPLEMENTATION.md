@@ -3228,7 +3228,14 @@ game's amLib (its own error strings name every function):
   game shows a new IC card (新規プレイ) and writes its 3980 byte `iccard.bin` after the
   character creation. Its Top Mode Select comes up to 5 s after the start: the automatic card
   press waits 6 s (`WAL_RINGEDGE_SFC_CARD_AUTO_DELAY`, 3 s by default), an earlier press is
-  taken by the card task but lost (the menu then asks for the card).
+  taken by the card task but lost (the menu then asks for the card). On Mesa its lit objects
+  (characters, plants, fences, rocks: the `cloth`, `lambert`, `blinn_*`, `constant`, `cons_hall`,
+  `dsop`, `rimstg` programs of `rom/shader.farc`) compute a black color, cause not found (their
+  inputs probe fine, not the runner); `WAL_RINGEDGE_CG_TEXTURE_COLOR=<farc>:<family>,...` makes
+  those programs output their base texture's color (`TEX oCol.xyz, fragment.texcoord[0],
+  texture[0], 2D` before `END`, the computed alpha kept), unlit: the line Elysion's dumped
+  `shader.farc` carries in all its programs. The translator's `POW` now follows NVIDIA's
+  arithmetic (`EX2(b * LG2(a))` with a finite logarithm: `pow(0, 0)` = 1, Mesa's NaN).
 - **Shining Force Cross** (2009, the series' first game, SBRT 1.03, profile
   `shining-force-cross`): the same engine, devices and title server with its own protocol
   (`0x65D9ABBB`, 12 commands): bodies not packed, 23 byte request header, 44 byte
@@ -11023,6 +11030,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `border-break-scramble` | Border Break Scramble | ringedge2 | user (2026-11-15): "working 100% excluding online mode" | RingEdge 2 NRS engine (§6.3d), SBVA 4.5.0, OpenGL: its NV_gpu_program4 shaders translated, JVS left grip and move stick, raw input aim mouse listed, the mouse or stick as touch pointer (red dot), free play, the extended image's markers |
 | `shining-force-cross-raid` | Shining Force Cross Raid | ringedge | works (user: 100%); headless tests (2026-11-19): IC card in files, free play tickets, a scenario quest to its end (card saved), input test; user: works on the desktop (2026-11-19) | RingEdge (§6.3d), SBVB 1.05, Project DIVA Arcade's engine (OpenGL, NVIDIA programs translated): its title server (`sfcserver.rs`, binary structures zlib packed, the card's data handed back), the development IC card in files (card input = its Delete key, a blank card created), CTR-251500 touch panel and pointer, JVS stick and buttons, ALL.Net and billing, free play, open all day |
 | `shining-force-cross-elysion` | Shining Force Cross Elysion | ringedge | works (user: 100%); headless tests (2026-11-19): IC card in files, free play GP, a scenario quest to its end (card saved); user: works on the desktop (2026-11-19) | Raid's profile and title server (§6.3d), Ver.C 2.06: its own protocol (22 commands), card format and addresses |
+| `shining-force-cross-exlesia` | Shining Force Cross Exlesia | ringedge2 | user tested on the desktop (2026-12-06); headless tests (2026-12-06): boot, title server, billing, free play, new IC card, character creation, GP, scenario quest to its end, card written at the session's end; lit objects unlit (texture color) | Elysion's profile and title server (§6.3d), SBVB 3.01 (2013): its own protocol (23 commands, `guild_info`), card format and addresses; lit objects drawn with their texture color |
 | `shining-force-cross` | Shining Force Cross | ringedge | headless tests (2026-11-25): boot, free play, new IC card registered, card read and written at a game's start, scenario quest to its end; open: ERROR 8103 after a game's end (ALPB's end credit never finalized), no save at the end | Raid's profile and title server (§6.3d), SBRT 1.03 (2009): its own protocol (12 commands, not packed), card format (`0x7212BC`, the game's own blank card) and addresses, keychip play limit upload |
 | `maimai-green` | maimai GreeN | ringedge | headless tests (2026-11-20): offline, guest play, test menu; user test pending | Chinese edition SBYC 1.01.00, `maimai_dump_.exe` (unpacked), amLib in the game: system, JVS, touch sensors (COM3) and LED boards emulated in the game's process (`WAL_RINGEDGE_MAIMAI`), the two portrait screens side by side (2160x1920) |
 | `maimai-finale` | maimai FiNALE | ringedge | user: perfect (2026-11-22, desktop); online (ARTEMiS), both players' Aime cards | SDEY 1.99B, `maimai_dump_.exe` (unpacked), as `maimai-green` plus the touch controller streaming from the start, player 2's Aime reader on COM2 (`WAL_AIME_READER_2P`), the card touched after the entry button |

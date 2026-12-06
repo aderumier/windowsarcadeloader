@@ -19,7 +19,8 @@
 //!   the base and last levels, the others on a texture drawn 1:1); vertex `TEX` at a constant
 //!   position as a local parameter (`TEXEL_LOCAL`), the others zero.
 //! * NVIDIA's arithmetic: logarithms (`LG2`, `POW`) of the absolute value, reciprocals
-//!   (`RCP`, `RSQ`) finite (its 0 * infinity is 0), vertex temporaries zeroed first.
+//!   (`RCP`, `RSQ`) finite (its 0 * infinity is 0), `POW` as `EX2(b * LG2(a))` with a finite
+//!   logarithm (`pow(0, 0)` = 1, not NaN), vertex temporaries zeroed first.
 //! * Shadow samplers as plain 2D textures (the programs compare the depth themselves), kept
 //!   with `WAL_RINGEDGE_CG_SHADOW=1` (Project DIVA Arcade's use the comparison).
 //! * Outputs through temporaries (a conditional write reads them back), copied at the end;
@@ -1084,6 +1085,17 @@ fn translate_converted(text: &str) -> Option<String> {
         let satx = if sat && fragment { "_SAT" } else { "" };
         let dst = format!("{target}{mask}");
         match base {
+            // EX2(b * LG2(a)) with NVIDIA's 0 * infinity = 0: pow(0, 0) = 1 (Mesa's POW: NaN,
+            // Shining Force Cross Exlesia's cloth materials, specular power 0 of a cosine at 0,
+            // their whole color NaN, drawn black)
+            "POW" => {
+                let [a, b] = sources.as_slice() else { return None };
+                add_temp(&mut temps, "_wP");
+                out.push(format!("LG2 _wP.x, {a};"));
+                out.push(format!("MAX _wP.x, _wP.x, -{BIG};"));
+                out.push(format!("MUL _wP.x, _wP.x, {b};"));
+                out.push(format!("EX2{satx} {dst}, _wP.x;"));
+            }
             "NRM" => {
                 let a = sources.first()?;
                 add_temp(&mut temps, "_wN");
