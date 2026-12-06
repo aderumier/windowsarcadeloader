@@ -21,9 +21,9 @@
 //! `WAL_APM3_WM_TOUCH=1`: the touches are also Windows touch input (`WM_TOUCH`,
 //! `wal_payload_common::wm_touch`), Unity's `Input.touches`, which the mouse never fills: Otoshu
 //! DX's rhythm sections judge those only (a touch beginning on the note's place at the line).
-//! `WAL_APM3_TOUCH_TAPS=<x>,<y>;...`: the `tap1` to `tap4` inputs touch these places (fractions
-//! of the picture) while held, each its own touch point (`WM_TOUCH` only): buttons for the
-//! rhythm lanes. `WAL_APM3_TOUCH_TAPS_WHEN=<module>+<rva>,<offset>,...`: only while the byte at
+//! `WAL_APM3_TOUCH_TAPS=<x>,<y>[|<x>,<y>...];...`: the `tap1` to `tap4` inputs touch these places
+//! (fractions of the picture) while held, each place its own touch point (`WM_TOUCH` only; a tap
+//! with several places touches them all at once): buttons for the rhythm lanes. `WAL_APM3_TOUCH_TAPS_WHEN=<module>+<rva>,<offset>,...`: only while the byte at
 //! the end of that pointer chain (as `WAL_APM3_PEEK`'s) is not 0 (Otoshu DX: a rhythm section
 //! is on), the buttons keep their other inputs meanwhile.
 
@@ -92,15 +92,21 @@ pub(crate) fn enabled() -> bool {
     crate::env("WAL_APM3_TOUCH").is_some_and(|v| v == "1")
 }
 
-/// `WAL_APM3_TOUCH_TAPS`: the places of `tap1`.. (fractions of the picture).
-fn taps() -> Vec<(f32, f32)> {
+/// `WAL_APM3_TOUCH_TAPS`: the places of `tap1`.. (fractions of the picture), several per tap
+/// (`|` between them) touched together.
+fn taps() -> Vec<Vec<(f32, f32)>> {
     crate::env("WAL_APM3_TOUCH_TAPS")
         .unwrap_or_default()
         .split(';')
-        .filter_map(|p| {
-            let (x, y) = p.split_once(',')?;
-            Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+        .map(|tap| {
+            tap.split('|')
+                .filter_map(|p| {
+                    let (x, y) = p.split_once(',')?;
+                    Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+                })
+                .collect::<Vec<_>>()
         })
+        .filter(|places| !places.is_empty())
         .take(crate::TAPS)
         .collect()
 }
@@ -257,7 +263,7 @@ pub(crate) fn start() {
                 let held = if on { crate::taps_held() } else { 0 };
                 if held != taps_was {
                     let mut points = Vec::new();
-                    for (i, &(x, y)) in taps.iter().enumerate() {
+                    for (i, places) in taps.iter().enumerate() {
                         let (now, before) = (held >> i & 1 != 0, taps_was >> i & 1 != 0);
                         if !now && !before {
                             continue;
@@ -267,9 +273,11 @@ pub(crate) fn start() {
                             (true, true) => TOUCHEVENTF_MOVE | TOUCHEVENTF_INRANGE,
                             _ => TOUCHEVENTF_UP,
                         };
-                        let mut at = POINT { x: (x * cw as f32) as i32, y: (y * ch as f32) as i32 };
-                        unsafe { ClientToScreen(hwnd, &mut at) };
-                        points.push(wm_touch::Point { id: 100 + i as u32, x: at.x, y: at.y, flags });
+                        for (j, &(x, y)) in places.iter().enumerate() {
+                            let mut at = POINT { x: (x * cw as f32) as i32, y: (y * ch as f32) as i32 };
+                            unsafe { ClientToScreen(hwnd, &mut at) };
+                            points.push(wm_touch::Point { id: 100 + (i * 8 + j) as u32, x: at.x, y: at.y, flags });
+                        }
                     }
                     wm_touch::post(hwnd, &points);
                     taps_was = held;
