@@ -73,7 +73,7 @@ games/, wine-runners/, wine-prefix/   local data (git-ignored)
   for future 64-bit games.
 * `./build.sh` (env `PROFILE=dev` for debug builds) produces `dist/arcade-launcher` and
   `dist/payloads/wal_nesica.dll`. A new payload must be added to `build.sh`.
-* Wine runner: the default runner is `GE-Proton11-15-x86_64` (`wine-runners/`); **all game
+* Wine runner: the default runner is `GE-Proton11-17-x86_64` (`wine-runners/`); **all game
   tests must run on it**. When rebuilding a wine DLL (e.g. `quartz.dll` hotfixes), build from
   the GE-Proton source tree (local clone `~/code/protonge`, GE patch set applied) — never from
   plain upstream wine: the GE video stack (`quartz` + `winedmo`/`msdmo`, GStreamer-backed) only
@@ -444,7 +444,11 @@ game that cannot share the prefix sets its own `prefix` (and `prefix_tricks`).
 Runner hotfixes: `tools/runner-hotfixes.py [runner...]` patches known bugs of runner builds in
 place (exact byte match, `<file>.orig` backup, idempotent), until the fix ships in a release.
 
-GE-Proton11-15 (default runner since 2026-11-30) is the plain GitHub release
+GE-Proton11-17 (default runner since 2026-12-06) is the plain GitHub release
+(`GE-Proton11-17-x86_64.tar.gz`, sha512 checked) plus `bin/winetricks`, nothing rebuilt
+(GE-Proton11-16 skipped). The prefix archives (`full`, `dotnet11`, `dotnet48`) are rebuilt on it.
+
+GE-Proton11-15 (default runner 2026-11-30 to 2026-12-06) was the plain GitHub release
 (`GE-Proton11-15-x86_64.tar.gz`, sha512 checked) plus `bin/winetricks`, nothing rebuilt: it ships
 every runner fix sent since 11-14 too (GE patches 0135 winedmo bottom-up RGB for a negative
 default stride, 0136 the `mpg4c32` MS-MPEG4 Video for Windows decoder). The prefix archives
@@ -3215,6 +3219,16 @@ game's amLib (its own error strings name every function):
   `192.168.68.0` (rewritten to the machine's network). Free play: the credit object's
   `is_freeplay` answers yes (Elysion: its vtable slot 0x14; slot 0x10 is `jvs_is_error`,
   error 6401 when it answers yes). Ticket / GP purchase then costs nothing.
+- **Shining Force Cross Exlesia** (2013, the series' last game, game id SBVB 3.01, profile
+  `ringedge2/shining-force-cross-exlesia`, a RingEdge 2 dump): Elysion's profile with this
+  exe's addresses (found from Elysion's by byte patterns) and its own protocol (`0x07803A76`,
+  23 commands: Elysion's plus `guild_info`, read at boot): 8430 byte `card_body`; the
+  `start_request` carries 20 more bytes after it (8572 bytes), the answers' `card_body` stays at
+  offset 16. Card format `ver2013030800` (`0x72461A`): a new card is its `iccard.txt` only, the
+  game shows a new IC card (新規プレイ) and writes its 3980 byte `iccard.bin` after the
+  character creation. Its Top Mode Select comes up to 5 s after the start: the automatic card
+  press waits 6 s (`WAL_RINGEDGE_SFC_CARD_AUTO_DELAY`, 3 s by default), an earlier press is
+  taken by the card task but lost (the menu then asks for the card).
 - **Shining Force Cross** (2009, the series' first game, SBRT 1.03, profile
   `shining-force-cross`): the same engine, devices and title server with its own protocol
   (`0x65D9ABBB`, 12 commands): bodies not packed, 23 byte request header, 44 byte
@@ -6938,17 +6952,31 @@ unmodified but for the payload's patches.
   (the renderer breaks with it), VSync (`WAL_SUPERSPEED_VSYNC=0`: off).
   `WAL_D3D9_WINDOWED_SIZE` / `WAL_DESKTOP_SIZE` 1920x1080 with `WAL_DESKTOP_CLIENT` (as Crazy
   Speed Arcade: Ogre refuses a mode the adapter lacks and sizes its view from the client
-  area), a popup window over the screen (stretched on a 4:3 screen). The d3d9 screenshot shim
-  sees nothing (Ogre's late-loaded renderer): `gamescopectl screenshot` in headless tests.
+  area), a popup window fitted onto the screen, black bars (`WAL_BEZEL`; stretched with
+  `WAL_KEEP_ASPECT_RATIO=0`, `WAL_DESKTOP_STRETCH`). Not managed by the window manager
+  (`WAL_DESKTOP_UNMANAGED`, `WAL_DESKTOP_ACTIVE`): GNOME opened it behind the other windows,
+  pushed below its top bar. The d3d9 screenshot shim sees nothing (Ogre's late-loaded
+  renderer): `gamescopectl screenshot` in headless tests.
+- **Force feedback.** No OIS effects: the board's `AA` packet (`o0..o4`, sent on change, up
+  to ~30 per second in a race). `o4` the steering's resistance (0..200; 20 at rest; in a race
+  every 32 ms from the front wheels' physics, `70 + 80n + (Friction-3)*20`, 110..190 at
+  Friction 5): the centering spring (o4/200) and a damper (half). `o2` a collision jolt (a car
+  hit, 0.75 s apart at least; low nibble 1..3 a hit on the right, high nibble on the left, the
+  level from the impact angle; repeated in the next packet): a 120 ms constant force away from
+  the hit, level/3. `o1` bit 1 the vibration motor (a wall hit 0.3 s, gated by `useffb`; a
+  landing 0.2 s) at strength `o3`: a vibration (40 ms period). `o0`: the lamps (bit 6 the
+  brake lamp, bit 4 START). Vibration / Friction (operator menu 1..9; 9 overflows in the
+  game: a weak force). `WAL_SUPERSPEED_OUTPUT_LOG=1` logs the packets.
 - **Inputs.** OIS's DirectInput is the fake one without devices (`WAL_DINPUT_DISABLE`), the
   window messages filtered. Pads: RT gas, LT brake, b1 view, b2 / start START, b3 / b4 gear up
   / down, the d-pad the menus, service the adjust key, test the settings menu.
 - **Free play** (`WAL_FREEPLAY`): `<free val>` of `Media\SuperSpeed\Config\GameSetting.xml`
   ("FREE MODE" on screen). The game saves its settings and statistics in that folder (the
   dump's). The card reader (`CRT_288.dll`, COM3) is unused (`usecard` 0): "NO CARD USER".
-- Verified headless (2026-12-06): attract, title, coin (CREDIT 1) and start with free play off,
-  free play, menus (mode, car, colour, transmission, cup), a race (steering, gas, brake,
-  nitro), results; the board's security checks answered.
+- User 100% (2026-12-06, desktop 1920x1200). Verified headless (2026-12-06): attract, title,
+  coin (CREDIT 1) and start with free play off, free play, menus (mode, car, colour,
+  transmission, cup), a race (steering, gas, brake, nitro, the outputs), results; five board
+  security checks answered in 6 minutes.
 
 #### Allied Tank Attack
 
