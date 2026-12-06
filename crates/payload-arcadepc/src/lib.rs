@@ -103,6 +103,10 @@
 //! game's I/O layer over in Mono (the cabinet's `MemAPI32.dll` registers, `VectorUtility.dll`, the
 //! I/O program: controls, coins and credits, starts and continues).
 //!
+//! Zombie Land (`WAL_ARCADEPC_BOARD=zombieland`, x86 build): `zombieland.rs` feeds its community
+//! package's TCP input bridge (four guns, start, coin, the operator's keys) and writes its
+//! display settings.
+//!
 //! Subway Surfers Arcade (`WAL_ARCADEPC_BOARD=subway`): `subway.rs` posts its cabinet's keys and
 //! the hoverboard's double tap, and is its lamps' silent Arduino.
 //!
@@ -346,6 +350,8 @@ mod wws;
 mod xio;
 mod xmlset;
 mod zombiecrisis;
+#[cfg(target_arch = "x86")]
+mod zombieland;
 
 use std::ffi::c_void;
 
@@ -700,6 +706,12 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
             _ if board.trim() == "afterlife" => afterlife::init(unity),
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "tankattack" => tankattack::init(unsafe { GetModuleHandleW(std::ptr::null()) } as usize),
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "zombieland" => {
+                pads::disconnect();
+                // Unity 5.2: the player is the executable
+                zombieland::init(unsafe { GetModuleHandleW(std::ptr::null()) } as usize)
+            }
             _ if board.trim() == "mame" => {
                 pads::disconnect();
                 mame::init();

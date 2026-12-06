@@ -435,3 +435,4 @@
 - {game: yatagarasu, exe: game.exe, size: 4536832, md5: b6d987c92e38b2054c9d3d97995f60ee}
 - {game: yugioh-duel-terminal-6, exe: contents/exe/game.exe, size: 9220096, md5: d9d9e18a5fdf61c648ad5779f3021727}
 - {game: zombie-crisis, exe: zombie/Binaries/Win64/ZombieCrisis.exe, size: 138351616, md5: bf716185268e4096466d9dd95dff94c3}
+- {game: zombie-land, exe: CrazyZombie.exe, size: 16180736, md5: c3acc9ac36c4981840174acd9af0ed64}
