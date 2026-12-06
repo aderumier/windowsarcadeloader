@@ -37,10 +37,13 @@ env:
   # the touches also Windows touch input (Unity's Input.touches): the rhythm sections judge
   # those only (a touch beginning on the note's place at the line)
   WAL_APM3_WM_TOUCH: "1"
-  # the rhythm lanes on buttons: a touch at the line hits the notes of the lanes around it (9
-  # lanes, 1280 wide: lane n from x 200 + 78 n to 456 + 78 n), three places cover them all:
-  # left (lanes 1-3), middle (4-6), right (7-9); only while a rhythm section is on
-  WAL_APM3_TOUCH_TAPS: "0.3203,0.81;0.5031,0.81;0.6859,0.81"
+  # the rhythm lanes on buttons, left (lanes 1-3), middle (4-6), right (7-9); only while a
+  # rhythm section is on. 9 lanes, 1280 wide, places p = 250 + 78 k (k 0-10): a held touch
+  # holds long notes of lane n from x p(n) - 50 to p(n + 2) + 50, but a touch beginning
+  # strikes single notes of lane n only from p(n) to p(n + 2), so each button touches two
+  # places at once: x 332 (lanes 1-2) and 410 (2-3), 566 (4-5) and 644 (5-6), 799 (7-8) and
+  # 878 (8-9)
+  WAL_APM3_TOUCH_TAPS: "0.2594,0.81|0.3203,0.81;0.4422,0.81|0.5031,0.81;0.6242,0.81|0.6859,0.81"
   WAL_APM3_TOUCH_TAPS_WHEN: "GameAssembly.dll+875d40,b8,ddc"
   # the dot where it touches (the game shows no cursor): its size in percent of the screen
   # height, its color

@@ -8867,9 +8867,14 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   (`wm_touch.rs`: `SM_DIGITIZER`, its `GetProcAddress` of `RegisterTouchWindow` /
   `GetTouchInputInfo` answered) and posts the touches as `WM_TOUCH` too. A touch hits every one
   of the 9 lanes whose span holds it (lane n: x 200 + 78 n to 456 + 78 n of 1280, the lane-hit
-  bools at `+0x1380`): three places at the line cover them all, the pad's X / Y or A / B
-  (`tap1`-`tap3`, `WAL_APM3_TOUCH_TAPS`, only while `+0xddc` is set:
-  `WAL_APM3_TOUCH_TAPS_WHEN`, each its own touch point, held for the long notes). Found
+  bools at `+0x1380`, the long notes held). Single notes are stricter (`0x1805dca60`, the note's
+  x 128 (n + 1) of its lane n): a touch beginning at x is bucketed by the 10 places at `+0x1360`
+  (250, 367, 445 ... 1029: bucket b), then strikes lanes b - 1 and b below the place
+  `+0x1358`[b + 1], b and b + 1 from it: lane n only from 250 + 78 n to 406 + 78 n, no margin.
+  The pad's X / Y or A / B (`tap1`-`tap3`, `WAL_APM3_TOUCH_TAPS`, only while `+0xddc` is set:
+  `WAL_APM3_TOUCH_TAPS_WHEN`) each touch two places at once (x 332 + 410, 566 + 644,
+  799 + 878: lanes 1-3, 4-6, 7-9; one place each struck single notes in two of their three
+  lanes only, the leftmost lane of normal and extreme never). Found
   without a decompiler (Hopper ran out of memory): the IL2CPP metadata (v24.1) types, fields and
   method pointers (`CodeRegistration`'s `methodPointers`, found by its count) read by a script,
   then objdump; `WAL_APM3_TRACE_PINVOKE=1` logs the P/Invoke functions the game resolves,
