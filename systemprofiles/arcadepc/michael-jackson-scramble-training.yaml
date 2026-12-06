@@ -1,0 +1,82 @@
+# Michael Jackson's Scramble Training (Sega AS-1 motion simulator, 1993) - template, override
+# values in userprofiles/arcadepc/michael-jackson-scramble-training.yaml.
+# The dump's MAME 0.289 build (mame.exe, driver as1c of segas32.cpp) plays the laserdisc from
+# roms\as1c\as1.chd with the ROMs in roms\as1c.zip. The AS-1 seats 8 riders, each with a gun
+# (fire only, no aim), two landing floor mats and a seatbelt; four virtual sticks: seats 1-4.
+system: arcadepc
+name: Michael Jackson's Scramble Training
+
+# MAME's input only from the payload's raw input devices (mame.rs): its keyboard and its guns
+# (rawinput providers), no mouse, no joysticks; their mapping in ctrlr\wal.cfg. The ride's
+# screen only (the driver's "Game Screen" view: the operator console's screen hidden). MAME's
+# OpenGL renderer: its Direct3D 9 one showed the seam of the screen's two triangles (a thin
+# diagonal line over the laserdisc picture).
+args:
+  - as1c
+  - -video
+  - opengl
+  - -ctrlr
+  - wal
+  - -view
+  - mainpcb Game Screen
+  - -autoboot_script
+  - wal.lua
+  - -keyboardprovider
+  - rawinput
+  - -lightgunprovider
+  - rawinput
+  - -mouseprovider
+  - none
+  - -joystickprovider
+  - none
+  - -lightgun
+  - -nomouse
+  - -nojoystick
+
+# the payload loaded at the start (wal-loader64.exe): MAME lists its raw input devices at boot
+payload_loader: true
+# the payload's name (xinput1_3.dll): Wine's own otherwise
+dll_overrides:
+  xinput1_3: "n,b"
+
+# MAME's settings, EEPROM and ui.ini written in the run directory, not in the dump's folders;
+# the dump's download leftovers
+hide: [cfg, nvram, ui.ini, "~BitTorrentPartFile_5A3800000.dat"]
+
+files:
+  ctrlr/wal.cfg: systemprofiles/arcadepc/files/michael-jackson-scramble-training/wal.cfg
+  wal.lua: systemprofiles/arcadepc/files/michael-jackson-scramble-training/wal.lua
+
+env:
+  WAL_ARCADEPC_BOARD: mame
+  # MAME's startup popups (the game info, the warnings: never skipped, the CHD is flagged as
+  # needing a redump) skipped: mame_ui_manager::display_startup_screens' first_time test
+  # (test sil,sil) becomes xor esi,esi: its show flags all cleared
+  WAL_PATCHES: "0xA4D231:31F690"
+  WAL_PATCHES_EXE: mame.exe
+  # "1": the picture stretched to the screen (keepaspect off), "0": its aspect kept
+  WAL_MAME_STRETCH: "0"
+
+options:
+  - title: Display
+    options:
+      - key: WAL_MAME_STRETCH
+        label: Stretch to the screen
+        kind: bool
+        description: >-
+          On: the picture fills the whole screen (MAME's keep aspect off). Off: the picture
+          keeps its aspect, black bars around it.
+
+input:
+  # each seat's gun (or mouse) trigger fires; the aim is not read by the game
+  guns_enabled: true
+  stick_as_dpad: false
+
+controls:
+  b1: Fire
+  b2: Landing (floor mats)
+  start: Start (attendant)
+  test: Test mode
+  up: Operator menu previous
+  down: Operator menu next
+  b3: Operator menu select
