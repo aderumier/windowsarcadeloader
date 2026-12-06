@@ -327,6 +327,7 @@ frames (`RawDrive`); "not seen": wired, not seen working in a test.
 | `bishi-bashi-channel` | Bishi Bashi Channel | konami | works (user: 100%; headless: attract, a 1P game) |  | start lamps | not in the test |  |
 | `the-bishi-bashi` | The Bishi Bashi | konami | works (user: 100%; the 2010 build `BISHIBASHI.exe`: headless, attract, coin, name, character and mode select) |  |  | not in the test |  |
 | `bishi-bashi-champ-online` | Bishi Bashi Champ Online | konami | works (headless: attract, coins, start, a game against the computer), 3 players |  | lamps | not in the test |  |
+| `horse-riders-2` | Horse Riders 2 | konami | works (headless: boot checks, the shop's center station started hidden and linked, coins, free play, mode select, in-shop battle race entry, test menu); touch screen = mouse, gun or pad pointer; Japanese text; e-Amusement off |  |  | not in the test |  |
 | `dance-dance-revolution-2013` | Dance Dance Revolution 2013 | konami | works (user: 100%), e-Amusement cards (loader's server) |  |  | not in the test |  |
 | `yugioh-duel-terminal-6` | Yu-Gi-Oh! 5D's Duel Terminal 6 | konami | works (user: 100%) |  |  | not in the test |  |
 | `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) |  |  | not in the test |  |

@@ -4,7 +4,7 @@
 //! Castlevania: The Arcade, Silent Hill: The Arcade, Action Deka, Hyper Sports 2011 Remake,
 //! The Bishi Bashi, Thrill Drive 4: Crazy Streets, Hello! Pop'n Music, Rainbow Bomber Girl,
 //! Metal Gear Arcade, Steel Chronicle Victroopers, Dance Dance Revolution 2013, Yu-Gi-Oh! 5D's
-//! Duel Terminal 6).
+//! Duel Terminal 6, Horse Riders 2).
 //!
 //! The game drives its cabinet through `libacio.dll`, Konami's ACIO bus driver (HBHI I/O board:
 //! switches, analog controllers, coins, security plugs; ICCA card reader): our payload replaces
@@ -139,6 +139,7 @@
 //! right touch`; Bishi Bashi Channel: `test service coin red green blue disk_left disk_right`
 //! (players 1-4); The Bishi Bashi: `test service coin red green blue yellow` (players 1-3);
 //! Bishi Bashi Champ Online: `test service coin start red green blue` (players 1-3);
+//! Horse Riders 2: `test service coin action touch`;
 //! Hello! Pop'n Music: `test service coin start button1 button2 button3 button4` (players 1
 //! and 2); Metal Gear Arcade: `test service coin start trigger top front_top front_bottom
 //! side_left side_right side_lever switch up down left right`; Steel Chronicle Victroopers:
