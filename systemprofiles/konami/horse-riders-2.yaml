@@ -1,0 +1,55 @@
+# Horse Riders 2 (Konami, 2009, game code I23): a horse racing medal / card game, game.exe
+# (Direct3D 9). Each cabinet is a game station; the shop's center station (the same game.exe
+# started as a second, hidden process) runs the races they share.
+# Override values in userprofiles/konami/horse-riders-2.yaml.
+system: konami
+name: Horse Riders 2
+
+# the Elo touch screen library: the payload (the game imports three functions of it)
+payload_install: [EloPubIf.dll]
+# a PC compatibility layer of the dump (not used)
+hide: [d3d9.dll, d3d9_new.dll]
+
+# the cabinet's drives (backup data, bookkeeping, replays, logs); the center station's are
+# nvram_center/ (the payload's choice for it)
+drives:
+  d: nvram/D
+  e: nvram/E
+  f: nvram/F
+
+# the shop's center station, hidden: the game station needs it
+background: ["game.exe -center"]
+background_wait_ms: 3000
+
+env:
+  # Japanese text
+  WAL_ANSI_CODEPAGE: "932"
+  WAL_FONT_CODEPAGE: "932"
+  # always windowed, 1360x768 (the cabinet's wide monitor): that back buffer stretched to a
+  # screen-sized borderless window
+  WAL_D3D9_WINDOWED_SIZE: 1360x768
+  WAL_WINDOW_POPUP: "1"
+  WAL_WINDOW_SIZE: screen
+  WAL_HIDE_CURSOR: "1"
+
+input:
+  # the mouse (or a gun) is the touch screen
+  guns_enabled: true
+  stick_as_dpad: false
+  # the gamepads move the touch pointer as a mouse cursor: either stick, A touches
+  pad_pointer: [lx, ly]
+  gamepad:
+    rightx: lx
+    righty: ly
+  gun:
+    BTN_LEFT: b1
+
+controls:
+  lx: Touch position (x)
+  ly: Touch position (y)
+  b1: Touch the screen
+  b2: Action button
+  start: Action button
+  coin: Coin
+  service: Service
+  test: Test

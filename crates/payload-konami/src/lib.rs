@@ -62,6 +62,9 @@
 //! Silent Hill: The Arcade loads it as `libbms.dll` too, from where `shg.rs` points the
 //! game's I/O library, shaiolib, at the payload.
 //!
+//! Horse Riders 2 loads it as `EloPubIf.dll` (`hr2.rs`: its MiCom I/O bus, card cameras, touch
+//! screen and center station).
+//!
 //! Gashaaaan loads it as `iob.dll` (its I/O board library, `f24.rs`), which also answers the
 //! game's camera board library, ballio.
 //!
@@ -121,6 +124,8 @@ mod hcv;
 mod hgth;
 #[cfg(target_arch = "x86")]
 mod hpm;
+#[cfg(target_arch = "x86")]
+mod hr2;
 #[cfg(target_arch = "x86")]
 mod hypersports;
 #[cfg(target_arch = "x86")]
@@ -254,10 +259,19 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         let popn = hpm::game_module();
         let mga = mga::game_module();
         let mdx = ddr::game_module();
+        // Horse Riders 2: the station's role before the common payload (its drives, its link)
+        let horse_riders = hr2::detected(module);
+        if horse_riders {
+            hr2::pre_start();
+        }
         if jgt != 0 || we12 != 0 || popn != 0 || mga != 0 || mdx != 0 {
             wal_payload_common::iat::set_game_module(jgt.max(we12).max(popn).max(mga).max(mdx));
         }
         wal_payload_common::start("konami");
+        if horse_riders {
+            hr2::init();
+            return TRUE;
+        }
         if mdx != 0 {
             ddr::init(module, mdx);
             log!("konami: P3IO board, card readers, foot and satellite light boards emulated (Dance Dance Revolution)");

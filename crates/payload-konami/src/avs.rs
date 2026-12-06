@@ -49,6 +49,19 @@ unsafe fn log_level() {
     }
 }
 
+/// The AVS log of a game whose AVS is booted by another of its modules (Horse Riders 2:
+/// `eam3util.dll`), on request.
+#[cfg_attr(not(target_arch = "x86"), allow(dead_code))]
+pub fn init_in(module: usize) {
+    if !std::env::var("WAL_KONAMI_AVS_LOG").is_ok_and(|v| v.trim() == "1") || module == 0 {
+        return;
+    }
+    match unsafe { iat::hook_module(module, "libavs-win32.dll", "avs_boot", avs_boot as *const () as usize) } {
+        Some(o) => ORIG_AVS_BOOT.store(o, Ordering::Relaxed),
+        None => log!("avs: avs_boot import not found, no AVS log"),
+    }
+}
+
 pub fn init() {
     if !std::env::var("WAL_KONAMI_AVS_LOG").is_ok_and(|v| v.trim() == "1") {
         return;

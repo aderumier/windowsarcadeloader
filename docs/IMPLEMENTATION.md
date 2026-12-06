@@ -4577,6 +4577,56 @@ its `usb*` calls (cdecl).
 - **Drive D:.** `D:/E99/data`, `D:/E99/save`, `D:\romcheck.*`: redirected to the dump root
   (`WAL_KONAMI_DDRIVE`, default `..\..` from `E99/bin`).
 
+#### Horse Riders 2 (I23)
+
+Horse Riders 2 (2009, `I23:J:B:A:2009051500`, Direct3D 9, 1360x768) is `game.exe`, run twice: the
+cabinet's game station and the shop's center station (the races the stations share, its own
+screen). The payload is installed as `EloPubIf.dll` (the Elo touch driver's library, three
+imports: `EloGetScreenInfo` one screen, `EloGetBeep` / `EloSetBeep` done) (`hr2.rs`). The dump's
+`d3d9.dll` / `d3d9_new.dll` (a PC compatibility layer) are hidden.
+
+- **MiCom bus (COM2, 57600 8N1).** `yaqexio/micom`: frames `0xAA node type cmd seq len data
+  sum` (sum of the bytes after `0xAA`; `0xAA` / `0xFF` sent as `0xFF, !byte`); answers carry
+  `node | 0x80` and the request's type, command and sequence. The bus starts with `0xAA` bytes
+  the boards echo (10 in a row). Node 1, the sub I/O board (type 0x300, firmware
+  `subio105.dat`), node 2 (type 3, `arw13t100.dat`). Type 0: 1 init (answer 2), 2 version (44
+  bytes: type, flag, major/minor/revision, product code, date, time; no firmware update). Node
+  1: 0x14 the I/O status (14 bytes: three switch bytes, bit n = byte n/8 bit n%8, 3 coin mech,
+  4 service, 5 test, 16 the game station's ACTION button; the two coin counters, 16-bit big
+  endian), 0x48 33 zero bytes, 0x62 / 0x72 / 0x92 the card sleeve dispenser (2: ready). Node 2:
+  0x34 the asked number of zero bytes. Other commands: `[0]`.
+- **Cameras (COM1).** The "creco" card cameras (`data/creco/prog.zin` downloaded at boot):
+  frames `0xAA n1 n2 n3 part1 part2 part3 sum` (sum from `0xAA`), the command in part 1;
+  answered present and idle (2 version "CRECO", 3 / 5 status, 6 calibration, 0xfc / 0xfb / 1
+  echoes). Their boot result is the station's role: answered, the game station; COM1 silent,
+  the center (the app object's flag +0xd4); COM1 absent is PCB error 2-1500-0001.
+- **Center station.** The profile's background program `game.exe -center`: its drives are
+  `nvram_center\D|E|F` (its setting.bin makes it the center), its kernel objects renamed
+  (`walhr2c_` prefix), its window hidden, its sound off, no inputs. The stations talk UDP
+  15700 (search, broadcast) and 5700: linked on the PC (`link.rs`, game station 127.0.0.10
+  cabinet 1, center 127.0.0.11). Each station gets its own card (MAC `00:0c:29:48:52:20/21`,
+  e-Amusement's hardware id) and one operational Ethernet interface, index 1 (`GetIfTable`),
+  its address on it with a /24 mask (`GetIpAddrTable`): with the PC's cards the center never
+  answered (5-2503 "cannot communicate with the center station").
+- **Boot.** The cabinet drives of the game's libraries redirected too (AVS's
+  `D:\avs_backup\dev\nvram`, mounted from `eam3util`'s `CEamuseUtil::Boot("D:\\")`: else
+  "mount /dev/nvram failed" and an AVS abort at the first write). e-Amusement: its adapter
+  search without WMI (`CEamuseUtil::SetNoWMIMode`; the WMI search renews the card's DHCP
+  lease under Wine and never returns), NETWORK OPTIONS e-AMUSEMENT set off (settings `0xa87e88`
+  +0x54; else 5-2002 "cannot communicate with the center server"; `WAL_KONAMI_EAMUSEMENT=1`
+  keeps it). Patches: the security plugs present (`0x5ce6d0`), the boot ROM CHECK re-hash
+  skipped (`0x462530`), the offline address check passing (`0x5b8a80`), the attract's
+  e-AMUSEMENT box hidden (`0x402b60`), the touch calibration off (`0x44e300`).
+- **Free play.** COIN OPTIONS FREE PLAY (settings +0x38) set from `WAL_FREEPLAY` once the
+  settings are loaded.
+- **Touch.** The game reads the window's mouse messages through a `WH_GETMESSAGE` hook: the
+  real mouse's become `WM_NULL` there; the touch is player 1's pointer posted as the mouse, in
+  the game's 1360x768 pixels (calibration off), once its extra I/O class exists (`0x19758d4`
+  +0x30c; a message before it is a null object).
+- **Picture.** Windowed 1360x768, stretched to a screen-sized borderless window
+  (`WAL_D3D9_WINDOWED_SIZE`). The game's master volume (`mixerSetControlDetails`) is left alone.
+- **Logs.** `WAL_KONAMI_AVS_LOG=1`: AVS's and the game's own log (MiCmd, boot steps).
+
 #### Dance Dance Revolution 2013 (MDX)
 
 Dance Dance Revolution (2013, game code MDX, `MDX:J:A:A:2014032700`, Direct3D 9, 1280x720) is
