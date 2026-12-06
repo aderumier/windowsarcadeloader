@@ -97,6 +97,33 @@ pub extern "C" fn bms_log_error(fmt: *const c_char) {
     log!("bms: error: {}", text(fmt));
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn bms_log_warning(fmt: *const c_char) {
+    log!("bms: warning: {}", text(fmt));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bms_log_fatal(fmt: *const c_char) {
+    log!("bms: fatal: {}", text(fmt));
+}
+
+// The log's settings (Mocap Sports: its target, level and callback): the payload log.
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bms_log_change_target(_target: usize) -> i32 {
+    DONE
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bms_log_change_level(_level: usize) -> i32 {
+    DONE
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bms_log_change_func(_func: usize) -> i32 {
+    DONE
+}
+
 // The clock: milliseconds since 1970 (UTC).
 
 #[unsafe(no_mangle)]
@@ -409,8 +436,17 @@ unavailable!(
     bms_playerdata_load / bms_playerdata_load_wait,
     bms_cardmng_getplaylist / bms_cardmng_getplaylist_wait,
     bms_net_location_connection_list_get / bms_net_location_connection_list_get_wait,
-    bms_net_tcp_client_connect_request / bms_net_tcp_client_connect_wait
+    bms_net_tcp_client_connect_request / bms_net_tcp_client_connect_wait,
+    // Mocap Sports: the shop's income from the server, its score ranking
+    bms_bookkeeping_getincome / bms_bookkeeping_getincome_wait,
+    bms_score_rank_get / bms_score_rank_get_wait
 );
+
+/// The bookkeeping service's boot (Mocap Sports): done.
+#[unsafe(no_mangle)]
+pub extern "C" fn bms_bookkeeping_boot_wait() -> i32 {
+    DONE
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn bms_matching_reset_wait() -> i32 {

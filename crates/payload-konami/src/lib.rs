@@ -65,6 +65,9 @@
 //! Horse Riders 2 loads it as `EloPubIf.dll` (`hr2.rs`: its MiCom I/O bus, card cameras, touch
 //! screen and center station).
 //!
+//! Mocap Sports loads it as `libacio.dll` (`ims.rs`: its two IMSI motion controllers) and as
+//! `dllibacio.dll` (its HBHI board), its libbms imports pointed at the payload.
+//!
 //! Gashaaaan loads it as `iob.dll` (its I/O board library, `f24.rs`), which also answers the
 //! game's camera board library, ballio.
 //!
@@ -136,6 +139,8 @@ mod icca;
 mod kbt;
 #[cfg(target_arch = "x86")]
 mod ig2;
+#[cfg(target_arch = "x86")]
+mod ims;
 #[cfg(target_arch = "x86")]
 mod le3;
 #[cfg(target_arch = "x86")]
@@ -320,6 +325,11 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         if file_name(module).eq_ignore_ascii_case("libbms.dll") {
             ig2::init();
             wal_payload_common::crosshair::init();
+            return TRUE;
+        }
+        if ims::detected() {
+            ims::init(module);
+            log!("konami: IMSI motion controllers, HBHI board, card readers and BM-System emulated (Mocap Sports)");
             return TRUE;
         }
         if e99::detected(module) {

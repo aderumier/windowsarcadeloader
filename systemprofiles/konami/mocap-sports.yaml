@@ -1,0 +1,48 @@
+# MOCAP SPORTS (Konami, 2009, game code IMS): boxing, tennis and baseball played with two
+# motion controllers (IMSI: a stick, two buttons, a rate sensor and an accelerometer each), ims.exe (Direct3D 9).
+# The payload replaces libacio.dll (IMSI controllers, card readers) and the game's second ACIO
+# bus dllibacio.dll (HBHI board: test, service, coins, security plug), and answers its
+# libbms.dll (BM-System) imports.
+# Override values in userprofiles/konami/mocap-sports.yaml.
+system: konami
+name: Mocap Sports
+
+# a PC compatibility layer of the dump (its own I/O, window and launcher): not used
+hide: [d3d9.dll]
+
+# DirectMusic (its sound): Microsoft's, with Microsoft's DirectSound (Wine's lacks an interface
+# dmusic asks for: the sound setup failed, the boot with it)
+tricks: [dmband, dmcompos, dmime, dmloader, dmscript, dmstyle, dmsynth, dmusic, dmusic32, dsound, dswave, dsdmo, gmdls]
+
+env:
+  WAL_ANSI_CODEPAGE: "932"
+  WAL_FONT_CODEPAGE: "932"
+  # It resets its device to a 1024x768 full screen mode: always windowed, that back buffer
+  # stretched to a screen-sized borderless window. Its picture is 16:9 drawn squeezed in 4:3
+  # (the cabinet's wide monitor widens it): shown 16:9.
+  WAL_D3D9_WINDOWED_SIZE: 1024x768
+  WAL_D3D9_ASPECT: "16:9"
+  WAL_NO_MODE_CHANGE: "1"
+  WAL_WINDOW_POPUP: "1"
+  WAL_WINDOW_SIZE: screen
+  WAL_HIDE_CURSOR: "1"
+  # its DirectInput: no device, only the I/O boards drive it
+  WAL_DINPUT_DISABLE: "1"
+
+# Cabinet: per player a motion controller (stick, buttons 1 and 2, swings) and START.
+# Virtual stick: the stick / d-pad the controller's stick, b1-b4 the swings (forehand,
+# backhand, overhand, upward), b5 / b6 the controller's buttons.
+# Gamepad: X forehand, Y backhand, R1 overhand, L1 upward swing, A / B the buttons.
+controls:
+  lx: Stick
+  ly: Stick
+  b1: Forehand swing (bat swing, punch, forehand)
+  b2: Backhand swing (punch, backhand)
+  b3: Overhand swing (pitch, serve)
+  b4: Upward swing
+  b5: Button 1
+  b6: Button 2
+  start: Start
+  coin: Coin
+  service: Service
+  test: Test
