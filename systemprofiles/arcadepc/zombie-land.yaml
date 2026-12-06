@@ -5,7 +5,9 @@
 # A shooting game for 1 to 4 players (guns that aim and shoot). The payload feeds the bridge from
 # the virtual sticks (each player's gun or mouse aims, its trigger shoots; start, coin, the
 # operator's keys), writes the package's display settings (ZombieLand.settings.xml) and the free
-# play of the operator menu (WAL_ARCADEPC_BOARD=zombieland, docs §6.3i).
+# play of the operator menu, and sends the cabinet board's outputs the game still writes (start
+# and gun lamps, the guns' motors as recoil, the cabinet lights) to the network outputs
+# (WAL_OUTPUTS) (WAL_ARCADEPC_BOARD=zombieland, docs §6.3i).
 system: arcadepc
 name: Zombie Land
 
