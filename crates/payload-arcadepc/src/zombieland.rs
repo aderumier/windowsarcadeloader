@@ -34,6 +34,10 @@
 //! (pulses while it runs), `nPBlowerControl` `Pn_AirFront`; the others (`GameStates0..3`,
 //! `MachineSideLight1..3`, `MachineRGB..`, `SeatLight`, `BoxLight`, `Ticket..`) by their own
 //! names.
+//!
+//! Stages (`WAL_ZOMBIELAND_UNLOCK`, on by default): the stage select keeps a stage locked until
+//! the stages it depends on are played in the game (`SelectStageData.IsLock`): patched to
+//! `false`, every stage open from the first choice.
 
 use std::io::Write;
 use std::net::TcpStream;
@@ -260,7 +264,13 @@ extern "C" fn set_mcu_data(_this: P) {
 }
 
 /// Once Mono has loaded the game: `SetMCUData` replaced (the outputs).
-fn outputs_hook() {
+/// All stages open (`WAL_ZOMBIELAND_UNLOCK`, on by default).
+fn unlock() -> bool {
+    std::env::var("WAL_ZOMBIELAND_UNLOCK").map_or(true, |v| !matches!(v.trim(), "0" | "false" | "off"))
+}
+
+/// Once Mono has loaded the game: the stage locks and the outputs.
+fn mono_hooks() {
     let start = Instant::now();
     let (m, image) = loop {
         // mono.dll is loaded before Unity starts it: its images only after the root domain
@@ -271,7 +281,7 @@ fn outputs_hook() {
             }
         }
         if start.elapsed() > Duration::from_secs(120) {
-            log!("zombieland: Assembly-CSharp not loaded: no outputs");
+            log!("zombieland: Assembly-CSharp not loaded: stages and outputs unchanged");
             return;
         }
         std::thread::sleep(Duration::from_millis(5));
@@ -279,14 +289,40 @@ fn outputs_hook() {
     // attached from a thread started now: this mono.dll (Unity 5.2) crashes attaching a thread
     // created before its garbage collector started (unknown to it)
     let image = image as usize;
-    let _ = std::thread::spawn(move || hook_set_mcu_data(m, image as P)).join();
+    let _ = std::thread::spawn(move || {
+        let image = image as P;
+        if !m.attach() {
+            log!("zombieland: Mono thread attach failed: stages and outputs unchanged");
+            return;
+        }
+        if unlock() {
+            unlock_stages(m, image);
+        }
+        if outputs::enabled() {
+            hook_set_mcu_data(m, image);
+        }
+    })
+    .join();
+}
+
+/// `SelectStageData.IsLock(StageList)`: a stage stays locked while a stage it depends on is in
+/// the list not yet played (`DependStageID`, the key's `-` list); patched to `false` before its
+/// first compilation (the stage select): every stage open.
+fn unlock_stages(m: &'static mono::Mono, image: P) {
+    let class = m.class(image, "", "SelectStageData");
+    match m.il_code(m.method(class, "IsLock", 1)) {
+        // no exception clauses: any body, nops then `ldc.i4.0; ret`
+        Some(il) if il.len() >= 2 => {
+            il.fill(0x00);
+            let n = il.len();
+            il[n - 2..].copy_from_slice(&[0x16, 0x2A]);
+            log!("zombieland: SelectStageData.IsLock = false: every stage open");
+        }
+        _ => log!("zombieland: SelectStageData.IsLock not found: stages unchanged"),
+    }
 }
 
 fn hook_set_mcu_data(m: &'static mono::Mono, image: P) {
-    if !m.attach() {
-        log!("zombieland: Mono thread attach failed: no outputs");
-        return;
-    }
     let class = m.class(image, "", "Framework_UART_Manager");
     let slot = m.static_addr(class, m.field(class, "UART_strHardWareOutput"));
     if slot.is_null() {
@@ -303,8 +339,8 @@ pub(crate) fn init(player: usize) {
     free_play();
     wal_payload_common::input_filter::init(player, |_| false);
     std::thread::spawn(bridge);
-    if outputs::enabled() {
-        std::thread::spawn(outputs_hook);
+    if unlock() || outputs::enabled() {
+        std::thread::spawn(mono_hooks);
     }
     log!("zombieland: four guns, start / coin keys and the operator's keys over the game's bridge");
 }

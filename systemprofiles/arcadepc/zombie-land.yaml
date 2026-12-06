@@ -33,6 +33,7 @@ dll_overrides:
 env:
   WAL_ARCADEPC_BOARD: zombieland
   WAL_HIDE_CURSOR: "1"
+  WAL_ZOMBIELAND_UNLOCK: "1"
 
 options:
   - title: Game
@@ -43,6 +44,12 @@ options:
         description: >-
           Games start without coins (the operator menu's Free Play). Off: the menu's coins per
           game.
+      - key: WAL_ZOMBIELAND_UNLOCK
+        label: All stages open
+        kind: bool
+        description: >-
+          Every stage can be chosen at the stage select. Off: the game's order (the three locked
+          stages open once the stages before them are played in the game).
 
 input:
   # each player's gun (or mouse) aims, its trigger shoots

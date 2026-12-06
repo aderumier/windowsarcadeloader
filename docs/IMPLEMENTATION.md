@@ -7060,8 +7060,16 @@ without it the game runs on): `ZombieInputBridge`, a TCP server on `127.0.0.1:33
   The hook waits for Mono's root domain before `mono_image_loaded` (earlier: a crash in it), and
   attaches from a thread started then: this `mono.dll` crashes in `mono_thread_attach` for a
   thread created before its garbage collector started.
+- **Stages** (`WAL_ZOMBIELAND_UNLOCK`, GUI option, on by default). The stage select shows six
+  stages, the bottom three locked: `SelectStageData` keys are `Key:ID:-dep-dep`, and
+  `IsLock(StageList)` is true while a stage of the list not yet played this game (played ones
+  get `StageID` -1, `SetPass`) is one of its `DependStageID`. Its IL is patched to `ldc.i4.0;
+  ret` before its first compilation (from the Mono thread, as Mars Sortie's patches): every stage
+  open. When the select's timer ends, the game picks the last open stage not played: with all
+  open, the last of the list.
 - The package's ReShade (`dxgi.dll`, its ini, log and shaders) is hidden.
-- Verified headless (2026-12-06, 1920x1080): attract demo, coin and start through the bridge, a
+- Verified headless (2026-12-06, 1920x1080): stage select with the six stages open (the three
+  padlocks with the option off); attract demo, coin and start through the bridge, a
   player 1 game (intro, mission), the gun aimed at the upper left and firing there. Outputs: the
   four start lamps blinking in attract (steady once players 1 and 2 joined), gun lamps,
   `SeatLight`, the cabinet lights, `GameStates0` 1 on player 1's start, `P1/P2_GunMotor` 35 with
