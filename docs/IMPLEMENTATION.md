@@ -6913,6 +6913,37 @@ settings `tankattack.ini`. Board `tankattack` (`tankattack.rs`, x86 build, the p
   1280x1024 screen the 16:9 picture over the whole window. DXVK draws it right (a white frame
   seen once was a fade); dgVoodoo not needed.
 
+#### Zombie Land
+
+ICE's Zombie Land (`CrazyZombie.exe`, version `0425679653_Normal_ShootZombie`, Unity 5.2, Mono,
+Direct3D 11, 32-bit, DXVK) in a community PC package: `Assembly-CSharp.dll` patched to call
+`DesktopControls.dll`, which replaces the cabinet's USB I/O board (`TOPUSB.dll`, a UART over HID;
+without it the game runs on): `ZombieInputBridge`, a TCP server on `127.0.0.1:33610`, takes
+64-byte frames, and the game starts the package's `Controls\ZombieLandInput.exe --attach <pid>`
+(raw input mice, its `ZombieLand.settings.xml` player entries) to send them. Board `zombieland`
+(`zombieland.rs`, x86 build, the payload as `xinput1_3.dll` loaded at the entry point,
+`xinput1_4` disabled).
+
+- **Bridge.** The profile hides `Controls` (the game then starts no input program); the payload
+  connects and sends a frame every 8 ms (the game drops a state older than 250 ms, one client at
+  a time): magic `0x32494C5A` (LE), `4+i` player connected, `8+4i` / `24+4i` aim x / y (floats
+  0..1 of the game window, y from the bottom: the mod maps them onto its letterboxed internal
+  picture), `40+i` start, `44+i` trigger, `48+i` coin (a credit on the press, outside the
+  menu), `52..57` the operator keys `KeyM` (menu), up, down, left, right. All four players are
+  connected (the cabinet's four guns); aim from `gun::gun_of_player_in_picture`. The real
+  keyboard and mouse are filtered (`input_filter` on the executable).
+- **Display.** The mod makes Unity a borderless window over the monitor and renders to an
+  internal picture it letterboxes in it; its size is `ZombieLand.settings.xml`'s (the profile
+  hides the dump's): the payload writes the screen's largest 16:9 size, `antiAliasing="0"`
+  (the game's), `hideCrosshairs` from the common crosshair option (default shown). On a 4:3
+  screen the picture keeps 16:9 (black bars).
+- **Free play.** `Root.GameMode.Free Play` in `StreamingAssets\SetUp\TOP_htGameSetting.ini` (the
+  operator menu's) set from `WAL_FREEPLAY` (rewritten only when it differs). The game writes its
+  logs and coin counters in `StreamingAssets` (the dump's).
+- The package's ReShade (`dxgi.dll`, its ini, log and shaders) is hidden.
+- Verified headless (2026-12-06, 1920x1080): attract demo, coin and start through the bridge, a
+  player 1 game (intro, mission), the gun aimed at the upper left and firing there.
+
 #### Afterlife Arcade
 
 Team 5's zombie survival FPS (`Afterlife Arcade.exe`, Unity 2018.2, Mono, 64-bit, DXVK) with a

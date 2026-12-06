@@ -1,0 +1,61 @@
+# Zombie Land (ICE, CrazyZombie.exe, Unity 5.2 / Mono, 32-bit) in its community PC package
+# (Assembly-CSharp patched to DesktopControls.dll: a TCP input bridge in place of the cabinet's
+# USB I/O board, Unity windowed borderless on the monitor, an internal 16:9 picture) - template,
+# override values in userprofiles/arcadepc/zombie-land.yaml.
+# A shooting game for 1 to 4 players (guns that aim and shoot). The payload feeds the bridge from
+# the virtual sticks (each player's gun or mouse aims, its trigger shoots; start, coin, the
+# operator's keys), writes the package's display settings (ZombieLand.settings.xml) and the free
+# play of the operator menu (WAL_ARCADEPC_BOARD=zombieland, docs §6.3i).
+system: arcadepc
+name: Zombie Land
+
+# loaded at the executable's entry point: the settings written before the game reads them
+payload_loader: true
+# Controls: the package's raw input mouse program (the game starts it to feed the bridge: the
+# payload does) and its settings; ZombieLand.settings.xml: the run directory's own, written by the
+# payload; dxgi.dll and its files: the package's ReShade
+hide:
+  - Controls
+  - ZombieLand.settings.xml
+  - dxgi.dll
+  - ReShade.ini
+  - ReShade.log
+  - ReShadePreset.ini
+  - reshade-shaders
+
+# the payload is xinput1_3.dll (Unity tries xinput1_4.dll first: disabled)
+dll_overrides:
+  xinput1_4: ""
+  xinput1_3: "n,b"
+
+env:
+  WAL_ARCADEPC_BOARD: zombieland
+  WAL_HIDE_CURSOR: "1"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins (the operator menu's Free Play). Off: the menu's coins per
+          game.
+
+input:
+  # each player's gun (or mouse) aims, its trigger shoots
+  guns_enabled: true
+  stick_as_dpad: false
+
+controls:
+  lx: Gun aim (x)
+  ly: Gun aim (y)
+  b1: Trigger
+  start: Start / continue
+  coin: Coin
+  test: Operator menu
+  service: Operator menu
+  up: Operator up
+  down: Operator down
+  left: Operator left
+  right: Operator right
