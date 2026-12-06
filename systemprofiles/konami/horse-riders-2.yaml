@@ -34,6 +34,31 @@ env:
   # libutil.dll's CDisplay::Change sets the screen to 1360x768: refused (any screen size; under
   # Wayland the emulated mode zoomed the window's corner)
   WAL_NO_MODE_CHANGE: "1"
+  # the touch pointer: a small red dot where the mouse, gun or pad pointer touches (the game
+  # shows no cursor)
+  WAL_CROSSHAIR: "1"
+  WAL_CROSSHAIR_STYLE: disc
+  WAL_CROSSHAIR_SIZE: "1"
+  WAL_CROSSHAIR_COLOR: FF2020
+  WAL_CROSSHAIR_HIDE: "0"
+  WAL_CROSSHAIR_PLAYERS: "1"
+
+options:
+  - title: Touch screen
+    options:
+      - key: WAL_CROSSHAIR
+        label: Touch pointer
+        kind: bool
+        description: >-
+          A small red dot where the mouse, gun or pad pointer touches (the game shows no
+          cursor).
+      - key: WAL_CROSSHAIR_SIZE
+        label: Touch pointer size
+        kind: number
+        min: 1
+        max: 6
+        description: >-
+          The dot's size, in percent of the screen height.
 
 input:
   # the mouse (or a gun) is the touch screen
