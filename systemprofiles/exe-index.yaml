@@ -370,6 +370,7 @@
 - {game: super-street-fighter-iv-ae, exe: game.exe, size: 5206016, md5: 67249c3f3f71e5af261ee61fd7fb9327}
 - {game: super-street-fighter-iv-ae-2012, exe: launcher.exe, size: 5336576, md5: eb013b8c0195177fa8f42ac81d90051f}
 - {game: super-street-fighter-iv-ae-cabinet, exe: launcher.exe, size: 5327360, md5: 73a1e660e0395791814e62f6e16b116a}
+- {game: superspeed, exe: Bin/Release/SuperSpeed.exe, size: 2267136, md5: ff8cfa7a89f754178459c2f26a631714}
 - {game: synchronica, exe: app/sync_release.exe, size: 12289536, md5: b9285ee2b997a0f07137e2e900b55e8b}
 - {game: taiko-no-tatsujin-nijiro-version, exe: Executable/Release/Taiko.exe, size: 12726784, md5: 65356ed9fbbb7dcd8fef44bb51df55f6}
 - {game: taisen-hot-gimmick-5, exe: game.exe, size: 1712128, md5: ec10dc4aaaa178155781932977c1059a}

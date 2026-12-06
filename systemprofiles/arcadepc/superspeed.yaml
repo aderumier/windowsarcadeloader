@@ -1,0 +1,73 @@
+# SuperSpeed (Golden Dragon Amusements, 2012: Bin\Release\SuperSpeed.exe, Ogre 1.7, Direct3D 9,
+# 32-bit) - template, override values in userprofiles/arcadepc/superspeed.yaml.
+# A driving cabinet: a wheel, gas and brake pedals, START, VIEW, a gear up / down shifter. The
+# payload emulates its COM1 I/O board (the wheel, the pedals, the buttons, the coins, the board's
+# security answers) and its USB dongle (WAL_ARCADEPC_BOARD=superspeed, docs §6.3i).
+system: arcadepc
+name: SuperSpeed
+
+# loaded at the executable's entry point: the dongle check patched before its thread starts
+payload_loader: true
+# the dump's community fix (dinput8.dll and its settings and logs): the game unmodified, the
+# payload is its board; Renderers.cfg: the payload's (windowed)
+hide: [dinput8.dll, ss_launcher.ini, ss_fix.log, ss_input.log, Renderers.cfg]
+dll_overrides:
+  xinput1_3: "n,b"
+# msvcr90 / mfc90
+tricks: [vcrun2008]
+
+env:
+  WAL_ARCADEPC_BOARD: superspeed
+  # OIS's DirectInput keyboard, mouse and joysticks: nothing (the board drives the game)
+  WAL_DINPUT_DISABLE: "1"
+  # the game's 1920x1080 picture (a mode the screen may lack: Ogre stops) drawn windowed in a
+  # borderless window, on a 1920x1080 desktop over the screen (stretched on a 4:3 screen)
+  WAL_D3D9_WINDOWED_SIZE: 1920x1080
+  WAL_DESKTOP_SIZE: 1920x1080
+  WAL_WINDOW_POPUP: "1"
+  # the window's client area answered in the desktop's units: Ogre's view
+  WAL_DESKTOP_CLIENT: "1"
+  WAL_HIDE_CURSOR: "1"
+
+input:
+  # the pads: RT the gas, LT the brake
+  gamepad:
+    r2: accel
+    l2: brake
+  stick_as_dpad: false
+  # the keyboard: the arrows steer (left / right) and drive (up the gas, down the brake),
+  # pushed progressively
+  keyboard_ramp_ms: 300
+  keyboard:
+    p1:
+      KEY_LEFT: -lx
+      KEY_RIGHT: lx
+      KEY_UP: accel
+      KEY_DOWN: brake
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          The game's free play (GameSetting.xml): starts without coins. Off: the coins of the
+          operator menu's settings.
+
+controls:
+  lx: Wheel
+  accel: Gas (and the menus' confirm)
+  brake: Brake
+  b1: Change view
+  b2: Start
+  b3: Gear up
+  b4: Gear down
+  up: Menu up
+  down: Menu down
+  left: Menu left
+  right: Menu right
+  start: Start
+  coin: Coin
+  service: Adjust (operator)
+  test: Settings (operator menu)

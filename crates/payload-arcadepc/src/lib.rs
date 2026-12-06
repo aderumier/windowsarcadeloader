@@ -213,6 +213,9 @@
 //! Omatsuri Yasan Kingyo Sukui and Ganso Takoyaki (`WAL_ARCADEPC_BOARD=omatsuri`, x86 build):
 //! `omatsuri.rs` emulates their COM3 I/O board and plays their touch screen (the mouse).
 //!
+//! SuperSpeed (`WAL_ARCADEPC_BOARD=superspeed`, x86 build): `superspeed.rs` emulates its COM1
+//! I/O board (wheel, pedals, buttons, coins, the board's security answers) and its USB dongle.
+//!
 //! Quake: Arcade Tournament Edition (`WAL_ARCADEPC_BOARD=quakearcade`, x86 build):
 //! `quakearcade.rs` plays its keys and mouse look (its GCI board off) and shows its movies'
 //! window only while a movie plays.
@@ -334,6 +337,8 @@ mod segarally2;
 mod softkey;
 mod spacewarp;
 mod subway;
+#[cfg(target_arch = "x86")]
+mod superspeed;
 #[cfg(target_arch = "x86")]
 mod tankattack;
 mod teamplay;
@@ -796,6 +801,11 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
             _ if board.trim() == "dinoking" => {
                 pads::disconnect();
                 dinoking::init();
+            }
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "superspeed" => {
+                pads::disconnect();
+                superspeed::init();
             }
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "gogodrummer" => {
