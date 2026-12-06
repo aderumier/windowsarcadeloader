@@ -12,13 +12,18 @@
 //! - `AB 01`: the coins acknowledged (sent after a `DD` with coins): no answer; the board
 //!   reports each coin once.
 //! - `BB` (four words: the calibration, steering min / max, brake min, gas min) and `AA` (five
-//!   output bytes: lamps, motor; nothing played here): answered `EE 01`. A `BB` left
+//!   output bytes: lamps, motor: the force feedback below): answered `EE 01`. A `BB` left
 //!   unanswered counts as a failed security check.
 //! - `AF` + 8 random bytes `c` (every 60 s of game time): the board's challenge. The answer is
 //!   `AE` + 8 bytes `r` + checksum, `r0` anything, then `r[i] = c[i-1] ^ T[idx(s)]` with
 //!   `s = r[i-1]` for the first and `s = r[i-1] ^ c7` after,
 //!   `idx(s) = (((s >> 2) + (s >> 6)) & 7) * 8 + ((s + (s >> 4)) & 7)`, `T` the game's 64-byte
 //!   table (RVA 0x1c7c18, read from the game). Four failed checks in a row: the game quits.
+//!
+//! **Force feedback** (`AA`, [`outputs`]): the steering's resistance (o4, 0..200, from the
+//! front wheels' load in a race) the centering spring and a damper; the collision jolts (o2) a
+//! 120 ms push away from the hit; the vibration motor (o1 bit 1, strength o3: wall hits,
+//! landings) a vibration.
 //!
 //! Buttons (byte 6): `01` menu up, `02` menu right, `04` menu down, `08` menu left, `10` START,
 //! `20` VIEW, `40` gear up, `80` gear down; byte 7: `01` the operator's settings menu
@@ -43,10 +48,11 @@
 
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use wal_payload_common::mapping::ButtonMap;
-use wal_payload_common::{input, log, serial};
-use wal_protocol::Axis;
+use wal_payload_common::{input, log, send_output, serial};
+use wal_protocol::{Axis, output};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
 
@@ -204,6 +210,101 @@ fn challenge(c: &[u8; 8]) -> Vec<u8> {
     packet(0xAE, &r)
 }
 
+/// The last output bytes (`AA`).
+static OUTPUTS: Mutex<[u8; 5]> = Mutex::new([0; 5]);
+
+/// The force feedback state: the spring sent (and when), the collision kick's end.
+struct Ffb {
+    spring: i32,
+    sent: Option<Instant>,
+    kick_end: Option<Instant>,
+    /// The last kick (its byte) and when: the game sends the same jolt in two packets.
+    last_kick: (u8, Instant),
+    vibration: i32,
+}
+
+static FFB: Mutex<Option<Ffb>> = Mutex::new(None);
+
+/// How long a collision kick pushes the wheel.
+const KICK: Duration = Duration::from_millis(120);
+
+fn ffb<R>(f: impl FnOnce(&mut Ffb) -> R) -> R {
+    let mut guard = FFB.lock().unwrap();
+    let state = guard.get_or_insert_with(|| Ffb {
+        spring: -1,
+        sent: None,
+        kick_end: None,
+        last_kick: (0, Instant::now()),
+        vibration: 0,
+    });
+    f(state)
+}
+
+/// The game's outputs (`AA`): `o0` the lamps (bit 6 the brake lamp, bit 4 START), `o1` bit 1
+/// the vibration motor (a wall hit 0.3 s, a landing 0.2 s) at strength `o3` (0..255), `o2` a
+/// collision jolt (low nibble 1..3 a hit on the right, high nibble on the left: the level), `o4`
+/// the steering's resistance (0..200: 20 at rest, 110..190 in a race with Friction 5, from the
+/// front wheels' load). `WAL_SUPERSPEED_OUTPUT_LOG=1` logs their changes.
+fn outputs(o: [u8; 5]) {
+    static LOG: OnceLock<bool> = OnceLock::new();
+    {
+        let mut last = OUTPUTS.lock().unwrap();
+        if *last != o && *LOG.get_or_init(|| std::env::var("WAL_SUPERSPEED_OUTPUT_LOG").is_ok_and(|v| v.trim() == "1")) {
+            log!("superspeed: outputs {o:02X?}");
+        }
+        *last = o;
+    }
+    ffb(|f| {
+        // the motor's resistance: the centering spring and a damper
+        let spring = o[4].min(200) as i32 * output::FFB_MAX / 200;
+        if spring != f.spring {
+            f.spring = spring;
+            f.sent = Some(Instant::now());
+            send_output(0, output::FFB_SPRING, spring);
+            send_output(0, output::FFB_DAMPER, spring / 2);
+        }
+        // the vibration motor
+        let vibration = if o[1] & 0x02 != 0 { o[3] as i32 * output::FFB_MAX / 255 } else { 0 };
+        if vibration != f.vibration {
+            if f.vibration == 0 {
+                send_output(0, output::FFB_VIBRATION_PERIOD, 40);
+            }
+            f.vibration = vibration;
+            send_output(0, output::FFB_VIBRATION, vibration);
+        }
+        // a collision jolt, once per jolt (the game repeats it in the next packet)
+        let jolt = o[2];
+        if jolt != 0 && !(f.last_kick.0 == jolt && f.last_kick.1.elapsed() < Duration::from_millis(150)) {
+            f.last_kick = (jolt, Instant::now());
+            let (level, right_hit) = if jolt & 0x0F != 0 { ((jolt & 0x0F) as i32, true) } else { ((jolt >> 4) as i32, false) };
+            // pushed away from the hit
+            let force = level.min(3) * output::FFB_MAX / 3 * if right_hit { -1 } else { 1 };
+            send_output(0, output::FFB_CONSTANT, force);
+            f.kick_end = Some(Instant::now() + KICK);
+        }
+    });
+}
+
+/// Ends the collision kick; the spring sent again every second (a launcher connecting late).
+/// Called on each poll.
+fn ffb_tick() {
+    ffb(|f| {
+        if f.kick_end.is_some_and(|end| Instant::now() >= end) {
+            f.kick_end = None;
+            send_output(0, output::FFB_CONSTANT, 0);
+        }
+        if f.sent.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
+            // before the game's first outputs: its resting resistance (20 of 200)
+            if f.spring < 0 {
+                f.spring = 20 * output::FFB_MAX / 200;
+            }
+            f.sent = Some(Instant::now());
+            send_output(0, output::FFB_SPRING, f.spring);
+            send_output(0, output::FFB_DAMPER, f.spring / 2);
+        }
+    });
+}
+
 /// The bytes the game wrote, not a whole packet yet.
 static RX: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
@@ -237,14 +338,20 @@ fn handle(data: &[u8]) -> Vec<u8> {
         }
         let p: Vec<u8> = rx.drain(..len).collect();
         match p[3] {
-            0xCC => reply.extend(report()),
+            0xCC => {
+                ffb_tick();
+                reply.extend(report());
+            }
             0xAB => {}
             0xBB => {
                 let w: Vec<u16> = p[4..12].chunks(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
                 log!("superspeed: calibration {w:?}");
                 reply.extend([0xFF, 0xFF, 0x00, 0xEE, 0x01]);
             }
-            0xAA => reply.extend([0xFF, 0xFF, 0x00, 0xEE, 0x01]),
+            0xAA => {
+                outputs(p[4..9].try_into().unwrap());
+                reply.extend([0xFF, 0xFF, 0x00, 0xEE, 0x01]);
+            }
             0xAF => reply.extend(challenge(p[4..12].try_into().unwrap())),
             _ => {}
         }

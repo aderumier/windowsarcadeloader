@@ -21,12 +21,19 @@ env:
   # OIS's DirectInput keyboard, mouse and joysticks: nothing (the board drives the game)
   WAL_DINPUT_DISABLE: "1"
   # the game's 1920x1080 picture (a mode the screen may lack: Ogre stops) drawn windowed in a
-  # borderless window, on a 1920x1080 desktop over the screen (stretched on a 4:3 screen)
+  # borderless window, on a 1920x1080 desktop fitted onto the screen (aspect kept, black bars;
+  # WAL_KEEP_ASPECT_RATIO "0": stretched over the whole screen, a 4:3 one)
   WAL_D3D9_WINDOWED_SIZE: 1920x1080
   WAL_DESKTOP_SIZE: 1920x1080
   WAL_WINDOW_POPUP: "1"
   # the window's client area answered in the desktop's units: Ogre's view
   WAL_DESKTOP_CLIENT: "1"
+  WAL_DESKTOP_STRETCH: "1"
+  WAL_BEZEL: black
+  # not managed by the window manager: GNOME placed the window under its top bar, behind the
+  # other windows; told it is active (no focus of its own then)
+  WAL_DESKTOP_UNMANAGED: "1"
+  WAL_DESKTOP_ACTIVE: "1"
   WAL_HIDE_CURSOR: "1"
 
 input:
