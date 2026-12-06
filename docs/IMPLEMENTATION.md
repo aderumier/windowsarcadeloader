@@ -5754,6 +5754,29 @@ board `mame` (`mame.rs`):
   was green stripes (the emulation's own snapshots were right). `WAL_MAME_STRETCH=1` (GUI option)
   writes `keepaspect 0` to `ini\gal3.ini` at each start: the picture stretched to the screen.
 
+#### Michael Jackson's Scramble Training
+
+Sega's AS-1 motion simulator ride (1993, eight seats) in the dump's MAME 0.289 build (`mame.exe
+as1c`, the AS-1 driver `as1.cpp` of `segas32.cpp`): the laserdisc from `roms\as1c\as1.chd`, the
+ROMs in `roms\as1c.zip`. Same board as Galaxian 3 (`mame`, `mame.rs`: the payload's raw input
+keyboard and guns, `payload_loader`, `xinput1_3` native):
+
+- **Seats.** Each seat has a gun with a fire button (the game reads no aim), two landing floor
+  mats and a seatbelt. `ctrlr\wal.cfg` maps by port tag (`<system name="as1c">`): gun n's trigger
+  is seat n's fire, its trigger 2 both floor mats, any gun's start the attendant's start; the
+  operator panel's test mode F2, its menu previous / next / select the arrows and Enter. Seats 5-8
+  are unmapped (four virtual sticks).
+- **Seatbelts.** The interlocks are MAME toggles, off at each start: the autoboot script
+  `wal.lua` (`-autoboot_script`) fastens the eight (`set_value`). The ride's input test (about
+  85 s in) keeps only the seats that fire then: unused fastened seats do not ride.
+- **Startup popups.** The CHD is flagged as needing a redump, so the warnings screen waits for a
+  key whatever `skip_warnings` says: `WAL_PATCHES` turns `display_startup_screens`'
+  `test sil,sil` (its `first_time` test, RVA 0xA4D231) into `xor esi,esi`: no info, no warnings.
+- **Display.** `-view "mainpcb Game Screen"`: the ride's 16:9 screen without the operator
+  console's. MAME's OpenGL renderer (`-video opengl`): Direct3D 9 under DXVK showed the seam of
+  the screen quad's two triangles. `WAL_MAME_STRETCH` as in Galaxian 3. MAME's `cfg`, `nvram` and
+  `ui.ini` are hidden: written in the run directory, not in the dump.
+
 #### Burning Striker
 
 Eolith's two-player football game (2003, "Eoforce" PC, `ewcs.exe`, DirectDraw / Direct3D 7,
@@ -10951,6 +10974,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `wisdom-zombies` | Wisdom Zombies | arcadepc | user 100% (2026-10-26, all maps open), 4 water guns | JxSoftWare's "ShotZembies" (§6.3i): same board as Mech Dinosaur, up/down swapped |
 | `top-gun-2` | Top Gun 2 | arcadepc | works (headless tests 2026-11-04: coins, start, aim and shots scoring, operator menu; user: display, crosshairs; 2026-11-05 user: levels full screen in landscape; 2026-11-22: aim at any screen size), 2 camera guns, landscape option | JXCompany's "ShotRedLight" (Unity 2017.2, 64-bit, §6.3i): rebuilt dump without BepInEx/ReShade (`TopGun2.exe`); the payload emulates the JX COM1 board (`jxboard.rs`, `jxcamera`), the SoftKey HID dongle and the camera tracker's positions; landscape by default (levels full screen, not stretched; menus, attract and loading in the bezel), portrait 1080x1920 fitted as an option, crosshair |
 | `galaxian-3` | Galaxian 3 | arcadepc | user 100% (2026-11-09), 4 guns (of the cabinet's 6) | Namco's Theater 6 LaserDisc game in the dump's patched MAME (`mame.exe gal3`, H.264 laserdiscs, §6.3i): the payload is MAME's raw input devices (a keyboard and one absolute mouse per player, `mame.rs`), `ctrlr\wal.cfg` maps them; startup popups patched out; ReShade off by default; stretch option (`keepaspect`) |
+| `michael-jackson-scramble-training` | Michael Jackson's Scramble Training | arcadepc | headless OK (2026-12-06), 4 seats (of the ride's 8) | Sega AS-1 ride in the dump's MAME build (`mame.exe as1c`, laserdisc CHD): board `mame` (§ above), `ctrlr\wal.cfg` maps seats by port tag (fire, landing mats, start), `wal.lua` fastens the seatbelts, startup popups patched out, Game Screen view, OpenGL renderer |
 | `burning-striker` | Burning Striker | arcadepc | user 100% (2026-11-09), 2 players (stick, 3 buttons) | Eolith's football game (DirectDraw / D3D7, 32-bit, §6.3i): COM1 board and DIP switches emulated (free play option), the protection's 3ddata.pak key from the dump's `eolith.key`; intro movie needs GE patches 0116/0117 (qasf DMO wrapper); focus loss no longer minimizes (wined3d behind d7vk) |
 | `come-on-baby` | Come on Baby! | arcadepc | user 100% (2026-11-14), 2 players (stick, 2 buttons, start) | ExtraLine's party game (Glide 2, 32-bit, §6.3i): the parallel port board's reader replaced (sticks, buttons, operator keys), the menu's service select given its own edge detection, free play option over `eep.rom`'s coins, the C: serial check patched; the frame timer's mixed clocks made one (`GetTickCount` is `timeGetTime`: the title was never drawn); the dump's dgVoodoo 2.53 in its own window, its packed `SetWindowPos` kept on the centered 4:3, black bezel |
 | `come-on-baby-2` | Come On Baby! 2 Winter Championship | arcadepc | user 100% (2026-11-09), 2 players (stick, 2 buttons, start) | The sequel (DirectDraw / Direct3D 7 on d7vk, §6.3i): `comeonbaby.rs`'s second build (the parallel port reader, free play over `eep.rom`), the lamps' `out` writers and the C: serial check patched, the attract movie's `IDirectDrawVideo` setup skipped (the MPEG plays), the Korean operator menu in code page 949 |
