@@ -31,6 +31,9 @@ env:
   WAL_WINDOW_POPUP: "1"
   WAL_WINDOW_SIZE: screen
   WAL_HIDE_CURSOR: "1"
+  # libutil.dll's CDisplay::Change sets the screen to 1360x768: refused (any screen size; under
+  # Wayland the emulated mode zoomed the window's corner)
+  WAL_NO_MODE_CHANGE: "1"
 
 input:
   # the mouse (or a gun) is the touch screen
