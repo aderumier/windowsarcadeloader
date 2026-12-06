@@ -25,7 +25,7 @@ emulating each cabinet's I/O, dongle and network services in the game process.
 * Documentation: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) (implementation),
   [DESIGN.md](DESIGN.md) (research notes)
 
-## Games (416)
+## Games (417)
 
 Status: as verified by hand (docs/IMPLEMENTATION.md). Regression test: the game's latest
 automated run (started, still running, a window, a picture, sound; attract mode, coin and start
@@ -404,6 +404,7 @@ frames (`RawDrive`); "not seen": wired, not seen working in a test.
 | `robin-hood` | Robin Hood | arcadepc | user 100% (2026-11-09), 1 gun |  | recoil | not in the test |  |
 | `shell-game` | The Price is Right Shell Game | arcadepc | user 100% (2026-12-02), 1 player (3 buttons) |  |  | not in the test |  |
 | `afterlife-arcade` | Afterlife Arcade | arcadepc | user: works (2026-12-06); headless: title, free play, play, operator menu, 2 players split screen; pads (twin stick), mouse turns the view |  |  | not in the test |  |
+| `allied-tank-attack` | Allied Tank Attack | arcadepc | user: works (2026-12-06); headless: attract, coins, free play, start, gun / mode select, story mission; 2 players (yoke, pedals, buttons) |  |  | not in the test |  |
 | `akuma-mortis-immortal` | Akuma Mortis Immortal | arcadepc | user 100% (2026-11-09), 2 guns |  | lamps, recoil, damage, life | not in the test |  |
 | `dcop` | DCOP | arcadepc | user 100% (2026-11-09), 1 gun |  | lamps, recoil, gun light, life, ammo | not in the test |  |
 | `ballistics` | Ballistics | arcadepc | user 100% (2026-11-09), 1 player (steering, throttle, buttons) |  |  | not in the test |  |

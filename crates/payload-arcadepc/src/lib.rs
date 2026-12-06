@@ -99,6 +99,10 @@
 //! full XInput pads (sticks, triggers, buttons; the mouse turns the view), its operator key and
 //! its `CoinOp.ini` settings.
 //!
+//! Allied Tank Attack (`WAL_ARCADEPC_BOARD=tankattack`, x86 build): `tankattack.rs` gives the
+//! community I/O board library of its package two XInput pads (yoke, pedals, buttons) and its
+//! `tankattack.ini` settings.
+//!
 //! Subway Surfers Arcade (`WAL_ARCADEPC_BOARD=subway`): `subway.rs` posts its cabinet's keys and
 //! the hoverboard's double tap, and is its lamps' silent Arduino.
 //!
@@ -326,6 +330,8 @@ mod segarally2;
 mod softkey;
 mod spacewarp;
 mod subway;
+#[cfg(target_arch = "x86")]
+mod tankattack;
 mod teamplay;
 mod topgun;
 mod uaf;
@@ -692,6 +698,8 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
                 subway::init();
             }
             _ if board.trim() == "afterlife" => afterlife::init(unity),
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "tankattack" => tankattack::init(unsafe { GetModuleHandleW(std::ptr::null()) } as usize),
             _ if board.trim() == "mame" => {
                 pads::disconnect();
                 mame::init();

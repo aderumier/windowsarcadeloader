@@ -6825,6 +6825,44 @@ retail game (its `Run.exe`, menus, a save): not used.
   select, boat select videos, a race (throttle, steering, nitro), results, continue screen,
   name entry.
 
+#### Allied Tank Attack
+
+Injoy Motion's Tank Attack II (`TankII-single.exe`, Unity 3.3, Mono, Direct3D 9, 32-bit, DXVK)
+in a community PC package. On the cabinet an I/O program fed the game through `MemAPI32.dll`'s
+shared memory (`GDEGetBit` / `GDESetBit`, register 0x30, as Powerboat GT): the controls encoded
+at 911-925 and decoded by `VectorUtility.dll` (`Vector3Dot`; `Vector3Normalize` gives the coin
+settings, `Vector3Cross` encodes the motion seat's roll and pitch at 30-35), the start /
+continue handshake at 456, the page at 36, the seat belts at 457, the emergency button at 458.
+The package's `MemAPI32.dll`, `MyMemAPI.dll`, `VectorUtility.dll` and `Plugins\Memapi32.dll`
+are one library that is that whole board (coins, credits, starts, continues, the encoding),
+reading XInput pads (`xinput1_4.dll`, else `xinput1_3.dll`) and keys (`GetAsyncKeyState`), its
+settings `tankattack.ini`. Board `tankattack` (`tankattack.rs`, x86 build, the payload as
+`xinput1_3.dll` loaded at the entry point, `xinput1_4` disabled).
+
+- **Pads.** `pads::custom(tankattack::gamepad)`: players 1 and 2 from their virtual sticks, the
+  yoke on the left stick (x turns, y the cannon: the library's right stick y, also the right
+  stick's; the directions at full deflection), fire = A, machine gun / change weapon = B,
+  forward = RT (or the `accel` pedal), brake = LT (or `brake`), start, coin = BACK. The real
+  keyboard is filtered (`input_filter` on the executable: its messages, every
+  `GetAsyncKeyState`), service = the library's service credit key (F9).
+- **Settings.** The profile hides `tankattack.ini` and `ta_io.log`; the payload writes the run
+  directory's `tankattack.ini` before the library loads: `CoinPlay` / `CoinContinue`
+  (`WAL_TANKATTACK_COIN_PLAY` / `_CONTINUE`), `FreePlay` (`WAL_FREEPLAY`), `SeatBelt=3` (both
+  belts fastened), `Gamepad=1`.
+- **Screen.** Unity 3.3 has no command line options; it reads its size from the registry
+  (`HKCU\Software\InjoyMotion\Tanks_II`, `Screenmanager Resolution Width` / `Height`, `Is
+  Fullscreen mode`; the package's launcher patched `mainData`), 16:9 only (a 1280x1024
+  fullscreen became 1280x720). The payload writes the screen's largest 16:9 size, windowed; the
+  window options (`WAL_WINDOW_POPUP`, `WAL_WINDOW_SIZE=picture`, `WAL_D3D9_ASPECT=16:9`,
+  `WAL_KEEP_ASPECT_RATIO=0`) make it a popup over the screen, the game's own `MoveWindow` (a
+  Mono `DllImport`, `Procedures.Start`) is the payload's (no move), and a thread puts the window
+  back over the screen after Unity sizes it to its picture: stretched on a 4:3 screen.
+- Unity 3.3 writes `TankII-single_Data\output_log.txt` (in the dump's data folder).
+- User: works (2026-12-06, desktop 1920x1200). Verified headless (2026-12-06): attract (HOW TO PLAY), free play start, coin (credit), main gun
+  and mode selection with the yoke and start, the story mission (driving, turning, firing); on a
+  1280x1024 screen the 16:9 picture over the whole window. DXVK draws it right (a white frame
+  seen once was a fade); dgVoodoo not needed.
+
 #### Afterlife Arcade
 
 Team 5's zombie survival FPS (`Afterlife Arcade.exe`, Unity 2018.2, Mono, 64-bit, DXVK) with a

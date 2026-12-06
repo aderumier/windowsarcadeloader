@@ -1,0 +1,82 @@
+# Allied Tank Attack / Tank Attack II (Injoy Motion, TankII-single.exe, Unity 3.3 / Mono,
+# Direct3D 9, 32-bit) in its community PC package (its I/O board library replaces the cabinet's
+# I/O program) - template, override values in userprofiles/arcadepc/allied-tank-attack.yaml.
+# A tank game for 1 or 2 players: a yoke (turn, raise / lower the cannon, fire, machine gun),
+# forward and brake pedals, the yellow start button. The library reads XInput pads: the payload
+# (xinput1_3.dll, loaded at the entry point) gives players 1 and 2 pads from their virtual
+# sticks, writes the library's tankattack.ini (free play, prices, seat belts) and sizes the game
+# to the screen (WAL_ARCADEPC_BOARD=tankattack, docs §6.3i).
+system: arcadepc
+name: Allied Tank Attack
+
+# loaded at the executable's entry point: the settings written before the library reads them
+payload_loader: true
+# the library's settings and log beside the executable: the run directory's own
+hide: [tankattack.ini, ta_io.log]
+# the library tries xinput1_4.dll first: disabled, it loads the payload (xinput1_3.dll)
+dll_overrides:
+  xinput1_4: ""
+  xinput1_3: "n,b"
+
+env:
+  WAL_ARCADEPC_BOARD: tankattack
+  WAL_TANKATTACK_COIN_PLAY: "1"
+  WAL_TANKATTACK_COIN_CONTINUE: "1"
+  # Unity windowed at the screen's largest 16:9 size, its window over the whole screen (the
+  # picture stretched on a 4:3 screen; WAL_KEEP_ASPECT_RATIO "1": black bars)
+  WAL_WINDOW_POPUP: "1"
+  WAL_WINDOW_SIZE: picture
+  WAL_D3D9_ASPECT: "16:9"
+  WAL_KEEP_ASPECT_RATIO: "0"
+  WAL_HIDE_CURSOR: "1"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins. Off: the coins below.
+      - key: WAL_TANKATTACK_COIN_PLAY
+        label: Coins per game
+        kind: number
+        min: 1
+        max: 9
+        description: >-
+          Coins a game takes (without free play).
+      - key: WAL_TANKATTACK_COIN_CONTINUE
+        label: Coins per continue
+        kind: number
+        min: 1
+        max: 9
+        description: >-
+          Coins a continue takes (without free play).
+
+input:
+  # the yoke: the left stick (analog)
+  stick_as_dpad: false
+
+# The yoke on the left stick (x turns, y raises / lowers the cannon; the right stick's y too; the
+# directions at full deflection),
+# fire b1 / b5, machine gun / change weapon b2 / b6, forward b7 (or the accel pedal), brake / back
+# b8 (or the brake pedal), the yellow button = start, coin, service = a service credit.
+controls:
+  lx: Yoke (turn)
+  ly: Yoke (cannon up / down)
+  ry: Cannon up / down
+  b1: Fire (cannon)
+  b2: Machine gun / change weapon
+  b5: Fire (cannon)
+  b6: Machine gun / change weapon
+  b7: Forward
+  b8: Brake / back
+  accel: Forward
+  brake: Brake / back
+  start: Start (yellow button)
+  coin: Coin
+  service: Service credit
+  up: Cannon up
+  down: Cannon down
+  left: Turn left
+  right: Turn right
