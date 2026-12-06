@@ -6825,6 +6825,43 @@ retail game (its `Run.exe`, menus, a save): not used.
   select, boat select videos, a race (throttle, steering, nitro), results, continue screen,
   name entry.
 
+#### Afterlife Arcade
+
+Team 5's zombie survival FPS (`Afterlife Arcade.exe`, Unity 2018.2, Mono, 64-bit, DXVK), the PC
+game as released: a title screen ("INSERT COIN  Press start"), then a PC menu (single player,
+split screen multiplayer, options, credits, exit), XInput pads through XInputDotNetPure
+(`XInputInterface.dll`, which loads `xinput1_3.dll`), START the pause menu, the game over screen
+back to the title. Board `afterlife` (`afterlife.rs`, the payload as `xinput1_3.dll`,
+`xinput1_4` and `windows.gaming.input` disabled). The dump as first received carried a
+community coin-op mod (a patched `Assembly-CSharp.dll`, `CoinOp.dll`, its launcher
+`aa_setup.exe`): removed, the original assembly (its `.orig` backup) restored.
+
+- **Pads.** `pads::custom(afterlife::gamepad)`: players 1 and 2 are full XInput pads from their
+  virtual sticks (both sticks, triggers, buttons; natives `a b x y lb rb lt rt back l3 r3 dup
+  ddown dleft dright`). The panel follows the reference pad layout with the PC game's own buttons
+  (X reload, Y weapon, A jump, B interact, RT shoot, LT aim) and the stick clicks it uses on the
+  free shoulders (R1 knife = R3, L1 run = L3). The game moves with the left stick only: the d-pad
+  is also the left stick at full tilt. START is never sent (native `start` is the payload's): no
+  pause menu; the game over screen also takes A / B.
+- **Mouse.** The launcher's mouse is player 1's "gun", its position a wrapping counter on
+  `accel` / `brake`; its speed (over at least 10 ms: Unity and the game both poll) is added to
+  the right stick (`WAL_AFTERLIFE_MOUSE_SPEED` pixels a second = full tilt). The real keyboard
+  and mouse are filtered (`input_filter`).
+- **Coin-op title.** Once Mono has loaded `Assembly-CSharp` and `UnityEngine.UI`, a payload
+  thread replaces `MainMenu_Script.Update` (the title's press start gate and the PC menu's
+  navigation; Mono's compiled code jumps to the payload's, called each frame on Unity's main
+  thread). It sets the text of `m_pressStartButton` (its `Text`, `GameObject.
+  GetComponentInChildren(Type, bool)`): INSERT COIN, or PRESS START with a credit or in
+  free play (`WAL_FREEPLAY`, on by default). Player 1's start (a credit) calls `Enter` (one
+  player), player 2's (two credits) `EnterMultiplayer` (split screen): the PC menu never opens.
+  Native `coin` (a payload thread, at any time) adds a credit, at most 9.
+- **Unity's Configuration dialog** (the player's resolution dialog, on in the build): a payload
+  thread clicks its `Play!` (`#32770` window titled "... Configuration").
+- Verified headless (2026-12-10, the original assembly, free play off): dialog skipped, INSERT
+  COIN title, player 1's start refused without a credit, a coin: PRESS START, start: a 1 player
+  game (no PC menu), START in game no pause menu, walk to the perk machine (prompt "PRESS B");
+  two coins and player 2's start (refused with one credit): split screen.
+
 #### Subway Surfers Arcade
 
 An arcade conversion of Kiloo / SYBO's Subway Surfers (`SubwaySurfers.exe`, Unity 2022.3, Mono

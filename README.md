@@ -25,7 +25,7 @@ emulating each cabinet's I/O, dongle and network services in the game process.
 * Documentation: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) (implementation),
   [DESIGN.md](DESIGN.md) (research notes)
 
-## Games (415)
+## Games (416)
 
 Status: as verified by hand (docs/IMPLEMENTATION.md). Regression test: the game's latest
 automated run (started, still running, a window, a picture, sound; attract mode, coin and start
@@ -403,6 +403,7 @@ frames (`RawDrive`); "not seen": wired, not seen working in a test.
 | `come-on-baby-2` | Come On Baby! 2 Winter Championship | arcadepc | user 100% (2026-11-09), 2 players (stick, 2 buttons, start) |  |  | not in the test |  |
 | `robin-hood` | Robin Hood | arcadepc | user 100% (2026-11-09), 1 gun |  | recoil | not in the test |  |
 | `shell-game` | The Price is Right Shell Game | arcadepc | user 100% (2026-12-02), 1 player (3 buttons) |  |  | not in the test |  |
+| `afterlife-arcade` | Afterlife Arcade | arcadepc | user: works (2026-12-06, with the community coin-op mod); 2026-12-10 the mod removed (original game), coin-op title through Mono: headless INSERT COIN, credits, 1 player and 2 players split screen, no PC or pause menu; pads (twin stick), mouse turns the view |  |  | not in the test |  |
 | `akuma-mortis-immortal` | Akuma Mortis Immortal | arcadepc | user 100% (2026-11-09), 2 guns |  | lamps, recoil, damage, life | not in the test |  |
 | `dcop` | DCOP | arcadepc | user 100% (2026-11-09), 1 gun |  | lamps, recoil, gun light, life, ammo | not in the test |  |
 | `ballistics` | Ballistics | arcadepc | user 100% (2026-11-09), 1 player (steering, throttle, buttons) |  |  | not in the test |  |
