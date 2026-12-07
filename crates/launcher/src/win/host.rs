@@ -188,7 +188,8 @@ impl Wine {
             if !target.exists() && directory != Path::new(".") {
                 let dump = game_root.join(directory);
                 fs::create_dir_all(&dump).with_context(|| format!("creating C:\\{name} directory {}", dump.display()))?;
-                if !crate::fsutil::is_link(&target) {
+                // (a game run in its mounted image: the folder made is the target itself)
+                if !target.exists() && !crate::fsutil::is_link(&target) {
                     if let Some(parent) = target.parent() {
                         fs::create_dir_all(parent)?;
                     }

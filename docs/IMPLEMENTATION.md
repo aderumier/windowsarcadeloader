@@ -642,15 +642,19 @@ static). Same dumps, profiles, payloads and run loop; the platform modules are s
   programs, files up to 64 MB), else skipped: the launcher passes those files to the payload
   (`WAL_RUN_FALLBACK=<run file>=<dump file>|...`), whose drive redirect opens the dump's file for
   them (`drive::run_files`, the path made absolute with `GetFullPathNameW`). A dump on another
-  drive or a SquashFS image's mount works without Developer Mode (a Windows user's Fast & Furious
-  `SYSTEM.rez`, a mounted image on Z:); the executable folder's listing lacks the skipped files.
+  drive works without Developer Mode; the executable folder's listing lacks the skipped files.
+  (SquashFS images run in their mount instead: below.)
 * `win/keyboard.rs`: Raw Input keyboards (`RIDEV_INPUTSINK`, message-only window), scancodes
   translated to the Linux key codes of `keys.rs` (evdev's names, checked against evdev by a test).
 * SquashFS images (`squashfs.rs`, `win::Mount`): `mount.exe` (squashoverlay,
   github.com/aderumier/mount_squashfs_overlay: WinFsp, the image read in place) next to the
   launcher or in the PATH, on a free letter from Z: down, writes in `<save_dir>/upper` (OCI
-  whiteouts, not overlayfs'); killed at the end to unmount. Needs WinFsp >= 1.10. The run
-  directory's file links cross volumes there (large files: `WAL_RUN_FALLBACK`, above).
+  whiteouts, not overlayfs'); killed at the end to unmount. Needs WinFsp >= 1.10. No run
+  directory for an image: the game runs in its mount (`RunOptions::in_image`), the payloads
+  copied into it and the hidden files deleted through the overlay (`rundir::install_in_place`),
+  recorded in `<save_dir>/wal-installed.txt`; before the next mount `rundir::undo_in_place`
+  removes those copies and whiteouts from `upper`: the overlay keeps only the game's writes. A
+  patched executable is recorded too. The payload log goes to the save folder.
 * Screen (gamescope's role): the Windows launcher's defaults `WAL_D3D_BORDERLESS=1`,
   `WAL_NO_MODE_CHANGE=1`, `WAL_WINDOW_POPUP=1`, `WAL_HIDE_CURSOR=1`, `WAL_WINDOW_SIZE=screen`
   (not with `WAL_DESKTOP_SIZE`); a profile's values win (`WAL_WINDOW_SIZE: none`). The desktop
