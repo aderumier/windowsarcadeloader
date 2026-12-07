@@ -1,0 +1,480 @@
+//! The game's host on Windows: the role of `wine.rs` (runner, prefix, launch) on a real Windows
+//! 10/11 x64, under the same name so the launch code is shared.
+//!
+//! No prefix: `prefix` is only the folder of the run directories (`<prefix>/drive_c/wal/...`,
+//! as on Linux). What Wine's prefix did is done here or by the payload:
+//! * cabinet drives (`drives`, `run_drives`): the payload's redirect (`WAL_DRIVES`) alone;
+//! * folders of drive C: (`c_folders`): the payload's folder redirect (`WAL_DIRS`), to the run
+//!   directory;
+//! * DXVK, vkd3d-proton and d7vk: their PE DLLs (the runner's, as on Linux) installed in the run
+//!   directory next to the executable, where Windows loads them before its own;
+//! * game fonts: added to the session (`AddFontResourceW`) while the game runs;
+//! * registry files: `reg import` (32-bit view);
+//! * winetricks verbs: listed, the runtimes are the PC's own (not installed by the launcher).
+//!
+//! The game's processes run in a job object: stopping the game ends all of them (as
+//! `wineserver -k`), and they end with the launcher.
+
+use std::ffi::OsStr;
+use std::fs;
+use std::os::windows::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus};
+
+use anyhow::{Context, Result, bail};
+use windows_sys::Win32::Graphics::Gdi::{AddFontResourceW, RemoveFontResourceW};
+
+use crate::config::{Graphics, Profile};
+
+/// Prefix setup progress (the frontend's prefix window; nothing to report on Windows).
+#[derive(Clone, Debug)]
+pub enum Progress {
+    Unpack(f32),
+    Verb { index: usize, total: usize, verb: String, done: bool },
+}
+
+const D3D_DLLS: [&str; 5] = ["d3d8", "d3d9", "d3d10core", "d3d11", "dxgi"];
+
+pub struct Wine {
+    /// The runner folder, for its PE components (dxvk, vkd3d-proton, d7vk) and `{runner}` files.
+    pub runner: PathBuf,
+    dxvk_runner: Option<PathBuf>,
+    /// Folder of the run directories.
+    pub prefix: PathBuf,
+    pub dry_run: bool,
+    env: Vec<(String, String)>,
+    /// `setup_d3d`: DXVK wanted, the DLLs the game folder provides itself (ReShade).
+    dxvk: bool,
+    game_first: Vec<String>,
+    graphics: Graphics,
+    /// The game's processes.
+    job: crate::process::Job,
+    /// Fonts added to the session, removed at the end.
+    fonts: std::cell::RefCell<Vec<Vec<u16>>>,
+    pub progress: Option<std::sync::mpsc::Sender<Progress>>,
+}
+
+fn wide(s: &OsStr) -> Vec<u16> {
+    s.encode_wide().chain([0]).collect()
+}
+
+/// An optional component of a runner (`lib/wine/<component>/<arch>`), across runner layouts.
+fn component_in(root: &Path, component: &str, arch: &str) -> Option<PathBuf> {
+    ["lib/wine", "lib64/wine", "lib32/wine"].iter().map(|l| root.join(l).join(component).join(arch)).find(|p| p.is_dir())
+}
+
+/// The file of `dir` named `name` whatever its case.
+fn file_in(dir: &Path, name: &str) -> Option<PathBuf> {
+    fs::read_dir(dir).ok()?.flatten().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(name)).map(|e| e.path())
+}
+
+impl Wine {
+    pub fn new(config: &Profile, dry_run: bool) -> Result<Wine> {
+        let runner = config.path(&config.runners_dir).join(&config.runner);
+        let dxvk_runner = (!config.dxvk_from.is_empty()).then(|| config.path(&config.runners_dir).join(&config.dxvk_from));
+        let prefix = config.path(&config.prefix);
+        let job = crate::process::Job::new().context("creating the game's job object")?;
+        let mut host = Wine {
+            runner,
+            dxvk_runner,
+            prefix,
+            dry_run,
+            env: Vec::new(),
+            dxvk: false,
+            game_first: Vec::new(),
+            graphics: Graphics::Wine,
+            job,
+            fonts: Default::default(),
+            progress: None,
+        };
+        host.set_env("DXVK_LOG_LEVEL", "none");
+        host.set_env("VKD3D_DEBUG", "none");
+        // The screen: the desktop keeps its mode (gamescope's role on Linux). Fullscreen devices
+        // made windowed at their own size, their window a borderless popup over the screen,
+        // Direct3D scaling the picture (aspect kept unless WAL_KEEP_ASPECT_RATIO=0 for a wide
+        // game); mode changes not done; no cursor over the game. A profile's own values win
+        // (`WAL_WINDOW_SIZE: none` turns the window sizing off).
+        host.set_env("WAL_D3D_BORDERLESS", "1");
+        host.set_env("WAL_NO_MODE_CHANGE", "1");
+        host.set_env("WAL_WINDOW_POPUP", "1");
+        host.set_env("WAL_HIDE_CURSOR", "1");
+        // OpenGL games drawing at their mode's size in the screen-sized window: scaled up
+        host.set_env("WAL_GL_SCALE", "auto");
+        // a game desktop of its own (portrait games) sizes the windows itself
+        if !config.env.contains_key("WAL_DESKTOP_SIZE") {
+            host.set_env("WAL_WINDOW_SIZE", "screen");
+        }
+        for (k, v) in &config.env {
+            host.set_env(k, v);
+        }
+        Ok(host)
+    }
+
+    pub fn set_env(&mut self, key: &str, value: &str) {
+        self.env.retain(|(k, _)| k != key);
+        self.env.push((key.into(), value.into()));
+    }
+
+    pub fn env(&self) -> Vec<(String, String)> {
+        self.env.clone()
+    }
+
+    /// Cabinet drives: their dump folders made (the payload redirects the letters, `WAL_DRIVES`).
+    pub fn map_game_drives(&self, drives: &std::collections::BTreeMap<String, PathBuf>, game_root: &Path) -> Result<()> {
+        for (letter, directory) in drives {
+            let letter = letter.trim_end_matches(':').to_ascii_lowercase();
+            if letter.len() != 1 || !letter.as_bytes()[0].is_ascii_alphabetic() || matches!(letter.as_str(), "c" | "z") {
+                bail!("invalid cabinet drive {letter:?}: use a letter other than C or Z");
+            }
+            if directory.as_os_str().is_empty() || directory.is_absolute() || directory.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+                bail!("drive {letter}: directory must be relative to the dump root: {}", directory.display());
+            }
+            let target = game_root.join(directory);
+            eprintln!("host: drive {letter}: -> {}", target.display());
+            if !self.dry_run {
+                fs::create_dir_all(&target).with_context(|| format!("creating drive {letter}: directory {}", target.display()))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Drives of run directory folders: made (the payload redirects them, `WAL_DRIVES`).
+    pub fn map_run_drives(&self, drives: &std::collections::BTreeMap<String, PathBuf>, run_dir: &Path) -> Result<()> {
+        for (letter, directory) in drives {
+            let letter = letter.trim_end_matches(':').to_ascii_lowercase();
+            if letter.len() != 1 || !letter.as_bytes()[0].is_ascii_alphabetic() || matches!(letter.as_str(), "c" | "z") {
+                bail!("invalid run drive {letter:?}: use a letter other than C or Z");
+            }
+            let whole = directory.as_os_str() == ".";
+            if !whole && (directory.as_os_str().is_empty() || directory.components().any(|c| !matches!(c, std::path::Component::Normal(_)))) {
+                bail!("drive {letter}: directory must be relative to the run directory: {}", directory.display());
+            }
+            let target = if whole { run_dir.to_path_buf() } else { run_dir.join(directory) };
+            eprintln!("host: drive {letter}: -> {}", target.display());
+            if !self.dry_run {
+                fs::create_dir_all(&target).with_context(|| format!("creating drive {letter}: directory {}", target.display()))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `WAL_DRIVES`: the cabinet drives' folders.
+    pub fn drive_redirects(
+        &self,
+        drives: &std::collections::BTreeMap<String, PathBuf>,
+        game_root: &Path,
+        run_drives: &std::collections::BTreeMap<String, PathBuf>,
+        run_dir: &Path,
+    ) -> String {
+        let game = drives.iter().map(|(l, d)| (l, game_root.join(d)));
+        let run = run_drives.iter().map(|(l, d)| (l, if d.as_os_str() == "." { run_dir.to_path_buf() } else { run_dir.join(d) }));
+        game.chain(run)
+            .map(|(letter, target)| {
+                let target = target.canonicalize().unwrap_or(target);
+                format!("{}={}", letter.trim_end_matches(':').to_ascii_uppercase(), self.windows_path(&target))
+            })
+            .collect::<Vec<_>>()
+            .join("|")
+    }
+
+    /// Folders of drive C: (`C:\Gvr`): their run directory folders made (a folder the dump does
+    /// not have yet is made in the dump and linked, as on Linux); the payload redirects them
+    /// ([`Self::dir_redirects`]).
+    pub fn map_c_folders(&self, folders: &std::collections::BTreeMap<String, PathBuf>, run_dir: &Path, game_root: &Path) -> Result<()> {
+        for (name, directory) in folders {
+            let plain = |p: &Path| !p.as_os_str().is_empty() && p.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+            if !plain(Path::new(name)) {
+                bail!("invalid C: folder {name:?}: a folder path of C:\\");
+            }
+            if !plain(directory) && directory != Path::new(".") {
+                bail!("C:\\{name}: directory must be relative to the dump root: {}", directory.display());
+            }
+            let target = run_dir.join(directory);
+            eprintln!("host: C:\\{name} -> {}", target.display());
+            if self.dry_run {
+                continue;
+            }
+            if !target.exists() && directory != Path::new(".") {
+                let dump = game_root.join(directory);
+                fs::create_dir_all(&dump).with_context(|| format!("creating C:\\{name} directory {}", dump.display()))?;
+                if !crate::fsutil::is_link(&target) {
+                    if let Some(parent) = target.parent() {
+                        fs::create_dir_all(parent)?;
+                    }
+                    crate::fsutil::link(&dump, &target)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// `WAL_DIRS`: the folders of drive C: and their run directory folders.
+    pub fn dir_redirects(&self, folders: &std::collections::BTreeMap<String, PathBuf>, run_dir: &Path) -> String {
+        folders
+            .iter()
+            .map(|(name, directory)| {
+                let target = run_dir.join(directory);
+                let target = target.canonicalize().unwrap_or(target);
+                format!("C:\\{}={}", name.replace('/', "\\"), self.windows_path(&target))
+            })
+            .collect::<Vec<_>>()
+            .join("|")
+    }
+
+    /// The game's fonts, added to the session until the launcher ends.
+    pub fn link_game_fonts(&self, fonts: &[PathBuf], game_root: &Path) -> Result<()> {
+        for font in fonts {
+            let src = game_root.join(font);
+            if !src.is_file() {
+                bail!("font {} missing", src.display());
+            }
+            if self.dry_run {
+                continue;
+            }
+            let name = wide(src.as_os_str());
+            if unsafe { AddFontResourceW(name.as_ptr()) } == 0 {
+                eprintln!("host: font {} not added", src.display());
+            } else {
+                self.fonts.borrow_mut().push(name);
+            }
+        }
+        Ok(())
+    }
+
+    /// Registry files: their HKEY_LOCAL_MACHINE keys imported in the payload's registry redirect
+    /// (`HKCU\Software\WindowsArcadeLoader\HKLM`, no administrator needed, the PC's own HKLM
+    /// untouched); with `WAL_REGISTRY_REDIRECT=0`, in HKLM's 32-bit view (an administrator).
+    pub fn import_registry(&self, files: &[PathBuf]) -> Result<()> {
+        let redirect = !self.env.iter().any(|(k, v)| k == "WAL_REGISTRY_REDIRECT" && v.trim() == "0");
+        for file in files {
+            if !file.is_file() {
+                bail!("registry file {} missing", file.display());
+            }
+            eprintln!("host: registry {}", file.display());
+            if self.dry_run {
+                continue;
+            }
+            let mut cmd = Command::new("reg");
+            let tmp = std::env::temp_dir().join(format!("wal-{}.reg", std::process::id()));
+            if redirect {
+                let data = fs::read(file).with_context(|| format!("reading {}", file.display()))?;
+                fs::write(&tmp, redirect_reg(&data)).with_context(|| format!("writing {}", tmp.display()))?;
+                cmd.arg("import").arg(&tmp);
+            } else {
+                cmd.arg("import").arg(file).arg("/reg:32");
+            }
+            let status = cmd.status().with_context(|| format!("importing {}", file.display()));
+            let _ = fs::remove_file(&tmp);
+            let status = status?;
+            if !status.success() {
+                eprintln!("host: WARNING: reg import {} failed ({status})", file.display());
+            }
+        }
+        Ok(())
+    }
+
+    /// Wine DLL overrides: nothing on Windows (DLLs of the run directory come first already).
+    pub fn override_dll(&mut self, _spec: &str) {}
+
+    pub fn builtin_unlisted_tricks(&mut self, _prefix_tricks: &[String], _tricks: &[String], _keep: &[&str]) {}
+
+    /// `<program> <args>`, with the game's environment.
+    pub fn command(&self, program: impl AsRef<OsStr>) -> Command {
+        let mut cmd = Command::new(program);
+        cmd.envs(self.env());
+        cmd
+    }
+
+    /// A process of the game (started by [`Self::command`]): in the game's job.
+    pub fn adopt(&self, child: &Child) {
+        if !self.job.adopt(child) {
+            eprintln!("host: process {} not in the game's job: {}", child.id(), std::io::Error::last_os_error());
+        }
+    }
+
+    /// `-k` (wineserver's kill): every process of the game ended. Other arguments: nothing.
+    pub fn wineserver(&self, arg: &str) -> Result<ExitStatus> {
+        if arg == "-k" {
+            self.job.terminate();
+        }
+        Ok(Command::new("cmd").args(["/c", "exit", "0"]).status()?)
+    }
+
+    pub fn prepare_prefix(&self) -> Result<()> {
+        if !self.dry_run {
+            fs::create_dir_all(&self.prefix).with_context(|| format!("creating {}", self.prefix.display()))?;
+        }
+        Ok(())
+    }
+
+    /// Winetricks verbs: the runtimes the game needs, installed on the PC by the user.
+    pub fn apply_tricks(&self, tricks: &[String]) -> Result<()> {
+        if !tricks.is_empty() {
+            eprintln!("host: runtimes this game uses (not installed by the launcher on Windows): {}", tricks.join(" "));
+        }
+        Ok(())
+    }
+
+    /// D3D8..11: DXVK's DLLs in the run directory when wanted and the runner has them, else
+    /// Windows' own Direct3D.
+    pub fn setup_d3d(&mut self, dxvk: bool, game_first: &[String]) -> Result<()> {
+        self.dxvk = dxvk;
+        self.game_first = game_first.to_vec();
+        Ok(())
+    }
+
+    pub fn setup_ddraw(&mut self, graphics: Graphics) -> Result<()> {
+        self.graphics = graphics;
+        Ok(())
+    }
+
+    /// The graphics DLLs installed next to the executable (`pe64`: a 64-bit game): (source,
+    /// name).
+    pub fn local_dlls(&self, pe64: bool) -> Vec<(PathBuf, &'static str)> {
+        let arch = if pe64 { "x86_64-windows" } else { "i386-windows" };
+        let mut out = Vec::new();
+        let component = |name: &str| component_in(&self.runner, name, arch).or_else(|| self.dxvk_runner.as_ref().and_then(|r| component_in(r, name, arch)));
+        if self.dxvk {
+            match component("dxvk") {
+                Some(dir) => {
+                    for (dll, file) in D3D_DLLS.iter().zip(["d3d8.dll", "d3d9.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll"]) {
+                        // the game's own (ReShade) wins, as on Linux
+                        if self.game_first.iter().any(|f| f.eq_ignore_ascii_case(file)) {
+                            continue;
+                        }
+                        if let Some(src) = file_in(&dir, &format!("{dll}.dll")) {
+                            out.push((src, file));
+                        }
+                    }
+                    if let Some(vkd3d) = component("vkd3d-proton") {
+                        for file in ["d3d12.dll", "d3d12core.dll"] {
+                            if let Some(src) = file_in(&vkd3d, file) {
+                                out.push((src, file));
+                            }
+                        }
+                    }
+                    eprintln!("host: DXVK from {}", dir.display());
+                }
+                None => eprintln!("host: no DXVK in {} ({arch}): Windows' Direct3D", self.runner.display()),
+            }
+        }
+        if matches!(self.graphics, Graphics::D7vk) && !pe64 {
+            match component("d7vk").and_then(|d| file_in(&d, "ddraw.dll")) {
+                Some(src) => {
+                    out.push((src, "ddraw.dll"));
+                    // d7vk hands what it does not implement to ddraw_.dll: Windows' own
+                    let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
+                    out.push((Path::new(&windir).join("SysWOW64\\ddraw.dll"), "ddraw_.dll"));
+                }
+                None => eprintln!("host: this runner has no d7vk: Windows' DirectDraw"),
+            }
+        }
+        out
+    }
+
+    /// The path of a Windows path of the profile: itself (`Z:\` of a Linux dump path has no
+    /// meaning here); `C:\...` missing on the PC: in the prefix folder's `drive_c`, as a Wine
+    /// prefix holds it.
+    pub fn unix_path(&self, win: &str) -> Result<PathBuf> {
+        let b = win.as_bytes();
+        if b.len() < 2 || b[1] != b':' || !b[0].is_ascii_alphabetic() {
+            bail!("'{win}' is not an absolute Windows path (C:\\...)");
+        }
+        let path = PathBuf::from(win);
+        if !path.exists() && b[0].eq_ignore_ascii_case(&b'c') {
+            let in_prefix = self.prefix.join("drive_c").join(win[2..].trim_start_matches(['\\', '/']));
+            if in_prefix.exists() {
+                return Ok(in_prefix);
+            }
+        }
+        Ok(path)
+    }
+
+    /// The path as the game sees it (without the `\\?\` of a canonical path).
+    pub fn windows_path(&self, path: &Path) -> String {
+        let s = path.display().to_string();
+        s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s)
+    }
+}
+
+/// The payload's registry redirect of HKEY_LOCAL_MACHINE (`payload-common/src/registry.rs`).
+const REG_REDIRECT: &str = "HKEY_CURRENT_USER\\Software\\WindowsArcadeLoader\\HKLM";
+
+/// A `.reg` file with its HKEY_LOCAL_MACHINE keys moved to the redirect (no 32/64-bit views
+/// there: `Wow6432Node` dropped), in its own encoding (UTF-16 with a BOM, else its bytes kept:
+/// REGEDIT4's ANSI strings).
+fn redirect_reg(data: &[u8]) -> Vec<u8> {
+    let utf16 = data.starts_with(&[0xFF, 0xFE]);
+    let text: String = if utf16 {
+        let units: Vec<u16> = data[2..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        String::from_utf16_lossy(&units)
+    } else {
+        // Latin-1: every byte one char, written back unchanged
+        data.iter().map(|&b| b as char).collect()
+    };
+    let out: String = text.split_inclusive('\n').map(redirect_line).collect();
+    if utf16 {
+        let mut bytes = vec![0xFF, 0xFE];
+        bytes.extend(out.encode_utf16().flat_map(u16::to_le_bytes));
+        bytes
+    } else {
+        out.chars().map(|c| c as u32 as u8).collect()
+    }
+}
+
+/// A key line (`[HKEY_LOCAL_MACHINE\...]`, `[-HKLM\...]`) moved to the redirect; other lines kept.
+fn redirect_line(line: &str) -> String {
+    let trimmed = line.trim_start();
+    let Some(rest) = trimmed.strip_prefix('[') else { return line.to_string() };
+    let (minus, rest) = match rest.strip_prefix('-') {
+        Some(r) => ("-", r),
+        None => ("", rest),
+    };
+    let upper = rest.to_ascii_uppercase();
+    let key_end = ["HKEY_LOCAL_MACHINE", "HKLM"].iter().find(|p| upper.starts_with(*p) && matches!(upper.as_bytes().get(p.len()), Some(b'\\' | b']'))).map(|p| p.len());
+    let Some(n) = key_end else { return line.to_string() };
+    let mut tail = rest[n..].to_string();
+    // SOFTWARE\Wow6432Node\X -> SOFTWARE\X
+    if let Some(at) = tail.to_ascii_lowercase().find("\\wow6432node") {
+        let after = at + "\\wow6432node".len();
+        if matches!(tail.as_bytes().get(after), Some(b'\\' | b']')) {
+            tail.replace_range(at..after, "");
+        }
+    }
+    format!("[{minus}{REG_REDIRECT}{tail}")
+}
+
+impl Drop for Wine {
+    fn drop(&mut self) {
+        for font in self.fonts.borrow().iter() {
+            unsafe { RemoveFontResourceW(font.as_ptr()) };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reg_lines() {
+        assert_eq!(redirect_line("[HKEY_LOCAL_MACHINE\\SOFTWARE\\Wow6432Node\\TAITO]\r\n"), format!("[{REG_REDIRECT}\\SOFTWARE\\TAITO]\r\n"));
+        assert_eq!(redirect_line("[-HKLM\\SOFTWARE\\Sega]\n"), format!("[-{REG_REDIRECT}\\SOFTWARE\\Sega]\n"));
+        assert_eq!(redirect_line("[HKEY_CURRENT_USER\\Software\\X]\n"), "[HKEY_CURRENT_USER\\Software\\X]\n");
+        assert_eq!(redirect_line("\"a\"=dword:00000001\n"), "\"a\"=dword:00000001\n");
+        assert_eq!(redirect_line("[HKEY_LOCAL_MACHINEX\\Y]\n"), "[HKEY_LOCAL_MACHINEX\\Y]\n");
+    }
+
+    #[test]
+    fn reg_encodings() {
+        let ansi = b"REGEDIT4\r\n\r\n[HKEY_LOCAL_MACHINE\\SOFTWARE\\A]\r\n\"n\"=\"\xe9\"\r\n";
+        let out = redirect_reg(ansi);
+        assert!(out.ends_with(b"\"n\"=\"\xe9\"\r\n"));
+        assert!(String::from_utf8_lossy(&out).contains("WindowsArcadeLoader\\HKLM\\SOFTWARE\\A]"));
+        let mut utf16 = vec![0xFF, 0xFE];
+        utf16.extend("Windows Registry Editor Version 5.00\r\n[HKLM\\SOFTWARE\\B]\r\n".encode_utf16().flat_map(u16::to_le_bytes));
+        let out = redirect_reg(&utf16);
+        let units: Vec<u16> = out[2..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        assert!(String::from_utf16_lossy(&units).contains("WindowsArcadeLoader\\HKLM\\SOFTWARE\\B]"));
+    }
+}

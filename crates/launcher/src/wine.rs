@@ -189,6 +189,19 @@ impl Wine {
         Ok(wine)
     }
 
+    /// `WAL_DIRS`: none, the `c_folders` are links of the prefix's drive C: (`map_c_folders`).
+    pub fn dir_redirects(&self, _folders: &std::collections::BTreeMap<String, PathBuf>, _run_dir: &Path) -> String {
+        String::new()
+    }
+
+    /// Graphics DLLs installed next to the executable: none, they are the prefix's.
+    pub fn local_dlls(&self, _pe64: bool) -> Vec<(PathBuf, &'static str)> {
+        Vec::new()
+    }
+
+    /// A process of the game: nothing to do (`wineserver -k` ends them all).
+    pub fn adopt(&self, _child: &std::process::Child) {}
+
     pub fn set_env(&mut self, key: &str, value: &str) {
         self.env.retain(|(k, _)| k != key);
         self.env.push((key.into(), value.into()));

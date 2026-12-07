@@ -418,7 +418,8 @@ impl Profile {
         };
         let mut profile = Profile::load_id(&dump.id, &root, extra)?;
         let exe = dump.root.join(&dump.exe);
-        profile.exe = format!("Z:{}", exe.display()).replace('/', "\\");
+        // Wine's Z: drive is the Linux root; on Windows the path itself
+        profile.exe = if cfg!(windows) { exe.display().to_string() } else { format!("Z:{}", exe.display()) }.replace('/', "\\");
         profile.exe_depth = dump.exe.components().count() - 1;
         Ok(profile)
     }
@@ -685,7 +686,9 @@ impl Layers {
             }
         }
         let user = if user_path.exists() { read_yaml(&user_path)? } else { Value::Mapping(Mapping::new()) };
-        Ok(Layers { id: rel.with_extension("").display().to_string(), base, sources, user, user_path })
+        // `<system>/<game>` on every platform (Windows paths join with `\`)
+        let id = rel.with_extension("").components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/");
+        Ok(Layers { id, base, sources, user, user_path })
     }
 
     /// The profile without the user layer (the GUI's reference for a user's changes).
@@ -804,6 +807,7 @@ mod tests {
     /// Every verb of the profiles is installed by the launcher (`wine/tricks.rs`): no
     /// winetricks.
     #[test]
+    #[cfg(unix)]
     fn launcher_installs_every_trick() {
         let defaults: Value = serde_yaml_ng::from_str(DEFAULTS).unwrap();
         let mut verbs: Vec<String> = serde_yaml_ng::from_value(defaults["prefix_tricks"].clone()).unwrap();
@@ -843,7 +847,9 @@ mod tests {
 
         let p = Profile::load(dump.to_str().unwrap(), Some(&dir), &[]).unwrap();
         assert_eq!(p.id, "nesica/game");
-        assert_eq!(p.exe, format!("Z:{}", dump.join("bin/Game.exe").display()).replace('/', "\\"));
+        let exe = dump.join("bin/Game.exe");
+        let expected = if cfg!(windows) { exe.display().to_string() } else { format!("Z:{}", exe.display()) }.replace('/', "\\");
+        assert_eq!(p.exe, expected);
         assert_eq!(p.exe_depth, 1);
         assert_eq!(p.sources.len(), 2);
         assert_eq!(p.native_map["b5"], "btn6");

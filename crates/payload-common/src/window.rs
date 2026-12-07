@@ -177,6 +177,17 @@ fn init_options() {
     log!("window: top-level windows sized {w}x{h}");
 }
 
+/// The game's top-level windows sized and placed to (`l`, `t`, `w`x`h`) from now on, when
+/// `WAL_WINDOW_SIZE` sizes them (a borderless DXGI picture's aspect rectangle, `dxgi_size.rs`).
+pub(crate) fn retarget(l: i32, t: i32, w: i32, h: i32) {
+    if SIZED.load(Ordering::Relaxed) {
+        LEFT.store(l, Ordering::Relaxed);
+        TOP.store(t, Ordering::Relaxed);
+        WIDTH.store(w as u32, Ordering::Relaxed);
+        HEIGHT.store(h as u32, Ordering::Relaxed);
+    }
+}
+
 /// The split screen's modes (`WAL_SPLITSCREEN`, set by the launcher's split screen mode): its
 /// instances side by side (`vertical`), one above the other (`horizontal`) on the primary
 /// monitor, or each on a monitor of its own (`monitors`: the primary first, then the others from
@@ -618,7 +629,8 @@ fn drop_menu(hwnd: HWND, parent: HWND) -> HWND {
 }
 
 fn remember(hwnd: HWND, w: i32, h: i32) {
-    if hwnd.is_null() || crate::border::config().is_none() {
+    // (the Sinden frame's and the borderless devices' back buffer of the window's size)
+    if hwnd.is_null() || (crate::border::config().is_none() && !crate::screenshot::borderless() && !crate::glscale::auto()) {
         return;
     }
     let mut requested = REQUESTED.lock().unwrap();
@@ -626,7 +638,8 @@ fn remember(hwnd: HWND, w: i32, h: i32) {
     requested.push((hwnd as usize, w, h));
 }
 
-/// The size the top-level window `hwnd` asked for (Sinden frame: its real one is the screen's).
+/// The size the top-level window `hwnd` asked for (Sinden frame, `WAL_D3D_BORDERLESS`: its real
+/// one is the screen's).
 /// The profile's `WAL_WINDOW_SIZE` (`WxH`) first: the size the game draws at (Gundam Spirits of
 /// Zeon asks for a screen-sized window, its 640x480 picture then in a corner of the back buffer).
 pub fn requested(hwnd: HWND) -> Option<(u32, u32)> {

@@ -147,6 +147,12 @@ struct SharedFile {
 }
 
 impl SharedFile {
+    #[cfg(windows)]
+    fn create(path: &str) -> Result<SharedFile> {
+        anyhow::bail!("split screen is not supported on Windows yet ({path})")
+    }
+
+    #[cfg(unix)]
     fn create(path: &str) -> Result<SharedFile> {
         use std::os::fd::AsRawFd;
         let file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(path).with_context(|| format!("creating {path}"))?;
@@ -185,6 +191,7 @@ impl SharedFile {
 
 impl Drop for SharedFile {
     fn drop(&mut self) {
+        #[cfg(unix)]
         unsafe { libc::munmap(self.data as *mut libc::c_void, SIZE) };
         let _ = std::fs::remove_file(&self.path);
     }

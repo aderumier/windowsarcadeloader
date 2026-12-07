@@ -116,10 +116,8 @@ impl<'a> Hub<'a> {
             .exit_keys
             .iter()
             .map(|n| {
-                n.to_ascii_uppercase()
-                    .parse::<evdev::KeyCode>()
-                    .map(|k| k.code())
-                    .map_err(|_| anyhow::anyhow!("exit_keys: unknown key '{n}'"))
+                crate::keys::code(&n.to_ascii_uppercase())
+                    .ok_or_else(|| anyhow::anyhow!("exit_keys: unknown key '{n}'"))
             })
             .collect::<Result<Vec<_>>>()?;
 
@@ -651,8 +649,12 @@ pub fn hat_bits(state: HatState) -> i32 {
     }
 }
 
+#[cfg(windows)]
+pub use crate::keyboard::start_keyboards;
+
 /// Reads every keyboard with evdev (no grab: the game window still gets its keys): (key code,
 /// value) events, and the number of keyboards.
+#[cfg(unix)]
 pub fn start_keyboards() -> (Receiver<(u16, i32)>, usize) {
     let (tx, rx) = channel();
     let mut count = 0;
@@ -678,6 +680,7 @@ pub fn start_keyboards() -> (Receiver<(u16, i32)>, usize) {
     (rx, count)
 }
 
+#[cfg(unix)]
 fn read_keyboard(mut dev: evdev::Device, tx: Sender<(u16, i32)>) {
     while let Ok(events) = dev.fetch_events() {
         for ev in events {

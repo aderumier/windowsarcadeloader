@@ -175,7 +175,7 @@ fn pedal_rest(rest: i32) -> bool {
 pub fn binding(c: Captured, row: &Row) -> Option<(String, String)> {
     let half = |sign: bool, name: &str| format!("{}{name}", if sign { '+' } else { '-' });
     let (src, invert) = match c {
-        Captured::Key(code) => (format!("{:?}", evdev::KeyCode::new(code)), false),
+        Captured::Key(code) => (crate::keys::name(code), false),
         Captured::PadButton(name) => (name.to_string(), false),
         Captured::JoyButton(i) => (format!("button{i}"), false),
         Captured::JoyHat(i, bit) => {

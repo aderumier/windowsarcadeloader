@@ -1,0 +1,297 @@
+//! Registry redirect on native Windows: `HKEY_LOCAL_MACHINE` keys a game or the payload cannot
+//! write (no administrator) live in `HKCU\Software\WindowsArcadeLoader\HKLM` instead, as Wine's
+//! prefix gave every game a writable HKLM of its own.
+//!
+//! * Opening an HKLM key looks in the redirect first, then in the real HKLM; a real key opened
+//!   for writing without the right to is copied into the redirect (`RegCopyTreeW`) and that copy
+//!   returned.
+//! * Creating an HKLM key: the redirect's when it has it, else the real one, else (access denied)
+//!   a copy in the redirect.
+//!
+//! The redirect has no 32/64-bit views (`Wow6432Node`): a game sees one registry, as the
+//! launcher's imported `.reg` files (`win/host.rs`, rewritten to the same key). Off under Wine
+//! (its prefix is writable) and with `WAL_REGISTRY_REDIRECT=0` (an administrator wanting the
+//! real HKLM).
+
+use std::ffi::c_void;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+use windows_sys::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY};
+
+use crate::log;
+
+const ERROR_ACCESS_DENIED: u32 = 5;
+/// `MAXIMUM_ALLOWED`, the access of `RegOpenKey` / `RegCreateKey`.
+const MAXIMUM_ALLOWED: u32 = 0x0200_0000;
+const ROOT: &str = "Software\\WindowsArcadeLoader\\HKLM";
+
+type OpenExW = unsafe extern "system" fn(HKEY, *const u16, u32, u32, *mut HKEY) -> u32;
+type CreateExW = unsafe extern "system" fn(HKEY, *const u16, u32, *const u16, u32, u32, *const c_void, *mut HKEY, *mut u32) -> u32;
+type CopyTreeW = unsafe extern "system" fn(HKEY, *const u16, HKEY) -> u32;
+type CloseKey = unsafe extern "system" fn(HKEY) -> u32;
+
+static ORIG_OPEN_EX_W: AtomicUsize = AtomicUsize::new(0);
+static ORIG_CREATE_EX_W: AtomicUsize = AtomicUsize::new(0);
+static ORIG_OPEN_EX_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_CREATE_EX_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_OPEN_W: AtomicUsize = AtomicUsize::new(0);
+static ORIG_OPEN_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_CREATE_W: AtomicUsize = AtomicUsize::new(0);
+static ORIG_CREATE_A: AtomicUsize = AtomicUsize::new(0);
+
+/// `advapi32!name`.
+fn export(name: &str) -> usize {
+    let name = format!("{name}\0");
+    unsafe {
+        let mut module = GetModuleHandleA(c"advapi32.dll".as_ptr().cast());
+        if module.is_null() {
+            module = windows_sys::Win32::System::LibraryLoader::LoadLibraryA(c"advapi32.dll".as_ptr().cast());
+        }
+        GetProcAddress(module, name.as_ptr()).map_or(0, |f| f as usize)
+    }
+}
+
+/// The real `RegOpenKeyExW` / `RegCreateKeyExW` (the original below the hooks).
+fn open_ex_w() -> OpenExW {
+    let mut f = ORIG_OPEN_EX_W.load(Ordering::Relaxed);
+    if f == 0 {
+        f = export("RegOpenKeyExW");
+    }
+    unsafe { std::mem::transmute::<usize, OpenExW>(f) }
+}
+
+fn create_ex_w() -> CreateExW {
+    let mut f = ORIG_CREATE_EX_W.load(Ordering::Relaxed);
+    if f == 0 {
+        f = export("RegCreateKeyExW");
+    }
+    unsafe { std::mem::transmute::<usize, CreateExW>(f) }
+}
+
+fn close(key: HKEY) {
+    let f = export("RegCloseKey");
+    if f != 0 {
+        unsafe { std::mem::transmute::<usize, CloseKey>(f)(key) };
+    }
+}
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+
+/// The redirect's root key (created once).
+fn root() -> Option<HKEY> {
+    static ROOT_KEY: OnceLock<usize> = OnceLock::new();
+    let key = *ROOT_KEY.get_or_init(|| {
+        let mut key: HKEY = std::ptr::null_mut();
+        let st = unsafe { create_ex_w()(HKEY_CURRENT_USER, wide(ROOT).as_ptr(), 0, std::ptr::null(), 0, KEY_READ | 0x20006 /* KEY_WRITE */, std::ptr::null(), &mut key, std::ptr::null_mut()) };
+        if st == 0 { key as usize } else { 0 }
+    });
+    (key != 0).then_some(key as HKEY)
+}
+
+fn is_hklm(key: HKEY) -> bool {
+    key == HKEY_LOCAL_MACHINE
+}
+
+/// Access rights without the view flags (the redirect has no views).
+fn no_view(sam: u32) -> u32 {
+    sam & !(KEY_WOW64_32KEY | KEY_WOW64_64KEY)
+}
+
+/// A copy of the real `sub` key (if any) in the redirect, opened with `sam`.
+unsafe fn redirected_copy(sub: *const u16, options: u32, sam: u32, out: *mut HKEY, disposition: *mut u32) -> u32 {
+    let Some(root) = root() else { return ERROR_ACCESS_DENIED };
+    let st = unsafe { create_ex_w()(root, sub, 0, std::ptr::null(), options, no_view(sam) | KEY_READ | 0x20006, std::ptr::null(), out, disposition) };
+    if st != 0 {
+        return st;
+    }
+    let mut real: HKEY = std::ptr::null_mut();
+    if unsafe { open_ex_w()(HKEY_LOCAL_MACHINE, sub, 0, KEY_READ | (sam & (KEY_WOW64_32KEY | KEY_WOW64_64KEY)), &mut real) } == 0 {
+        let copy = export("RegCopyTreeW");
+        if copy != 0 {
+            unsafe { std::mem::transmute::<usize, CopyTreeW>(copy)(real, std::ptr::null(), *out) };
+        }
+        close(real);
+    }
+    log!("registry: HKLM\\{} redirected to HKCU\\{ROOT}", unsafe { text(sub) });
+    0
+}
+
+unsafe fn text(p: *const u16) -> String {
+    if p.is_null() {
+        return String::new();
+    }
+    let mut n = 0;
+    while unsafe { *p.add(n) } != 0 {
+        n += 1;
+    }
+    String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p, n) })
+}
+
+unsafe extern "system" fn reg_open_key_ex_w(key: HKEY, sub: *const u16, options: u32, sam: u32, out: *mut HKEY) -> u32 {
+    let real = open_ex_w();
+    if !is_hklm(key) || sub.is_null() {
+        return unsafe { real(key, sub, options, sam, out) };
+    }
+    if let Some(root) = root()
+        && unsafe { real(root, sub, options, no_view(sam), out) } == 0
+    {
+        return 0;
+    }
+    let st = unsafe { real(key, sub, options, sam, out) };
+    if st != ERROR_ACCESS_DENIED {
+        return st;
+    }
+    unsafe { redirected_copy(sub, 0, sam, out, std::ptr::null_mut()) }
+}
+
+#[allow(clippy::too_many_arguments)]
+unsafe extern "system" fn reg_create_key_ex_w(
+    key: HKEY, sub: *const u16, reserved: u32, class: *const u16, options: u32, sam: u32, sa: *const c_void, out: *mut HKEY, disposition: *mut u32,
+) -> u32 {
+    let real = create_ex_w();
+    if !is_hklm(key) || sub.is_null() {
+        return unsafe { real(key, sub, reserved, class, options, sam, sa, out, disposition) };
+    }
+    if let Some(root) = root()
+        && unsafe { open_ex_w()(root, sub, 0, no_view(sam), out) } == 0
+    {
+        if !disposition.is_null() {
+            unsafe { *disposition = 2 }; // REG_OPENED_EXISTING_KEY
+        }
+        return 0;
+    }
+    let st = unsafe { real(key, sub, reserved, class, options, sam, sa, out, disposition) };
+    if st != ERROR_ACCESS_DENIED {
+        return st;
+    }
+    unsafe { redirected_copy(sub, options, sam, out, disposition) }
+}
+
+/// An ANSI path in UTF-16 (the ANSI code page).
+fn ansi_to_wide(p: *const u8) -> Option<Vec<u16>> {
+    use windows_sys::Win32::Globalization::{CP_ACP, MultiByteToWideChar};
+    if p.is_null() {
+        return None;
+    }
+    let n = unsafe { MultiByteToWideChar(CP_ACP, 0, p, -1, std::ptr::null_mut(), 0) };
+    let mut out = vec![0u16; n.max(1) as usize];
+    unsafe { MultiByteToWideChar(CP_ACP, 0, p, -1, out.as_mut_ptr(), n) };
+    Some(out)
+}
+
+unsafe fn orig<F: Copy>(slot: &AtomicUsize, name: &str) -> F {
+    let mut f = slot.load(Ordering::Relaxed);
+    if f == 0 {
+        f = export(name);
+    }
+    unsafe { std::mem::transmute_copy(&f) }
+}
+
+unsafe extern "system" fn reg_open_key_ex_a(key: HKEY, sub: *const u8, options: u32, sam: u32, out: *mut HKEY) -> u32 {
+    if !is_hklm(key) || sub.is_null() {
+        let f: unsafe extern "system" fn(HKEY, *const u8, u32, u32, *mut HKEY) -> u32 = unsafe { orig(&ORIG_OPEN_EX_A, "RegOpenKeyExA") };
+        return unsafe { f(key, sub, options, sam, out) };
+    }
+    let w = ansi_to_wide(sub).unwrap_or_else(|| vec![0]);
+    unsafe { reg_open_key_ex_w(key, w.as_ptr(), options, sam, out) }
+}
+
+#[allow(clippy::too_many_arguments)]
+unsafe extern "system" fn reg_create_key_ex_a(
+    key: HKEY, sub: *const u8, reserved: u32, class: *const u8, options: u32, sam: u32, sa: *const c_void, out: *mut HKEY, disposition: *mut u32,
+) -> u32 {
+    if !is_hklm(key) || sub.is_null() {
+        let f: unsafe extern "system" fn(HKEY, *const u8, u32, *const u8, u32, u32, *const c_void, *mut HKEY, *mut u32) -> u32 =
+            unsafe { orig(&ORIG_CREATE_EX_A, "RegCreateKeyExA") };
+        return unsafe { f(key, sub, reserved, class, options, sam, sa, out, disposition) };
+    }
+    let w = ansi_to_wide(sub).unwrap_or_else(|| vec![0]);
+    let c = ansi_to_wide(class);
+    unsafe { reg_create_key_ex_w(key, w.as_ptr(), reserved, c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()), options, sam, sa, out, disposition) }
+}
+
+unsafe extern "system" fn reg_open_key_w(key: HKEY, sub: *const u16, out: *mut HKEY) -> u32 {
+    if !is_hklm(key) || sub.is_null() {
+        let f: unsafe extern "system" fn(HKEY, *const u16, *mut HKEY) -> u32 = unsafe { orig(&ORIG_OPEN_W, "RegOpenKeyW") };
+        return unsafe { f(key, sub, out) };
+    }
+    unsafe { reg_open_key_ex_w(key, sub, 0, MAXIMUM_ALLOWED, out) }
+}
+
+unsafe extern "system" fn reg_open_key_a(key: HKEY, sub: *const u8, out: *mut HKEY) -> u32 {
+    if !is_hklm(key) || sub.is_null() {
+        let f: unsafe extern "system" fn(HKEY, *const u8, *mut HKEY) -> u32 = unsafe { orig(&ORIG_OPEN_A, "RegOpenKeyA") };
+        return unsafe { f(key, sub, out) };
+    }
+    unsafe { reg_open_key_ex_a(key, sub, 0, MAXIMUM_ALLOWED, out) }
+}
+
+unsafe extern "system" fn reg_create_key_w(key: HKEY, sub: *const u16, out: *mut HKEY) -> u32 {
+    if !is_hklm(key) || sub.is_null() {
+        let f: unsafe extern "system" fn(HKEY, *const u16, *mut HKEY) -> u32 = unsafe { orig(&ORIG_CREATE_W, "RegCreateKeyW") };
+        return unsafe { f(key, sub, out) };
+    }
+    unsafe { reg_create_key_ex_w(key, sub, 0, std::ptr::null(), 0, MAXIMUM_ALLOWED, std::ptr::null(), out, std::ptr::null_mut()) }
+}
+
+unsafe extern "system" fn reg_create_key_a(key: HKEY, sub: *const u8, out: *mut HKEY) -> u32 {
+    if !is_hklm(key) || sub.is_null() {
+        let f: unsafe extern "system" fn(HKEY, *const u8, *mut HKEY) -> u32 = unsafe { orig(&ORIG_CREATE_A, "RegCreateKeyA") };
+        return unsafe { f(key, sub, out) };
+    }
+    unsafe { reg_create_key_ex_a(key, sub, 0, std::ptr::null(), 0, MAXIMUM_ALLOWED, std::ptr::null(), out, std::ptr::null_mut()) }
+}
+
+/// Running under Wine (`ntdll!wine_get_version`).
+pub fn under_wine() -> bool {
+    unsafe {
+        let ntdll = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());
+        !ntdll.is_null() && GetProcAddress(ntdll, c"wine_get_version".as_ptr().cast()).is_some()
+    }
+}
+
+/// Installs the redirect (native Windows only), in the game's modules and the payload's own.
+pub fn init() {
+    if under_wine() || std::env::var("WAL_REGISTRY_REDIRECT").is_ok_and(|v| v.trim() == "0") {
+        return;
+    }
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let hooks: [(&'static str, usize, &'static AtomicUsize); 8] = [
+            ("RegOpenKeyExW", reg_open_key_ex_w as *const () as usize, &ORIG_OPEN_EX_W),
+            ("RegCreateKeyExW", reg_create_key_ex_w as *const () as usize, &ORIG_CREATE_EX_W),
+            ("RegOpenKeyExA", reg_open_key_ex_a as *const () as usize, &ORIG_OPEN_EX_A),
+            ("RegCreateKeyExA", reg_create_key_ex_a as *const () as usize, &ORIG_CREATE_EX_A),
+            ("RegOpenKeyW", reg_open_key_w as *const () as usize, &ORIG_OPEN_W),
+            ("RegOpenKeyA", reg_open_key_a as *const () as usize, &ORIG_OPEN_A),
+            ("RegCreateKeyW", reg_create_key_w as *const () as usize, &ORIG_CREATE_W),
+            ("RegCreateKeyA", reg_create_key_a as *const () as usize, &ORIG_CREATE_A),
+        ];
+        // the originals first: the redirect's own calls never go through a hook
+        for (name, _, orig) in &hooks {
+            orig.store(export(name), Ordering::Relaxed);
+        }
+        let own = own_module();
+        for (name, f, orig) in hooks {
+            crate::late_hooks::hook("advapi32.dll", name, f, orig);
+            if own != 0 {
+                unsafe { crate::iat::hook_module(own, "advapi32.dll", name, f) };
+            }
+        }
+        log!("registry: HKLM writes without rights go to HKCU\\{ROOT}");
+    });
+}
+
+/// The payload DLL's own module (its Rust code's registry calls).
+fn own_module() -> usize {
+    use windows_sys::Win32::System::LibraryLoader::{
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleHandleExW,
+    };
+    let mut module = std::ptr::null_mut();
+    let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    if unsafe { GetModuleHandleExW(flags, own_module as *const () as *const u16, &mut module) } == 0 { 0 } else { module as usize }
+}

@@ -3871,6 +3871,7 @@ dependencies = [
  "serde_yaml_ng",
  "sha2",
  "wal-protocol",
+ "windows-sys 0.61.2",
  "x11rb",
  "zip",
 ]

@@ -327,6 +327,19 @@ fn run(image: HBITMAP) {
         placed = Some(rect);
     }
 }
+/// Black strips around the game's window from now on (once; nothing when the profile has a
+/// bezel of its own): the borderless picture's bars (`WAL_D3D_BORDERLESS`, DXGI).
+pub(crate) fn black_strips() {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    if std::env::var("WAL_BEZEL").is_ok_and(|v| !v.trim().is_empty() && v.trim() != "0") || crate::border::config().is_some() {
+        return;
+    }
+    STARTED.call_once(|| {
+        log!("bezel: black strips around the game's window");
+        std::thread::spawn(|| run(std::ptr::null_mut()));
+    });
+}
+
 pub fn init() {
     // Native presentation composes the bezel and game before fitting them inside the frame.
     if crate::border::config().is_some() { return; }

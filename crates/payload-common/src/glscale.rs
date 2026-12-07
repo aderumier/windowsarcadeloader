@@ -199,7 +199,6 @@ const NEAREST: u32 = 0x2600;
 
 /// Before a swap: the game's `<w>x<h>` corner scaled over the window's back buffer.
 pub(crate) unsafe fn present(hdc: *mut c_void) {
-    static FBO: AtomicU32 = AtomicU32::new(0);
     let (w, h) = (WIDTH.load(Ordering::Relaxed) as i32, HEIGHT.load(Ordering::Relaxed) as i32);
     if w == 0 {
         return;
@@ -237,6 +236,15 @@ pub(crate) unsafe fn present(hdc: *mut c_void) {
     if ww <= 0 || wh <= 0 || (ww == w && wh == h) {
         return;
     }
+    unsafe { blit_scaled(gl, w, h, ww, wh, false) };
+}
+
+/// The `w`x`h` lower left corner of the bound window's back buffer drawn over all of it
+/// (`ww`x`wh`), centered, aspect kept (black bars) unless `stretch`; the game's GL state kept.
+unsafe fn blit_scaled(gl: &Gl, w: i32, h: i32, ww: i32, wh: i32, stretch: bool) {
+    // the copy's framebuffer, made again for another size
+    static FBO: AtomicU32 = AtomicU32::new(0);
+    static FBO_SIZE: AtomicU32 = AtomicU32::new(0);
     unsafe {
         // the game's state, restored after
         let (mut read, mut draw) = (0, 0);
@@ -248,17 +256,21 @@ pub(crate) unsafe fn present(hdc: *mut c_void) {
         let mut mask = [0u8; 4];
         (gl.get_booleanv)(0x0C23, mask.as_mut_ptr()); // GL_COLOR_WRITEMASK
 
+        let size = (w as u32) << 16 | h as u32;
         let mut fbo = FBO.load(Ordering::Relaxed);
-        if fbo == 0 {
+        if fbo == 0 || FBO_SIZE.load(Ordering::Relaxed) != size {
             let mut rb = 0;
-            (gl.gen_framebuffers)(1, &mut fbo);
+            if fbo == 0 {
+                (gl.gen_framebuffers)(1, &mut fbo);
+            }
             (gl.gen_renderbuffers)(1, &mut rb);
             (gl.bind_renderbuffer)(RENDERBUFFER, rb);
             (gl.renderbuffer_storage)(RENDERBUFFER, 0x8058, w, h); // GL_RGBA8
             (gl.bind_framebuffer)(DRAW_FRAMEBUFFER, fbo);
             (gl.framebuffer_renderbuffer)(DRAW_FRAMEBUFFER, COLOR_ATTACHMENT0, RENDERBUFFER, rb);
             FBO.store(fbo, Ordering::Relaxed);
-            log!("glscale: {w}x{h} scaled to {ww}x{wh}");
+            FBO_SIZE.store(size, Ordering::Relaxed);
+            log!("glscale: {w}x{h} scaled to {ww}x{wh}{}", if stretch { " (stretched)" } else { "" });
         }
         (gl.disable)(SCISSOR_TEST);
         // the corner into the framebuffer
@@ -270,7 +282,13 @@ pub(crate) unsafe fn present(hdc: *mut c_void) {
         (gl.color_mask)(1, 1, 1, 1);
         (gl.clear_color)(0.0, 0.0, 0.0, 1.0);
         (gl.clear)(COLOR_BUFFER_BIT);
-        let (sw, sh) = if ww as i64 * h as i64 > wh as i64 * w as i64 { (wh * w / h, wh) } else { (ww, ww * h / w) };
+        let (sw, sh) = if stretch {
+            (ww, wh)
+        } else if ww as i64 * h as i64 > wh as i64 * w as i64 {
+            (wh * w / h, wh)
+        } else {
+            (ww, ww * h / w)
+        };
         let (x, y) = ((ww - sw) / 2, (wh - sh) / 2);
         (gl.bind_framebuffer)(READ_FRAMEBUFFER, fbo);
         (gl.blit_framebuffer)(0, 0, w, h, x, y, x + sw, y + sh, COLOR_BUFFER_BIT, LINEAR);
@@ -283,4 +301,109 @@ pub(crate) unsafe fn present(hdc: *mut c_void) {
         (gl.clear_color)(color[0], color[1], color[2], color[3]);
         (gl.color_mask)(mask[0], mask[1], mask[2], mask[3]);
     }
+}
+
+/// `WAL_GL_SCALE`: any OpenGL game drawn at a size of its own, scaled to its window (the
+/// Windows launcher's default `auto`; `WAL_RINGEDGE_GL_SCALE` is the RingEdge games' own).
+///
+/// With the display mode kept (`WAL_NO_MODE_CHANGE`) and the window made screen-sized
+/// (`WAL_WINDOW_SIZE=screen`), a game setting its viewport to its mode's size draws in the lower
+/// left corner of the window. Before each swap (`gdi32!SwapBuffers`, `opengl32!wglSwapBuffers` of
+/// the game and its directory's DLLs: SDL, GLFW), when the viewport is that size and the window
+/// is larger, the corner is scaled over the window ([`blit_scaled`]): aspect kept, unless
+/// `WAL_KEEP_ASPECT_RATIO=0` and the game is not 4:3. `auto`: that size is the one the game gave
+/// its window (`window::requested`); `<w>x<h>`: that size. A game setting its viewport from its
+/// window's real size draws at the screen's resolution itself: left alone.
+static AUTO_SIZE: AtomicU32 = AtomicU32::new(0);
+static AUTO_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static ORIG_GDI_SWAP: AtomicUsize = AtomicUsize::new(0);
+static ORIG_WGL_SWAP: AtomicUsize = AtomicUsize::new(0);
+
+/// `WAL_GL_SCALE=auto`: the windows' requested sizes are needed (`window::requested`).
+pub fn auto() -> bool {
+    std::env::var("WAL_GL_SCALE").is_ok_and(|v| v.trim() == "auto")
+}
+
+pub fn init_generic() {
+    let Ok(value) = std::env::var("WAL_GL_SCALE") else { return };
+    let value = value.trim().to_string();
+    // the RingEdge games' own scaling (`cg.rs`) swaps through it already
+    if WIDTH.load(Ordering::Relaxed) != 0 || std::env::var("WAL_RINGEDGE_GL_SCALE").is_ok() {
+        return;
+    }
+    if value != "auto" {
+        let Some((w, h)) = value.split_once('x').and_then(|(w, h)| Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?))) else {
+            return;
+        };
+        AUTO_SIZE.store(w << 16 | h, Ordering::Relaxed);
+    }
+    AUTO_ON.store(true, Ordering::Relaxed);
+    crate::late_hooks::hook("gdi32.dll", "SwapBuffers", gdi_swap as *const () as usize, &ORIG_GDI_SWAP);
+    crate::late_hooks::hook("opengl32.dll", "wglSwapBuffers", wgl_swap as *const () as usize, &ORIG_WGL_SWAP);
+    log!("glscale: OpenGL pictures of the game's own size scaled to the window ({value})");
+}
+
+unsafe extern "system" fn gdi_swap(hdc: *mut c_void) -> i32 {
+    unsafe { generic_present(hdc) };
+    let orig: unsafe extern "system" fn(*mut c_void) -> i32 = unsafe { std::mem::transmute(ORIG_GDI_SWAP.load(Ordering::Relaxed)) };
+    unsafe { orig(hdc) }
+}
+
+unsafe extern "system" fn wgl_swap(hdc: *mut c_void) -> i32 {
+    unsafe { generic_present(hdc) };
+    let orig: unsafe extern "system" fn(*mut c_void) -> i32 = unsafe { std::mem::transmute(ORIG_WGL_SWAP.load(Ordering::Relaxed)) };
+    unsafe { orig(hdc) }
+}
+
+/// The current context's OpenGL (a swap of a DC without one: nothing).
+fn has_context() -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+    unsafe {
+        let module = GetModuleHandleA(c"opengl32.dll".as_ptr().cast());
+        if module.is_null() {
+            return false;
+        }
+        let Some(f) = GetProcAddress(module, c"wglGetCurrentContext".as_ptr().cast()) else { return false };
+        let current: unsafe extern "system" fn() -> usize = std::mem::transmute(f);
+        current() != 0
+    }
+}
+
+unsafe fn generic_present(hdc: *mut c_void) {
+    if !AUTO_ON.load(Ordering::Relaxed) || !has_context() {
+        return;
+    }
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetClientRect};
+    let window = unsafe { windows_sys::Win32::Graphics::Gdi::WindowFromDC(hdc as _) };
+    let mut rect = unsafe { std::mem::zeroed::<RECT>() };
+    if window.is_null() || unsafe { GetClientRect(window, &mut rect) } == 0 {
+        return;
+    }
+    let (ww, wh) = (rect.right - rect.left, rect.bottom - rect.top);
+    let fixed = AUTO_SIZE.load(Ordering::Relaxed);
+    let (w, h) = if fixed != 0 {
+        ((fixed >> 16) as i32, (fixed & 0xFFFF) as i32)
+    } else {
+        let top = unsafe { GetAncestor(window, GA_ROOT) };
+        match crate::window::requested(top as _) {
+            Some((w, h)) => (w as i32, h as i32),
+            None => return,
+        }
+    };
+    if w <= 0 || h <= 0 || ww <= 0 || wh <= 0 || (w, h) == (ww, wh) || w > ww || h > wh {
+        return;
+    }
+    let Some(gl) = gl() else {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| log!("glscale: no framebuffer objects (GL 3): not scaled"));
+        return;
+    };
+    // only a picture drawn at that size (a viewport of the window's size: drawn at full size)
+    let mut viewport = [0i32; 4];
+    unsafe { (gl.get_integerv)(0x0BA2, viewport.as_mut_ptr()) }; // GL_VIEWPORT
+    if fixed == 0 && (viewport[0], viewport[1], viewport[2], viewport[3]) != (0, 0, w, h) {
+        return;
+    }
+    let stretch = std::env::var("WAL_KEEP_ASPECT_RATIO").is_ok_and(|v| v.trim() == "0") && w * 3 != h * 4;
+    unsafe { blit_scaled(gl, w, h, ww, wh, stretch) };
 }

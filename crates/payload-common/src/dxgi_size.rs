@@ -38,7 +38,7 @@ static FIXED: AtomicBool = AtomicBool::new(false);
 static FIXED_SIZE: AtomicU64 = AtomicU64::new(0);
 
 pub fn init() {
-    if desktop_override().is_some() && !HOOKED.swap(true, Ordering::AcqRel) {
+    if (desktop_override().is_some() || crate::screenshot::borderless()) && !HOOKED.swap(true, Ordering::AcqRel) {
         std::thread::spawn(hook_factory);
     }
 }
@@ -126,16 +126,30 @@ fn desktop_size(what: &str, width: &mut u32, height: &mut u32) {
 /// `IDXGIFactory::CreateSwapChain`: DXGI_SWAP_CHAIN_DESC (BufferDesc's Width, Height first).
 unsafe extern "system" fn create_swap_chain(factory: P, device: P, desc: *mut u32, out: *mut P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, P, *mut u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(CREATE_SWAP_CHAIN.load(Ordering::Relaxed)) };
+    // the window of a full screen swap chain made windowed (`WAL_D3D_BORDERLESS`: covers the screen)
+    let mut cover: P = std::ptr::null_mut();
     if !desc.is_null() {
         unsafe { desktop_size("swap chain", &mut *desc, &mut *desc.add(1)) };
         remember_size(unsafe { *desc }, unsafe { *desc.add(1) });
-        // BOOL Windowed (dword 14)
-        if unsafe { *desc.add(14) } == 0 {
+        // HWND OutputWindow, BOOL Windowed after BufferDesc (7), SampleDesc (2), BufferUsage
+        // and BufferCount: dwords 11 and 12 in 32-bit, 12 (aligned) and 14 in 64-bit
+        let (window, windowed) = if cfg!(target_pointer_width = "64") { (12, 14) } else { (11, 12) };
+        if unsafe { *desc.add(windowed) } == 0 {
             log!("dxgi size: the full screen swap chain made windowed");
-            unsafe { *desc.add(14) = 1 };
+            unsafe { *desc.add(windowed) = 1 };
+            cover = unsafe { *(desc.add(window) as *const usize) } as P;
         }
     }
+    let size = if desc.is_null() { (0, 0) } else { unsafe { (*desc, *desc.add(1)) } };
+    // a windowed one too: its top-level window is screen-sized (`WAL_WINDOW_SIZE=screen`)
+    if cover.is_null() && !desc.is_null() {
+        let window = if cfg!(target_pointer_width = "64") { 12 } else { 11 };
+        cover = unsafe { *(desc.add(window) as *const usize) } as P;
+    }
     let hr = unsafe { orig(factory, device, desc, out) };
+    if hr >= 0 && crate::screenshot::borderless() {
+        borderless_window(cover, size);
+    }
     if hr >= 0 && !out.is_null() && !unsafe { *out }.is_null() {
         hook_swap_chain(unsafe { *out });
     }
@@ -143,7 +157,7 @@ unsafe extern "system" fn create_swap_chain(factory: P, device: P, desc: *mut u3
 }
 
 /// `IDXGIFactory2::CreateSwapChainForHwnd`: DXGI_SWAP_CHAIN_DESC1 (Width, Height first).
-unsafe extern "system" fn create_swap_chain_hwnd(factory: P, device: P, hwnd: P, desc: *mut u32, _fullscreen: P, output: P, out: *mut P) -> HRESULT {
+unsafe extern "system" fn create_swap_chain_hwnd(factory: P, device: P, hwnd: P, desc: *mut u32, fullscreen: P, output: P, out: *mut P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, P, P, *mut u32, P, P, *mut P) -> HRESULT = unsafe { std::mem::transmute(CREATE_SWAP_CHAIN_HWND.load(Ordering::Relaxed)) };
     if !desc.is_null() {
         unsafe { desktop_size("swap chain", &mut *desc, &mut *desc.add(1)) };
@@ -151,10 +165,39 @@ unsafe extern "system" fn create_swap_chain_hwnd(factory: P, device: P, hwnd: P,
     }
     // DXGI_SWAP_CHAIN_FULLSCREEN_DESC: windowed
     let hr = unsafe { orig(factory, device, hwnd, desc, std::ptr::null_mut(), output, out) };
+    // DXGI_SWAP_CHAIN_FULLSCREEN_DESC's Windowed (dword 4) false: made windowed (null above)
+    if hr >= 0 && crate::screenshot::borderless() {
+        if !fullscreen.is_null() && unsafe { *(fullscreen as *const u32).add(4) } == 0 {
+            log!("dxgi size: the full screen swap chain made windowed");
+        }
+        let size = if desc.is_null() { (0, 0) } else { unsafe { (*desc, *desc.add(1)) } };
+        borderless_window(hwnd, size);
+    }
     if hr >= 0 && !out.is_null() && !unsafe { *out }.is_null() {
         hook_swap_chain(unsafe { *out });
     }
     hr
+}
+
+/// `WAL_D3D_BORDERLESS`: a swap chain's top-level window placed over its picture's aspect
+/// rectangle of the screen (child windows and tiny pictures left alone).
+fn borderless_window(hwnd: P, size: (u32, u32)) {
+    if hwnd.is_null() || !unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetParent(hwnd as _) }.is_null() {
+        return;
+    }
+    let (w, h) = picture_size(hwnd, size);
+    if w >= 64 && h >= 64 {
+        unsafe { crate::screenshot::cover_aspect(hwnd, w, h) };
+    }
+}
+
+/// A swap chain's picture size: its back buffer's, else (0x0: the window's) the size the game
+/// gave its window.
+fn picture_size(hwnd: P, (w, h): (u32, u32)) -> (u32, u32) {
+    if w > 0 && h > 0 {
+        return (w, h);
+    }
+    crate::window::requested(hwnd as _).unwrap_or((0, 0))
 }
 
 fn hook_swap_chain(swap: P) {
