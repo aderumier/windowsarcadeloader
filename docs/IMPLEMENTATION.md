@@ -659,9 +659,13 @@ static). Same dumps, profiles, payloads and run loop; the platform modules are s
   `WAL_NO_MODE_CHANGE=1`, `WAL_WINDOW_POPUP=1`, `WAL_HIDE_CURSOR=1`, `WAL_WINDOW_SIZE=screen`
   (not with `WAL_DESKTOP_SIZE`); a profile's values win (`WAL_WINDOW_SIZE: none`). The desktop
   keeps its mode: fullscreen d3d8/d3d9 devices and DXGI swap chains are made windowed at the
-  game's own size, their window a borderless popup over the screen, Direct3D scaling the
-  picture, aspect kept (`borderless_aspect`: the back buffer's, unless `WAL_KEEP_ASPECT_RATIO=0`
-  and not 4:3; the profile's `WAL_D3D9_ASPECT` wins). A 0x0 back buffer (the window's size)
+  game's own size, their window a borderless popup over the picture's rectangle of the screen
+  (`cover_aspect`), black strip windows around it (`bezel::black_strips`), Direct3D stretching
+  the whole back buffer to the whole window. Aspect kept (`borderless_aspect`: the back
+  buffer's, unless `WAL_KEEP_ASPECT_RATIO=0` and not 4:3; the profile's `WAL_D3D9_ASPECT` wins:
+  the whole screen, its letterbox in the present). Not a present to a part of a screen-sized
+  window: native Direct3D 8/9 allows a destination rectangle only with `D3DSWAPEFFECT_COPY`
+  (a Windows user's Fast & Furious, D3D8 640x480: its window never drawn, invisible). A 0x0 back buffer (the window's size)
   takes the size the game asked for its window (`window::requested`). Checked under Wine
   (Pleasant Goat: 1024x1536 portrait in a 1920x1080 window, pillarboxed).
   DXGI (D3D10/11, dgVoodoo's output): a swap chain's top-level window is placed over its
