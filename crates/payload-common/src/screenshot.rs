@@ -33,9 +33,12 @@
 //! * `WAL_D3D_BORDERLESS=1` (the Windows launcher's default): a real Windows desktop keeps its
 //!   mode. Fullscreen devices (d3d8 and d3d9, and DXGI swap chains: `dxgi_size.rs`) are created
 //!   windowed with the game's own back buffer size, their window a borderless popup over the
-//!   whole screen, Direct3D stretching the picture to it. Without `WAL_D3D9_ASPECT` the
-//!   picture keeps its back buffer's aspect (black bars), unless `WAL_KEEP_ASPECT_RATIO=0` and
-//!   the game is not 4:3 (a wide game stretched over a 4:3 screen; 4:3 games always keep it).
+//!   picture's rectangle of the screen (black strip windows around it: `bezel.rs`), Direct3D
+//!   stretching the whole back buffer to the whole window (native Direct3D refuses a present to
+//!   a part of the window without `D3DSWAPEFFECT_COPY`: a Windows user's Fast & Furious window
+//!   stayed undrawn, invisible). Without `WAL_D3D9_ASPECT` the picture keeps its back buffer's
+//!   aspect, unless `WAL_KEEP_ASPECT_RATIO=0` and the game is not 4:3 (a wide game stretched over
+//!   a 4:3 screen; 4:3 games always keep it); with it, the whole screen and its letterbox.
 //!   `WAL_D3D9_WINDOWED_SIZE` wins over it.
 //! * `WAL_D3D9_MAX_FPS=<n>`: `Present` waits so that frames come at most `n` per second (d3d9
 //!   and d3d8; 60 by default in the launcher's defaults, 0: no limit). Games timed by frames
@@ -182,8 +185,14 @@ static FULLSCREEN_SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
 /// A fullscreen device could not be created (a display mode the screen does not have: Xorg
 /// only offers the output's real modes, a TV has no 1280x800): devices are windowed from then on.
 static WINDOWED_FALLBACK: AtomicBool = AtomicBool::new(false);
-/// `WAL_D3D_BORDERLESS`: a fullscreen device was made windowed, its window to cover the screen.
+/// `WAL_D3D_BORDERLESS`: a device's window to place over its picture's rectangle of the screen.
 static BORDERLESS_COVER: AtomicBool = AtomicBool::new(false);
+/// `WAL_D3D_BORDERLESS`: the picture's aspect on the screen (the window is placed on it; the
+/// device presents its whole back buffer to its whole window: native Direct3D presents to a
+/// destination rectangle only with `D3DSWAPEFFECT_COPY`, nothing reached the window otherwise),
+/// none when stretched. The last device's back buffer size.
+static BORDERLESS_ASPECT: Mutex<Option<(u32, u32)>> = Mutex::new(None);
+static BORDERLESS_PICTURE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
 /// `WAL_D3D9_ASPECT` given by the profile (the borderless aspect never replaces it).
 static ASPECT_FIXED: AtomicBool = AtomicBool::new(false);
 static WINDOWED_SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
@@ -781,9 +790,11 @@ unsafe fn override_size_at(params: P, windowed_index: usize) {
         if w >= 64 && h >= 64 {
             if unsafe { *p.add(windowed_index) } == 0 {
                 unsafe { make_windowed(params, windowed_index) };
-                BORDERLESS_COVER.store(true, Ordering::Relaxed);
                 log!("d3d: fullscreen {w}x{h} device made windowed, borderless over the screen");
             }
+            // its window placed over the picture's rectangle once the device is made
+            BORDERLESS_COVER.store(true, Ordering::Relaxed);
+            *BORDERLESS_PICTURE.lock().unwrap() = Some((w, h));
             borderless_aspect(w, h);
         }
     }
@@ -816,7 +827,7 @@ fn borderless_aspect(w: u32, h: u32) {
     }
     let stretch = std::env::var("WAL_KEEP_ASPECT_RATIO").is_ok_and(|v| v.trim() == "0") && w * 3 != h * 4;
     let aspect = (!stretch).then_some((w, h));
-    let mut current = ASPECT.lock().unwrap();
+    let mut current = BORDERLESS_ASPECT.lock().unwrap();
     if *current != aspect {
         match aspect {
             Some(_) => log!("d3d: picture kept at {w}:{h} on the screen"),
@@ -826,11 +837,14 @@ fn borderless_aspect(w: u32, h: u32) {
     }
 }
 
-/// `WAL_D3D_BORDERLESS`: the device's window made a borderless popup over the screen, once a
-/// fullscreen device was made windowed.
+/// `WAL_D3D_BORDERLESS`: the device's top-level window made a borderless popup over its
+/// picture's rectangle of the screen ([`cover_aspect`]).
 pub(crate) fn cover_borderless(hwnd: P) {
-    if BORDERLESS_COVER.load(Ordering::Relaxed) {
-        unsafe { cover_screen(hwnd) };
+    if !BORDERLESS_COVER.load(Ordering::Relaxed) || hwnd.is_null() || !unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetParent(hwnd as _) }.is_null() {
+        return;
+    }
+    if let Some((w, h)) = *BORDERLESS_PICTURE.lock().unwrap() {
+        unsafe { cover_aspect(hwnd, w, h) };
     }
 }
 
@@ -865,7 +879,7 @@ unsafe fn fullscreen_fallback(hr: HRESULT, params: P, windowed_index: usize, dev
     true
 }
 
-/// `WAL_D3D_BORDERLESS` for a picture Direct3D stretches to its whole window (DXGI): `hwnd`
+/// `WAL_D3D_BORDERLESS`, a picture Direct3D stretches to its whole window (d3d8, d3d9, DXGI): `hwnd`
 /// a borderless window over the largest centered rectangle of the `w`x`h` picture's aspect
 /// ([`borderless_aspect`]), black strips around it; the whole screen when stretched.
 pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
@@ -880,7 +894,9 @@ pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
         borderless_aspect(w, h);
     }
     let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-    let [l, t, r, b] = match *ASPECT.lock().unwrap() {
+    // (the profile's `WAL_D3D9_ASPECT` letterboxes in the device's present: the whole screen)
+    let aspect = if ASPECT_FIXED.load(Ordering::Relaxed) { None } else { *BORDERLESS_ASPECT.lock().unwrap() };
+    let [l, t, r, b] = match aspect {
         Some((aw, ah)) => fit(sw, sh, aw, ah),
         None => [0, 0, sw, sh],
     };
@@ -1327,8 +1343,8 @@ pub fn picture_rect() -> [f32; 4] {
     let (sw, sh) = (sw as f32, sh as f32);
     // a desktop stretched over the screen (`WAL_DESKTOP_STRETCH`) is the whole screen
     let desktop = crate::desktop::size().filter(|_| !crate::desktop::stretched());
-    // the aspect presented (the profile's, or the borderless back buffer's)
-    let aspect = (*ASPECT.lock().unwrap()).or(d3d9_aspect()).or(desktop.map(|(w, h)| (w as u32, h as u32)));
+    // the aspect presented (the profile's), or the borderless window's picture
+    let aspect = (*ASPECT.lock().unwrap()).or(*BORDERLESS_ASPECT.lock().unwrap()).or(d3d9_aspect()).or(desktop.map(|(w, h)| (w as u32, h as u32)));
     let Some((aw, ah)) = aspect.map(|(w, h)| (w as f32, h as f32)).filter(|&(w, h)| w > 0.0 && h > 0.0 && sw > 0.0 && sh > 0.0) else {
         return [0.0, 0.0, 1.0, 1.0];
     };
