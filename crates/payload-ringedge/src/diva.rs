@@ -75,6 +75,9 @@ fn allnet(diva: bool) {
         crate::bbserver::set_role();
         crate::bbserver::extend_markers();
         crate::bbserver::free_play();
+        if crate::bbserver::build().complete {
+            crate::bbserver::hook_responses();
+        }
     } else if std::env::var("WAL_RINGEDGE_ALLNET").is_ok_and(|v| v.trim() == "shiningforce") {
         // Shining Force Cross's title server (`/SBVB/`)
         wal_payload_common::allnet::set_title(crate::sfcserver::answer);
