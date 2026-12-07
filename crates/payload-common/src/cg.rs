@@ -1015,6 +1015,27 @@ fn set_instance(instance: i32) {
         // GL_VERTEX_PROGRAM_ARB
         unsafe { local(0x8620, crate::nvasm::INSTANCE_LOCAL, v, v, v, v) };
     }
+    // the generic interpolant 0 (`nvasm::ATTRIB_ENV`): Border Break X's vertex programs write
+    // their instance's object color there (`env[vertex.instance + 59]`), the fragment
+    // environment parameter gets that instance's (else every instance gets object 0's: its
+    // HUD's fade layers washed the screen white)
+    if ATTRIB_MIRROR.load(Ordering::Relaxed) {
+        static ENV: OnceLock<(usize, usize)> = OnceLock::new();
+        let (get, set) = *ENV.get_or_init(|| {
+            let orig: unsafe extern "system" fn(*const c_char) -> usize = unsafe { std::mem::transmute(ORIG_GL_PROC.load(Ordering::Relaxed)) };
+            unsafe { (orig(c"glGetProgramEnvParameterfvARB".as_ptr()), orig(c"glProgramEnvParameter4fvARB".as_ptr())) }
+        });
+        if get != 0 && set != 0 {
+            let get: unsafe extern "system" fn(u32, u32, *mut f32) = unsafe { std::mem::transmute(get) };
+            let set: unsafe extern "system" fn(u32, u32, *const f32) = unsafe { std::mem::transmute(set) };
+            let mut v = [0f32; 4];
+            let attrib = crate::nvasm::ATTRIB_ENV;
+            unsafe {
+                get(0x8620, attrib + instance.max(0) as u32, v.as_mut_ptr());
+                set(0x8804, attrib, v.as_ptr());
+            }
+        }
+    }
 }
 
 /// `glDrawElementsInstanced*`: one `glDrawElements` per instance ([`set_instance`]).
@@ -1293,6 +1314,11 @@ unsafe fn gl_shot(hdc: *mut c_void, n: usize) {
     let after = unsafe { error() };
     if before != 0 || after != 0 {
         log!("cg: shot: GL errors {before:#x} {after:#x}");
+    }
+    // opaque: the game leaves its 3D scene's alpha below 1 in the back buffer (its glow
+    // amount), which the screen ignores but viewers of the BMP composite (a white haze)
+    for p in pixels.chunks_mut(4) {
+        p[3] = 255;
     }
     // bottom-up rows
     let row = (w * 4) as usize;

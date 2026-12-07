@@ -3,11 +3,9 @@
 # each option explained there; the FUN_ addresses in the comments below are Scramble's).
 # Override values in userprofiles/ringedge2/border-break-x.yaml.
 #
-# WORK IN PROGRESS - boots to its attract (FREE PLAY), card select (「カードなし」), GP, mode
-# select (個人演習, the CPU practice, the only offline mode), faction, weapon and sortie point,
-# then the battle (timer, HUD, minimap, moving, firing). Open: the battle's picture is washed out
-# to white (a full screen layer colored by NV_gpu_program4's interpolant 0, which the OpenGL
-# fix-up reads at its first object's index only, and a white haze over the world).
+# Boots to its attract (FREE PLAY), card select (「カードなし」), GP, mode select (個人演習, the
+# CPU practice, the only offline mode), faction, weapon and sortie point, then the battle (timer,
+# HUD, minimap, moving, firing), its picture as on NVIDIA (tested headless, not yet on a desktop).
 # The title server's answers (its protocol ~690 keys longer than Scramble's) are completed by
 # the game's own response classes (the payload's bbserver, its build told by nrs.exe's time
 # stamp, its free play and role addresses too). The dump needs the folders System
