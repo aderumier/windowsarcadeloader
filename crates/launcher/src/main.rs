@@ -82,7 +82,7 @@ usage:
       Print the merged profile.
   arcade-launcher prepare <dump> | <gameid> [--root DIR] [--profile FILE]...
       Create the game's wine prefix and install its winetricks verbs (prefix_tricks and
-      tricks), without running the game.
+      tricks), without running the game (Linux only).
   arcade-launcher exe-index <folder>... [--root DIR]
       Add the executables of the game images and dump folders under the folders (their
       <gameid>.windowsloader files) to systemprofiles/exe-index.yaml: the frontend's scan
@@ -174,6 +174,7 @@ fn real_main() -> Result<()> {
             println!("# {} from {:?}\n{p:#?}", p.id, p.sources);
             Ok(())
         }
+        "prepare" if cfg!(windows) => bail!("prepare: Wine prefixes are Linux only (the Windows launcher runs the games directly)"),
         "prepare" => {
             // the game's prefix, ready (created, its winetricks verbs installed)
             let p = load()?;
