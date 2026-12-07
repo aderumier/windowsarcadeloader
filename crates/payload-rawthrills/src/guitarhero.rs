@@ -15,7 +15,7 @@ use windows_sys::Win32::UI::Input::XboxController::{XINPUT_CAPABILITIES, XINPUT_
 use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowA, GetForegroundWindow, GetSystemMetrics, GetWindowRect, ShowWindow, SM_CXSCREEN, SM_CYSCREEN, SWP_NOZORDER, SWP_NOSIZE, SW_MINIMIZE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use windows_sys::core::GUID;
 
-// GHA's XInput writes, also used by OpenParrot's GHA implementation. These are checked so a
+// GHA's XInput writes, also used by the known GHA loader approach. These are checked so a
 // different executable build is left intact.
 const XINPUT_WRITES: [Site; 6] = [
     (0x53215c, &[0xc6, 0x04, 0x08, 0xff]),

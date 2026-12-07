@@ -38,7 +38,7 @@ static FIXED: AtomicBool = AtomicBool::new(false);
 static FIXED_SIZE: AtomicU64 = AtomicU64::new(0);
 
 pub fn init() {
-    if (desktop_override().is_some() || crate::screenshot::borderless()) && !HOOKED.swap(true, Ordering::AcqRel) {
+    if (desktop_override().is_some() || crate::screenshot::borderless() || frame_period().is_some()) && !HOOKED.swap(true, Ordering::AcqRel) {
         std::thread::spawn(hook_factory);
     }
 }
@@ -203,6 +203,48 @@ fn picture_size(hwnd: P, (w, h): (u32, u32)) -> (u32, u32) {
 fn hook_swap_chain(swap: P) {
     hook_slot(swap, 10, set_fullscreen_state as *const () as usize, &SET_FULLSCREEN_STATE);
     hook_slot(swap, 13, resize_buffers as *const () as usize, &RESIZE_BUFFERS);
+    if frame_period().is_some() {
+        // IDXGISwapChain::Present
+        hook_slot(swap, 8, present as *const () as usize, &PRESENT);
+    }
+}
+
+static PRESENT: AtomicUsize = AtomicUsize::new(0);
+
+/// `WAL_DXGI_MAX_FPS=<n>`: the swap chains' presents paced to `n` per second (a game timed by
+/// its frames presenting without vsync; d3d8/d3d9: `WAL_D3D9_MAX_FPS`).
+fn frame_period() -> Option<Duration> {
+    static PERIOD: std::sync::OnceLock<Option<Duration>> = std::sync::OnceLock::new();
+    *PERIOD.get_or_init(|| {
+        std::env::var("WAL_DXGI_MAX_FPS").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|f| *f > 0.0).map(|f| Duration::from_secs_f64(1.0 / f))
+    })
+}
+
+/// `IDXGISwapChain::Present`, waiting until one frame period after the previous one (sleep,
+/// then spin the last 2 ms; late frames do not pile up).
+unsafe extern "system" fn present(swap: P, interval: u32, flags: u32) -> HRESULT {
+    use std::sync::Mutex;
+    use std::time::Instant;
+    static NEXT: Mutex<Option<Instant>> = Mutex::new(None);
+    if let Some(period) = frame_period() {
+        let mut next = NEXT.lock().unwrap_or_else(|e| e.into_inner());
+        let target = next.unwrap_or_else(Instant::now);
+        let now = Instant::now();
+        if target > now {
+            let left = target - now;
+            if left > Duration::from_millis(2) {
+                std::thread::sleep(left - Duration::from_millis(2));
+            }
+            while Instant::now() < target {
+                std::hint::spin_loop();
+            }
+        }
+        // late: from now on, no catching up
+        let after = Instant::now();
+        *next = Some(if target + period > after { target + period } else { after + period });
+    }
+    let orig: unsafe extern "system" fn(P, u32, u32) -> HRESULT = unsafe { std::mem::transmute(PRESENT.load(Ordering::Relaxed)) };
+    unsafe { orig(swap, interval, flags) }
 }
 
 /// `IDXGISwapChain::SetFullscreenState`: always windowed.
