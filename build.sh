@@ -14,12 +14,22 @@ cargo build --profile "$PROFILE" --target x86_64-pc-windows-gnu -p wal-loader --
 # the 64-bit loader (payload_loader: Disney Crossy Road)
 cargo build --profile "$PROFILE" --target x86_64-pc-windows-gnu -p wal-loader --bin wal-loader
 
+# WINDOWS_LAUNCHER=1: the Windows 10/11 x64 launcher too (SDL3 built from source, linked
+# statically: needs cmake and the mingw-w64 C++ compiler)
+if [ -n "$WINDOWS_LAUNCHER" ]; then
+    CMAKE_SYSTEM_NAME=Windows CXX_x86_64_pc_windows_gnu=x86_64-w64-mingw32-g++ \
+        cargo build --profile "$PROFILE" --target x86_64-pc-windows-gnu -p wal-launcher --features sdl3/build-from-source-static
+fi
+
 # copy + rename: works while a previous launcher is running ("Text file busy")
 install_file() {
     cp "$1" "$2.tmp" && mv -f "$2.tmp" "$2"
 }
 mkdir -p dist/payloads
 install_file "target/$PROFILE/arcade-launcher" dist/arcade-launcher
+if [ -n "$WINDOWS_LAUNCHER" ]; then
+    install_file "target/x86_64-pc-windows-gnu/$PROFILE/arcade-launcher.exe" dist/arcade-launcher.exe
+fi
 for f in wal_nesica.dll wal_typex.dll wal_globalvr.dll wal_tsunami.dll wal_rawthrills.dll wal_ringedge.dll wal_seganu.dll wal_segashell.dll wal_wahlap.dll wal_europar.dll wal_adrenaline.dll wal_apm3.dll wal_konami.dll wal_bngrw.dll wal-loader.exe wal-avs-boot.exe wal-gasguzzlers.exe; do
     install_file "target/i686-pc-windows-gnu/$PROFILE/$f" "dist/payloads/$f"
 done

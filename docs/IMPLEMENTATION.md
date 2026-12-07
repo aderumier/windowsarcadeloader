@@ -610,6 +610,66 @@ server folder being named after the prefix directory's inode), child exit → br
 Subcommands: `run` (default), `input-test` (prints the merged sticks; works without a game
 profile), `show` (merged profile).
 
+### 5.6 Windows host (`win/`, WIP)
+
+`WINDOWS_LAUNCHER=1 ./build.sh` also builds `dist/arcade-launcher.exe` (Windows 10/11 x64, SDL3
+static). Same dumps, profiles, payloads and run loop; the platform modules are swapped in
+`main.rs` with `#[cfg_attr(windows, path = "win/...")]`:
+
+* `win/host.rs` is `wine::Wine` on Windows: no prefix (`prefix` only holds the run directories),
+  the game started directly (or through `wal-loader`), its processes in a job object
+  (`wineserver("-k")` = `TerminateJobObject`, `adopt()` after each spawn). Cabinet drives: the
+  payload's `WAL_DRIVES` only. `c_folders`: the payload's folder redirect `WAL_DIRS`
+  (`C:\Gvr=<run dir>\Gvr|...`, `paths::rewrite_folder`), no real `C:\` folder made. DXVK,
+  vkd3d-proton and d7vk: the runner's PE DLLs copied next to the executable (`local_dlls`).
+  Fonts: `AddFontResourceW` for the game's time. Registry files: rewritten to the payload's
+  registry redirect and `reg import`ed (below). Winetricks verbs: listed only.
+* Registry (`payload-common/src/registry.rs`, native Windows only, `WAL_REGISTRY_REDIRECT=0`
+  off): `RegOpenKey*` / `RegCreateKey*` of HKLM look in `HKCU\Software\WindowsArcadeLoader\HKLM`
+  first; a real key that cannot be written (no administrator) is copied there (`RegCopyTreeW`)
+  and the copy used. No 32/64-bit views there (`Wow6432Node` dropped from `.reg` files).
+* `win/process.rs`: kill-on-close jobs (the game's processes, `mount.exe`, the GUI's launcher)
+  and the stop event `Local\wal-launcher-stop-<pid>` (the GUI's Stop: SIGTERM's role).
+* `win/focus.rs`: the first 30 s, the largest window of the game's process tree brought to the
+  front when the foreground is another program's.
+* `win/guns.rs`: Raw Input mice, one by one (`RIDEV_INPUTSINK`). Guns: known USB ids (Sinden
+  16C0:0F01/0F02/0F38/0F39, Gun4IR 2341:8042-8045, AimTrak D209:1601-1608) or a product name
+  naming a gun; mice fill the other players. Absolute reports (0..65535) aim directly, with
+  the off-screen debounce; relative ones move over `mouse_screen`; `mouse_wrap` trackball.
+  `guns_grab` has no Windows equivalent.
+* `fsutil.rs`: run directory links: folders are junctions, files symlinks (Developer Mode or
+  administrator) else hard links (a file with several names counts as a link) else copies of
+  files up to 64 MB.
+* `win/keyboard.rs`: Raw Input keyboards (`RIDEV_INPUTSINK`, message-only window), scancodes
+  translated to the Linux key codes of `keys.rs` (evdev's names, checked against evdev by a test).
+* SquashFS images (`squashfs.rs`, `win::Mount`): `mount.exe` (squashoverlay,
+  github.com/aderumier/mount_squashfs_overlay: WinFsp, the image read in place) next to the
+  launcher or in the PATH, on a free letter from Z: down, writes in `<save_dir>/upper` (OCI
+  whiteouts, not overlayfs'); killed at the end to unmount. Needs WinFsp >= 1.10. The run
+  directory's file links cross volumes there: symlinks (Developer Mode) needed for files over
+  64 MB.
+* Screen (gamescope's role): the Windows launcher's defaults `WAL_D3D_BORDERLESS=1`,
+  `WAL_NO_MODE_CHANGE=1`, `WAL_WINDOW_POPUP=1`, `WAL_HIDE_CURSOR=1`, `WAL_WINDOW_SIZE=screen`
+  (not with `WAL_DESKTOP_SIZE`); a profile's values win (`WAL_WINDOW_SIZE: none`). The desktop
+  keeps its mode: fullscreen d3d8/d3d9 devices and DXGI swap chains are made windowed at the
+  game's own size, their window a borderless popup over the screen, Direct3D scaling the
+  picture, aspect kept (`borderless_aspect`: the back buffer's, unless `WAL_KEEP_ASPECT_RATIO=0`
+  and not 4:3; the profile's `WAL_D3D9_ASPECT` wins). A 0x0 back buffer (the window's size)
+  takes the size the game asked for its window (`window::requested`). Checked under Wine
+  (Pleasant Goat: 1024x1536 portrait in a 1920x1080 window, pillarboxed).
+  DXGI (D3D10/11, dgVoodoo's output): a swap chain's top-level window is placed over its
+  picture's aspect rectangle (`screenshot::cover_aspect`), the window sizing retargeted to it
+  (`window::retarget`) and black strips around it (`bezel::black_strips`). OpenGL
+  (`WAL_GL_SCALE=auto`, also a Windows default; `glscale::init_generic`): `gdi32!SwapBuffers` /
+  `opengl32!wglSwapBuffers` of the game and its DLLs; a picture whose viewport is the size the
+  game gave its window, smaller than the real window, is scaled over it (`blit_scaled`, GL 3
+  framebuffer blit, aspect rule as above). DXGI and OpenGL: compile-checked only (no local dump).
+  Fallback per profile: `WAL_NO_MODE_CHANGE: "0"` and `WAL_WINDOW_SIZE: none`.
+* `win/ffb.rs`: wheels through SDL3's haptic API (DirectInput FFB): constant, spring (center,
+  saturation; else autocenter), damper (else friction), sine vibration, as `ffb.rs`; SDL's
+  steering axis (the same sign as evdev's 0x4000). Untested on a wheel.
+* Not yet: touch, split screen, gamescope/`--headless`, device hotplug for guns.
+
 ## 6. Payloads
 
 ### 6.1 Common (`crates/payload-common`)

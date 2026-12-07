@@ -12,18 +12,23 @@ path = "src/main.rs"
 [dependencies]
 wal-protocol = { path = "../protocol" }
 anyhow = "1"
-evdev = "0.13"
 sdl3 = "0.20"
 serde = { version = "1", features = ["derive"] }
 serde_yaml_ng = "0.10"
 ctrlc = { version = "3", features = ["termination"] }
 eframe = "0.36.2"
 rfd = "0.17.2"
-libc = "0.2.190"
 libm = "0.2"
 backhand = { version = "0.25", default-features = false, features = ["gzip", "xz", "zstd", "lz4"] }
-x11rb = "0.13"
 cab = "0.6"
 sha2 = "0.10"
 md5 = { package = "md-5", version = "0.10" }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(unix)'.dependencies]
+evdev = "0.13"
+libc = "0.2.190"
+x11rb = "0.13"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Diagnostics_ToolHelp", "Win32_Devices_HumanInterfaceDevice"] }

@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
+use crate::fsutil;
+
 /// Legacy names of the `D:` data folder in existing dumps, moved to the current one on start.
 const LEGACY_DATA_DIRS: [&str; 2] = [concat!("Open", "Parrot"), concat!("Tekno", "Parrot")];
 
@@ -70,8 +72,8 @@ pub fn build(run_dir: &Path, game_dir: &Path, hide: &[String], payloads: &[(&Pat
     fs::create_dir_all(run_dir).with_context(|| format!("creating {}", run_dir.display()))?;
     // previous links, the game files may have changed
     for entry in fs::read_dir(run_dir)?.flatten() {
-        if entry.file_type()?.is_symlink() {
-            fs::remove_file(entry.path())?;
+        if fsutil::is_link(&entry.path()) {
+            fsutil::remove_link(&entry.path())?;
         }
     }
     let excluded = |name: &str| {
@@ -90,7 +92,7 @@ pub fn build(run_dir: &Path, game_dir: &Path, hide: &[String], payloads: &[(&Pat
             eprintln!("rundir: keeping {} created by the game", dst.display());
             continue;
         }
-        std::os::unix::fs::symlink(entry.path(), &dst).with_context(|| format!("linking {}", dst.display()))?;
+        fsutil::link(&entry.path(), &dst)?;
     }
     for (src, name) in payloads {
         let dst = run_dir.join(name);
@@ -153,7 +155,7 @@ fn remove_stale(run_dir: &Path, installed: &BTreeSet<PathBuf>, dirs: &BTreeSet<P
 fn links_only(dir: &Path) -> Result<bool> {
     for entry in fs::read_dir(dir)?.flatten() {
         let kind = entry.file_type()?;
-        if !kind.is_symlink() && !(kind.is_dir() && links_only(&entry.path())?) {
+        if !fsutil::is_link(&entry.path()) && !(kind.is_dir() && links_only(&entry.path())?) {
             return Ok(false);
         }
     }
@@ -171,8 +173,8 @@ fn level(run_dir: &Path, game_dir: &Path, rel: &Path, hide: &[String], dirs: &BT
         .collect();
     let dst = run_dir.join(rel);
     // a real directory replaces a link left by a previous layout
-    if fs::symlink_metadata(&dst).is_ok_and(|m| m.file_type().is_symlink()) {
-        fs::remove_file(&dst)?;
+    if fsutil::is_link(&dst) {
+        fsutil::remove_link(&dst)?;
     }
     build(&dst, &game_dir.join(rel), &level_hide, &here)?;
     for child in children {

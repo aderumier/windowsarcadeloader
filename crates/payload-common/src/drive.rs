@@ -20,7 +20,7 @@ use std::ffi::c_void;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::paths::{Redirected, rewrite_drive};
+use crate::paths::{Redirected, rewrite_drive, rewrite_folder};
 use crate::{iat, log};
 use windows_sys::Win32::System::LibraryLoader::{GetModuleFileNameA, GetModuleFileNameW, GetModuleHandleA};
 
@@ -141,6 +141,12 @@ fn ansi(p: *const u8) -> Redirected<u8> {
             return r;
         }
     }
+    for d in dirs() {
+        let r = unsafe { rewrite_folder(p, &d.prefix, &d.ansi) };
+        if r.is_replaced() {
+            return r;
+        }
+    }
     Redirected { original: p, replaced: None }
 }
 
@@ -159,6 +165,12 @@ fn wide(p: *const u16) -> Redirected<u16> {
     }
     for d in mapped() {
         let r = unsafe { rewrite_drive(p, d.letter, &d.wide) };
+        if r.is_replaced() {
+            return r;
+        }
+    }
+    for d in dirs() {
+        let r = unsafe { rewrite_folder(p, &d.prefix, &d.wide) };
         if r.is_replaced() {
             return r;
         }
@@ -191,6 +203,39 @@ fn mapped() -> &'static [MappedDrive] {
                 let path = path.trim_end_matches('\\');
                 log!("drive: {}:\\ redirected to {path}", letter as char);
                 Some(MappedDrive { letter, ansi: ansi_path(path), wide: path.encode_utf16().collect() })
+            })
+            .collect()
+    })
+}
+
+/// A folder of the launcher's `WAL_DIRS` (the profile's `c_folders` on native Windows): the
+/// folder (lower case, `\\` separators) and its run directory folder.
+struct MappedDir {
+    prefix: Vec<u16>,
+    ansi: Vec<u8>,
+    wide: Vec<u16>,
+}
+
+/// `WAL_DIRS=<Windows folder>=<Windows path>|...`: folders a game reaches by absolute paths
+/// (`C:\\Gvr`), redirected to the run directory (Wine has them as links of its prefix's drive C:;
+/// a real Windows drive C: cannot hold them).
+fn dirs() -> &'static [MappedDir] {
+    static DIRS: OnceLock<Vec<MappedDir>> = OnceLock::new();
+    DIRS.get_or_init(|| {
+        let Ok(spec) = std::env::var(wal_protocol::env::DIRS) else { return Vec::new() };
+        spec.split('|')
+            .filter_map(|entry| {
+                // the folder holds no '=', its target may (a path with one)
+                let (folder, path) = entry.split_once('=')?;
+                let folder = folder.trim().replace('/', "\\");
+                let folder = folder.trim_end_matches('\\');
+                let path = path.trim_end_matches('\\');
+                if folder.len() < 3 || path.is_empty() {
+                    return None;
+                }
+                log!("drive: {folder} redirected to {path}");
+                let prefix = folder.encode_utf16().map(|c| if (0x41..=0x5A).contains(&c) { c + 0x20 } else { c }).collect();
+                Some(MappedDir { prefix, ansi: ansi_path(path), wide: path.encode_utf16().collect() })
             })
             .collect()
     })
@@ -347,7 +392,7 @@ unsafe extern "C" fn sqlite3_open16(path: *const u16, db: P) -> i32 {
 /// The payload's stand-in for SQLite's open function `name` (`real` its own), for the
 /// `DllImport`s resolved by `mono_imports`; `None` for another function or without a redirect.
 pub fn sqlite_import(name: &str, real: usize) -> Option<usize> {
-    if real == 0 || (letter().is_none() && game_drive().is_none() && mapped().is_empty()) {
+    if real == 0 || (letter().is_none() && game_drive().is_none() && mapped().is_empty() && dirs().is_empty()) {
         return None;
     }
     let (i, f) = match name {
@@ -594,7 +639,7 @@ macro_rules! hooks {
         /// Installs the redirection of the launcher's cabinet drives (`WAL_DRIVES`), in every
         /// program the payload runs in; a system's own [`init_letter`] adds its drive to it.
         pub fn init_drives() {
-            if !mapped().is_empty() {
+            if !mapped().is_empty() || !dirs().is_empty() {
                 install();
             }
         }
@@ -615,7 +660,7 @@ macro_rules! hooks {
                 }
                 // the payload's own files on the cabinet drives (the AMEX board's Y:\amex, the
                 // image information E:\ICF1)
-                if !mapped().is_empty() {
+                if !mapped().is_empty() || !dirs().is_empty() {
                     redirect_self();
                 }
                 profile_hooks();

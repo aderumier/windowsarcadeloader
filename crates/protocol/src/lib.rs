@@ -47,6 +47,10 @@ pub mod env {
     /// The profile's cabinet drives, `<letter>=<Windows path>` separated by `|`: the payload
     /// redirects their paths itself (Wine's mount manager can take their letters for a disk).
     pub const DRIVES: &str = "WAL_DRIVES";
+    /// The profile's folders reached by absolute paths (`c_folders`), `<Windows folder>=<Windows
+    /// path>` separated by `|` (`C:\\Gvr=D:\\wal\\run\\Gvr`): redirected by the payload where no
+    /// prefix can hold them (native Windows).
+    pub const DIRS: &str = "WAL_DIRS";
 }
 
 /// Digital inputs of the virtual stick, as bits of [`StickState::buttons`].

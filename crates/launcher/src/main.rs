@@ -1,17 +1,28 @@
-//! Windows arcade game launcher for Linux.
+//! Windows arcade game launcher for Linux and Windows.
 //!
-//! Reads physical inputs (SDL3 gamepads/wheels, evdev keyboards), maps them to virtual
-//! arcade sticks, serves them over TCP to the payload DLL running inside the game, and
-//! runs the game with a wine runner.
+//! Reads physical inputs (SDL3 gamepads/wheels, evdev or Raw Input keyboards), maps them to
+//! virtual arcade sticks, serves them over TCP to the payload DLL running inside the game, and
+//! runs the game with a wine runner (Linux) or directly (Windows 10/11 x64: `win/`).
+
+// Linux-only parts (Wine settings, evdev) are unused on Windows
+#![cfg_attr(windows, allow(dead_code, unused_imports))]
 
 mod config;
+#[cfg_attr(windows, path = "win/ffb.rs")]
 mod ffb;
+#[cfg_attr(windows, path = "win/focus.rs")]
 mod focus;
+mod fsutil;
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 mod glibc_compat;
+#[cfg_attr(windows, path = "win/guns.rs")]
 mod guns;
 mod gui;
 mod input;
+mod keys;
+#[cfg(windows)]
+#[path = "win/keyboard.rs"]
+mod keyboard;
 mod mapping;
 mod net_outputs;
 mod eamuse_card;
@@ -19,6 +30,9 @@ mod exe_index;
 mod nesica_card;
 mod pad_layout;
 mod players;
+#[cfg(windows)]
+#[path = "win/process.rs"]
+mod process;
 mod rundir;
 mod script;
 mod server;
@@ -26,8 +40,10 @@ mod sinden;
 mod split;
 mod squashfs;
 mod systems;
+#[cfg_attr(windows, path = "win/touch.rs")]
 mod touch;
 mod wheels;
+#[cfg_attr(windows, path = "win/host.rs")]
 mod wine;
 
 use std::process::Command;
@@ -217,6 +233,12 @@ fn real_main() -> Result<()> {
 }
 
 /// The process' main thread has exited (zombie state) while it is not reaped yet.
+#[cfg(windows)]
+fn main_thread_dead(_pid: u32) -> bool {
+    false
+}
+
+#[cfg(unix)]
 fn main_thread_dead(pid: u32) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/stat"))
         .ok()
@@ -228,6 +250,9 @@ fn stop_flag() -> Result<Arc<AtomicBool>> {
     let stop = Arc::new(AtomicBool::new(false));
     let s = stop.clone();
     ctrlc::set_handler(move || s.store(true, Ordering::SeqCst))?;
+    // Windows: the GUI's stop request (SIGTERM's role)
+    #[cfg(windows)]
+    process::watch_stop(stop.clone());
     Ok(stop)
 }
 
@@ -278,7 +303,16 @@ fn headless_gamescope(conf: &config::GamescopeConfig) -> config::GamescopeConfig
     config::GamescopeConfig { enabled: true, bin: conf.bin.clone(), width, height, args, narrow_screen_only: false }
 }
 
+/// The primary screen's size.
+#[cfg(windows)]
+fn screen_size() -> Option<(u32, u32)> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    (w > 0 && h > 0).then_some((w as u32, h as u32))
+}
+
 /// The X screen's size (`xrandr`'s current size), none without one.
+#[cfg(unix)]
 fn screen_size() -> Option<(u32, u32)> {
     let out = Command::new("xrandr").arg("--current").output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
@@ -384,9 +418,35 @@ fn gamescope(conf: &config::GamescopeConfig, cmd: Command) -> Command {
     gs
 }
 
+#[cfg(windows)]
+fn raise_open_files_limit() {}
+
+/// The game's processes killed: its process group (Linux), its job (Windows).
+fn kill_game(wine: &wine::Wine, child: &std::process::Child) {
+    #[cfg(unix)]
+    {
+        let _ = wine;
+        let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).stderr(std::process::Stdio::null()).status();
+    }
+    #[cfg(windows)]
+    {
+        let _ = child;
+        let _ = wine.wineserver("-k");
+    }
+}
+
+/// `cmd` in a process group of its own (Linux): whatever the game leaves is killed with it.
+fn own_group(cmd: &mut Command) {
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(cmd, 0);
+    #[cfg(windows)]
+    let _ = cmd;
+}
+
 /// Open files limit of the game (wine with ntsync: a descriptor per synchronization object).
 /// Batocera starts games with 1024 (4096 hard): Crimzon Clover (DxLib) could not start its
 /// loading threads and quit. The kernel's maximum (fs.nr_open) as root, else the hard limit.
+#[cfg(unix)]
 fn raise_open_files_limit() {
     let wanted: libc::rlim_t = std::fs::read_to_string("/proc/sys/fs/nr_open")
         .ok()
@@ -425,6 +485,9 @@ struct RunOptions {
 fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> Result<()> {
     let border = sinden::select(profile)?;
     let dry_run = opts.dry_run;
+    if cfg!(windows) && opts.headless {
+        bail!("--headless needs gamescope: Linux only");
+    }
     raise_open_files_limit();
     if profile.exe.is_empty() {
         bail!("{}: launch a game from its dump (directory or <gameid>.windowsloader file)\n{USAGE}", profile.id);
@@ -559,6 +622,8 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     let reshade: &[String] = if use_reshade { &profile.reshade_files } else { &[] };
     wine.setup_d3d(profile.dxvk, reshade)?;
     wine.setup_ddraw(profile.graphics)?;
+    // Windows: DXVK / d7vk next to the executable (Linux: in the prefix)
+    payloads.extend(wine.local_dlls(rundir::is_pe64(&exe)));
 
     let mut hide: Vec<String> = profile.hide.clone();
     if !use_reshade {
@@ -630,6 +695,10 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     if !drives.is_empty() {
         wine.set_env(env::DRIVES, &drives);
     }
+    let dirs = wine.dir_redirects(&profile.c_folders, &run_dir);
+    if !dirs.is_empty() {
+        wine.set_env(env::DIRS, &dirs);
+    }
     if !profile.native_map.is_empty() {
         let map: Vec<String> = profile.native_map.iter().map(|(k, v)| format!("{k}={v}")).collect();
         wine.set_env(env::MAP, &map.join(","));
@@ -655,7 +724,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     // gamescope's screen)
     let real_screen = screen_size();
     // the profile's gamescope: with `narrow_screen_only`, on a screen narrower than its size
-    let use_gamescope = profile.gamescope.enabled
+    let use_gamescope = cfg!(unix) && profile.gamescope.enabled
         && (!profile.gamescope.narrow_screen_only
             || real_screen.is_some_and(|(w, h)| profile.gamescope.width > 0 && w * profile.gamescope.height < profile.gamescope.width * h));
     if profile.gamescope.narrow_screen_only && !opts.headless {
@@ -755,7 +824,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         }
         // own process group: whatever the game leaves (gamescope's reaper and its children) is
         // killed with it at the end
-        std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+        own_group(&mut cmd);
         cmd
     };
     let mut cmd = game_command(&profile.args, false, None);
@@ -801,9 +870,10 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     // started inside the game's gamescope instead)
     if !opts.headless && !use_gamescope {
         for mut cmd in profile.background.iter().filter_map(|p| background_command(p)) {
-            std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+            own_group(&mut cmd);
             eprintln!("launcher: starting background program {:?}", cmd.get_program());
-            cmd.spawn().with_context(|| format!("starting background program {:?}", cmd.get_program()))?;
+            let child = cmd.spawn().with_context(|| format!("starting background program {:?}", cmd.get_program()))?;
+            wine.adopt(&child);
         }
     }
     if !profile.background.is_empty() && !opts.headless && !use_gamescope {
@@ -822,7 +892,8 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         eprintln!("launcher: {count} lightgun(s) (WAL_GUN_COUNT)");
         cmd.env("WAL_GUN_COUNT", count.to_string());
     }
-    let mut child = cmd.spawn().context("starting wine")?;
+    let mut child = cmd.spawn().context("starting the game")?;
+    wine.adopt(&child);
     // its window to the front (a frontend keeping the focus hid it)
     let mut focus = if opts.headless || opts.instance.is_some() { None } else { focus::Focus::new(child.id()) };
 
@@ -891,14 +962,14 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         if kill_asked.is_some_and(|t| t.elapsed() > Duration::from_secs(5)) {
             eprintln!("launcher: the game still runs 5 s after wineserver -k: its processes killed");
             kill_asked = None;
-            let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).stderr(std::process::Stdio::null()).status();
+            kill_game(&wine, &child);
         }
         if let Some(status) = child.try_wait()? {
             // a game ending to be started again with other arguments (The Swarm: each stage
             // is a run of the game)
             if let Some(args) = server.take_relaunch().filter(|_| !killing) {
                 eprintln!("launcher: game exited ({status}), started again: {args}");
-                let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).stderr(std::process::Stdio::null()).status();
+                kill_game(&wine, &child);
                 // `exe=<file> [cwd=<dir>] args`: that executable of the game directory, with only
                 // these arguments (the test menu program), run from that folder of the game
                 // directory (its batch file's pushd: Virtua Fighter eSports' vf5fs\vfes.exe);
@@ -915,7 +986,8 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
                 if let Some(cwd) = cwd {
                     cmd.current_dir(run_exe_dir.join(cwd));
                 }
-                child = cmd.spawn().context("starting wine")?;
+                child = cmd.spawn().context("starting the game")?;
+                wine.adopt(&child);
                 focus = if opts.headless || opts.instance.is_some() { None } else { focus::Focus::new(child.id()) };
                 continue;
             }
@@ -930,12 +1002,12 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
                 // first: Goonya Fighter's test menu): its leftover threads killed, the relaunch
                 // follows
                 eprintln!("launcher: the game's main thread is gone (relaunch asked): ending it");
-                let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).stderr(std::process::Stdio::null()).status();
+                kill_game(&wine, &child);
             } else if main_thread_dead(child.id()) {
                 eprintln!("launcher: the game's main thread is gone (crash): stopping the game");
                 killing = true;
                 let _ = wine.wineserver("-k");
-                let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).stderr(std::process::Stdio::null()).status();
+                kill_game(&wine, &child);
             }
         }
     };
@@ -945,6 +1017,6 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     }
     // leftover processes of the game (helpers, services)
     let _ = wine.wineserver("-k");
-    let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).stderr(std::process::Stdio::null()).status();
+    kill_game(&wine, &child);
     Ok(())
 }

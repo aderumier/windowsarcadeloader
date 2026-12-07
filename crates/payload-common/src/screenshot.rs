@@ -30,6 +30,13 @@
 //!   The adapter's display modes also list that size (60 Hz) when the monitor has none: games
 //!   checking for their mode before creating the device run on any screen (Music GunGun! 2:
 //!   1920x1080, "Direct3D device enumeration failed" on a 1280x720 screen).
+//! * `WAL_D3D_BORDERLESS=1` (the Windows launcher's default): a real Windows desktop keeps its
+//!   mode. Fullscreen devices (d3d8 and d3d9, and DXGI swap chains: `dxgi_size.rs`) are created
+//!   windowed with the game's own back buffer size, their window a borderless popup over the
+//!   whole screen, Direct3D stretching the picture to it. Without `WAL_D3D9_ASPECT` the
+//!   picture keeps its back buffer's aspect (black bars), unless `WAL_KEEP_ASPECT_RATIO=0` and
+//!   the game is not 4:3 (a wide game stretched over a 4:3 screen; 4:3 games always keep it).
+//!   `WAL_D3D9_WINDOWED_SIZE` wins over it.
 //! * `WAL_D3D9_MAX_FPS=<n>`: `Present` waits so that frames come at most `n` per second (d3d9
 //!   and d3d8; 60 by default in the launcher's defaults, 0: no limit). Games timed by frames
 //!   rely on vsync, which a window does not always get: Elevator Action under Xwayland ran at
@@ -175,6 +182,10 @@ static FULLSCREEN_SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
 /// A fullscreen device could not be created (a display mode the screen does not have: Xorg
 /// only offers the output's real modes, a TV has no 1280x800): devices are windowed from then on.
 static WINDOWED_FALLBACK: AtomicBool = AtomicBool::new(false);
+/// `WAL_D3D_BORDERLESS`: a fullscreen device was made windowed, its window to cover the screen.
+static BORDERLESS_COVER: AtomicBool = AtomicBool::new(false);
+/// `WAL_D3D9_ASPECT` given by the profile (the borderless aspect never replaces it).
+static ASPECT_FIXED: AtomicBool = AtomicBool::new(false);
 static WINDOWED_SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
 /// `WAL_D3D9_KEEP_WINDOW=1`: see [`show_device_window`].
 static KEEP_WINDOW: AtomicBool = AtomicBool::new(false);
@@ -318,6 +329,7 @@ pub fn init() {
     DESKTOP_WINDOW.store(std::env::var("WAL_D3D9_KEEP_WINDOW").is_ok_and(|v| v.trim() == "desktop"), Ordering::Relaxed);
     let aspect = d3d9_aspect();
     *ASPECT.lock().unwrap() = aspect;
+    ASPECT_FIXED.store(aspect_setting().is_some(), Ordering::Relaxed);
     let source = std::env::var("WAL_D3D9_SOURCE").ok().and_then(|v| {
         let n: Vec<i32> = v.split(',').filter_map(|c| c.trim().parse().ok()).collect();
         (n.len() == 4 && n[2] > 0 && n[3] > 0).then(|| [n[0], n[1], n[0] + n[2], n[1] + n[3]])
@@ -577,6 +589,7 @@ unsafe extern "system" fn create_device_ex(d3d: P, adapter: u32, kind: u32, wind
         unsafe {
             remember_window(params, window);
             show_device_window();
+            cover_borderless(DEVICE_WINDOW.load(Ordering::Relaxed) as P);
             wrap_device(*out);
             patch(*out, DEV_PRESENT_EX, present_ex as *const () as usize, &ORIG_PRESENT_EX);
             patch(*out, DEV_RESET_EX, reset_ex as *const () as usize, &ORIG_RESET_EX);
@@ -742,6 +755,38 @@ unsafe fn override_size_at(params: P, windowed_index: usize) {
     if crate::border::config().is_some() {
         unsafe { make_windowed(params,windowed_index) };
     }
+    if borderless() && WINDOWED_SIZE.lock().unwrap().is_none() {
+        if unsafe { *p == 0 || *p.add(1) == 0 } {
+            // the window's size: the size the game gave it (the window itself is made
+            // screen-sized), else its client area
+            let window = match unsafe { *(p.add(hwnd_index).cast::<usize>()) } {
+                0 => FOCUS_WINDOW.load(Ordering::Relaxed),
+                hwnd => hwnd,
+            };
+            let size = crate::window::requested(window as P).or_else(|| {
+                let mut r = windows_sys::Win32::Foundation::RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                (window != 0 && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(window as P, &mut r) } != 0)
+                    .then(|| ((r.right - r.left) as u32, (r.bottom - r.top) as u32))
+            });
+            if let Some((w, h)) = size.filter(|&(w, h)| w > 0 && h > 0) {
+                unsafe {
+                    *p = w;
+                    *p.add(1) = h;
+                }
+                log!("d3d: back buffer 0x0 -> {w}x{h} (the game's window size)");
+            }
+        }
+        let (w, h) = unsafe { (*p, *p.add(1)) };
+        // (a helper's tiny device left alone: a video renderer's 8x8)
+        if w >= 64 && h >= 64 {
+            if unsafe { *p.add(windowed_index) } == 0 {
+                unsafe { make_windowed(params, windowed_index) };
+                BORDERLESS_COVER.store(true, Ordering::Relaxed);
+                log!("d3d: fullscreen {w}x{h} device made windowed, borderless over the screen");
+            }
+            borderless_aspect(w, h);
+        }
+    }
     let windowed = unsafe { *p.add(windowed_index) } != 0;
     if !windowed && let Some((w, h)) = *FULLSCREEN_SIZE.lock().unwrap() {
         let (old_w, old_h) = unsafe { (*p, *p.add(1)) };
@@ -753,6 +798,39 @@ unsafe fn override_size_at(params: P, windowed_index: usize) {
     }
     if !windowed && WINDOWED_FALLBACK.load(Ordering::Relaxed) {
         unsafe { make_windowed(params, windowed_index) };
+    }
+}
+
+/// `WAL_D3D_BORDERLESS=1`.
+pub fn borderless() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("WAL_D3D_BORDERLESS").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// `WAL_D3D_BORDERLESS`: the picture's aspect from a `w`x`h` back buffer (the profile's
+/// `WAL_D3D9_ASPECT` wins): kept, unless `WAL_KEEP_ASPECT_RATIO=0` stretches a game that is not
+/// 4:3 (logged when it changes).
+fn borderless_aspect(w: u32, h: u32) {
+    if ASPECT_FIXED.load(Ordering::Relaxed) {
+        return;
+    }
+    let stretch = std::env::var("WAL_KEEP_ASPECT_RATIO").is_ok_and(|v| v.trim() == "0") && w * 3 != h * 4;
+    let aspect = (!stretch).then_some((w, h));
+    let mut current = ASPECT.lock().unwrap();
+    if *current != aspect {
+        match aspect {
+            Some(_) => log!("d3d: picture kept at {w}:{h} on the screen"),
+            None => log!("d3d: {w}x{h} picture stretched over the screen"),
+        }
+        *current = aspect;
+    }
+}
+
+/// `WAL_D3D_BORDERLESS`: the device's window made a borderless popup over the screen, once a
+/// fullscreen device was made windowed.
+pub(crate) fn cover_borderless(hwnd: P) {
+    if BORDERLESS_COVER.load(Ordering::Relaxed) {
+        unsafe { cover_screen(hwnd) };
     }
 }
 
@@ -787,8 +865,39 @@ unsafe fn fullscreen_fallback(hr: HRESULT, params: P, windowed_index: usize, dev
     true
 }
 
+/// `WAL_D3D_BORDERLESS` for a picture Direct3D stretches to its whole window (DXGI): `hwnd`
+/// a borderless window over the largest centered rectangle of the `w`x`h` picture's aspect
+/// ([`borderless_aspect`]), black strips around it; the whole screen when stretched.
+pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GWL_STYLE, GetSystemMetrics, GetWindowLongW, HWND_TOP, SM_CXSCREEN, SM_CYSCREEN, SWP_FRAMECHANGED, SWP_SHOWWINDOW,
+        SetWindowLongW, SetWindowPos, WS_CAPTION, WS_POPUP, WS_THICKFRAME,
+    };
+    if hwnd.is_null() {
+        return;
+    }
+    if w >= 64 && h >= 64 {
+        borderless_aspect(w, h);
+    }
+    let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    let [l, t, r, b] = match *ASPECT.lock().unwrap() {
+        Some((aw, ah)) => fit(sw, sh, aw, ah),
+        None => [0, 0, sw, sh],
+    };
+    crate::window::retarget(l, t, r - l, b - t);
+    unsafe {
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        SetWindowLongW(hwnd, GWL_STYLE, ((style & !(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP) as i32);
+        SetWindowPos(hwnd, HWND_TOP, l, t, r - l, b - t, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+    }
+    if (r - l, b - t) != (sw, sh) {
+        crate::bezel::black_strips();
+    }
+    log!("d3d: window {hwnd:?} at {l},{t} {}x{} for its {w}x{h} picture", r - l, b - t);
+}
+
 /// `hwnd` as a borderless window covering the primary screen.
-unsafe fn cover_screen(hwnd: P) {
+pub(crate) unsafe fn cover_screen(hwnd: P) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GWL_STYLE, GetSystemMetrics, GetWindowLongW, HWND_TOP, SM_CXSCREEN, SM_CYSCREEN, SWP_FRAMECHANGED, SWP_SHOWWINDOW,
         SetWindowLongW, SetWindowPos, WS_CAPTION, WS_POPUP, WS_THICKFRAME,
@@ -973,6 +1082,7 @@ unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window:
     if hr >= 0 && !out.is_null() && !unsafe { *out }.is_null() {
         unsafe { remember_window(params, window) };
         unsafe { show_device_window() };
+        cover_borderless(DEVICE_WINDOW.load(Ordering::Relaxed) as P);
         unsafe { log_device("d3d9", params, D3D9_WINDOWED, window) };
         unsafe { wrap_device(*out) };
     } else {
@@ -1217,7 +1327,8 @@ pub fn picture_rect() -> [f32; 4] {
     let (sw, sh) = (sw as f32, sh as f32);
     // a desktop stretched over the screen (`WAL_DESKTOP_STRETCH`) is the whole screen
     let desktop = crate::desktop::size().filter(|_| !crate::desktop::stretched());
-    let aspect = d3d9_aspect().or(desktop.map(|(w, h)| (w as u32, h as u32)));
+    // the aspect presented (the profile's, or the borderless back buffer's)
+    let aspect = (*ASPECT.lock().unwrap()).or(d3d9_aspect()).or(desktop.map(|(w, h)| (w as u32, h as u32)));
     let Some((aw, ah)) = aspect.map(|(w, h)| (w as f32, h as f32)).filter(|&(w, h)| w > 0.0 && h > 0.0 && sw > 0.0 && sh > 0.0) else {
         return [0.0, 0.0, 1.0, 1.0];
     };
@@ -1706,6 +1817,7 @@ mod d3d8 {
                 let device_window = unsafe { *p.add(6) } as usize as P;
                 // `Present`'s window when it passes none (the aspect's rectangle)
                 super::DEVICE_WINDOW.store(if device_window.is_null() { window } else { device_window } as usize, Ordering::Relaxed);
+                super::cover_borderless(if device_window.is_null() { window } else { device_window });
                 unsafe {
                     log!(
                         "d3d8: device {}x{} windowed {}, focus window {}, device window {}",

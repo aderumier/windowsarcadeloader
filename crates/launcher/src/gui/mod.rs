@@ -591,7 +591,7 @@ impl App {
                         }
                     }
                 }
-                InputEvent::Key(code, true) if code == evdev::KeyCode::KEY_ESC.code() && self.capture.is_some() => {
+                InputEvent::Key(code, true) if code == crate::keys::KEY_ESC && self.capture.is_some() => {
                     self.capture = None;
                     self.status = "cancelled".into();
                     self.esc_cancel = Some(Instant::now());
@@ -613,7 +613,7 @@ impl App {
     fn captured(&self, c: &Capture, ev: &InputEvent) -> Option<Captured> {
         let threshold = if c.row.kind == RowKind::Analog { 8000 } else { 16000 };
         match (c.device, ev) {
-            (Device::Keyboard, InputEvent::Key(code, true)) if *code != evdev::KeyCode::KEY_ESC.code() => {
+            (Device::Keyboard, InputEvent::Key(code, true)) if *code != crate::keys::KEY_ESC => {
                 Some(Captured::Key(*code))
             }
             // gamepads in the Gamepad tab, calibrated wheels (their inputs as a gamepad's) in the Wheel tab
@@ -843,6 +843,7 @@ impl App {
             let mut cmd = Command::new(exe);
             // the game stops with the window, even when the GUI is killed or crashes (the
             // launcher stops wine on SIGTERM)
+            #[cfg(unix)]
             unsafe {
                 std::os::unix::process::CommandExt::pre_exec(&mut cmd, || {
                     libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
@@ -859,6 +860,14 @@ impl App {
                 .stderr(Stdio::piped())
                 .spawn()
                 .context("starting the launcher")?;
+            // Windows: the launcher (and its game) ends with the window, even a killed one
+            #[cfg(windows)]
+            {
+                static JOB: std::sync::OnceLock<Option<crate::process::Job>> = std::sync::OnceLock::new();
+                if let Some(job) = JOB.get_or_init(|| crate::process::Job::new().ok()) {
+                    job.adopt(&child);
+                }
+            }
             let mut log = self.log.lock().expect("log");
             log.clear();
             log.push(format!("$ arcade-launcher run {}", file.display()));
@@ -892,7 +901,7 @@ impl App {
     fn stop(&mut self) {
         if let Some(r) = &self.running {
             // the launcher stops the game on SIGTERM (wineserver -k)
-            let _ = Command::new("kill").args(["-TERM", &r.child.id().to_string()]).status();
+            terminate(&r.child);
             self.status = format!("stopping {}", r.game);
         }
     }
@@ -2258,7 +2267,7 @@ impl Drop for App {
     fn drop(&mut self) {
         let Some(r) = &mut self.running else { return };
         eprintln!("gui: stopping {}", r.game);
-        let _ = Command::new("kill").args(["-TERM", &r.child.id().to_string()]).status();
+        terminate(&r.child);
         // the launcher kills wine (wineserver -k) and exits
         let deadline = Instant::now() + Duration::from_secs(10);
         while Instant::now() < deadline {
@@ -2269,6 +2278,14 @@ impl Drop for App {
         }
         let _ = r.child.kill();
     }
+}
+
+/// Asks a running launcher to stop its game and exit: SIGTERM (Linux), its stop event (Windows).
+fn terminate(child: &Child) {
+    #[cfg(unix)]
+    let _ = Command::new("kill").args(["-TERM", &child.id().to_string()]).status();
+    #[cfg(windows)]
+    crate::process::request_stop(child.id());
 }
 
 enum Action {

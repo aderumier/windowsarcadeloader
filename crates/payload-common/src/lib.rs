@@ -79,6 +79,8 @@ pub mod mouse_stick;
 #[cfg(windows)]
 pub mod drive;
 #[cfg(windows)]
+pub mod registry;
+#[cfg(windows)]
 pub mod ini;
 #[cfg(windows)]
 pub mod joystick;
@@ -263,6 +265,8 @@ pub fn start(name: &'static str) {
             crash::init();
             // this program's own options, before any is read
             exe_env::apply();
+            // native Windows: HKLM writes without rights redirected, before any is made
+            registry::init();
             // the profile's cabinet drives, before the system's own code opens files on them
             drive::init_drives();
             // before the X11 driver starts (its first window or screen query)
@@ -276,6 +280,8 @@ pub fn start(name: &'static str) {
             if border::config().is_some() { border_d3d11::init(); }
             screenshot::init();
             window::init();
+            // OpenGL pictures of the game's own size scaled to the window (`WAL_GL_SCALE`)
+            glscale::init_generic();
             split_capture::init();
             workarea::init();
             glview::init();
