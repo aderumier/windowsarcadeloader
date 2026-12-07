@@ -25,7 +25,7 @@ emulating each cabinet's I/O, dongle and network services in the game process.
 * Documentation: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) (implementation),
   [DESIGN.md](DESIGN.md) (research notes)
 
-## Games (418)
+## Games (438)
 
 Status: as verified by hand (docs/IMPLEMENTATION.md). Regression test: the game's latest
 automated run (started, still running, a window, a picture, sound; attract mode, coin and start
@@ -57,6 +57,7 @@ frames (`RawDrive`); "not seen": wired, not seen working in a test.
 | `taiko-no-tatsujin-nijiro-version` | Taiko no Tatsujin Nijiro Version | namcoes3 | works (user: 100%; boot online, card registration and load, songs played and scored, results saved), built-in game server with Banapassport cards, every song unlocked, free play |  | not yet | not in the test |  |
 | `synchronica` | Synchronica | namcoes3 | works (user: 100%, 2026-12-03; headless: boot checks, Banapassport cards with the built-in game server (registration, name entry, login, a 3-track credit saved: scores, titles, crowns, reloaded on the next login), guest play, coins, free play, test menu); touch screen = mouse or gun (red dot), touchpad / touchscreen fingers, pad stick pointer; the first title touch puts the card in |  | not yet | not in the test |  |
 | `mobile-suit-gundam-uc-card-builder` | Mobile Suit Gundam U.C. Card Builder | namcoes3 | works (user: 100%, 2026-12-03; headless: boot checks, Banapassport card registration and login, deck building, mission battles in auto pilot and manual, results and tutorial progress saved, reloaded on the next login), built-in game server, free play; the two screens split in one window (a key cycles both / main / touch screen), virtual card table with a card binder of the game's 392 cards (its own pictures), cards dragged with the mouse or touchpad / touchscreen fingers (red dot); Japanese text |  | not yet | not in the test |  |
+| `pac-man-battle-royale-chompionship` | Pac-Man Battle Royale Chompionship | namcoes3 | works (user: 100%, 2026-11-28), 4 players (the corner stations), free play |  |  | not in the test |  |
 | `star-wars-battle-pod` | Star Wars Battle Pod - The Force Awakens | namcoes3 | boots (2026-10-06), not user-verified |  | lamps (JVS) | not in the test |  |
 | `wangan-midnight-maximum-tune-5` | Wangan Midnight Maximum Tune 5 | namcoes3 | works (user: game works; headless: cards, new player, car, race, save) | cabinet link | lamps (JVS) | not in the test |  |
 | `wangan-midnight-maximum-tune-5dx` | Wangan Midnight Maximum Tune 5DX | namcoes3 | works (user), full screen; cards and game server | cabinet link | lamps (JVS) | not in the test |  |
@@ -328,6 +329,7 @@ frames (`RawDrive`); "not seen": wired, not seen working in a test.
 | `the-bishi-bashi` | The Bishi Bashi | konami | works (user: 100%; the 2010 build `BISHIBASHI.exe`: headless, attract, coin, name, character and mode select) |  |  | not in the test |  |
 | `bishi-bashi-champ-online` | Bishi Bashi Champ Online | konami | works (headless: attract, coins, start, a game against the computer), 3 players |  | lamps | not in the test |  |
 | `horse-riders-2` | Horse Riders 2 | konami | works (headless: boot checks, the shop's center station started hidden and linked, coins, free play, mode select, in-shop battle race entry and training, test menu; play: ACTION, then in-shop battle (single play / national need e-Amusement or horse cards on the camera readers, not emulated)); touch screen = mouse, gun or pad pointer; Japanese text; e-Amusement off |  |  | not in the test |  |
+| `mocap-sports` | Mocap Sports | konami | headless (2026-12-06): boot to attract, coins, free play, test menu, menus, baseball and tennis (serve and return); 2 motion controllers (stick, buttons, swings) |  |  | not in the test |  |
 | `dance-dance-revolution-2013` | Dance Dance Revolution 2013 | konami | works (user: 100%), e-Amusement cards (loader's server) |  |  | not in the test |  |
 | `yugioh-duel-terminal-6` | Yu-Gi-Oh! 5D's Duel Terminal 6 | konami | works (user: 100%) |  |  | not in the test |  |
 | `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) |  |  | not in the test |  |
@@ -405,10 +407,12 @@ frames (`RawDrive`); "not seen": wired, not seen working in a test.
 | `come-on-baby-2` | Come On Baby! 2 Winter Championship | arcadepc | user 100% (2026-11-09), 2 players (stick, 2 buttons, start) |  |  | not in the test |  |
 | `robin-hood` | Robin Hood | arcadepc | user 100% (2026-11-09), 1 gun |  | recoil | not in the test |  |
 | `shell-game` | The Price is Right Shell Game | arcadepc | user 100% (2026-12-02), 1 player (3 buttons) |  |  | not in the test |  |
+| `dino-king-battle` | Dino King Battle - King of Jurassic | arcadepc | user 100% (2026-12-02), 2 players (3 buttons each); English text |  |  | not in the test |  |
 | `afterlife-arcade` | Afterlife Arcade | arcadepc | user: works (2026-12-06); headless: title, free play, play, operator menu, 2 players split screen; pads (twin stick), mouse turns the view |  |  | not in the test |  |
 | `superspeed` | SuperSpeed | arcadepc | user 100% (2026-12-06), wheel |  | FFB (spring, damper, collision kicks, vibration) | not in the test |  |
 | `allied-tank-attack` | Allied Tank Attack | arcadepc | user: works (2026-12-06); headless: attract, coins, free play, start, gun / mode select, story mission; 2 players (yoke, pedals, buttons) |  |  | not in the test |  |
 | `zombie-land` | Zombie Land | arcadepc | headless (2026-12-06): attract, coin, free play, start, a 1P game, gun aim and trigger; 4 guns; outputs (start / gun lamps, gun motor and recoil, cabinet lights); all stages open (option) |  |  | not in the test |  |
+| `tatsunoko-vs-capcom` | Tatsunoko vs. Capcom: Cross Generation of Heroes | arcadepc | headless (2026-11-23): boot, coins, start, character select, player 2, test menu, free play; Dolphin RVA build; full screen on Batocera (2026-11-29) |  |  | not in the test |  |
 | `akuma-mortis-immortal` | Akuma Mortis Immortal | arcadepc | user 100% (2026-11-09), 2 guns |  | lamps, recoil, damage, life | not in the test |  |
 | `dcop` | DCOP | arcadepc | user 100% (2026-11-09), 1 gun |  | lamps, recoil, gun light, life, ammo | not in the test |  |
 | `ballistics` | Ballistics | arcadepc | user 100% (2026-11-09), 1 player (steering, throttle, buttons) |  |  | not in the test |  |
