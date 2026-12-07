@@ -26,13 +26,6 @@ use windows_sys::Win32::Graphics::Gdi::{AddFontResourceW, RemoveFontResourceW};
 
 use crate::config::{Graphics, Profile};
 
-/// Prefix setup progress (the frontend's prefix window; nothing to report on Windows).
-#[derive(Clone, Debug)]
-pub enum Progress {
-    Unpack(f32),
-    Verb { index: usize, total: usize, verb: String, done: bool },
-}
-
 const D3D_DLLS: [&str; 5] = ["d3d8", "d3d9", "d3d10core", "d3d11", "dxgi"];
 
 pub struct Wine {
@@ -51,7 +44,6 @@ pub struct Wine {
     job: crate::process::Job,
     /// Fonts added to the session, removed at the end.
     fonts: std::cell::RefCell<Vec<Vec<u16>>>,
-    pub progress: Option<std::sync::mpsc::Sender<Progress>>,
 }
 
 fn wide(s: &OsStr) -> Vec<u16> {
@@ -85,7 +77,6 @@ impl Wine {
             graphics: Graphics::Wine,
             job,
             fonts: Default::default(),
-            progress: None,
         };
         host.set_env("DXVK_LOG_LEVEL", "none");
         host.set_env("VKD3D_DEBUG", "none");
@@ -300,6 +291,7 @@ impl Wine {
         Ok(Command::new("cmd").args(["/c", "exit", "0"]).status()?)
     }
 
+    /// No Wine prefix on Windows: only the folder of the run directories made.
     pub fn prepare_prefix(&self) -> Result<()> {
         if !self.dry_run {
             fs::create_dir_all(&self.prefix).with_context(|| format!("creating {}", self.prefix.display()))?;

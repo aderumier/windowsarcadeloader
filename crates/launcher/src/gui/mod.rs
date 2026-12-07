@@ -5,6 +5,8 @@
 mod bindings;
 mod calibration;
 mod capture;
+// Wine prefixes: Linux only (the Windows launcher runs the games without one)
+#[cfg(unix)]
 mod prefixes;
 
 use std::collections::{BTreeMap, HashMap};
@@ -248,6 +250,7 @@ struct App {
     layout_pick: Option<usize>,
     layout_pressed: Option<&'static str>,
     /// The Wine prefixes window (`prefixes.rs`), opened at start when one is missing.
+    #[cfg(unix)]
     prefixes: prefixes::Prefixes,
     /// A folder scan running (its result).
     scanning: Option<Receiver<ScanResult>>,
@@ -276,6 +279,7 @@ impl App {
             }
             Err(e) => status = format!("{e:#}"),
         }
+        #[cfg(unix)]
         let prefixes = prefixes::Prefixes::new(&root, &profiles.iter().map(|(id, p)| (id.clone(), p)).collect::<Vec<_>>());
         drop(profiles);
         games.sort_by_key(|g| g.name.to_lowercase());
@@ -347,6 +351,7 @@ impl App {
             last_pad: None,
             layout_pick: None,
             layout_pressed: None,
+            #[cfg(unix)]
             prefixes,
             scanning: None,
             variants: Vec::new(),
@@ -832,6 +837,7 @@ impl App {
 
     fn launch(&mut self, game: usize) {
         let DumpState::Ready { target: file, .. } = self.dump_state(game) else { return };
+        #[cfg(unix)]
         if self.prefixes.busy() {
             self.status = "a Wine prefix is being set up: launch when it is done".into();
             self.prefixes.open = true;
@@ -2313,6 +2319,7 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_inputs();
         self.poll_running(ctx);
+        #[cfg(unix)]
         self.prefixes.poll(ctx);
         self.poll_scan();
         if self.capture.is_some() || self.show_layout {
@@ -2342,6 +2349,7 @@ impl eframe::App for App {
                     ui.label("scanning…");
                 }
                 ui.toggle_value(&mut self.show_log, "📄 Game log");
+                #[cfg(unix)]
                 ui.toggle_value(&mut self.prefixes.open, "🍷 Wine prefixes")
                     .on_hover_text("the Wine prefixes the games run in: unpack or install a missing one");
                 ui.toggle_value(&mut self.show_wheels, "🚗 Wheel calibration")
@@ -2381,6 +2389,7 @@ impl eframe::App for App {
                 });
             });
         }
+        #[cfg(unix)]
         self.prefixes.window(ui.ctx());
         self.variants_window(ui.ctx());
         self.wheels_window(ui.ctx());
