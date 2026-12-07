@@ -68,7 +68,15 @@ fn merge(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Files [`fsutil::link`] could not put in the run directory: (their run directory path, the
+/// dump's file), for the payload (`WAL_RUN_FALLBACK`).
+pub type Skipped = Vec<(PathBuf, PathBuf)>;
+
 pub fn build(run_dir: &Path, game_dir: &Path, hide: &[String], payloads: &[(&Path, &str)]) -> Result<()> {
+    build_skipping(run_dir, game_dir, hide, payloads, &mut Vec::new())
+}
+
+fn build_skipping(run_dir: &Path, game_dir: &Path, hide: &[String], payloads: &[(&Path, &str)], skipped: &mut Skipped) -> Result<()> {
     fs::create_dir_all(run_dir).with_context(|| format!("creating {}", run_dir.display()))?;
     // previous links, the game files may have changed
     for entry in fs::read_dir(run_dir)?.flatten() {
@@ -92,7 +100,9 @@ pub fn build(run_dir: &Path, game_dir: &Path, hide: &[String], payloads: &[(&Pat
             eprintln!("rundir: keeping {} created by the game", dst.display());
             continue;
         }
-        fsutil::link(&entry.path(), &dst)?;
+        if fsutil::link(&entry.path(), &dst)? == fsutil::Linked::Skipped {
+            skipped.push((dst, entry.path()));
+        }
     }
     for (src, name) in payloads {
         let dst = run_dir.join(name);
@@ -105,7 +115,8 @@ pub fn build(run_dir: &Path, game_dir: &Path, hide: &[String], payloads: &[(&Pat
 /// Builds the run directory of the game root `game_dir`: `real` (relative paths: the
 /// executable's folder, payload folders) are real directories down to them, and each payload
 /// `(source, path relative to the game root)` is installed in its folder.
-pub fn build_tree(run_dir: &Path, game_dir: &Path, hide: &[String], real: &[PathBuf], payloads: &[(&Path, PathBuf)]) -> Result<()> {
+/// Returns the files that could not be linked ([`Skipped`]).
+pub fn build_tree(run_dir: &Path, game_dir: &Path, hide: &[String], real: &[PathBuf], payloads: &[(&Path, PathBuf)]) -> Result<Skipped> {
     // every folder on the way to a real one or to a payload
     let mut dirs: BTreeSet<PathBuf> = BTreeSet::new();
     let parents = payloads.iter().filter_map(|(_, p)| p.parent().map(Path::to_path_buf));
@@ -118,9 +129,11 @@ pub fn build_tree(run_dir: &Path, game_dir: &Path, hide: &[String], real: &[Path
     }
     let installed: BTreeSet<PathBuf> = payloads.iter().map(|(_, p)| p.clone()).collect();
     remove_stale(run_dir, &installed, &dirs)?;
-    level(run_dir, game_dir, Path::new(""), hide, &dirs, payloads)?;
+    let mut skipped = Vec::new();
+    level(run_dir, game_dir, Path::new(""), hide, &dirs, payloads, &mut skipped)?;
     let list: String = installed.iter().map(|p| format!("{}\n", p.display())).collect();
-    fs::write(run_dir.join(INSTALLED), list).with_context(|| format!("writing {}", run_dir.join(INSTALLED).display()))
+    fs::write(run_dir.join(INSTALLED), list).with_context(|| format!("writing {}", run_dir.join(INSTALLED).display()))?;
+    Ok(skipped)
 }
 
 /// Files installed by the previous build (payloads, profile files), one path per line.
@@ -162,7 +175,7 @@ fn links_only(dir: &Path) -> Result<bool> {
     Ok(true)
 }
 
-fn level(run_dir: &Path, game_dir: &Path, rel: &Path, hide: &[String], dirs: &BTreeSet<PathBuf>, payloads: &[(&Path, PathBuf)]) -> Result<()> {
+fn level(run_dir: &Path, game_dir: &Path, rel: &Path, hide: &[String], dirs: &BTreeSet<PathBuf>, payloads: &[(&Path, PathBuf)], skipped: &mut Skipped) -> Result<()> {
     let children: Vec<&PathBuf> = dirs.iter().filter(|d| d.parent() == Some(rel)).collect();
     let mut level_hide = hide.to_vec();
     level_hide.extend(children.iter().filter_map(|d| d.file_name()).map(|n| n.to_string_lossy().into_owned()));
@@ -176,9 +189,9 @@ fn level(run_dir: &Path, game_dir: &Path, rel: &Path, hide: &[String], dirs: &BT
     if fsutil::is_link(&dst) {
         fsutil::remove_link(&dst)?;
     }
-    build(&dst, &game_dir.join(rel), &level_hide, &here)?;
+    build_skipping(&dst, &game_dir.join(rel), &level_hide, &here, skipped)?;
     for child in children {
-        level(run_dir, game_dir, child, hide, dirs, payloads)?;
+        level(run_dir, game_dir, child, hide, dirs, payloads, skipped)?;
     }
     Ok(())
 }

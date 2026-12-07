@@ -147,6 +147,9 @@ fn ansi(p: *const u8) -> Redirected<u8> {
             return r;
         }
     }
+    if let Some(r) = run_fallback_ansi(p) {
+        return r;
+    }
     Redirected { original: p, replaced: None }
 }
 
@@ -174,6 +177,9 @@ fn wide(p: *const u16) -> Redirected<u16> {
         if r.is_replaced() {
             return r;
         }
+    }
+    if let Some(r) = run_fallback_wide(p) {
+        return r;
     }
     Redirected { original: p, replaced: None }
 }
@@ -239,6 +245,100 @@ fn dirs() -> &'static [MappedDir] {
             })
             .collect()
     })
+}
+
+/// A file of the launcher's `WAL_RUN_FALLBACK`: the run directory's path (full, lower case,
+/// `\\` separators) and the dump's file.
+struct RunFile {
+    run: Vec<u16>,
+    ansi: Vec<u8>,
+    wide: Vec<u16>,
+}
+
+/// `WAL_RUN_FALLBACK=<run directory file>=<dump file>|...`: files the Windows launcher could not
+/// link into the run directory (the dump on another volume, a SquashFS image's mount, without
+/// Developer Mode: a large data file next to the executable): opened in the dump.
+fn run_files() -> &'static [RunFile] {
+    static FILES: OnceLock<Vec<RunFile>> = OnceLock::new();
+    FILES.get_or_init(|| {
+        let Ok(spec) = std::env::var(wal_protocol::env::RUN_FALLBACK) else { return Vec::new() };
+        let files: Vec<RunFile> = spec
+            .split('|')
+            .filter_map(|entry| {
+                // the = starting the dump's absolute path (X:\ or \\server): a name may hold one
+                let b = entry.as_bytes();
+                let at = (2..b.len()).find(|&i| {
+                    b[i] == b'=' && (b.get(i + 1..i + 3) == Some(b"\\\\") || (b.get(i + 1).is_some_and(u8::is_ascii_alphabetic) && b.get(i + 2) == Some(&b':')))
+                })?;
+                let (run, dump) = (&entry[..at], &entry[at + 1..]);
+                if run.len() < 3 || dump.is_empty() {
+                    return None;
+                }
+                Some(RunFile { run: normalized(&run.encode_utf16().collect::<Vec<_>>()), ansi: ansi_path(dump), wide: dump.encode_utf16().collect() })
+            })
+            .collect();
+        if !files.is_empty() {
+            log!("drive: {} run directory file(s) opened in the dump (not linked)", files.len());
+        }
+        files
+    })
+}
+
+/// A path lower case (ASCII), `/` as `\\`.
+fn normalized(path: &[u16]) -> Vec<u16> {
+    path.iter()
+        .map(|&c| match c {
+            0x2F => 0x5C,
+            0x41..=0x5A => c + 0x20,
+            _ => c,
+        })
+        .collect()
+}
+
+/// The full path of a NUL terminated wide path (`GetFullPathNameW`: relative to the current
+/// directory), normalized.
+fn full_normalized(path: &[u16]) -> Option<Vec<u16>> {
+    use windows_sys::Win32::Storage::FileSystem::GetFullPathNameW;
+    let mut buf = vec![0u16; 1024];
+    let n = unsafe { GetFullPathNameW(path.as_ptr(), buf.len() as u32, buf.as_mut_ptr(), std::ptr::null_mut()) } as usize;
+    if n == 0 || n >= buf.len() {
+        return None;
+    }
+    buf.truncate(n);
+    Some(normalized(&buf))
+}
+
+fn find_run_file(path: &[u16]) -> Option<&'static RunFile> {
+    let full = full_normalized(path)?;
+    run_files().iter().find(|f| f.run == full)
+}
+
+fn run_fallback_wide(p: *const u16) -> Option<Redirected<u16>> {
+    if run_files().is_empty() || p.is_null() {
+        return None;
+    }
+    let mut len = 0;
+    while unsafe { *p.add(len) } != 0 {
+        len += 1;
+    }
+    let path: Vec<u16> = unsafe { std::slice::from_raw_parts(p, len + 1) }.to_vec();
+    let file = find_run_file(&path)?;
+    Some(Redirected::replaced(file.wide.iter().copied().chain([0]).collect()))
+}
+
+fn run_fallback_ansi(p: *const u8) -> Option<Redirected<u8>> {
+    use windows_sys::Win32::Globalization::{CP_ACP, MultiByteToWideChar};
+    if run_files().is_empty() || p.is_null() {
+        return None;
+    }
+    let n = unsafe { MultiByteToWideChar(CP_ACP, 0, p, -1, std::ptr::null_mut(), 0) };
+    if n <= 0 {
+        return None;
+    }
+    let mut path = vec![0u16; n as usize];
+    unsafe { MultiByteToWideChar(CP_ACP, 0, p, -1, path.as_mut_ptr(), n) };
+    let file = find_run_file(&path)?;
+    Some(Redirected::replaced(file.ansi.iter().copied().chain([0]).collect()))
 }
 
 /// `path` in the ANSI code page (the narrow file functions' paths).
@@ -392,7 +492,7 @@ unsafe extern "C" fn sqlite3_open16(path: *const u16, db: P) -> i32 {
 /// The payload's stand-in for SQLite's open function `name` (`real` its own), for the
 /// `DllImport`s resolved by `mono_imports`; `None` for another function or without a redirect.
 pub fn sqlite_import(name: &str, real: usize) -> Option<usize> {
-    if real == 0 || (letter().is_none() && game_drive().is_none() && mapped().is_empty() && dirs().is_empty()) {
+    if real == 0 || (letter().is_none() && game_drive().is_none() && mapped().is_empty() && dirs().is_empty() && run_files().is_empty()) {
         return None;
     }
     let (i, f) = match name {
@@ -639,7 +739,7 @@ macro_rules! hooks {
         /// Installs the redirection of the launcher's cabinet drives (`WAL_DRIVES`), in every
         /// program the payload runs in; a system's own [`init_letter`] adds its drive to it.
         pub fn init_drives() {
-            if !mapped().is_empty() || !dirs().is_empty() {
+            if !mapped().is_empty() || !dirs().is_empty() || !run_files().is_empty() {
                 install();
             }
         }
@@ -660,7 +760,7 @@ macro_rules! hooks {
                 }
                 // the payload's own files on the cabinet drives (the AMEX board's Y:\amex, the
                 // image information E:\ICF1)
-                if !mapped().is_empty() || !dirs().is_empty() {
+                if !mapped().is_empty() || !dirs().is_empty() || !run_files().is_empty() {
                     redirect_self();
                 }
                 profile_hooks();
@@ -840,5 +940,37 @@ fn profile_hooks() {
                 ORIG_PROFILE[i].store(real as usize, Ordering::Relaxed);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod run_fallback_tests {
+    use super::*;
+
+    fn wide_z(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain([0]).collect()
+    }
+
+    fn out_wide(r: &Redirected<u16>) -> String {
+        let p = r.ptr();
+        let mut n = 0;
+        while unsafe { *p.add(n) } != 0 {
+            n += 1;
+        }
+        String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p, n) })
+    }
+
+    #[test]
+    fn skipped_files_opened_in_the_dump() {
+        unsafe { std::env::set_var(wal_protocol::env::RUN_FALLBACK, "C:\\run\\game\\SYSTEM.rez=Z:\\SYSTEM.rez|C:\\run\\game\\a=b.dat=Z:\\a=b.dat") };
+        let r = run_fallback_wide(wide_z("c:/RUN/Game/system.REZ").as_ptr()).expect("redirected");
+        assert_eq!(out_wide(&r), "Z:\\SYSTEM.rez");
+        let r = run_fallback_wide(wide_z("C:\\run\\game\\a=b.dat").as_ptr()).expect("name with '='");
+        assert_eq!(out_wide(&r), "Z:\\a=b.dat");
+        assert!(run_fallback_wide(wide_z("C:\\run\\game\\other.rez").as_ptr()).is_none());
+        let a = b"C:\\run\\game\\SYSTEM.rez\0";
+        let r = run_fallback_ansi(a.as_ptr()).expect("ansi");
+        let out = unsafe { std::ffi::CStr::from_ptr(r.ptr().cast()) };
+        assert_eq!(out.to_str().unwrap(), "Z:\\SYSTEM.rez");
     }
 }
