@@ -1155,8 +1155,18 @@ unsafe extern "system" fn program_string(target: u32, format: u32, len: i32, tex
             }
             // a fragment program not translated (Project DIVA Arcade's blurs without
             // WAL_RINGEDGE_CG_REPEAT, loops of a parameter's length): its first texture
-            // as is (a blur without radius), not an invalid program (nothing drawn)
-            fixed.or_else(|| (target == 0x8804).then(|| "!!ARBfp1.0\nTEMP c;\nTEX c, fragment.texcoord[0], texture[0], 2D;\nMOV result.color, c;\nEND\n".to_string()))
+            // as is (a blur without radius), not an invalid program (nothing drawn); one that
+            // doesn't read texture 0, 1 (Border Break X's ambient occlusion, a loop over 16
+            // samples with CONT: no occlusion)
+            fixed.or_else(|| {
+                (target == 0x8804).then(|| {
+                    if t.contains("texture[0]") {
+                        "!!ARBfp1.0\nTEMP c;\nTEX c, fragment.texcoord[0], texture[0], 2D;\nMOV result.color, c;\nEND\n".to_string()
+                    } else {
+                        "!!ARBfp1.0\nMOV result.color, {1, 1, 1, 1};\nEND\n".to_string()
+                    }
+                })
+            })
         }
         _ => None,
     };

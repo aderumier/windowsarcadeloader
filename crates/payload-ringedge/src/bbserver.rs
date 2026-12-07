@@ -230,6 +230,49 @@ fn ping(protocol: &str, common: &str) -> String {
     )
 }
 
+/// The executable's base address.
+fn base() -> usize {
+    unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) as usize }
+}
+
+/// One build of `nrs.exe`: the addresses (RVAs) of its settings ([`set_role`], [`free_play`]).
+pub(crate) struct Build {
+    /// the settings record's CRC (its first dword) and role byte
+    role_crc: usize,
+    role: usize,
+    /// amCredit initialized, its configuration's FREE PLAY byte, the EEPROM credit record's
+    credit_ready: usize,
+    credit_config: usize,
+    credit_record: usize,
+    /// a later protocol (Border Break X): the answers completed by the game's own classes
+    /// ([`hook_responses`])
+    pub(crate) complete: bool,
+}
+
+/// Border Break Scramble 4.5.0 (built 2014-11-28): the addresses found first (FUN_0048f9c0's
+/// copy of the role, amCreditInit FUN_0097d320).
+const SCRAMBLE: Build = Build { role_crc: 0x1296aa8, role: 0x1296ad8, credit_ready: 0xe88550, credit_config: 0xe8855a, credit_record: 0x12014e2, complete: false };
+
+/// Border Break X 5.7.1 (built 2017-11-06): the same code, its data moved.
+const X: Build = Build { role_crc: 0x1216c48, role: 0x1216c78, credit_ready: 0xe4ae90, credit_config: 0xe4ae9a, credit_record: 0x11c3e22, complete: true };
+
+/// The running build, told by its PE header's time stamp (Scramble's when unknown).
+pub(crate) fn build() -> &'static Build {
+    let base = base();
+    let stamp = unsafe {
+        let pe = base + std::ptr::read_unaligned((base + 0x3c) as *const u32) as usize;
+        std::ptr::read_unaligned((pe + 8) as *const u32)
+    };
+    match stamp {
+        0x59ff_cf08 => &X,
+        0x5477_ee2e => &SCRAMBLE,
+        _ => {
+            log!("bbserver: unknown build {stamp:#x}, Scramble's addresses");
+            &SCRAMBLE
+        }
+    }
+}
+
 /// `WAL_RINGEDGE_BB_ROLE` (default `1`): the cabinet's role in the shop (0 satellite, 1 server,
 /// 2 title server, 3 live), byte 0x30 of its settings record, copied to DAT_01696ad8 at boot
 /// (FUN_0048f9c0). A satellite (a new backup's 0) waits for its shop's server cabinet at "LOCAL
@@ -237,9 +280,9 @@ fn ping(protocol: &str, common: &str) -> String {
 /// server itself. Set right after the copy (its CRC, the record's first dword, set).
 pub(crate) fn set_role() {
     let role = std::env::var("WAL_RINGEDGE_BB_ROLE").ok().and_then(|v| v.trim().parse::<u8>().ok()).unwrap_or(1);
-    let base = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) } as usize;
+    let (base, build) = (base(), build());
     std::thread::spawn(move || {
-        let (crc, at) = ((base + 0x1296aa8) as *const u32, (base + 0x1296ad8) as *mut u8);
+        let (crc, at) = ((base + build.role_crc) as *const u32, (base + build.role) as *mut u8);
         for _ in 0..60_000 {
             if unsafe { std::ptr::read_volatile(crc) } != 0 {
                 let old = unsafe { std::ptr::read_volatile(at) };
@@ -261,9 +304,9 @@ pub(crate) fn free_play() {
     if wal_payload_common::free_play("WAL_RINGEDGE_FREEPLAY") != Some(true) {
         return;
     }
-    let base = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) } as usize;
+    let (base, build) = (base(), build());
     std::thread::spawn(move || {
-        let (ready, config, record) = ((base + 0xe88550) as *const u32, (base + 0xe8855a) as *mut u8, (base + 0x12014e2) as *mut u8);
+        let (ready, config, record) = ((base + build.credit_ready) as *const u32, (base + build.credit_config) as *mut u8, (base + build.credit_record) as *mut u8);
         for _ in 0..120_000 {
             if unsafe { std::ptr::read_volatile(ready) } != 0 {
                 unsafe {
@@ -369,10 +412,202 @@ pub(crate) fn answer(path: &str, body: &[u8]) -> Vec<u8> {
         ),
         "file_request" => header("file_response", &[int("file_file_index"), int("file_index")]),
         "selecterinfo_request" => header("selecterinfo_response", &[int("clan_id"), int("playing_member_clan")]),
+        // the other commands: the header, the class's defaults the rest (Border Break X)
+        other if build().complete && other.ends_with("_request") => header(&other.replace("_request", "_response"), &[]),
         _ => String::new(),
     };
     if !answer.is_empty() {
         log!("bbserver: -> ({} bytes) {}", answer.len(), &answer[..answer.len().min(300)]);
     }
     answer.into_bytes()
+}
+
+// --- the answers completed by the game's own classes (Border Break X) ---
+
+/// MSVC 2008's `std::string` (28 bytes): its allocator's word, the text in place (shorter than
+/// 16) or its pointer, the length, the capacity.
+#[repr(C)]
+struct MsvcString {
+    proxy: usize,
+    buf: [u8; 16],
+    size: usize,
+    res: usize,
+}
+
+impl MsvcString {
+    fn bytes(&self) -> &[u8] {
+        let at = if self.res >= 16 { usize::from_le_bytes(self.buf[..4].try_into().unwrap()) as *const u8 } else { self.buf.as_ptr() };
+        unsafe { std::slice::from_raw_parts(at, self.size) }
+    }
+
+    /// A string over `text` (never freed nor changed by the game's parser: a `const&`).
+    fn over(text: &[u8]) -> Self {
+        let mut buf = [0; 16];
+        buf[..4].copy_from_slice(&(text.as_ptr() as usize).to_le_bytes());
+        MsvcString { proxy: 0, buf, size: text.len(), res: text.len().max(16) }
+    }
+}
+
+/// Each response class's vtable and its own `initializeFromString` (slot 1: the trampoline).
+static PARSERS: std::sync::Mutex<Vec<(usize, usize)>> = std::sync::Mutex::new(Vec::new());
+
+/// A form's `key=value` pairs, in order.
+fn pairs(text: &str) -> Vec<(String, String)> {
+    text.split('&').filter(|p| !p.is_empty()).map(|p| p.split_once('=').map_or((p.into(), String::new()), |(k, v)| (k.into(), v.into()))).collect()
+}
+
+/// `NetData*Response::initializeFromString` (thiscall, `this`, the server's text): every key
+/// the class reads, the server's value when it has the same shape (its count of `del`s), else
+/// the class's own default (`class2string`, vtable slot 2, of the object just made: zeros,
+/// empty strings, its lists' full sizes), then [`complete`]'s values.
+unsafe extern "thiscall" fn parse(this: *mut usize, text: *const MsvcString) -> i32 {
+    let vtable = unsafe { *this };
+    let Some(original) = PARSERS.lock().unwrap().iter().find(|(v, _)| *v == vtable).map(|(_, o)| *o) else {
+        return 0;
+    };
+    let original: unsafe extern "thiscall" fn(*mut usize, *const MsvcString) -> i32 = unsafe { std::mem::transmute(original) };
+    let class2string: unsafe extern "thiscall" fn(*mut usize, *mut MsvcString) -> *mut MsvcString = unsafe { std::mem::transmute(*((vtable + 8) as *const usize)) };
+    let mut defaults = MsvcString { proxy: 0, buf: [0; 16], size: 0, res: 0 };
+    unsafe { class2string(this, &mut defaults) };
+    // (the default's text left to the game's heap: a few kilobytes an answer)
+    let defaults = String::from_utf8_lossy(defaults.bytes()).into_owned();
+    let server = pairs(&String::from_utf8_lossy(unsafe { (*text).bytes() }));
+    let shape = |v: &str| v.matches("del").count();
+    let mut merged = pairs(&defaults);
+    for (k, v) in merged.iter_mut() {
+        if let Some((_, s)) = server.iter().find(|(sk, sv)| sk == k && shape(sv) == shape(v)) {
+            v.clone_from(s);
+        }
+    }
+    let command = merged.iter().find(|(k, _)| k == "command").map(|(_, v)| unescape(v)).unwrap_or_default();
+    complete(&command, &mut merged);
+    let text = merged.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&");
+    let result = unsafe { original(this, &MsvcString::over(text.as_bytes())) };
+    log!("bbserver: {command} completed ({} keys, {} bytes): {result}", merged.len(), text.len());
+    if std::env::var("WAL_BB_RESPONSE_DUMP").is_ok_and(|v| v.trim() == "1") {
+        log!("bbserver: {command} default: {defaults}");
+    }
+    result
+}
+
+/// `WAL_RINGEDGE_BB_STAGES`: the 4 stages of the shop's rotation (numbers of the game's stage
+/// table, nrs.exe 0x1242810 in X: 0 NULL, 11 ILND01, 12 ILND02, 13 EURO01, 14 EURO02, 15 CANY01,
+/// 16 CANY02, 18 RUIN01, 20 VALY01, 22 BILD01, 24 HABR01...), default `11,13,15,22`.
+fn stages() -> [u32; 4] {
+    let mut stages = [11, 13, 15, 22];
+    if let Ok(v) = std::env::var("WAL_RINGEDGE_BB_STAGES") {
+        let list: Vec<u32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+        for (i, stage) in stages.iter_mut().enumerate() {
+            if let Some(s) = list.get(i).or(list.last()) {
+                *stage = *s;
+            }
+        }
+    }
+    stages
+}
+
+/// The values an answer needs beyond the class's defaults: `attend_response`'s 16 rules
+/// (`JcvRule`, its fields in their order of the pdb's class: `stage_id[4]`,
+/// `rotation_repeat_count[4]`, then 29 integers from `map_member` to `cp_player_damage_ratio`)
+/// with Scramble's stages and battle settings (all 0: no stage, a battle over as it starts).
+fn complete(command: &str, pairs: &mut [(String, String)]) {
+    if command != "attend_response" {
+        return;
+    }
+    let Some((_, rules)) = pairs.iter_mut().find(|(k, _)| k == "rules") else {
+        return;
+    };
+    let mut fields: Vec<String> = rules.split("del").map(String::from).collect();
+    fields.pop();
+    if fields.len() % 16 != 0 || fields.len() / 16 < 39 {
+        log!("bbserver: attend_response: {} rule fields, left as they are", fields.len());
+        return;
+    }
+    // map_member, bot_member, map_limit_time, map_limit_core, tmp_limit_time, tmp_limit_core,
+    // battle_time (seconds), respawn_interval, map_to_truemap, map_to_tempmap,
+    // map_close_team_diff, low_rank_cli_end, low_num_cli_end_anteroom, low_num_cli_end_room,
+    // break_chance_rate, doubleup_rate, cp_bounus_rate, ev_bonus_rate, sp_bonus_rate,
+    // tb_bonus_probability, battle_kind, flag, extra_flag, disp_info_dist_ratio,
+    // lockon_dist_ratio, cp_vital_ratio, cp_conquer_ratio, cp_conquest_damage,
+    // cp_player_damage_ratio
+    let settings = [10, 10, 600, 100, 600, 100, 600, 10, 0, 0, 0, 0, 0, 0, 100, 100, 100, 100, 100, 0, 0, 0, 0, 100, 100, 100, 100, 0, 100];
+    let stages = stages();
+    let size = fields.len() / 16;
+    for rule in fields.chunks_mut(size) {
+        for (field, stage) in rule.iter_mut().zip(stages) {
+            *field = stage.to_string();
+        }
+        // (field 4 closes the stages, 5-8 rotation_repeat_count, 9 closes it)
+        for (field, value) in rule[10..].iter_mut().zip(settings) {
+            *field = value.to_string();
+        }
+    }
+    *rules = fields.iter().map(|f| format!("{f}del")).collect();
+}
+
+/// The game's response classes (`NetData<Command>Response`, found by their RTTI names) parse
+/// through [`parse`]: Border Break X's protocol (~690 more keys than Scramble's, its lists and
+/// rules longer) answered with the server's few values, the rest the classes' defaults.
+pub(crate) fn hook_responses() {
+    let base = base();
+    let sections = unsafe {
+        let pe = base + std::ptr::read_unaligned((base + 0x3c) as *const u32) as usize;
+        let count = std::ptr::read_unaligned((pe + 6) as *const u16) as usize;
+        let table = pe + 24 + std::ptr::read_unaligned((pe + 20) as *const u16) as usize;
+        (0..count)
+            .map(|i| {
+                let e = table + 40 * i;
+                let (size, rva) = (std::ptr::read_unaligned((e + 8) as *const u32) as usize, std::ptr::read_unaligned((e + 12) as *const u32) as usize);
+                (base + rva, size)
+            })
+            .collect::<Vec<_>>()
+    };
+    let dwords = |f: &mut dyn FnMut(usize, u32)| {
+        for &(at, size) in &sections {
+            for p in (at..at + size - 3).step_by(4) {
+                f(p, unsafe { std::ptr::read_unaligned(p as *const u32) });
+            }
+        }
+    };
+    // the type descriptors (vtable pointer, spare, then the name `.?AVNetData...Response@@`)
+    let mut types = Vec::new();
+    for &(at, size) in &sections {
+        let bytes = unsafe { std::slice::from_raw_parts(at as *const u8, size) };
+        let mut i = 0;
+        while let Some(p) = bytes[i..].windows(11).position(|w| w == b".?AVNetData") {
+            let name_at = i + p;
+            let end = bytes[name_at..].iter().position(|b| *b == 0).map_or(name_at, |e| name_at + e);
+            if bytes[name_at..end].ends_with(b"Response@@") && name_at >= 8 {
+                types.push(((at + name_at - 8) as u32, String::from_utf8_lossy(&bytes[name_at + 4..end - 2]).into_owned()));
+            }
+            i = name_at + 11;
+        }
+    }
+    // their complete object locators (signature, offset, constructor offset 0, the type) ...
+    let mut locators = Vec::new();
+    dwords(&mut |p, v| {
+        if p >= 12 && types.iter().any(|(t, _)| *t == v) && unsafe { std::slice::from_raw_parts((p - 12) as *const u32, 3) } == [0, 0, 0] {
+            locators.push(((p - 12) as u32, v));
+        }
+    });
+    // ... and the vtables (each just after its locator's address)
+    let mut parsers = Vec::new();
+    dwords(&mut |p, v| {
+        if let Some((_, t)) = locators.iter().find(|(l, _)| *l == v) {
+            parsers.push((p + 4, *t));
+        }
+    });
+    let mut table = PARSERS.lock().unwrap();
+    for (vtable, t) in parsers {
+        // the class's parser (vtable slot 1, called directly by the game): a jump to `parse`
+        // over its frame's first instructions (push ebp; mov ebp, esp; and esp, -8)
+        let function = unsafe { *((vtable + 4) as *const usize) };
+        let Some(original) = (unsafe { wal_payload_common::patches::detour(function, &[0x55, 0x8b, 0xec, 0x83, 0xe4, 0xf8], parse as *const () as usize) }) else {
+            log!("bbserver: parser {:#x}: unknown code", function - base);
+            continue;
+        };
+        table.push((vtable, original));
+        let name = types.iter().find(|(d, _)| *d == t).map_or("?", |(_, n)| n.as_str());
+        log!("bbserver: {name} ({:#x}) parsed by the payload", function - base);
+    }
 }
