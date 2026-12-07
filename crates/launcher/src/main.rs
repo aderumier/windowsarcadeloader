@@ -196,7 +196,8 @@ fn real_main() -> Result<()> {
         }
         _ => {
             let script = args.script.as_deref().map(script::Script::load).transpose()?;
-            let opts = RunOptions { dry_run: args.dry_run, no_input: args.no_input, headless: args.headless, instance: args.split_instance };
+            #[cfg_attr(unix, allow(unused_mut))]
+            let mut opts = RunOptions { dry_run: args.dry_run, no_input: args.no_input, headless: args.headless, instance: args.split_instance, in_image: None };
             let image = Path::new(dump()?);
             // split screen: an instance of the game per player, each a launcher of its own
             if args.split_instance.is_none() && !args.dry_run {
@@ -228,6 +229,12 @@ fn real_main() -> Result<()> {
             let saves = load()?.path(&load()?.squashfs_saves);
             let mount = squashfs::Mount::new(image, &saves, &suffix)?;
             let profile = Profile::load(&mount.dir().to_string_lossy(), args.root.as_deref(), &args.layers)?;
+            // Windows: the game runs in the mounted image itself (a writable overlay): no run
+            // directory, no links across volumes
+            #[cfg(windows)]
+            {
+                opts.in_image = Some(mount.save_dir().to_path_buf());
+            }
             run(&instance(profile), &opts, script)
         }
     }
@@ -475,6 +482,9 @@ fn raise_open_files_limit() {
 /// Launch options of `run` (command line).
 struct RunOptions {
     dry_run: bool,
+    /// Windows, a SquashFS image: the game runs in its mount (the payloads installed in its
+    /// overlay, `rundir::install_in_place`); the image's save folder (the install's record).
+    in_image: Option<PathBuf>,
     /// Only the input script drives the game.
     no_input: bool,
     /// The game in a headless gamescope.
@@ -636,7 +646,11 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         hide.extend(["ddraw.dll".into(), "d3dimm.dll".into()]);
     }
     // (a later split screen instance: its own)
-    let run_dir = wine.prefix.join("drive_c/wal").join(system.name()).join(profile.slug() + &split::suffix(opts.instance));
+    let in_image = opts.in_image.as_deref();
+    let run_dir = match in_image {
+        Some(_) => game_root.to_path_buf(),
+        None => wine.prefix.join("drive_c/wal").join(system.name()).join(profile.slug() + &split::suffix(opts.instance)),
+    };
     // payload names: next to the executable, or a path from the game root ("dir/file.dll")
     let payload_refs: Vec<(&Path, PathBuf)> = payloads
         .iter()
@@ -673,16 +687,33 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         }
         // folders on the way to the executable and to the payloads are real directories, the
         // rest are links
-        skipped = rundir::build_tree(&run_dir, game_root, &hide, &[exe_subdir.to_path_buf()], &payload_refs)?;
+        let record = in_image.map(|save| save.join(rundir::IN_PLACE_RECORD));
+        match &record {
+            Some(record) => {
+                // the folders holding the executable and the payloads: where files are hidden
+                let mut levels: Vec<PathBuf> = exe_subdir.ancestors().map(Path::to_path_buf).collect();
+                levels.extend(payload_refs.iter().filter_map(|(_, p)| p.parent().map(Path::to_path_buf)));
+                levels.sort();
+                levels.dedup();
+                rundir::install_in_place(game_root, &hide, &levels, &payload_refs, record)?;
+            }
+            None => skipped = rundir::build_tree(&run_dir, game_root, &hide, &[exe_subdir.to_path_buf()], &payload_refs)?,
+        }
+        // a patched executable: the run directory's copy, or the image's file patched in place
+        // (its original back at the next mount)
+        let patched = |rel: &Path| record.as_ref().map_or(Ok(()), |r| rundir::record_in_place(r, rel));
         if profile.exe_fixed_base {
             rundir::copy_fixed_base(&exe, &run_dir.join(exe_subdir).join(exe_name))?;
+            patched(&exe_subdir.join(exe_name))?;
         } else if profile.large_address_aware {
             rundir::copy_large_address_aware(&exe, &run_dir.join(exe_subdir).join(exe_name))?;
+            patched(&exe_subdir.join(exe_name))?;
         }
         for (file, sections) in &profile.readonly_sections {
             let src = game_root.join(file);
             let copied = (profile.exe_fixed_base || profile.large_address_aware) && src == exe;
             rundir::readonly_sections(&src, &run_dir.join(file), sections, copied)?;
+            patched(Path::new(file))?;
         }
     }
     wine.map_c_folders(&profile.c_folders, &run_dir, game_root)?;
@@ -693,7 +724,9 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
 
     wine.set_env(env::PORT, &profile.port.to_string());
     wine.set_env(env::GAME_ID, profile.id.rsplit('/').next().unwrap_or(&profile.id));
-    wine.set_env(env::LOG, &wine.windows_path(&run_dir.join(format!("wal-{}.log", system.name()))));
+    // (a game run in its image: the log in the image's save folder, not in its overlay)
+    let log_dir = in_image.unwrap_or(&run_dir);
+    wine.set_env(env::LOG, &wine.windows_path(&log_dir.join(format!("wal-{}.log", system.name()))));
     let drives = wine.drive_redirects(&profile.drives, game_root, &profile.run_drives, &run_dir);
     if !drives.is_empty() {
         wine.set_env(env::DRIVES, &drives);

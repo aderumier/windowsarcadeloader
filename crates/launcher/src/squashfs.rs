@@ -246,6 +246,8 @@ mod win {
 
     pub struct Mount {
         root: PathBuf,
+        /// The image's save folder (its overlay `upper` inside, the in-place install's record).
+        save: PathBuf,
         child: Child,
         /// mount.exe ends with the launcher, even a killed one (the drive unmounted)
         _job: Option<crate::process::Job>,
@@ -275,6 +277,8 @@ mod win {
             let save = save_dir(&image, saves, suffix);
             let upper = save.join("upper");
             std::fs::create_dir_all(&upper).with_context(|| format!("creating {}", upper.display()))?;
+            // the previous launch's payloads and hidden files out of the overlay (not mounted)
+            crate::rundir::undo_in_place(&save.join(crate::rundir::IN_PLACE_RECORD), &upper)?;
             let letter = free_letter().context("no free drive letter for the image")?;
             let drive = format!("{letter}:");
             let program = program();
@@ -301,7 +305,7 @@ mod win {
                 std::thread::sleep(Duration::from_millis(50));
             }
             eprintln!("launcher: {} mounted on {drive} (writes in {})", image.display(), upper.display());
-            Ok(Mount { root, child, _job: job })
+            Ok(Mount { root, save, child, _job: job })
         }
 
         /// Split screen instances: not on Windows yet.
@@ -312,6 +316,12 @@ mod win {
         /// The game dump (writable).
         pub fn dir(&self) -> &Path {
             &self.root
+        }
+
+        /// The image's save folder: the game runs in the image itself (no run directory), the
+        /// record of what the launcher installed in it written there (`rundir::install_in_place`).
+        pub fn save_dir(&self) -> &Path {
+            &self.save
         }
     }
 

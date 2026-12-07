@@ -68,13 +68,99 @@ fn merge(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The record of an in-place install ([`install_in_place`]), next to the image's overlay.
+pub const IN_PLACE_RECORD: &str = "wal-installed.txt";
+
+/// A game run in its own writable tree (Windows: a SquashFS image mounted with its overlay by
+/// mount.exe): no run directory. The payloads (`(source, path from the game root)`) are copied
+/// into the game's tree, the hidden files (`hide`, in the folders holding the executable and the
+/// payloads, `levels`) deleted (the overlay keeps a whiteout), and both written to `record` (in
+/// the save folder, outside the overlay) for [`undo_in_place`] before the next mount: the
+/// overlay keeps only the game's own writes.
+pub fn install_in_place(game_dir: &Path, hide: &[String], levels: &[PathBuf], payloads: &[(&Path, PathBuf)], record: &Path) -> Result<()> {
+    let mut lines = Vec::new();
+    let installed: Vec<String> = payloads.iter().map(|(_, rel)| rel.to_string_lossy().replace('\\', "/").to_ascii_lowercase()).collect();
+    for level in levels {
+        let dir = game_dir.join(level);
+        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let rel = level.join(&name);
+            let rel_s = rel.to_string_lossy().replace('\\', "/");
+            if !hide.iter().any(|h| h.eq_ignore_ascii_case(&name)) || installed.contains(&rel_s.to_ascii_lowercase()) {
+                continue;
+            }
+            let path = entry.path();
+            let removed = if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+            removed.with_context(|| format!("hiding {}", path.display()))?;
+            lines.push(format!("hide\t{rel_s}"));
+        }
+    }
+    for (src, rel) in payloads {
+        let dst = game_dir.join(rel);
+        if let Some(parent) = dst.parent() {
+            fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+        }
+        // copied over (no delete first: the overlay would keep a whiteout)
+        fs::copy(src, &dst).with_context(|| format!("installing {}", dst.display()))?;
+        lines.push(format!("file\t{}", rel.to_string_lossy().replace('\\', "/")));
+    }
+    // (written as it goes: the executable's patched copy is added by [`record_in_place`])
+    fs::write(record, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).with_context(|| format!("writing {}", record.display()))?;
+    eprintln!("launcher: {} payload file(s) installed in the image, {} hidden", payloads.len(), lines.len() - payloads.len());
+    Ok(())
+}
+
+/// One more file of the game's tree written by the launcher (a patched executable), for
+/// [`undo_in_place`].
+pub fn record_in_place(record: &Path, rel: &Path) -> Result<()> {
+    use std::io::Write;
+    let mut f = fs::OpenOptions::new().append(true).create(true).open(record).with_context(|| format!("writing {}", record.display()))?;
+    writeln!(f, "file\t{}", rel.to_string_lossy().replace('\\', "/"))?;
+    Ok(())
+}
+
+/// The entry of `dir` named `name` whatever its case.
+#[cfg_attr(unix, allow(dead_code))]
+fn entry_ci(dir: &Path, name: &str) -> Option<PathBuf> {
+    fs::read_dir(dir).ok()?.flatten().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(name)).map(|e| e.path())
+}
+
+/// Undoes the previous [`install_in_place`] in the overlay's upper folder `upper` (the image
+/// not mounted): its payload copies removed, its whiteouts (`.wh.<name>`) too: the image's own
+/// files show again. The record is removed. (Called by the Windows SquashFS mount.)
+#[cfg_attr(unix, allow(dead_code))]
+pub fn undo_in_place(record: &Path, upper: &Path) -> Result<()> {
+    let Ok(text) = fs::read_to_string(record) else { return Ok(()) };
+    let mut undone = 0;
+    for line in text.lines() {
+        let Some((kind, rel)) = line.split_once('\t') else { continue };
+        let rel = Path::new(rel);
+        let (Some(parent), Some(name)) = (rel.parent(), rel.file_name().map(|n| n.to_string_lossy().into_owned())) else { continue };
+        let dir = upper.join(parent);
+        // a file's copy (and a whiteout a delete before writing it may have left), a hidden
+        // file's whiteout
+        let targets = match kind {
+            "file" => vec![entry_ci(&dir, &name), entry_ci(&dir, &format!(".wh.{name}"))],
+            "hide" => vec![entry_ci(&dir, &format!(".wh.{name}"))],
+            _ => Vec::new(),
+        };
+        for path in targets.into_iter().flatten() {
+            let removed = if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+            removed.with_context(|| format!("removing {}", path.display()))?;
+            undone += 1;
+        }
+    }
+    fs::remove_file(record).with_context(|| format!("removing {}", record.display()))?;
+    if undone > 0 {
+        eprintln!("launcher: previous install removed from the image's overlay ({undone} file(s))");
+    }
+    Ok(())
+}
+
 /// Files [`fsutil::link`] could not put in the run directory: (their run directory path, the
 /// dump's file), for the payload (`WAL_RUN_FALLBACK`).
 pub type Skipped = Vec<(PathBuf, PathBuf)>;
-
-pub fn build(run_dir: &Path, game_dir: &Path, hide: &[String], payloads: &[(&Path, &str)]) -> Result<()> {
-    build_skipping(run_dir, game_dir, hide, payloads, &mut Vec::new())
-}
 
 fn build_skipping(run_dir: &Path, game_dir: &Path, hide: &[String], payloads: &[(&Path, &str)], skipped: &mut Skipped) -> Result<()> {
     fs::create_dir_all(run_dir).with_context(|| format!("creating {}", run_dir.display()))?;
@@ -198,6 +284,39 @@ fn level(run_dir: &Path, game_dir: &Path, rel: &Path, hide: &[String], dirs: &BT
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn in_place_install_and_undo() {
+        let root = tmp("inplace");
+        let (game, upper, save) = (root.join("game"), root.join("upper"), root.join("save"));
+        for d in [&game, &upper, &save] {
+            fs::create_dir_all(d).unwrap();
+        }
+        fs::write(game.join("game.exe"), "exe").unwrap();
+        fs::write(game.join("DDraw.dll"), "dgvoodoo").unwrap();
+        fs::write(game.join("iDmacDrv32.dll"), "original").unwrap();
+        let payload = root.join("wal_nesica.dll");
+        fs::write(&payload, "payload").unwrap();
+        let record = save.join(IN_PLACE_RECORD);
+        install_in_place(&game, &["ddraw.dll".into(), "idmacdrv32.dll".into()], &[PathBuf::new()], &[(payload.as_path(), PathBuf::from("iDmacDrv32.dll"))], &record).unwrap();
+        // hidden: deleted; the payload's name hidden too is installed, not hidden
+        assert!(!game.join("DDraw.dll").exists());
+        assert_eq!(fs::read_to_string(game.join("iDmacDrv32.dll")).unwrap(), "payload");
+        assert_eq!(fs::read_to_string(&record).unwrap(), "hide\tDDraw.dll\nfile\tiDmacDrv32.dll\n");
+        record_in_place(&record, Path::new("game.exe")).unwrap();
+        // what the overlay kept in its upper folder (mount.exe's whiteout naming)
+        fs::write(upper.join(".wh.DDraw.dll"), "").unwrap();
+        fs::write(upper.join("idmacdrv32.dll"), "payload").unwrap();
+        fs::write(upper.join("game.exe"), "patched").unwrap();
+        fs::write(upper.join("save.dat"), "the game's own").unwrap();
+        undo_in_place(&record, &upper).unwrap();
+        let left: Vec<String> = fs::read_dir(&upper).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(left, vec!["save.dat".to_string()]);
+        assert!(!record.exists());
+        // nothing recorded: nothing to undo
+        undo_in_place(&record, &upper).unwrap();
+    }
+
     use super::*;
 
     const A: &str = LEGACY_DATA_DIRS[0];
@@ -335,9 +454,9 @@ pub fn readonly_sections(src: &Path, dst: &Path, names: &[String], copied: bool)
 
 /// Enables IMAGE_FILE_LARGE_ADDRESS_AWARE in a copy of a PE32 executable.
 pub fn copy_large_address_aware(src: &Path, dst: &Path) -> Result<()> {
+    // read first: `dst` may be `src` itself (a game run in its mounted image)
+    let mut exe = fs::read(src).with_context(|| format!("reading {}", src.display()))?;
     let _ = fs::remove_file(dst);
-    fs::copy(src, dst).with_context(|| format!("copying executable to {}", dst.display()))?;
-    let mut exe = fs::read(dst)?;
     if exe.len() < 0x40 || &exe[0..2] != b"MZ" {
         bail!("{} is not a PE executable", src.display());
     }
