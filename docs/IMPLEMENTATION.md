@@ -676,6 +676,13 @@ static). Same dumps, profiles, payloads and run loop; the platform modules are s
   game gave its window, smaller than the real window, is scaled over it (`blit_scaled`, GL 3
   framebuffer blit, aspect rule as above). DXGI and OpenGL: compile-checked only (no local dump).
   Fallback per profile: `WAL_NO_MODE_CHANGE: "0"` and `WAL_WINDOW_SIZE: none`.
+* Native Windows details (payload, off under Wine): a fullscreen device made windowed with a 16
+  or 24-bit back buffer gets X8R8G8B8 (a window on a 32-bit desktop presents no other);
+  `DisableProcessWindowsGhosting` (a game loading without reading its messages keeps its
+  window); the game's `ClipCursor` / `SetCursorPos` ignored (`WAL_FREE_CURSOR=0` keeps them);
+  the Raw Thrills `sdaemon.exe` racing games (Fast & Furious, Drift, Super Bikes) create their
+  Direct3D 8 dynamic textures with D3DUSAGE_SOFTWAREPROCESSING (a known need on Windows
+  drivers). `WAL_DXGI_MAX_FPS=<n>` paces D3D10/11 presents (opt-in, any platform).
 * `win/ffb.rs`: wheels through SDL3's haptic API (DirectInput FFB): constant, spring (center,
   saturation; else autocenter), damper (else friction), sine vibration, as `ffb.rs`; SDL's
   steering axis (the same sign as evdev's 0x4000). Untested on a wheel.
@@ -2214,15 +2221,15 @@ spring stiffness, read every frame, sent as `FFB_CONSTANT` / `FFB_SPRING` (on ch
 every second).
 
 Guitar Hero Arcade EDITION (game 1.0.5 / OS 8.4) is a Guitar Hero III build. Its GHA payload
-bridge follows OpenParrot's GHA loader and shared `XInputEmu.cpp`: it emulates two connected
+bridge follows the known GHA loader approach (shared XInput emulation): it emulates two connected
 XInput controllers (the executable imports state, capabilities and audio GUIDs by ordinals
 2, 4 and 5), disables hardware state writes, feeds the internal controller state from both
 virtual sticks, writes `AspyrConfig.xml` and the Local AppData copy,
 and selects the unlocked main-menu or attract-mode PAK files. AWL's `HKLM\SOFTWARE\Aspyr\Guitar
 Hero III` open/create requests are redirected to a real per-user registry key, avoiding the
 invalid-handle/permissions failure under Wine. The payload also grants the Game Explorer
-`VerifyAccess` check and preserves OpenParrot's window title, sizing, drag, cursor, and right-click
-minimize behavior. Defaults follow the dump's `teknoparrot.ini` (fullscreen, HD resolution patch,
+`VerifyAccess` check and keeps the cabinet loader's usual window title, sizing, drag, cursor, and
+right-click minimize behavior. Defaults follow the dump's loader settings file (fullscreen, HD resolution patch,
 unlocked menu); `WAL_RAWTHRILLS_GHA_WINDOWED`, `WAL_RAWTHRILLS_GHA_HD_PATCH`, and
 `WAL_RAWTHRILLS_GHA_UNLOCK_MAIN_MENU` override those options. The launcher disables Escape and
 Back + Start exit shortcuts so those inputs remain available to the game. Without the shared
@@ -2928,7 +2935,7 @@ loads the payload at the entry point (profile `payload_loader`, `payload_install
   created no device for the game (a null device at its first `CreateCommittedResource`).
 - **Two programs.** The game is a shop's cabinet (client type 1) that needs the shop's live
   monitor (LM, client type 2: the shop's server and display PC) on its network, else error
-  21-01 LIVEMONITOR DISCONNECT (TeknoParrot needs two PCs too). The profile's `background`
+  21-01 LIVEMONITOR DISCONNECT (other loaders need two PCs too). The profile's `background`
   starts the same executable as the LM (`-wal-lm`), without player input, its window unactivated,
   out of the taskbar and moved off the screen (GNOME keeps it at 0,0, behind the cabinet's). The
   cabinet is the game played: a borderless screen-sized window (`WAL_WINDOW_POPUP`,
@@ -10877,7 +10884,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `x-games-snowboarder` | X-Games Snowboarder | rawthrills | in progress: boots, a race played from scripted inputs | as Super Alpine Racer, landscape |
 | `winter-x-games-snocross` | Winter X Games SnoCross | rawthrills | works (user: 100%) | wal-loader, inputs through the game's `SetControl` (§6.3b), no board: I/O init taken as success, no reboot, board missing displays off; the dump's protection traps undone, keyboard developer key Space (ends the game) made Escape, base path empty, force feedback from its handlebar force (untested on a wheel) |
 | `h2o-overdrive` | H2O Overdrive | rawthrills | works (user: 100%) | wal-loader, JAMMA USB board reports to the game's parser (§6.3b), the board's `Open` faked, its poll and `GetStatusBlock` replaced, service / test edges written to the press detector's rings, throttle lever centered (gas forward, brake reverse), boost its own control, Bink's sound not taken from FMOD (attract movie crash), service menu exit reboot = relaunch, keypad selects the tracks and boats, force feedback from the game's wheel force float (untested on a wheel) |
-| `guitar-hero-arcade` | Guitar Hero Arcade EDITION | rawthrills | works (user: 100%) | Guitar Hero III game 1.0.5 / OS 8.4; two connected virtual guitars, OpenParrot GHA input, per-user Aspyr registry redirect, generated config and menu PAK selection, Game Explorer and window behavior |
+| `guitar-hero-arcade` | Guitar Hero Arcade EDITION | rawthrills | works (user: 100%) | Guitar Hero III game 1.0.5 / OS 8.4; two connected virtual guitars, emulated XInput guitars, per-user Aspyr registry redirect, generated config and menu PAK selection, Game Explorer and window behavior |
 | `virtua-tennis-4` | Virtua Tennis 4 | ringedge | works (user: 100%), test menu | wal-loader, amLib devices (SRAM, SMBus EEPROM and push switches, SMBIOS platform id), keychip and master PCP services with the DS28CN01 MACs from the game's table, JVS on `\\.\mxjvs` (§6.3d), test button relaunches into the test menu (`-t`) |
 | `guilty-gear-xx-accent-core-plus-r` | Guilty Gear XX Accent Core Plus R | ringedge | works (user: 100%) | RingEdge 2 (§6.3d): platform `AAL2`, amAuth PCP service (TCP 40190), 4-byte SRAM access unit, keychip MACs from `SBYG_Table.dat` |
 | `under-night-in-birth-exe-late` | Under Night In-Birth Exe:Late | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | RingEdge 2 (§6.3d), `RingGame.exe.orig` (the dump's `RingGame.exe` is patched), amAuth 1.40 commands, JVS on COM4 |

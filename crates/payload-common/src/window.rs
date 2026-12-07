@@ -91,6 +91,7 @@ pub fn init() {
 
 fn init_options() {
     keep_unminimized();
+    native_desktop();
     if std::env::var("WAL_HIDE_CURSOR").is_ok_and(|v| v.trim() == "1") {
         hide_cursor();
     }
@@ -347,6 +348,35 @@ fn no_mode_change() {
 
 /// `user32!name` of the game module and the DLLs of its directory (also those it loads later)
 /// replaced by `f`, the original function in `orig`.
+/// A real Windows desktop (not under Wine, where gamescope or the X server contain the game):
+/// no "Not Responding" ghost window replacing the game's while it loads without reading its
+/// messages (`DisableProcessWindowsGhosting`), and unless `WAL_FREE_CURSOR=0` the game's
+/// `ClipCursor` and `SetCursorPos` (and its directory's DLLs') do nothing: the user's mouse is
+/// neither trapped in nor moved by a game whose input is the launcher's.
+fn native_desktop() {
+    if crate::registry::under_wine() {
+        return;
+    }
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::DisableProcessWindowsGhosting() };
+    if std::env::var("WAL_FREE_CURSOR").is_ok_and(|v| v.trim() == "0") {
+        return;
+    }
+    // (their replacements never call the original functions)
+    static UNUSED_CLIP: AtomicUsize = AtomicUsize::new(0);
+    static UNUSED_POS: AtomicUsize = AtomicUsize::new(0);
+    hook_game("ClipCursor", clip_cursor as *const () as usize, &UNUSED_CLIP);
+    hook_game("SetCursorPos", set_cursor_pos as *const () as usize, &UNUSED_POS);
+    log!("window: the game's cursor clipping and moves ignored (WAL_FREE_CURSOR=0 keeps them)");
+}
+
+unsafe extern "system" fn clip_cursor(_rect: *const windows_sys::Win32::Foundation::RECT) -> i32 {
+    1
+}
+
+unsafe extern "system" fn set_cursor_pos(_x: i32, _y: i32) -> i32 {
+    1
+}
+
 fn hook_game(name: &'static str, f: usize, orig: &'static AtomicUsize) {
     crate::late_hooks::hook("user32.dll", name, f, orig);
 }

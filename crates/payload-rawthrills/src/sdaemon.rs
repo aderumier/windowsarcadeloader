@@ -331,6 +331,12 @@ pub(crate) fn init() {
         log!("sdaemon: unknown WAL_RAWTHRILLS_GAME '{name}'");
         return;
     };
+    // The Fast and the Furious, its Drift and Super Bikes on native Windows: their dynamic
+    // textures with software processing usage (a known need of these games on Windows drivers;
+    // not under Wine, whose DXVK does without)
+    if [FNF.name, DRIFT.name, SUPERBIKES.name].contains(&g.name) && !wal_payload_common::registry::under_wine() {
+        wal_payload_common::screenshot::d3d8_software_dynamic_textures();
+    }
     let mut sites = vec![g.board_init, g.parser, g.board_check, g.base_path, g.keyboard_held, g.keyboard_once];
     if let Gears::Sequential { shift_down_key, .. } = g.gears {
         sites.push(shift_down_key);

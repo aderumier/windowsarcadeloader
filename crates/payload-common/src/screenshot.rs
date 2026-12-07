@@ -812,6 +812,12 @@ unsafe fn override_size_at(params: P, windowed_index: usize) {
     }
 }
 
+/// Direct3D 8 dynamic textures created with D3DUSAGE_SOFTWAREPROCESSING added (set before the
+/// game's device): the Raw Thrills `sdaemon.exe` racing games on native Windows drivers.
+pub fn d3d8_software_dynamic_textures() {
+    d3d8::SOFTWARE_DYNAMIC.store(true, Ordering::Relaxed);
+}
+
 /// `WAL_D3D_BORDERLESS=1`.
 pub fn borderless() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -852,6 +858,13 @@ pub(crate) fn cover_borderless(hwnd: P) {
 unsafe fn make_windowed(params: P, windowed_index: usize) {
     let p = params as *mut u32;
     unsafe {
+        // a fullscreen back buffer of 16 or 24 bits (D3DFMT_R8G8B8, R5G6B5, X1R5G5B5,
+        // A1R5G5B5, A4R4G4B4, X4R4G4B4): a window on a 32-bit desktop presents none, the
+        // windowed device is not made (native Direct3D 8/9)
+        if *p.add(windowed_index) == 0 && matches!(*p.add(2), 20 | 23 | 24 | 25 | 26 | 30) {
+            log!("d3d: fullscreen back buffer format {} -> X8R8G8B8 (windowed)", *p.add(2));
+            *p.add(2) = D3DFMT_X8R8G8B8;
+        }
         *p.add(windowed_index) = 1;
         *p.add(windowed_index + 4) = 0; // refresh rate: 0 when windowed
         // Direct3D 8: FullScreen_PresentationInterval must be 0 when windowed (SuperCars asked
@@ -1807,6 +1820,29 @@ mod d3d8 {
     static ORIG_CREATE_DEVICE: AtomicUsize = AtomicUsize::new(0);
     static ORIG_PRESENT: AtomicUsize = AtomicUsize::new(0);
     static ORIG_RESET: AtomicUsize = AtomicUsize::new(0);
+    static ORIG_CREATE_TEXTURE: AtomicUsize = AtomicUsize::new(0);
+    const DEV_CREATE_TEXTURE: usize = 20;
+    /// [`super::d3d8_software_dynamic_textures`].
+    pub(super) static SOFTWARE_DYNAMIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    /// `CreateTexture` of a dynamic texture (`Usage` exactly D3DUSAGE_DYNAMIC): with
+    /// D3DUSAGE_SOFTWAREPROCESSING too.
+    unsafe extern "system" fn create_texture(dev: P, w: u32, h: u32, levels: u32, usage: u32, format: u32, pool: u32, out: *mut P) -> HRESULT {
+        const DYNAMIC: u32 = 0x200;
+        const SOFTWARE_PROCESSING: u32 = 0x10;
+        let usage = if usage == DYNAMIC {
+            static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !LOGGED.swap(true, Ordering::Relaxed) {
+                log!("d3d8: dynamic textures created with software processing usage");
+            }
+            DYNAMIC | SOFTWARE_PROCESSING
+        } else {
+            usage
+        };
+        let orig: unsafe extern "system" fn(P, u32, u32, u32, u32, u32, u32, *mut P) -> HRESULT =
+            unsafe { std::mem::transmute(ORIG_CREATE_TEXTURE.load(Ordering::Relaxed)) };
+        unsafe { orig(dev, w, h, levels, usage, format, pool, out) }
+    }
 
     pub unsafe extern "system" fn create8(sdk: u32) -> P {
         let orig: unsafe extern "system" fn(u32) -> P = unsafe { std::mem::transmute(ORIG_CREATE8.load(Ordering::Relaxed)) };
@@ -1844,6 +1880,9 @@ mod d3d8 {
             unsafe {
                 patch(*out, DEV_PRESENT, present as *const () as usize, &ORIG_PRESENT);
                 patch(*out, DEV_RESET, reset as *const () as usize, &ORIG_RESET);
+                if SOFTWARE_DYNAMIC.load(Ordering::Relaxed) {
+                    patch(*out, DEV_CREATE_TEXTURE, create_texture as *const () as usize, &ORIG_CREATE_TEXTURE);
+                }
             }
         } else if !params.is_null() {
             let p = params as *const u32;
