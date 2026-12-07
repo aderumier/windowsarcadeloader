@@ -638,16 +638,19 @@ static). Same dumps, profiles, payloads and run loop; the platform modules are s
   the off-screen debounce; relative ones move over `mouse_screen`; `mouse_wrap` trackball.
   `guns_grab` has no Windows equivalent.
 * `fsutil.rs`: run directory links: folders are junctions, files symlinks (Developer Mode or
-  administrator) else hard links (a file with several names counts as a link) else copies of
-  files up to 64 MB.
+  administrator) else hard links (a file with several names counts as a link) else copies (DLLs,
+  programs, files up to 64 MB), else skipped: the launcher passes those files to the payload
+  (`WAL_RUN_FALLBACK=<run file>=<dump file>|...`), whose drive redirect opens the dump's file for
+  them (`drive::run_files`, the path made absolute with `GetFullPathNameW`). A dump on another
+  drive or a SquashFS image's mount works without Developer Mode (a Windows user's Fast & Furious
+  `SYSTEM.rez`, a mounted image on Z:); the executable folder's listing lacks the skipped files.
 * `win/keyboard.rs`: Raw Input keyboards (`RIDEV_INPUTSINK`, message-only window), scancodes
   translated to the Linux key codes of `keys.rs` (evdev's names, checked against evdev by a test).
 * SquashFS images (`squashfs.rs`, `win::Mount`): `mount.exe` (squashoverlay,
   github.com/aderumier/mount_squashfs_overlay: WinFsp, the image read in place) next to the
   launcher or in the PATH, on a free letter from Z: down, writes in `<save_dir>/upper` (OCI
   whiteouts, not overlayfs'); killed at the end to unmount. Needs WinFsp >= 1.10. The run
-  directory's file links cross volumes there: symlinks (Developer Mode) needed for files over
-  64 MB.
+  directory's file links cross volumes there (large files: `WAL_RUN_FALLBACK`, above).
 * Screen (gamescope's role): the Windows launcher's defaults `WAL_D3D_BORDERLESS=1`,
   `WAL_NO_MODE_CHANGE=1`, `WAL_WINDOW_POPUP=1`, `WAL_HIDE_CURSOR=1`, `WAL_WINDOW_SIZE=screen`
   (not with `WAL_DESKTOP_SIZE`); a profile's values win (`WAL_WINDOW_SIZE: none`). The desktop

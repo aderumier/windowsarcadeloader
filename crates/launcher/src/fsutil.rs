@@ -2,19 +2,31 @@
 //!
 //! Linux: symlinks. Windows: a folder is a junction (no privilege needed, any local volume); a
 //! file is a symlink when Windows allows it (Developer Mode or an administrator), else a hard
-//! link (same volume only), else a copy for small files. A hard link cannot be told from the
-//! game's own files by its type: [`is_link`] takes a file with several names for a link (a file
-//! the game creates has one).
+//! link (same volume only), else a copy (DLLs and programs, which Windows' loader must find, and
+//! files up to 64 MB), else nothing: [`Linked::Skipped`], the payload opens it in the dump
+//! instead (`WAL_RUN_FALLBACK`: a dump on another drive, a SquashFS image's mount, without
+//! Developer Mode). A hard link cannot be told from the game's own files by its type:
+//! [`is_link`] takes a file with several names for a link (a file the game creates has one).
 
 use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result};
 
+/// What [`link`] made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Linked {
+    /// A link (or a copy): the file is in the run directory.
+    Yes,
+    /// Nothing: the payload reaches the file in the dump (Windows, another volume).
+    Skipped,
+}
+
 /// Links `dst` to `src` (a file or a folder).
 #[cfg(unix)]
-pub fn link(src: &Path, dst: &Path) -> Result<()> {
-    std::os::unix::fs::symlink(src, dst).with_context(|| format!("linking {}", dst.display()))
+pub fn link(src: &Path, dst: &Path) -> Result<Linked> {
+    std::os::unix::fs::symlink(src, dst).with_context(|| format!("linking {}", dst.display()))?;
+    Ok(Linked::Yes)
 }
 
 /// The entry is one of the links [`link`] makes.
@@ -34,26 +46,22 @@ pub fn remove_link(path: &Path) -> Result<()> {
 const MAX_COPY: u64 = 64 << 20;
 
 #[cfg(windows)]
-pub fn link(src: &Path, dst: &Path) -> Result<()> {
+pub fn link(src: &Path, dst: &Path) -> Result<Linked> {
     if src.is_dir() {
-        return win::junction(src, dst).with_context(|| format!("linking folder {}", dst.display()));
+        win::junction(src, dst).with_context(|| format!("linking folder {}", dst.display()))?;
+        return Ok(Linked::Yes);
     }
-    if win::symlink_file(src, dst).is_ok() {
-        return Ok(());
+    if win::symlink_file(src, dst).is_ok() || fs::hard_link(src, dst).is_ok() {
+        return Ok(Linked::Yes);
     }
-    if fs::hard_link(src, dst).is_ok() {
-        return Ok(());
-    }
+    // the loader opens DLLs and programs itself (no payload redirect there): copied
+    let code = src.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll") || e.eq_ignore_ascii_case("exe"));
     let size = fs::metadata(src).map(|m| m.len()).unwrap_or(u64::MAX);
-    if size > MAX_COPY {
-        anyhow::bail!(
-            "cannot link {} to {} (another volume): enable Windows Developer Mode (file symlinks) or put the launcher's prefix folder on the dump's drive",
-            dst.display(),
-            src.display()
-        );
+    if code || size <= MAX_COPY {
+        fs::copy(src, dst).with_context(|| format!("copying {}", dst.display()))?;
+        return Ok(Linked::Yes);
     }
-    fs::copy(src, dst).with_context(|| format!("copying {}", dst.display()))?;
-    Ok(())
+    Ok(Linked::Skipped)
 }
 
 #[cfg(windows)]

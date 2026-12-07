@@ -51,6 +51,10 @@ pub mod env {
     /// path>` separated by `|` (`C:\\Gvr=D:\\wal\\run\\Gvr`): redirected by the payload where no
     /// prefix can hold them (native Windows).
     pub const DIRS: &str = "WAL_DIRS";
+    /// Files of the run directory the launcher could not link (Windows: the dump on another
+    /// volume, no Developer Mode), `<run directory file>=<dump file>` separated by `|`: the
+    /// payload opens the dump's file for them.
+    pub const RUN_FALLBACK: &str = "WAL_RUN_FALLBACK";
 }
 
 /// Digital inputs of the virtual stick, as bits of [`StickState::buttons`].

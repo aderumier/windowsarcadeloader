@@ -649,6 +649,8 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
             (p.as_path(), at)
         })
         .collect();
+    // files the run directory could not hold (Windows: another volume, no Developer Mode)
+    let mut skipped: rundir::Skipped = Vec::new();
     if !dry_run {
         for dir in system.data_dirs() {
             rundir::migrate_data_dir(game_dir, dir)?;
@@ -671,7 +673,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         }
         // folders on the way to the executable and to the payloads are real directories, the
         // rest are links
-        rundir::build_tree(&run_dir, game_root, &hide, &[exe_subdir.to_path_buf()], &payload_refs)?;
+        skipped = rundir::build_tree(&run_dir, game_root, &hide, &[exe_subdir.to_path_buf()], &payload_refs)?;
         if profile.exe_fixed_base {
             rundir::copy_fixed_base(&exe, &run_dir.join(exe_subdir).join(exe_name))?;
         } else if profile.large_address_aware {
@@ -695,6 +697,11 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     let drives = wine.drive_redirects(&profile.drives, game_root, &profile.run_drives, &run_dir);
     if !drives.is_empty() {
         wine.set_env(env::DRIVES, &drives);
+    }
+    if !skipped.is_empty() {
+        eprintln!("launcher: {} large file(s) not linked (another drive, no Developer Mode): opened in the dump by the payload", skipped.len());
+        let map: Vec<String> = skipped.iter().map(|(run, dump)| format!("{}={}", wine.windows_path(run), wine.windows_path(dump))).collect();
+        wine.set_env(env::RUN_FALLBACK, &map.join("|"));
     }
     let dirs = wine.dir_redirects(&profile.c_folders, &run_dir);
     if !dirs.is_empty() {
