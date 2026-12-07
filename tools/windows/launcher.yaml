@@ -1,0 +1,14 @@
+# Windows machine settings of the Windows arcade loader (layer 2 of every game profile, see
+# systemprofiles/ and the launcher's defaults.yaml). Paths relative to this directory.
+
+payloads_dir: payloads
+# The games' run directories (links to their files, the payloads installed): data/drive_c/wal/.
+# On the dumps' drive, the file links need no Developer Mode (hard links).
+prefix: data
+# DXVK / vkd3d-proton / d7vk PE DLLs, if wanted: runners/<runner>/lib/wine/<component>/
+# {i386-windows,x86_64-windows} (a GE-Proton runner's folder works). Without them a game uses
+# Windows' own Direct3D.
+runners_dir: runners
+runner: GE-Proton11-17-x86_64
+# SquashFS images' writes (mount.exe's overlay): saves/<image folder>/<image name>/upper.
+squashfs_saves: saves

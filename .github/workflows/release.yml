@@ -1,6 +1,9 @@
 # Builds the launcher and the payloads (./build.sh) into windows-arcade-loader-<version>.tar.gz,
 # the Batocera emulator folder's layout (tools/batocera/install.sh: arcade-launcher, payloads/,
-# systemprofiles/, launcher.yaml, the GUI wrapper and icon).
+# systemprofiles/, launcher.yaml, the GUI wrapper and icon), and the Windows 10/11 x64 launcher
+# into windows-arcade-loader-<version>-win64.zip (arcade-launcher.exe, payloads/,
+# systemprofiles/, tools/windows/launcher.yaml and README.txt, and squashoverlay's mount.exe
+# from github.com/aderumier/mount_squashfs_overlay for the .squashfs images).
 # - a pushed tag: published as the GitHub release of that tag (<version> = the tag)
 # - run by hand (Actions tab, "Run workflow"): the tarball as the run's artifact only, no release
 #   (<version> = the branch and the commit's short hash)
@@ -26,7 +29,7 @@ jobs:
           sudo apt-get update
           # mingw: the Windows payloads; mono: TMNT's input bridge (mcs -sdk:2); cmake and the
           # libraries' headers: SDL3 (its build fails on any missing one: SDL's README-linux list)
-          sudo apt-get install -y --no-install-recommends gcc-mingw-w64 mono-mcs mono-devel cmake pkg-config \
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64 g++-mingw-w64 zip mono-mcs mono-devel cmake pkg-config \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
             libxkbcommon-dev libdrm-dev libgbm-dev libgl-dev libegl-dev libgles-dev libdbus-1-dev libibus-1.0-dev \
             libudev-dev libwayland-dev wayland-protocols libdecor-0-dev libasound2-dev libpulse-dev \
@@ -37,10 +40,28 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # squashoverlay's mount.exe (the Windows launcher's SquashFS mounts, WinFsp)
+      - uses: actions/checkout@v5
+        with:
+          repository: aderumier/mount_squashfs_overlay
+          path: squashoverlay
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: squashoverlay/go.mod
+          cache: false
+
+      - name: Build mount.exe
+        working-directory: squashoverlay
+        # the Makefile's build (vendor/ patched and committed, the Windows resources too)
+        run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -mod=vendor -tags "xz zstd" -ldflags="-s -w" -trimpath -o mount.exe .
+
       - name: Build
         env:
           # Ubuntu 24.04 has no SDL3 package: built from source, still linked as libSDL3.so.0
           LAUNCHER_FEATURES: sdl3/build-from-source
+          # the Windows launcher too (dist/arcade-launcher.exe, SDL3 static)
+          WINDOWS_LAUNCHER: "1"
         run: ./build.sh
 
       - name: Check the launcher's glibc
@@ -57,6 +78,14 @@ jobs:
           tools/batocera/install.sh "staging/$name"
           tar -C staging -czf "$name.tar.gz" "$name"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+          # Windows 10/11 x64
+          win="staging-win/$name-win64"
+          mkdir -p "$win"
+          cp dist/arcade-launcher.exe squashoverlay/mount.exe tools/windows/launcher.yaml tools/windows/README.txt "$win/"
+          cp -r dist/payloads "$win/payloads"
+          cp -r systemprofiles "$win/systemprofiles"
+          (cd staging-win && zip -qr "../$name-win64.zip" "$name-win64")
+          sha256sum "$name-win64.zip" > "$name-win64.zip.sha256"
 
       - name: Artifact
         if: github.ref_type != 'tag'
@@ -66,11 +95,13 @@ jobs:
           path: |
             ${{ env.NAME }}.tar.gz
             ${{ env.NAME }}.tar.gz.sha256
+            ${{ env.NAME }}-win64.zip
+            ${{ env.NAME }}-win64.zip.sha256
 
       - name: Release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "$NAME.tar.gz" "$NAME.tar.gz.sha256" \
+          gh release create "$GITHUB_REF_NAME" "$NAME.tar.gz" "$NAME.tar.gz.sha256" "$NAME-win64.zip" "$NAME-win64.zip.sha256" \
             --title "$GITHUB_REF_NAME" --generate-notes
