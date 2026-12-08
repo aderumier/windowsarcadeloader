@@ -38,8 +38,15 @@ pub struct RuntimesWindow {
 impl RuntimesWindow {
     /// The verbs of every profile whose DLLs the folder lacks: opened, their download started.
     pub fn new(dir: PathBuf, profiles: &[&Profile], ctx: &egui::Context) -> RuntimesWindow {
-        let verbs: BTreeSet<&String> =
-            profiles.iter().flat_map(|p| p.prefix_tricks.iter().chain(&p.tricks)).filter(|v| runtimes::local(v)).collect();
+        // XInput 1.1-1.3: many games import it (Wine has it built in), listed in no profile
+        // and LAV Filters, the DirectShow videos of every game
+        let always = ["xinput".to_string(), "xact".to_string(), runtimes::LAVFILTERS.to_string()];
+        let verbs: BTreeSet<&String> = profiles
+            .iter()
+            .flat_map(|p| p.prefix_tricks.iter().chain(&p.tricks))
+            .chain(always.iter())
+            .filter(|v| runtimes::local(v))
+            .collect();
         let installed = Runtimes::new(dir.clone());
         let items: Vec<(String, &'static str, State)> = verbs
             .iter()
@@ -110,7 +117,7 @@ impl RuntimesWindow {
         let mut open = self.open;
         egui::Window::new("Game runtimes").open(&mut open).default_width(460.0).show(ctx, |ui| {
             ui.label(format!(
-                "DLLs the games use that Windows lacks (DirectX D3DX, Visual C++ 2010-2013...), downloaded from \
+                "DLLs the games use that Windows lacks (DirectX D3DX, Visual C++ 2010-2013, LAV Filters for videos...), downloaded from \
                  Microsoft into {} (nothing is installed in Windows).",
                 self.dir.display()
             ));

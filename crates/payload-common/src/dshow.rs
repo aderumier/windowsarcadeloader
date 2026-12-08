@@ -10,7 +10,16 @@
 //!   splitter. Note: Wine's WM ASF Reader stalls on some files (WMA Lossless audio never
 //!   delivered), so prefer the find-filter shim when it is enough.
 //!
-//! Both are installed by an IAT hook of `ole32!CoCreateInstance` in the game executable: graphs
+//! * `WAL_LAVFILTERS=<folder>` (native Windows, set by the launcher): LAV Filters from the
+//!   loader's folder, never registered in Windows, for the videos Windows cannot play (no
+//!   DirectShow splitter or decoder for MP4 / H.264, MPEG-4 ASP, VP6...). Their `.ax` files are
+//!   loaded from the folder (`DllGetClassObject`) and the filters made by their class factories.
+//!   Windows' own path first (games find its filters by name, KOF XIII's WMV decoder): a failed
+//!   `RenderFile` is built again with LAV Splitter Source + LAV Video / Audio Decoder, a failed
+//!   `Render` / `Connect` tried again with LAV's decoders in the graph (its connections try the
+//!   filters already in it first).
+//!
+//! All are installed by an IAT hook of `ole32!CoCreateInstance` in the game executable: graphs
 //! (`CLSID_FilterGraph[NoThread]`) get the methods of their shared vtable wrapped.
 
 use std::ffi::c_void;
@@ -61,6 +70,15 @@ static ASF_READER: AtomicBool = AtomicBool::new(false);
 static FIND_FILTER: AtomicBool = AtomicBool::new(false);
 static TRACE: AtomicBool = AtomicBool::new(false);
 static ORIG_CONNECT: AtomicUsize = AtomicUsize::new(0);
+static ORIG_RENDER: AtomicUsize = AtomicUsize::new(0);
+static LAV: AtomicBool = AtomicBool::new(false);
+const IID_ICLASS_FACTORY: GUID = GUID::from_u128(0x00000001_0000_0000_c000_000000000046);
+/// LAV Splitter Source, LAV Video Decoder, LAV Audio Decoder: (file, CLSID, graph name).
+const LAV_FILTERS: [(&str, GUID, &str); 3] = [
+    ("LAVSplitter.ax", GUID::from_u128(0xb98d13e7_55db_4385_a33d_09fd1ba26338), "LAV Splitter Source"),
+    ("LAVVideo.ax", GUID::from_u128(0xee30215d_164f_4a92_a4eb_9d4c13390f9f), "LAV Video Decoder"),
+    ("LAVAudio.ax", GUID::from_u128(0xe8e73b6b_4cb3_44a4_be99_4f7bcb96e491), "LAV Audio Decoder"),
+];
 
 type CoCreateFn = unsafe extern "system" fn(*const GUID, P, u32, *const GUID, *mut P) -> HRESULT;
 type RenderFileFn = unsafe extern "system" fn(P, *const u16, *const u16) -> HRESULT;
@@ -97,15 +115,17 @@ pub fn init() {
     ASF_READER.store(on("WAL_DSHOW_ASF_READER"), Ordering::Relaxed);
     FIND_FILTER.store(on("WAL_DSHOW_FIND_FILTER"), Ordering::Relaxed);
     TRACE.store(on("WAL_DSHOW_TRACE"), Ordering::Relaxed);
-    if !ASF_READER.load(Ordering::Relaxed) && !FIND_FILTER.load(Ordering::Relaxed) && !TRACE.load(Ordering::Relaxed) {
+    LAV.store(std::env::var("WAL_LAVFILTERS").is_ok_and(|v| !v.trim().is_empty()) && !crate::registry::under_wine(), Ordering::Relaxed);
+    if !ASF_READER.load(Ordering::Relaxed) && !FIND_FILTER.load(Ordering::Relaxed) && !TRACE.load(Ordering::Relaxed) && !LAV.load(Ordering::Relaxed) {
         return;
     }
     if let Some(o) = unsafe { iat::hook("ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize) } {
         ORIG_CO_CREATE.store(o, Ordering::Relaxed);
         log!(
-            "dshow: shims enabled (asf reader: {}, find filter: {})",
+            "dshow: shims enabled (asf reader: {}, find filter: {}, LAV Filters: {})",
             ASF_READER.load(Ordering::Relaxed),
-            FIND_FILTER.load(Ordering::Relaxed)
+            FIND_FILTER.load(Ordering::Relaxed),
+            LAV.load(Ordering::Relaxed)
         );
     }
 }
@@ -127,20 +147,24 @@ unsafe fn patch_graph(graph: P) {
     if ORIG_RENDER_FILE.load(Ordering::Relaxed) != 0
         || ORIG_FIND_FILTER.load(Ordering::Relaxed) != 0
         || ORIG_CONNECT.load(Ordering::Relaxed) != 0
+        || ORIG_RENDER.load(Ordering::Relaxed) != 0
     {
         return;
     }
     let Some(builder) = (unsafe { query(graph, &IID_IGRAPH_BUILDER) }) else { return };
     let vtable = unsafe { *(builder as *const *mut usize) };
-    if ASF_READER.load(Ordering::Relaxed) {
+    if ASF_READER.load(Ordering::Relaxed) || LAV.load(Ordering::Relaxed) {
         unsafe { patch_slot(vtable, GRAPH_RENDER_FILE, render_file as *const () as usize, &ORIG_RENDER_FILE) };
         log!("dshow: IGraphBuilder::RenderFile wrapped");
+    }
+    if LAV.load(Ordering::Relaxed) {
+        unsafe { patch_slot(vtable, GRAPH_RENDER, render as *const () as usize, &ORIG_RENDER) };
     }
     if FIND_FILTER.load(Ordering::Relaxed) || TRACE.load(Ordering::Relaxed) {
         unsafe { patch_slot(vtable, GRAPH_FIND_FILTER_BY_NAME, find_filter_by_name as *const () as usize, &ORIG_FIND_FILTER) };
         log!("dshow: IFilterGraph::FindFilterByName wrapped");
     }
-    if TRACE.load(Ordering::Relaxed) {
+    if TRACE.load(Ordering::Relaxed) || LAV.load(Ordering::Relaxed) {
         unsafe { patch_slot(vtable, GRAPH_CONNECT, connect as *const () as usize, &ORIG_CONNECT) };
     }
     unsafe { release(builder) };
@@ -280,8 +304,25 @@ unsafe fn pin_name(pin: P) -> String {
 
 unsafe extern "system" fn connect(graph: P, out: P, input: P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_CONNECT.load(Ordering::Relaxed)) };
-    let hr = unsafe { orig(graph, out, input) };
-    log!("dshow: Connect({} -> {}) -> {hr:#x}", unsafe { pin_name(out) }, unsafe { pin_name(input) });
+    let mut hr = unsafe { orig(graph, out, input) };
+    if hr < 0 && LAV.load(Ordering::Relaxed) && unsafe { add_lav_decoders(graph) } {
+        hr = unsafe { orig(graph, out, input) };
+        log!("dshow: Connect again with LAV's decoders -> {hr:#x}");
+    }
+    if TRACE.load(Ordering::Relaxed) {
+        log!("dshow: Connect({} -> {}) -> {hr:#x}", unsafe { pin_name(out) }, unsafe { pin_name(input) });
+    }
+    hr
+}
+
+/// `IGraphBuilder::Render` (`WAL_LAVFILTERS`): failed, tried again with LAV's decoders.
+unsafe extern "system" fn render(graph: P, pin: P) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_RENDER.load(Ordering::Relaxed)) };
+    let mut hr = unsafe { orig(graph, pin) };
+    if hr < 0 && unsafe { add_lav_decoders(graph) } {
+        hr = unsafe { orig(graph, pin) };
+        log!("dshow: Render({}) again with LAV's decoders -> {hr:#x}", unsafe { pin_name(pin) });
+    }
     hr
 }
 
@@ -300,7 +341,16 @@ unsafe extern "system" fn render_file(graph: P, file: *const u16, playlist: *con
     let orig: RenderFileFn = unsafe { std::mem::transmute(ORIG_RENDER_FILE.load(Ordering::Relaxed)) };
     let name = wide_to_string(file);
     let lower = name.to_ascii_lowercase();
-    if [".wmv", ".asf", ".wma"].iter().any(|e| lower.ends_with(e)) {
+    if LAV.load(Ordering::Relaxed) && !(ASF_READER.load(Ordering::Relaxed) && [".wmv", ".asf", ".wma"].iter().any(|e| lower.ends_with(e))) {
+        let hr = unsafe { orig(graph, file, playlist) };
+        if hr >= 0 {
+            return hr;
+        }
+        let lav = unsafe { render_lav(graph, file) };
+        log!("dshow: RenderFile({name}) failed ({hr:#x}), through LAV Filters -> {lav:#x}");
+        return if lav >= 0 { lav } else { hr };
+    }
+    if ASF_READER.load(Ordering::Relaxed) && [".wmv", ".asf", ".wma"].iter().any(|e| lower.ends_with(e)) {
         let hr = unsafe { render_asf(graph, file) };
         log!("dshow: RenderFile({name}) through the WM ASF Reader -> {hr:#x}");
         if hr >= 0 {
@@ -322,7 +372,6 @@ unsafe fn render_asf(graph: P, file: *const u16) -> HRESULT {
         let add_filter: unsafe extern "system" fn(P, P, *const u16) -> HRESULT =
             std::mem::transmute(method(graph, GRAPH_ADD_FILTER));
         let remove_filter: unsafe extern "system" fn(P, P) -> HRESULT = std::mem::transmute(method(graph, GRAPH_REMOVE_FILTER));
-        let render: unsafe extern "system" fn(P, P) -> HRESULT = std::mem::transmute(method(graph, GRAPH_RENDER));
 
         let reader_name: Vec<u16> = "Reader\0".encode_utf16().collect();
         let hr = add_filter(graph, reader, reader_name.as_ptr());
@@ -347,10 +396,29 @@ unsafe fn render_asf(graph: P, file: *const u16) -> HRESULT {
             return loaded;
         }
 
-        let enum_pins: unsafe extern "system" fn(P, *mut P) -> HRESULT = std::mem::transmute(method(reader, FILTER_ENUM_PINS));
+        let (rendered, failed) = render_outputs(graph, reader);
+        log!("dshow: {rendered} stream(s) rendered, {failed} failed");
+        let hr = match (rendered, failed) {
+            (0, _) => {
+                remove_filter(graph, reader);
+                E_FAIL
+            }
+            (_, 0) => S_OK,
+            _ => VFW_S_PARTIAL_RENDER,
+        };
+        release(reader);
+        hr
+    }
+}
+
+/// Every output pin of `filter` (in `graph`) rendered: (rendered, failed).
+unsafe fn render_outputs(graph: P, filter: P) -> (u32, u32) {
+    unsafe {
+        let render: unsafe extern "system" fn(P, P) -> HRESULT = std::mem::transmute(method(graph, GRAPH_RENDER));
+        let enum_pins: unsafe extern "system" fn(P, *mut P) -> HRESULT = std::mem::transmute(method(filter, FILTER_ENUM_PINS));
         let mut pins: P = std::ptr::null_mut();
         let (mut rendered, mut failed) = (0, 0);
-        if enum_pins(reader, &mut pins) >= 0 && !pins.is_null() {
+        if enum_pins(filter, &mut pins) >= 0 && !pins.is_null() {
             let next: unsafe extern "system" fn(P, u32, *mut P, *mut u32) -> HRESULT = std::mem::transmute(method(pins, ENUM_NEXT));
             loop {
                 let mut pin: P = std::ptr::null_mut();
@@ -372,16 +440,117 @@ unsafe fn render_asf(graph: P, file: *const u16) -> HRESULT {
             }
             release(pins);
         }
-        log!("dshow: {rendered} stream(s) rendered, {failed} failed");
+        (rendered, failed)
+    }
+}
+
+/// The class factories of LAV Filters' `.ax` files in `WAL_LAVFILTERS` (loaded once; their FFmpeg
+/// DLLs beside them), in `LAV_FILTERS` order.
+fn lav_factories() -> &'static [usize; 3] {
+    static FACTORIES: std::sync::OnceLock<[usize; 3]> = std::sync::OnceLock::new();
+    FACTORIES.get_or_init(|| {
+        use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
+        let dir = std::env::var("WAL_LAVFILTERS").unwrap_or_default();
+        let mut out = [0usize; 3];
+        for (i, (file, clsid, name)) in LAV_FILTERS.iter().enumerate() {
+            let path: Vec<u16> = format!("{}\\{file}", dir.trim_end_matches(['\\', '/'])).encode_utf16().chain([0]).collect();
+            let module = unsafe { LoadLibraryExW(path.as_ptr(), std::ptr::null_mut(), LOAD_WITH_ALTERED_SEARCH_PATH) };
+            let get = if module.is_null() { None } else { unsafe { GetProcAddress(module, c"DllGetClassObject".as_ptr().cast()) } };
+            let Some(get) = get else {
+                log!("dshow: {name}: {file} not loaded from {dir}");
+                continue;
+            };
+            let get: unsafe extern "system" fn(*const GUID, *const GUID, *mut P) -> HRESULT = unsafe { std::mem::transmute(get) };
+            let mut factory: P = std::ptr::null_mut();
+            let hr = unsafe { get(clsid, &IID_ICLASS_FACTORY, &mut factory) };
+            if hr < 0 || factory.is_null() {
+                log!("dshow: {name}: no class factory ({hr:#x})");
+                continue;
+            }
+            out[i] = factory as usize;
+        }
+        log!("dshow: LAV Filters from {dir} ({} of 3 filters)", out.iter().filter(|f| **f != 0).count());
+        out
+    })
+}
+
+/// A new LAV filter (`LAV_FILTERS` index), as its IBaseFilter.
+unsafe fn lav_filter(index: usize) -> Option<P> {
+    let factory = lav_factories()[index] as P;
+    if factory.is_null() {
+        return None;
+    }
+    // IClassFactory::CreateInstance
+    let create: unsafe extern "system" fn(P, P, *const GUID, *mut P) -> HRESULT = unsafe { std::mem::transmute(method(factory, 3)) };
+    let mut filter: P = std::ptr::null_mut();
+    (unsafe { create(factory, std::ptr::null_mut(), &IID_IBASE_FILTER, &mut filter) } >= 0 && !filter.is_null()).then_some(filter)
+}
+
+/// LAV's video and audio decoders added to `graph` (once): the graph's connections try the
+/// filters already in it first.
+unsafe fn add_lav_decoders(graph: P) -> bool {
+    let mut added = false;
+    unsafe {
+        let add_filter: unsafe extern "system" fn(P, P, *const u16) -> HRESULT = std::mem::transmute(method(graph, GRAPH_ADD_FILTER));
+        let find: unsafe extern "system" fn(P, *const u16, *mut P) -> HRESULT =
+            std::mem::transmute(match ORIG_FIND_FILTER.load(Ordering::Relaxed) {
+                0 => method(graph, GRAPH_FIND_FILTER_BY_NAME),
+                orig => orig,
+            });
+        for index in [1, 2] {
+            let name: Vec<u16> = LAV_FILTERS[index].2.encode_utf16().chain([0]).collect();
+            let mut existing: P = std::ptr::null_mut();
+            if find(graph, name.as_ptr(), &mut existing) >= 0 && !existing.is_null() {
+                release(existing);
+                continue;
+            }
+            if let Some(filter) = lav_filter(index) {
+                added |= add_filter(graph, filter, name.as_ptr()) >= 0;
+                release(filter);
+            }
+        }
+    }
+    added
+}
+
+/// `RenderFile` through LAV Splitter Source (named after the file, as Windows' source filter)
+/// and LAV's decoders.
+unsafe fn render_lav(graph: P, file: *const u16) -> HRESULT {
+    let Some(source) = (unsafe { lav_filter(0) }) else { return E_FAIL };
+    unsafe {
+        let add_filter: unsafe extern "system" fn(P, P, *const u16) -> HRESULT = std::mem::transmute(method(graph, GRAPH_ADD_FILTER));
+        let remove_filter: unsafe extern "system" fn(P, P) -> HRESULT = std::mem::transmute(method(graph, GRAPH_REMOVE_FILTER));
+        let hr = add_filter(graph, source, file);
+        if hr < 0 {
+            release(source);
+            return hr;
+        }
+        let loaded = match query(source, &IID_IFILE_SOURCE_FILTER) {
+            Some(src) => {
+                let load: unsafe extern "system" fn(P, *const u16, P) -> HRESULT = std::mem::transmute(method(src, FILE_SOURCE_LOAD));
+                let hr = load(src, file, std::ptr::null_mut());
+                release(src);
+                hr
+            }
+            None => E_FAIL,
+        };
+        if loaded < 0 {
+            remove_filter(graph, source);
+            release(source);
+            return loaded;
+        }
+        add_lav_decoders(graph);
+        let (rendered, failed) = render_outputs(graph, source);
+        log!("dshow: LAV: {rendered} stream(s) rendered, {failed} failed");
         let hr = match (rendered, failed) {
             (0, _) => {
-                remove_filter(graph, reader);
+                remove_filter(graph, source);
                 E_FAIL
             }
             (_, 0) => S_OK,
             _ => VFW_S_PARTIAL_RENDER,
         };
-        release(reader);
+        release(source);
         hr
     }
 }

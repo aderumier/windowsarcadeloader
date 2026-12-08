@@ -236,6 +236,7 @@ pub use win::Mount;
 #[cfg(windows)]
 mod win {
     use std::path::{Path, PathBuf};
+    use std::os::windows::process::CommandExt;
     use std::process::{Child, Command, Stdio};
     use std::time::{Duration, Instant};
 
@@ -289,6 +290,7 @@ mod win {
                 .arg(&upper)
                 .arg(&image)
                 .stdin(Stdio::null())
+                .creation_flags(crate::wine::CREATE_NO_WINDOW)
                 .spawn()
                 .with_context(|| format!("starting {} (squashoverlay, needs WinFsp)", program.display()))?;
             let job = crate::process::Job::new().ok().filter(|j| j.adopt(&child));

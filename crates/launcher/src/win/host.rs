@@ -58,6 +58,13 @@ pub struct Wine {
     tricks: std::cell::RefCell<Vec<String>>,
 }
 
+/// `CREATE_NO_WINDOW`: a console program started without a console window.
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+fn rundir_imports(path: &Path) -> Vec<String> {
+    crate::rundir::pe_imports(path)
+}
+
 fn wide(s: &OsStr) -> Vec<u16> {
     s.encode_wide().chain([0]).collect()
 }
@@ -261,6 +268,7 @@ impl Wine {
                 continue;
             }
             let mut cmd = Command::new("reg");
+            std::os::windows::process::CommandExt::creation_flags(&mut cmd, CREATE_NO_WINDOW);
             let tmp = std::env::temp_dir().join(format!("wal-{}.reg", std::process::id()));
             if redirect {
                 let data = fs::read(file).with_context(|| format!("reading {}", file.display()))?;
@@ -288,6 +296,8 @@ impl Wine {
     pub fn command(&self, program: impl AsRef<OsStr>) -> Command {
         let mut cmd = Command::new(program);
         cmd.envs(self.env());
+        // a console program (wal-loader) opens no console window: the launcher has none to share
+        std::os::windows::process::CommandExt::creation_flags(&mut cmd, CREATE_NO_WINDOW);
         cmd
     }
 
@@ -314,6 +324,29 @@ impl Wine {
         Ok(())
     }
 
+    /// The runtimes the game's executable and the DLLs beside it import (`runtimes::verbs_for_imports`):
+    /// Wine has them built in, a profile lists none of them.
+    pub fn scan_imports(&self, exe: &Path) {
+        let mut dlls = rundir_imports(exe);
+        if let Some(dir) = exe.parent()
+            && let Ok(entries) = fs::read_dir(dir)
+        {
+            for entry in entries.flatten().take(500) {
+                let path = entry.path();
+                if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll")) {
+                    dlls.extend(rundir_imports(&path));
+                }
+            }
+        }
+        let verbs = runtimes::verbs_for_imports(&dlls);
+        let mut tricks = self.tricks.borrow_mut();
+        let new: Vec<String> = verbs.into_iter().filter(|v| !tricks.contains(v)).collect();
+        if !new.is_empty() {
+            eprintln!("runtimes: imported by the game: {}", new.join(" "));
+            tricks.extend(new);
+        }
+    }
+
     /// Winetricks verbs: the runtimes the game needs, their DLLs in the loader's `runtimes`
     /// folder once the game's architecture is known ([`Self::local_dlls`]).
     pub fn apply_tricks(&self, tricks: &[String]) -> Result<()> {
@@ -338,15 +371,34 @@ impl Wine {
     /// name).
     pub fn local_dlls(&mut self, pe64: bool) -> Vec<(PathBuf, &'static str)> {
         // the verbs' runtime DLLs: the loader's folder first in the game's PATH
-        let verbs = self.tricks.borrow().clone();
+        // XInput and XACT / XAudio2 2.x: built into Wine, used by many games no profile lists
+        let mut verbs = self.tricks.borrow().clone();
+        for always in ["xinput", "xact"] {
+            if !verbs.iter().any(|v| v == always) {
+                verbs.push(always.to_string());
+            }
+        }
         if !verbs.is_empty() && !self.dry_run {
             match self.runtimes.prepare(&verbs, pe64) {
                 Ok(Some(dir)) => {
                     let path = std::env::var("PATH").unwrap_or_default();
                     self.set_env("PATH", &format!("{};{path}", dir.display()));
+                    // their COM classes (XACT, XAudio2) served by the payload (com_local.rs)
+                    self.set_env("WAL_RUNTIMES", &dir.display().to_string());
                 }
                 Ok(None) => {}
                 Err(e) => eprintln!("runtimes: not prepared, the game may miss DLLs: {e:#}"),
+            }
+        }
+        // the games' DirectShow videos: LAV Filters from the loader's folder (dshow.rs)
+        if !self.dry_run {
+            let arch = if pe64 { "x64" } else { "x86" };
+            let ready = self.runtimes.lavfilters(arch).is_some() || {
+                eprintln!("runtimes: lavfilters ({arch})");
+                self.runtimes.install(runtimes::LAVFILTERS, arch).map_err(|e| eprintln!("runtimes: no LAV Filters: {e:#}")).is_ok()
+            };
+            if ready && let Some(dir) = self.runtimes.lavfilters(arch) {
+                self.set_env("WAL_LAVFILTERS", &dir.display().to_string());
             }
         }
         let arch = if pe64 { "x86_64-windows" } else { "i386-windows" };

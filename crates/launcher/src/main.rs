@@ -6,6 +6,9 @@
 
 // Linux-only parts (Wine settings, evdev) are unused on Windows
 #![cfg_attr(windows, allow(dead_code, unused_imports))]
+// Windows: no console window of its own (the GUI); a command prompt's console is attached
+// back (`attach_parent_console`)
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod config;
 #[cfg_attr(windows, path = "win/ffb.rs")]
@@ -144,7 +147,38 @@ fn parse_args() -> Result<Args> {
     Ok(args)
 }
 
+/// Windows (a GUI-subsystem program): output to the command prompt that started the launcher,
+/// when its standard handles are not redirected (a frontend's pipes, the GUI's) already.
+#[cfg(windows)]
+fn attach_parent_console() {
+    use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_SHARE_WRITE, OPEN_EXISTING};
+    use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE, SetStdHandle};
+    unsafe {
+        let redirected = |which| {
+            let h = GetStdHandle(which);
+            !h.is_null() && h != INVALID_HANDLE_VALUE
+        };
+        if redirected(STD_ERROR_HANDLE) && redirected(STD_OUTPUT_HANDLE) {
+            return;
+        }
+        if AttachConsole(ATTACH_PARENT_PROCESS) == 0 {
+            return;
+        }
+        let out = CreateFileW(windows_sys::w!("CONOUT$"), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_WRITE, std::ptr::null(), OPEN_EXISTING, 0, std::ptr::null_mut());
+        if out != INVALID_HANDLE_VALUE {
+            for which in [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+                if !redirected(which) {
+                    SetStdHandle(which, out);
+                }
+            }
+        }
+    }
+}
+
 fn main() {
+    #[cfg(windows)]
+    attach_parent_console();
     if let Err(e) = real_main() {
         eprintln!("error: {e:#}");
         std::process::exit(1);
@@ -632,8 +666,18 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     };
     let reshade: &[String] = if use_reshade { &profile.reshade_files } else { &[] };
     wine.setup_d3d(profile.dxvk, reshade)?;
-    wine.setup_ddraw(profile.graphics)?;
+    // Windows: a DirectDraw game the profile runs on Wine's DirectDraw takes the dgVoodoo its dump
+    // ships (Direct3D 11: scaled and borderless like the other games), not Windows' DirectDraw
+    // (no scaling, its mode changes refused)
+    let graphics = if cfg!(windows) && profile.graphics == Graphics::Wine && rundir::ships_dgvoodoo(game_dir) {
+        eprintln!("launcher: the game's own dgVoodoo for DirectDraw (Windows)");
+        Graphics::Dgvoodoo
+    } else {
+        profile.graphics
+    };
+    wine.setup_ddraw(graphics)?;
     // Windows: DXVK / d7vk next to the executable (Linux: in the prefix)
+    wine.scan_imports(&exe);
     payloads.extend(wine.local_dlls(rundir::is_pe64(&exe)));
 
     let mut hide: Vec<String> = profile.hide.clone();
@@ -641,7 +685,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         hide.extend(profile.reshade_files.iter().cloned());
     }
     hide.extend(system.hidden().iter().map(|s| s.to_string()));
-    if matches!(profile.graphics, Graphics::Wine | Graphics::D7vk) {
+    if matches!(graphics, Graphics::Wine | Graphics::D7vk) {
         // dgVoodoo shipped with the game would take precedence
         hide.extend(["ddraw.dll".into(), "d3dimm.dll".into()]);
     }
