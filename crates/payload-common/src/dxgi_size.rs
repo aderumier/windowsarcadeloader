@@ -203,6 +203,9 @@ fn picture_size(hwnd: P, (w, h): (u32, u32)) -> (u32, u32) {
 fn hook_swap_chain(swap: P) {
     hook_slot(swap, 10, set_fullscreen_state as *const () as usize, &SET_FULLSCREEN_STATE);
     hook_slot(swap, 13, resize_buffers as *const () as usize, &RESIZE_BUFFERS);
+    if crate::screenshot::borderless() {
+        hook_slot(swap, 14, resize_target as *const () as usize, &RESIZE_TARGET);
+    }
     if frame_period().is_some() {
         // IDXGISwapChain::Present
         hook_slot(swap, 8, present as *const () as usize, &PRESENT);
@@ -259,6 +262,20 @@ unsafe extern "system" fn set_fullscreen_state(swap: P, fullscreen: i32, output:
         return 0;
     }
     unsafe { orig(swap, 0, output) }
+}
+
+static RESIZE_TARGET: AtomicUsize = AtomicUsize::new(0);
+
+/// `IDXGISwapChain::ResizeTarget` (`WAL_D3D_BORDERLESS`): ignored, the window stays on the
+/// picture's rectangle of the screen (Batman sized it to its 1360x768 mode, in a corner).
+unsafe extern "system" fn resize_target(_swap: P, mode: *const u32) -> HRESULT {
+    static LOGGED: AtomicBool = AtomicBool::new(false);
+    if !LOGGED.swap(true, Ordering::Relaxed) {
+        // DXGI_MODE_DESC: Width, Height first
+        let (w, h) = if mode.is_null() { (0, 0) } else { unsafe { (*mode, *mode.add(1)) } };
+        log!("dxgi size: window resize to {w}x{h} ignored (borderless)");
+    }
+    0
 }
 
 /// `IDXGISwapChain::ResizeBuffers`.

@@ -26,6 +26,15 @@ use windows_sys::Win32::Graphics::Gdi::{AddFontResourceW, RemoveFontResourceW};
 
 use crate::config::{Graphics, Profile};
 
+#[allow(dead_code)]
+#[path = "../wine/cabinet.rs"]
+mod cabinet;
+#[allow(dead_code)]
+#[path = "../wine/downloads.rs"]
+mod downloads;
+#[path = "runtimes.rs"]
+pub mod runtimes;
+
 const D3D_DLLS: [&str; 5] = ["d3d8", "d3d9", "d3d10core", "d3d11", "dxgi"];
 
 pub struct Wine {
@@ -44,6 +53,9 @@ pub struct Wine {
     job: crate::process::Job,
     /// Fonts added to the session, removed at the end.
     fonts: std::cell::RefCell<Vec<Vec<u16>>>,
+    /// The loader's runtime DLLs and the profile's verbs (`apply_tricks`).
+    runtimes: runtimes::Runtimes,
+    tricks: std::cell::RefCell<Vec<String>>,
 }
 
 fn wide(s: &OsStr) -> Vec<u16> {
@@ -77,6 +89,8 @@ impl Wine {
             graphics: Graphics::Wine,
             job,
             fonts: Default::default(),
+            runtimes: runtimes::Runtimes::new(config.path(Path::new("runtimes"))),
+            tricks: Default::default(),
         };
         host.set_env("DXVK_LOG_LEVEL", "none");
         host.set_env("VKD3D_DEBUG", "none");
@@ -300,11 +314,10 @@ impl Wine {
         Ok(())
     }
 
-    /// Winetricks verbs: the runtimes the game needs, installed on the PC by the user.
+    /// Winetricks verbs: the runtimes the game needs, their DLLs in the loader's `runtimes`
+    /// folder once the game's architecture is known ([`Self::local_dlls`]).
     pub fn apply_tricks(&self, tricks: &[String]) -> Result<()> {
-        if !tricks.is_empty() {
-            eprintln!("host: runtimes this game uses (not installed by the launcher on Windows): {}", tricks.join(" "));
-        }
+        self.tricks.borrow_mut().extend(tricks.iter().cloned());
         Ok(())
     }
 
@@ -323,7 +336,19 @@ impl Wine {
 
     /// The graphics DLLs installed next to the executable (`pe64`: a 64-bit game): (source,
     /// name).
-    pub fn local_dlls(&self, pe64: bool) -> Vec<(PathBuf, &'static str)> {
+    pub fn local_dlls(&mut self, pe64: bool) -> Vec<(PathBuf, &'static str)> {
+        // the verbs' runtime DLLs: the loader's folder first in the game's PATH
+        let verbs = self.tricks.borrow().clone();
+        if !verbs.is_empty() && !self.dry_run {
+            match self.runtimes.prepare(&verbs, pe64) {
+                Ok(Some(dir)) => {
+                    let path = std::env::var("PATH").unwrap_or_default();
+                    self.set_env("PATH", &format!("{};{path}", dir.display()));
+                }
+                Ok(None) => {}
+                Err(e) => eprintln!("runtimes: not prepared, the game may miss DLLs: {e:#}"),
+            }
+        }
         let arch = if pe64 { "x86_64-windows" } else { "i386-windows" };
         let mut out = Vec::new();
         let component = |name: &str| component_in(&self.runner, name, arch).or_else(|| self.dxvk_runner.as_ref().and_then(|r| component_in(r, name, arch)));

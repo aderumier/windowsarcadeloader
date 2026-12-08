@@ -17,6 +17,7 @@ use anyhow::{Context, Result, bail};
 use crate::config::{Graphics, Profile};
 
 mod cabinet;
+pub mod downloads;
 mod dotnet11;
 pub mod tricks;
 

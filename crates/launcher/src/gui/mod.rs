@@ -8,6 +8,9 @@ mod capture;
 // Wine prefixes: Linux only (the Windows launcher runs the games without one)
 #[cfg(unix)]
 mod prefixes;
+// the games' runtime DLLs: Windows only (Linux: the Wine prefixes' verbs)
+#[cfg(windows)]
+mod runtimes;
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader};
@@ -252,6 +255,9 @@ struct App {
     /// The Wine prefixes window (`prefixes.rs`), opened at start when one is missing.
     #[cfg(unix)]
     prefixes: prefixes::Prefixes,
+    /// The runtimes window (`runtimes.rs`), opened at start while DLLs are downloaded.
+    #[cfg(windows)]
+    runtimes: runtimes::RuntimesWindow,
     /// A folder scan running (its result).
     scanning: Option<Receiver<ScanResult>>,
     /// Scanned folders that are one of several versions of a game, waiting for the user's choice.
@@ -281,6 +287,11 @@ impl App {
         }
         #[cfg(unix)]
         let prefixes = prefixes::Prefixes::new(&root, &profiles.iter().map(|(id, p)| (id.clone(), p)).collect::<Vec<_>>());
+        #[cfg(windows)]
+        let runtimes = {
+            let dir = profiles.first().map_or_else(|| root.join("runtimes"), |(_, p)| p.path(std::path::Path::new("runtimes")));
+            runtimes::RuntimesWindow::new(dir, &profiles.iter().map(|(_, p)| p).collect::<Vec<_>>(), &ctx)
+        };
         drop(profiles);
         games.sort_by_key(|g| g.name.to_lowercase());
         let gamedirs = read_gamedirs(&root).unwrap_or_else(|e| {
@@ -353,6 +364,8 @@ impl App {
             layout_pressed: None,
             #[cfg(unix)]
             prefixes,
+            #[cfg(windows)]
+            runtimes,
             scanning: None,
             variants: Vec::new(),
         }
@@ -841,6 +854,12 @@ impl App {
         if self.prefixes.busy() {
             self.status = "a Wine prefix is being set up: launch when it is done".into();
             self.prefixes.open = true;
+            return;
+        }
+        #[cfg(windows)]
+        if self.runtimes.busy() {
+            self.status = "the games' runtimes are being downloaded: launch when it is done".into();
+            self.runtimes.open = true;
             return;
         }
         let g = &self.games[game];
@@ -2323,6 +2342,8 @@ impl eframe::App for App {
         self.poll_running(ctx);
         #[cfg(unix)]
         self.prefixes.poll(ctx);
+        #[cfg(windows)]
+        self.runtimes.poll(ctx);
         self.poll_scan();
         if self.capture.is_some() || self.show_layout {
             ctx.request_repaint_after(Duration::from_millis(250));
@@ -2354,6 +2375,9 @@ impl eframe::App for App {
                 #[cfg(unix)]
                 ui.toggle_value(&mut self.prefixes.open, "🍷 Wine prefixes")
                     .on_hover_text("the Wine prefixes the games run in: unpack or install a missing one");
+                #[cfg(windows)]
+                ui.toggle_value(&mut self.runtimes.open, "📦 Runtimes")
+                    .on_hover_text("the DLLs the games use that Windows lacks, downloaded into the loader's runtimes folder");
                 ui.toggle_value(&mut self.show_wheels, "🚗 Wheel calibration")
                     .on_hover_text("calibrate a wheel and its pedals: then read as a gamepad in every game");
                 ui.toggle_value(&mut self.show_layout, "🎮 Button layout")
@@ -2393,6 +2417,8 @@ impl eframe::App for App {
         }
         #[cfg(unix)]
         self.prefixes.window(ui.ctx());
+        #[cfg(windows)]
+        self.runtimes.window(ui.ctx());
         self.variants_window(ui.ctx());
         self.wheels_window(ui.ctx());
         self.players_window(ui.ctx());

@@ -1,0 +1,167 @@
+//! Microsoft's runtime downloads the profiles' winetricks verbs use (same URLs and checksums as
+//! winetricks), their cache and their cabinets: shared by the Wine prefixes' verbs (`tricks.rs`)
+//! and the Windows host's runtime DLLs (`win/runtimes.rs`).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context, Result, bail};
+use sha2::{Digest, Sha256};
+
+use super::cabinet;
+
+/// A file winetricks downloads: its cache package, URL, SHA-256 and file name (empty: the
+/// URL's last part).
+pub struct Download {
+    pub package: &'static str,
+    pub url: &'static str,
+    pub sha256: &'static str,
+    pub file: &'static str,
+}
+
+impl Download {
+    pub fn file_name(&self) -> &str {
+        if self.file.is_empty() { self.url.rsplit('/').next().unwrap_or(self.url) } else { self.file }
+    }
+}
+
+pub const fn dl(package: &'static str, url: &'static str, sha256: &'static str) -> Download {
+    Download { package, url, sha256, file: "" }
+}
+
+pub const DIRECTX_FEB2010: Download = dl(
+    "directx9",
+    "https://files.holarse-linuxgaming.de/mirrors/microsoft/directx_feb2010_redist.exe",
+    "f6d191e89a963d7cca34f169d30f49eab99c1ed3bb92da73ec43617caaa1e93f",
+);
+pub const DIRECTX_JUN2010: Download = dl(
+    "directx9",
+    "https://files.holarse-linuxgaming.de/mirrors/microsoft/directx_Jun2010_redist.exe",
+    "8746ee1a84a083a90e37899d71d50d5c7c015e69688a466aa80447f011780c0d",
+);
+pub const DIRECTX_APR2006: Download = dl(
+    "directx9",
+    "https://web.archive.org/web/20100920035904/https://download.microsoft.com/download/3/9/7/3972f80c-5711-4e14-9483-959d48a2d03b/directx_apr2006_redist.exe",
+    "dd8c3d401efe4561b67bd88475201b2f62f43cd23e4acc947bb34a659fa74952",
+);
+pub const D3DCOMPILER_47_32: Download = dl(
+    "d3dcompiler_47",
+    "https://raw.githubusercontent.com/mozilla/fxc2/master/dll/d3dcompiler_47_32.dll",
+    "2ad0d4987fc4624566b190e747c9d95038443956ed816abfd1e2d389b5ec0851",
+);
+pub const D3DCOMPILER_47_64: Download = dl(
+    "d3dcompiler_47",
+    "https://raw.githubusercontent.com/mozilla/fxc2/master/dll/d3dcompiler_47.dll",
+    "4432bbd1a390874f3f0a503d45cc48d346abc3a8c0213c289f4b615bf0ee84f3",
+);
+pub const VCRUN2010: [Download; 2] = [
+    dl(
+        "vcrun2010",
+        "https://download.microsoft.com/download/5/B/C/5BC5DBB3-652D-4DCE-B14A-475AB85EEF6E/vcredist_x86.exe",
+        "31d32fa39d52cac9a765a43660431f7a127eee784b54b2f5e2af3e2b763a1af8",
+    ),
+    dl(
+        "vcrun2010",
+        "https://download.microsoft.com/download/A/8/0/A80747C3-41BD-45DF-B505-E9710D2744E0/vcredist_x64.exe",
+        "2fddbc3aaaab784c16bc673c3bae5f80929d5b372810dbc28649283566d33255",
+    ),
+];
+pub const VCRUN2012: [Download; 2] = [
+    dl(
+        "vcrun2012",
+        "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe",
+        "b924ad8062eaf4e70437c8be50fa612162795ff0839479546ce907ffa8d6e386",
+    ),
+    dl(
+        "vcrun2012",
+        "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe",
+        "681be3e5ba9fd3da02c09d7e565adfa078640ed66a0d58583efad2c1e3cc4064",
+    ),
+];
+pub const VCRUN2013: [Download; 2] = [
+    dl(
+        "vcrun2013",
+        "https://download.microsoft.com/download/0/5/6/056dcda9-d667-4e27-8001-8a0c6971d6b1/vcredist_x86.exe",
+        "89f4e593ea5541d1c53f983923124f9fd061a1c0c967339109e375c661573c17",
+    ),
+    dl(
+        "vcrun2013",
+        "https://download.microsoft.com/download/0/5/6/056dcda9-d667-4e27-8001-8a0c6971d6b1/vcredist_x64.exe",
+        "20e2645b7cd5873b1fa3462b99a665ac8d6e14aae83ded9d875fea35ffdd7d7e",
+    ),
+];
+
+/// The DLL verbs of the DirectX June 2010 redistributable (winetricks' `helper_d3dx9_xx` and
+/// its d3dx10 / d3dx11 / d3dcompiler copies): x86 and x64 DLLs, native.
+pub fn jun2010_dll(verb: &str) -> bool {
+    let num = |p: &str| verb.strip_prefix(p).and_then(|n| n.parse::<u32>().ok());
+    num("d3dx9_").is_some_and(|n| (24..=43).contains(&n))
+        || num("d3dx10_").is_some_and(|n| (33..=43).contains(&n))
+        || matches!(verb, "d3dx11_42" | "d3dx11_43" | "d3dcompiler_42" | "d3dcompiler_43")
+}
+
+pub fn cache_dir() -> Result<PathBuf> {
+    Ok(std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .context("no cache directory (HOME unset)")?
+        .join("winetricks"))
+}
+
+pub fn sha256_file(file: &Path) -> Result<String> {
+    let mut hasher = Sha256::new();
+    let mut f = fs::File::open(file).with_context(|| format!("reading {}", file.display()))?;
+    std::io::copy(&mut f, &mut hasher)?;
+    Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// `download`'s file in winetricks' cache: checked, else downloaded (then from the Internet
+/// Archive).
+pub fn fetch(download: &Download) -> Result<PathBuf> {
+    fetch_to(download, &cache_dir()?)
+}
+
+/// `download`'s file in the cache `cache`.
+pub fn fetch_to(download: &Download, cache: &Path) -> Result<PathBuf> {
+    let dir = cache.join(download.package);
+    let file = dir.join(download.file_name());
+    if file.is_file() && sha256_file(&file)? == download.sha256 {
+        return Ok(file);
+    }
+    fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+    let part = dir.join(format!("{}.part", download.file_name()));
+    let archived = format!("https://web.archive.org/web/2000/{}", download.url);
+    for url in [download.url, archived.as_str()] {
+        eprintln!("downloading {url}");
+        let curl = Command::new("curl").args(["-fL", "--retry", "3", "-o"]).arg(&part).arg(url).status();
+        let ok = match curl {
+            Ok(s) => s.success(),
+            Err(_) => Command::new("wget").arg("-O").arg(&part).arg(url).status().context("running curl / wget")?.success(),
+        };
+        if ok {
+            let sum = sha256_file(&part)?;
+            if sum == download.sha256 {
+                fs::rename(&part, &file)?;
+                return Ok(file);
+            }
+            eprintln!("{url}: checksum {sum}, expected {}", download.sha256);
+        }
+        let _ = fs::remove_file(&part);
+    }
+    bail!("downloading {} failed (no internet? copy it to {})", download.url, file.display())
+}
+
+/// Every file matching `pattern` in `data`'s cabinets, at least one.
+pub fn all(data: &[u8], pattern: &str, what: &str) -> Result<Vec<(String, Vec<u8>)>> {
+    let files = cabinet::extract(data, pattern).with_context(|| format!("reading {what}"))?;
+    if files.is_empty() {
+        bail!("no {pattern} in {what}");
+    }
+    Ok(files)
+}
+
+/// The file `name` of `data`'s cabinets.
+pub fn one(data: &[u8], name: &str, what: &str) -> Result<Vec<u8>> {
+    Ok(all(data, name, what)?.remove(0).1)
+}
