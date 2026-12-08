@@ -873,6 +873,8 @@ impl App {
                 if let Some(job) = JOB.get_or_init(|| crate::process::Job::new().ok()) {
                     job.adopt(&child);
                 }
+                // the GUI has the foreground: the launcher may give it to the game (focus.rs)
+                unsafe { windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(child.id()) };
             }
             let mut log = self.log.lock().expect("log");
             log.clear();

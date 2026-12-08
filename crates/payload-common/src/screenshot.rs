@@ -921,6 +921,8 @@ pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
     }
     if (r - l, b - t) != (sw, sh) {
         crate::bezel::black_strips();
+        // Windows keeps its taskbar over an active window smaller than the screen
+        crate::window::mark_fullscreen(hwnd);
     }
     log!("d3d: window {hwnd:?} at {l},{t} {}x{} for its {w}x{h} picture", r - l, b - t);
 }

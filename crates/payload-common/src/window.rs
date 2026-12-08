@@ -756,3 +756,50 @@ unsafe extern "system" fn create_window_w(
     let hwnd = unsafe { orig(ex2, class, title, style2, x2, y2, w2, h2, parent, menu, inst, param) };
     created_window(hwnd, parent, style, w, h, (w2, h2))
 }
+
+/// Natively, the taskbar told `hwnd` is a full-screen window (`ITaskbarList2::MarkFullscreenWindow`):
+/// Windows only puts it behind an active window covering the whole screen, not the picture's
+/// window between the black strips. Once per window, off the game's thread (COM).
+pub(crate) fn mark_fullscreen(hwnd: P) {
+    type Guid = windows_sys::core::GUID;
+    const CLSID_TASKBAR_LIST: Guid = Guid::from_u128(0x56fdf344_fd6d_11d0_958a_006097c9a090);
+    const IID_ITASKBAR_LIST2: Guid = Guid::from_u128(0x602d4995_b13a_429b_a66e_1935e44f4317);
+    static MARKED: AtomicUsize = AtomicUsize::new(0);
+    if hwnd.is_null() || crate::registry::under_wine() || MARKED.swap(hwnd as usize, Ordering::Relaxed) == hwnd as usize {
+        return;
+    }
+    let hwnd = hwnd as usize;
+    std::thread::spawn(move || unsafe {
+        use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+        let ole32 = LoadLibraryW(windows_sys::w!("ole32.dll"));
+        let (Some(co_init), Some(co_create)) =
+            (GetProcAddress(ole32, c"CoInitializeEx".as_ptr().cast()), GetProcAddress(ole32, c"CoCreateInstance".as_ptr().cast()))
+        else {
+            return;
+        };
+        let co_init: unsafe extern "system" fn(P, u32) -> i32 = std::mem::transmute(co_init);
+        let co_create: unsafe extern "system" fn(*const Guid, P, u32, *const Guid, *mut P) -> i32 = std::mem::transmute(co_create);
+        // apartment threaded, as the shell's object
+        co_init(std::ptr::null_mut(), 2);
+        let mut list: P = std::ptr::null_mut();
+        // CLSCTX_INPROC_SERVER
+        let hr = co_create(&CLSID_TASKBAR_LIST, std::ptr::null_mut(), 1, &IID_ITASKBAR_LIST2, &mut list);
+        if hr < 0 || list.is_null() {
+            log!("window: taskbar not reached ({:#x})", hr as u32);
+            return;
+        }
+        let method = |i: usize| *(*(list as *const *const usize)).add(i);
+        // ITaskbarList::HrInit, ITaskbarList2::MarkFullscreenWindow
+        let init: unsafe extern "system" fn(P) -> i32 = std::mem::transmute(method(3));
+        let mark: unsafe extern "system" fn(P, P, i32) -> i32 = std::mem::transmute(method(8));
+        let hr = init(list);
+        let hr = if hr < 0 { hr } else { mark(list, hwnd as P, 1) };
+        if hr < 0 {
+            log!("window: {hwnd:#x} not marked full screen for the taskbar ({:#x})", hr as u32);
+        } else {
+            log!("window: {hwnd:#x} marked full screen for the taskbar");
+        }
+        // kept: the mark lasts while the list lives
+        std::thread::park();
+    });
+}
