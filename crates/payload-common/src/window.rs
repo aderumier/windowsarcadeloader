@@ -358,6 +358,10 @@ fn native_desktop() {
         return;
     }
     unsafe { windows_sys::Win32::UI::WindowsAndMessaging::DisableProcessWindowsGhosting() };
+    // the game in front for itself, as a cabinet's (and Wine's) always is: Battle Gear 4's sound
+    // starts only when GetForegroundWindow is its window, else no sound banks, no attract mode
+    hook_game("GetForegroundWindow", get_foreground_window as *const () as usize, &ORIG_FOREGROUND);
+    log!("window: the game's window is the foreground for the game");
     if std::env::var("WAL_FREE_CURSOR").is_ok_and(|v| v.trim() == "0") {
         return;
     }
@@ -367,6 +371,26 @@ fn native_desktop() {
     hook_game("ClipCursor", clip_cursor as *const () as usize, &UNUSED_CLIP);
     hook_game("SetCursorPos", set_cursor_pos as *const () as usize, &UNUSED_POS);
     log!("window: the game's cursor clipping and moves ignored (WAL_FREE_CURSOR=0 keeps them)");
+}
+
+static ORIG_FOREGROUND: AtomicUsize = AtomicUsize::new(0);
+
+/// `GetForegroundWindow`: Windows' answer when it is one of the game's windows, else the game's
+/// window (another program in front: the launcher's GUI, a frontend, the test's console).
+unsafe extern "system" fn get_foreground_window() -> HWND {
+    let real = match ORIG_FOREGROUND.load(Ordering::Relaxed) {
+        0 => unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() },
+        f => unsafe { std::mem::transmute::<usize, unsafe extern "system" fn() -> HWND>(f)() },
+    };
+    let mut pid = 0;
+    if !real.is_null() {
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(real, &mut pid) };
+    }
+    if !real.is_null() && pid == unsafe { windows_sys::Win32::System::Threading::GetCurrentProcessId() } {
+        return real;
+    }
+    let game = crate::bezel::game_window();
+    if game.is_null() { real } else { game }
 }
 
 unsafe extern "system" fn clip_cursor(_rect: *const windows_sys::Win32::Foundation::RECT) -> i32 {

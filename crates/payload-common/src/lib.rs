@@ -88,6 +88,8 @@ pub mod joystick;
 pub mod font;
 #[cfg(windows)]
 pub mod com_local;
+pub mod dsound_speakers;
+pub mod peek;
 pub mod dshow;
 #[cfg(windows)]
 pub mod mfcamera;
@@ -280,6 +282,10 @@ pub fn start(name: &'static str) {
             dshow::init();
             // after dshow: its CoCreateInstance hook chained under this one
             com_local::init();
+            dsound_speakers::init();
+            peek::init();
+            peek::init_debug_strings();
+            peek::init_sampler();
             if border::config().is_some() { border_d3d11::init(); }
             screenshot::init();
             window::init();

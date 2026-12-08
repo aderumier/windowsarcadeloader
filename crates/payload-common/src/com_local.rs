@@ -5,6 +5,11 @@
 //! `CoCreateInstance` answering "class not registered" asks those DLLs' `DllGetClassObject` for
 //! the class and makes the object from its factory (Wine: the prefix's `xact` verb registers
 //! them; nothing to do).
+//!
+//! DirectPlay: Windows 10/11 registers its classes to stub DLLs that ask to install the DirectPlay
+//! feature (Battle Gear 4's "Play"). Its classes come from the real DLLs of
+//! `runtimes/x86/directplay` first, before Windows' registration, and a `LoadLibrary` of one of
+//! its DLLs (Battle Gear 4 loads `dpnhpast.dll` itself) loads the folder's one.
 
 use std::ffi::c_void;
 use std::sync::Mutex;
@@ -25,6 +30,42 @@ const IID_ICLASS_FACTORY: GUID = GUID::from_u128(0x00000001_0000_0000_c000_00000
 const SERVERS: [&str; 2] = ["xactengine", "xaudio2_"];
 
 static ORIG_CO_CREATE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_LOAD_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_LOAD_W: AtomicUsize = AtomicUsize::new(0);
+static ORIG_LOAD_EX_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_LOAD_EX_W: AtomicUsize = AtomicUsize::new(0);
+
+/// DirectPlay's DLLs, loaded from the runtimes' DirectPlay folder instead of Windows' stubs.
+const DIRECTPLAY_DLLS: [&str; 6] = ["dpnet", "dpnhpast", "dpnhupnp", "dplayx", "dpwsockx", "dpmodemx"];
+
+/// DirectPlay's classes: DirectPlay 8 (Client, Server, Peer, Address, LobbiedApplication,
+/// LobbyClient, ThreadPool), its service providers (TCP/IP, IPX, modem, serial, Bluetooth), its NAT
+/// helpers (UPnP, PAST) and DirectPlay 1-7 / Lobby (dplayx).
+const DIRECTPLAY_CLASSES: [u128; 16] = [
+    0x743f1dc6_5aba_429f_8bdf_c54d03253dc2,
+    0xda825e1b_6830_43d7_835d_0b5ad82956a2,
+    0x286f484d_375e_4458_a272_b138e2f80a6a,
+    0x934a9523_a3ca_4bc5_ada0_d6d95d979421,
+    0x667955ad_6b3b_43ca_b949_bc69b5baff7f,
+    0x3b2b6775_70b6_45af_8dea_a209c69559f3,
+    0xfc47060e_6153_4b34_b975_8e4121eb7f3c,
+    0xebfe7ba0_628d_11d2_ae0f_006097b01411,
+    0x53934290_628d_11d2_ae0f_006097b01411,
+    0x6d4a3650_628d_11d2_ae0f_006097b01411,
+    0x743b5d60_628d_11d2_ae0f_006097b01411,
+    0x995513af_3027_4b9a_956e_c772b3f78006,
+    0xb9c2e9c4_68c1_4d42_a7a1_e76a26982ad6,
+    0x963ab779_16a1_477c_a36d_cb5e711938f7,
+    0xd1eb6d20_8923_11d0_9d97_00a0c90a43cb,
+    0x2fe8f810_b2a5_11d0_a787_0000f803abfc,
+];
+
+fn is_directplay(clsid: &GUID) -> bool {
+    DIRECTPLAY_CLASSES.iter().any(|c| {
+        let g = GUID::from_u128(*c);
+        g.data1 == clsid.data1 && g.data2 == clsid.data2 && g.data3 == clsid.data3 && g.data4 == clsid.data4
+    })
+}
 
 pub fn init() {
     let Ok(dir) = std::env::var("WAL_RUNTIMES") else { return };
@@ -35,17 +76,124 @@ pub fn init() {
         ORIG_CO_CREATE.store(orig, Ordering::Relaxed);
         log!("com: classes of the runtime DLLs in {dir} served to the game (XACT, XAudio2)");
     }
+    if directplay_dir().is_some() {
+        unsafe { hook_load_library(crate::iat::game_module()) };
+        log!("com: DirectPlay from {}", directplay_dir().unwrap_or_default());
+    }
 }
 
-/// The `DllGetClassObject` of each COM server DLL of the folder (loaded on first need).
-fn servers() -> &'static Mutex<Option<Vec<(String, usize)>>> {
-    static SERVERS_LOADED: Mutex<Option<Vec<(String, usize)>>> = Mutex::new(None);
-    &SERVERS_LOADED
+/// The runtimes' DirectPlay folder, when it has DirectPlay.
+fn directplay_dir() -> Option<String> {
+    let runtimes = std::env::var("WAL_RUNTIMES").ok()?;
+    let dir = format!("{}\\directplay", runtimes.trim_end_matches(['\\', '/']));
+    std::path::Path::new(&dir).join("dpnet.dll").is_file().then_some(dir)
 }
 
-fn load_servers() -> Vec<(String, usize)> {
+/// A module's `LoadLibrary*` imports redirected for DirectPlay's DLLs.
+unsafe fn hook_load_library(module: usize) {
+    let hooks: [(&str, usize, &AtomicUsize); 4] = [
+        ("LoadLibraryA", load_library_a as *const () as usize, &ORIG_LOAD_A),
+        ("LoadLibraryW", load_library_w as *const () as usize, &ORIG_LOAD_W),
+        ("LoadLibraryExA", load_library_ex_a as *const () as usize, &ORIG_LOAD_EX_A),
+        ("LoadLibraryExW", load_library_ex_w as *const () as usize, &ORIG_LOAD_EX_W),
+    ];
+    for (name, f, orig) in hooks {
+        if let Some(o) = unsafe { iat::hook_module(module, "kernel32.dll", name, f) } {
+            // the first hooked module's original (kernel32's function) serves them all
+            let _ = orig.compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
+        }
+    }
+}
+
+/// The DirectPlay folder's path for a DLL name of DirectPlay (`dpnhpast.dll`, `C:\..\dpnet`).
+fn directplay_path(name: &str) -> Option<Vec<u16>> {
+    let base = name.rsplit(['\\', '/']).next()?.to_ascii_lowercase();
+    let stem = base.strip_suffix(".dll").unwrap_or(&base);
+    if !DIRECTPLAY_DLLS.contains(&stem) {
+        return None;
+    }
+    let path = format!("{}\\{stem}.dll", directplay_dir()?);
+    log!("com: {name} loaded from the DirectPlay folder");
+    Some(path.encode_utf16().chain([0]).collect())
+}
+
+fn wide_str(s: *const u16) -> String {
+    if s.is_null() {
+        return String::new();
+    }
+    let mut n = 0;
+    while unsafe { *s.add(n) } != 0 {
+        n += 1;
+    }
+    String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(s, n) })
+}
+
+fn ansi_str(s: *const u8) -> String {
+    if s.is_null() {
+        return String::new();
+    }
+    unsafe { std::ffi::CStr::from_ptr(s.cast()) }.to_string_lossy().into_owned()
+}
+
+unsafe fn load_ex_w(path: &[u16]) -> P {
+    let orig: unsafe extern "system" fn(*const u16, P, u32) -> P = unsafe { std::mem::transmute(ORIG_LOAD_EX_W.load(Ordering::Relaxed)) };
+    let module = if ORIG_LOAD_EX_W.load(Ordering::Relaxed) != 0 {
+        unsafe { orig(path.as_ptr(), std::ptr::null_mut(), windows_sys::Win32::System::LibraryLoader::LOAD_WITH_ALTERED_SEARCH_PATH) }
+    } else {
+        unsafe { windows_sys::Win32::System::LibraryLoader::LoadLibraryExW(path.as_ptr(), std::ptr::null_mut(), windows_sys::Win32::System::LibraryLoader::LOAD_WITH_ALTERED_SEARCH_PATH) as P }
+    };
+    if !module.is_null() {
+        // the DirectPlay DLLs load each other and create each other's classes
+        unsafe { hook_load_library(module as usize) };
+        unsafe { iat::hook_module(module as usize, "ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize) };
+    }
+    module
+}
+
+unsafe extern "system" fn load_library_a(name: *const u8) -> P {
+    if let Some(path) = directplay_path(&ansi_str(name)) {
+        return unsafe { load_ex_w(&path) };
+    }
+    let orig: unsafe extern "system" fn(*const u8) -> P = unsafe { std::mem::transmute(ORIG_LOAD_A.load(Ordering::Relaxed)) };
+    unsafe { orig(name) }
+}
+
+unsafe extern "system" fn load_library_w(name: *const u16) -> P {
+    if let Some(path) = directplay_path(&wide_str(name)) {
+        return unsafe { load_ex_w(&path) };
+    }
+    let orig: unsafe extern "system" fn(*const u16) -> P = unsafe { std::mem::transmute(ORIG_LOAD_W.load(Ordering::Relaxed)) };
+    unsafe { orig(name) }
+}
+
+unsafe extern "system" fn load_library_ex_a(name: *const u8, file: P, flags: u32) -> P {
+    if let Some(path) = directplay_path(&ansi_str(name)) {
+        return unsafe { load_ex_w(&path) };
+    }
+    let orig: unsafe extern "system" fn(*const u8, P, u32) -> P = unsafe { std::mem::transmute(ORIG_LOAD_EX_A.load(Ordering::Relaxed)) };
+    unsafe { orig(name, file, flags) }
+}
+
+unsafe extern "system" fn load_library_ex_w(name: *const u16, file: P, flags: u32) -> P {
+    if let Some(path) = directplay_path(&wide_str(name)) {
+        return unsafe { load_ex_w(&path) };
+    }
+    let orig: unsafe extern "system" fn(*const u16, P, u32) -> P = unsafe { std::mem::transmute(ORIG_LOAD_EX_W.load(Ordering::Relaxed)) };
+    unsafe { orig(name, file, flags) }
+}
+
+/// The `DllGetClassObject` of each COM server DLL of the runtimes folder and of its DirectPlay
+/// folder (loaded on first need).
+fn servers(directplay: bool) -> &'static Mutex<Option<Vec<(String, usize)>>> {
+    static RUNTIMES: Mutex<Option<Vec<(String, usize)>>> = Mutex::new(None);
+    static DIRECTPLAY: Mutex<Option<Vec<(String, usize)>>> = Mutex::new(None);
+    if directplay { &DIRECTPLAY } else { &RUNTIMES }
+}
+
+fn load_servers(directplay: bool) -> Vec<(String, usize)> {
     use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
-    let dir = std::env::var("WAL_RUNTIMES").unwrap_or_default();
+    let runtimes = std::env::var("WAL_RUNTIMES").unwrap_or_default();
+    let dir = if directplay { format!("{}\\directplay", runtimes.trim_end_matches(['\\', '/'])) } else { runtimes };
     let mut out = Vec::new();
     let Ok(entries) = std::fs::read_dir(&dir) else { return out };
     let mut names: Vec<String> = entries
@@ -53,12 +201,13 @@ fn load_servers() -> Vec<(String, usize)> {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .filter(|n| {
             let l = n.to_ascii_lowercase();
-            l.ends_with(".dll") && SERVERS.iter().any(|s| l.starts_with(s))
+            l.ends_with(".dll") && (directplay || SERVERS.iter().any(|s| l.starts_with(s)))
         })
         .collect();
     // newest first: a class of several versions comes from the last one
     names.sort();
     names.reverse();
+    log!("com: {} COM server DLL(s) in {dir}", names.len());
     for name in names {
         let path: Vec<u16> = format!("{}\\{name}", dir.trim_end_matches(['\\', '/'])).encode_utf16().chain([0]).collect();
         let module = unsafe { LoadLibraryExW(path.as_ptr(), std::ptr::null_mut(), LOAD_WITH_ALTERED_SEARCH_PATH) };
@@ -67,6 +216,9 @@ fn load_servers() -> Vec<(String, usize)> {
         }
         // an XACT engine creates its XAudio2 object through its own CoCreateInstance
         unsafe { iat::hook_module(module as usize, "ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize) };
+        if directplay {
+            unsafe { hook_load_library(module as usize) };
+        }
         if let Some(get) = unsafe { GetProcAddress(module, c"DllGetClassObject".as_ptr().cast()) } {
             out.push((name, get as usize));
         }
@@ -75,12 +227,16 @@ fn load_servers() -> Vec<(String, usize)> {
 }
 
 /// The object of class `clsid` from the runtime DLLs, when one of them serves it.
-unsafe fn create_local(clsid: *const GUID, outer: P, iid: *const GUID, out: *mut P) -> Option<HRESULT> {
+unsafe fn create_local(directplay: bool, clsid: *const GUID, outer: P, iid: *const GUID, out: *mut P) -> Option<HRESULT> {
+    if directplay {
+        let c = unsafe { &*clsid };
+        log!("com: DirectPlay class {:08x}-{:04x}-{:04x} asked", c.data1, c.data2, c.data3);
+    }
     // copied, the lock released: a factory's object may create another class itself (an XACT
     // engine its XAudio2), through this function again
     let list = {
-        let mut guard = servers().lock().unwrap_or_else(|e| e.into_inner());
-        guard.get_or_insert_with(load_servers).clone()
+        let mut guard = servers(directplay).lock().unwrap_or_else(|e| e.into_inner());
+        guard.get_or_insert_with(|| load_servers(directplay)).clone()
     };
     for (name, get) in list.iter() {
         let get: GetClassObjectFn = unsafe { std::mem::transmute(*get) };
@@ -103,9 +259,20 @@ unsafe fn create_local(clsid: *const GUID, outer: P, iid: *const GUID, out: *mut
 
 unsafe extern "system" fn co_create_instance(clsid: *const GUID, outer: P, ctx: u32, iid: *const GUID, out: *mut P) -> HRESULT {
     let orig: CoCreateFn = unsafe { std::mem::transmute(ORIG_CO_CREATE.load(Ordering::Relaxed)) };
+    // DirectPlay: the real DLLs before Windows' stubs
+    if !clsid.is_null() && !out.is_null() && is_directplay(unsafe { &*clsid }) {
+        if let Some(local) = unsafe { create_local(true, clsid, outer, iid, out) } {
+            return local;
+        }
+    }
     let hr = unsafe { orig(clsid, outer, ctx, iid, out) };
+    // `WAL_COM_TRACE=1`: every class the game creates, and the result
+    if !clsid.is_null() && std::env::var("WAL_COM_TRACE").is_ok_and(|v| v == "1") {
+        let c = unsafe { &*clsid };
+        log!("com: CoCreateInstance {:08x}-{:04x}-{:04x}-{:02x}{:02x} -> {hr:#x}", c.data1, c.data2, c.data3, c.data4[0], c.data4[1]);
+    }
     if hr == REGDB_E_CLASSNOTREG && !clsid.is_null() && !out.is_null() {
-        if let Some(local) = unsafe { create_local(clsid, outer, iid, out) } {
+        if let Some(local) = unsafe { create_local(false, clsid, outer, iid, out) } {
             return local;
         }
     }

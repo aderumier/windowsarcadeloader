@@ -680,7 +680,28 @@ static ORIG: [AtomicUsize; COUNT] = [const { AtomicUsize::new(0) }; COUNT];
 /// find the file a game stops on (a dump missing a file, an unreadable one).
 fn file_trace() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("WAL_FILE_TRACE").is_ok_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var("WAL_FILE_TRACE").is_ok_and(|v| v == "1" || v == "2"))
+}
+
+/// `WAL_FILE_TRACE=2`: every redirected file call logged (its first path, result, error).
+fn file_trace_all() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("WAL_FILE_TRACE").is_ok_and(|v| v == "2"))
+}
+
+fn trace_call(function: &str, path: usize, wide: bool, ret: isize, error: u32) {
+    let text = if path == 0 || path < 0x10000 {
+        String::new()
+    } else if wide {
+        let p = path as *const u16;
+        let len = (0..).take_while(|&i| unsafe { *p.add(i) } != 0).take(400).count();
+        String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p, len) })
+    } else {
+        let p = path as *const u8;
+        let len = (0..).take_while(|&i| unsafe { *p.add(i) } != 0).take(400).count();
+        String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(p, len) }).into_owned()
+    };
+    log!("drive: {function}({text}) -> {ret:#x} (error {error})");
 }
 
 fn trace_failed_open(function: &str, path: usize, wide: bool) {
@@ -717,6 +738,8 @@ macro_rules! hooks {
                 // CreateFileA/W: INVALID_HANDLE_VALUE
                 if $idx <= 1 && ret as isize == -1 && file_trace() {
                     trace_failed_open(stringify!($name), [$($p.ptr() as usize),+][0], $idx == 1);
+                } else if file_trace_all() {
+                    trace_call(stringify!($name), [$($p.ptr() as usize),+][0], stringify!($name).ends_with('W'), ret as isize, error);
                 }
                 $(drop($p);)+
                 unsafe { windows_sys::Win32::Foundation::SetLastError(error) };
