@@ -21,7 +21,7 @@ use std::rc::Rc;
 use anyhow::{Context, Result, bail};
 
 use super::cabinet;
-use super::downloads::{self, DIRECTX_APR2006, DIRECTX_JUN2010, Download, VCRUN2010, VCRUN2012, VCRUN2013};
+use super::downloads::{self, DIRECTX_APR2006, DIRECTX_FEB2010, DIRECTX_JUN2010, Download, VCRUN2010, VCRUN2012, VCRUN2013};
 
 pub const ARCHES: [&str; 2] = ["x86", "x64"];
 const RECORD: &str = "verbs.txt";
@@ -29,6 +29,11 @@ const RECORD: &str = "verbs.txt";
 /// LAV Filters (GPL DirectShow splitter and decoders on FFmpeg): the games' videos, created by
 /// the payload from `runtimes/<arch>/lavfilters` (`WAL_LAVFILTERS`), never registered in Windows.
 pub const LAVFILTERS: &str = "lavfilters";
+/// DirectPlay (DirectX February 2010's `dxnt.cab`, 32-bit): Windows 10/11 registers its classes to
+/// stubs asking to install the DirectPlay feature; the payload serves them from
+/// `runtimes/x86/directplay` instead (`com_local.rs`).
+pub const DIRECTPLAY: &str = "directplay";
+const DIRECTPLAY_FILES: [&str; 8] = ["dplaysvr.exe", "dplayx.dll", "dpmodemx.dll", "dpnet.dll", "dpnhpast.dll", "dpnhupnp.dll", "dpnsvr.exe", "dpwsockx.dll"];
 const LAVFILTERS_ZIP: [Download; 2] = [
     downloads::dl(
         "lavfilters",
@@ -93,14 +98,13 @@ pub fn local(verb: &str) -> bool {
 }
 
 fn kind(verb: &str) -> Kind {
-    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
+    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "directplay" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
         return Kind::Local;
     }
     match verb {
         "dsound" | "dmband" | "dmcompos" | "dmime" | "dmloader" | "dmscript" | "dmstyle" | "dmsynth" | "dmusic" | "dswave"
         | "dsdmo" | "gmdls" | "d3dcompiler_47" | "mfc42" | "wsh57" | "dotnet40" | "dotnet48" | "sourcehansans"
         | "fakejapanese" => Kind::Windows,
-        "directplay" => Kind::Installer("the DirectPlay Windows feature (Control Panel > Windows features > Legacy Components)"),
         "vcrun2005" => Kind::Installer("the Visual C++ 2005 redistributable"),
         "vcrun2008" => Kind::Installer("the Visual C++ 2008 redistributable"),
         "vcrun2003" | "vcrun6" => Kind::Installer("the Visual C++ 2003 runtime (msvcr71.dll next to the game)"),
@@ -149,7 +153,12 @@ impl Runtimes {
 
     /// `verb`'s DLLs for `arch` downloaded and taken out into the folder, recorded.
     pub fn install(&self, verb: &str, arch: &str) -> Result<()> {
-        let dir = if verb == LAVFILTERS { self.dir.join(arch).join(LAVFILTERS) } else { self.dir.join(arch) };
+        // folders of their own: LAV Filters, DirectPlay (Windows' own stub DLLs of the same names
+        // stay first in the DLL search; the payload loads these itself)
+        let dir = match verb {
+            LAVFILTERS | DIRECTPLAY => self.dir.join(arch).join(verb),
+            _ => self.dir.join(arch),
+        };
         let files = self.files(verb, arch).with_context(|| format!("runtime {verb} ({arch})"))?;
         fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
         for (name, data) in &files {
@@ -229,6 +238,13 @@ impl Runtimes {
                 }
                 out
             }
+            "directplay" => {
+                if x64 {
+                    return Ok(Vec::new());
+                }
+                let cab = downloads::one(&self.read(&DIRECTX_FEB2010)?, "dxnt.cab", "directx_feb2010_redist.exe")?;
+                DIRECTPLAY_FILES.iter().map(|f| Ok((f.to_string(), downloads::one(&cab, f, "dxnt.cab")?))).collect::<Result<Vec<_>>>()?
+            }
             "xinput" => {
                 let redist = self.read(&DIRECTX_JUN2010)?;
                 let mut out = Vec::new();
@@ -259,7 +275,7 @@ impl Runtimes {
             }
             _ => bail!("no DLLs for {verb}"),
         };
-        if files.is_empty() && !(verb == "dmusic32" && x64) {
+        if files.is_empty() && !(matches!(verb, "dmusic32" | "directplay") && x64) {
             bail!("no DLLs found for {verb} ({arch})");
         }
         // file names only (the cabinets' paths dropped)
@@ -284,7 +300,6 @@ fn installed(verb: &str, pe64: bool) -> bool {
         "vcrun2005" => sxs("policy.8.0.microsoft.vc80.crt"),
         "vcrun2008" => sxs("policy.9.0.microsoft.vc90.crt"),
         "vcrun2015" | "vcrun2017" | "vcrun2019" | "vcrun2022" => has("vcruntime140.dll") && has("msvcp140.dll"),
-        "directplay" => has("dplayx.dll") && has("dpnet.dll"),
         "physx" => has("PhysXLoader.dll"),
         "openal" => has("OpenAL32.dll"),
         "vcrun2003" | "vcrun6" => has("msvcr71.dll"),

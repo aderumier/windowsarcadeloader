@@ -1,0 +1,104 @@
+//! DirectSound's speaker configuration reported as stereo (native Windows), as Wine does.
+//!
+//! Windows reports the output device's own (5.1 surround `DSSPEAKER_5POINT1_SURROUND` = 9, direct
+//! out = 0, ...); games built for a cabinet's stereo output map it to a channel count and give up
+//! on an unknown one: Battle Gear 4 got 0 channels, its sound system failed, no sound banks were
+//! loaded and its attract mode never came. `IDirectSound(8)::GetSpeakerConfig` answers
+//! `DSSPEAKER_STEREO` (geometry wide): the vtable of the game's DirectSound objects is patched at
+//! their creation.
+
+use std::ffi::c_void;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use windows_sys::core::GUID;
+use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
+
+use crate::log;
+
+type P = *mut c_void;
+
+/// `IDirectSound::GetSpeakerConfig` (IUnknown 3, CreateSoundBuffer, GetCaps, DuplicateSoundBuffer,
+/// SetCooperativeLevel, Compact, then GetSpeakerConfig).
+const GET_SPEAKER_CONFIG: usize = 8;
+/// `DSSPEAKER_COMBINED(DSSPEAKER_STEREO, DSSPEAKER_GEOMETRY_WIDE)`.
+const STEREO_WIDE: u32 = 4 | (20 << 16);
+
+static ORIG: AtomicUsize = AtomicUsize::new(0);
+
+static ORIG_CREATE8: AtomicUsize = AtomicUsize::new(0);
+static ORIG_CREATE: AtomicUsize = AtomicUsize::new(0);
+
+/// The game's `DirectSoundCreate8` / `DirectSoundCreate` (by name or by number, `dsound.dll` #11 and
+/// #1) wrapped: their first object's vtable patched (DirectSound cannot be made at the payload's
+/// start, it waited forever there).
+pub fn init() {
+    if crate::registry::under_wine() || std::env::var("WAL_DSOUND_SPEAKERS").is_ok_and(|v| v.trim() == "0") {
+        return;
+    }
+    let base = crate::iat::game_module();
+    let mut hooked = false;
+    for (name, ordinal, f, orig) in [
+        ("DirectSoundCreate8", 11u16, create8 as *const () as usize, &ORIG_CREATE8),
+        ("DirectSoundCreate", 1u16, create as *const () as usize, &ORIG_CREATE),
+    ] {
+        let o = unsafe { crate::iat::hook_module(base, "dsound.dll", name, f) }.or_else(|| unsafe { crate::iat::hook_ordinal(base, "dsound.dll", ordinal, f) });
+        if let Some(o) = o {
+            orig.store(o, Ordering::Relaxed);
+            hooked = true;
+        }
+    }
+    if hooked {
+        log!("dsound: speaker configuration to be reported as stereo");
+    }
+}
+
+type CreateFn = unsafe extern "system" fn(*const GUID, *mut P, P) -> i32;
+
+unsafe extern "system" fn create8(device: *const GUID, out: *mut P, outer: P) -> i32 {
+    let orig: CreateFn = unsafe { std::mem::transmute(ORIG_CREATE8.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(device, out, outer) };
+    if hr >= 0 && !out.is_null() {
+        unsafe { patch(*out) };
+    }
+    hr
+}
+
+unsafe extern "system" fn create(device: *const GUID, out: *mut P, outer: P) -> i32 {
+    let orig: CreateFn = unsafe { std::mem::transmute(ORIG_CREATE.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(device, out, outer) };
+    if hr >= 0 && !out.is_null() {
+        unsafe { patch(*out) };
+    }
+    hr
+}
+
+/// `ds`'s vtable: GetSpeakerConfig replaced (once per vtable).
+unsafe fn patch(ds: P) {
+    if ds.is_null() {
+        return;
+    }
+    unsafe {
+        let vtable = *(ds as *const *mut usize);
+        let slot = vtable.add(GET_SPEAKER_CONFIG);
+        if *slot == get_speaker_config as *const () as usize {
+            return;
+        }
+        let mut old = 0;
+        if VirtualProtect(slot.cast(), size_of::<usize>(), PAGE_EXECUTE_READWRITE, &mut old) != 0 {
+            let _ = ORIG.compare_exchange(0, *slot, Ordering::Relaxed, Ordering::Relaxed);
+            *slot = get_speaker_config as *const () as usize;
+            VirtualProtect(slot.cast(), size_of::<usize>(), old, &mut old);
+            log!("dsound: speaker configuration reported as stereo");
+        }
+    }
+}
+
+unsafe extern "system" fn get_speaker_config(this: P, config: *mut u32) -> i32 {
+    if config.is_null() {
+        // DSERR_INVALIDPARAM: the original's answer
+        let orig: unsafe extern "system" fn(P, *mut u32) -> i32 = unsafe { std::mem::transmute(ORIG.load(Ordering::Relaxed)) };
+        return unsafe { orig(this, config) };
+    }
+    unsafe { *config = STEREO_WIDE };
+    0
+}

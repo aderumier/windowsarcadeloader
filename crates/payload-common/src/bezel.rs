@@ -210,7 +210,7 @@ fn is_strip(hwnd: HWND) -> bool {
 }
 
 /// The game's window: a visible top-level window of this process, not a strip.
-fn game_window() -> HWND {
+pub(crate) fn game_window() -> HWND {
     unsafe extern "system" fn each(hwnd: HWND, found: LPARAM) -> i32 {
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
