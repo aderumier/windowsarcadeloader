@@ -119,7 +119,8 @@ fn read_keyboards(tx: Sender<(u16, i32)>) -> Result<(), String> {
                 let mut raw: RAWINPUT = std::mem::zeroed();
                 let mut size = std::mem::size_of::<RAWINPUT>() as u32;
                 let got = GetRawInputData(msg.lParam as HRAWINPUT, RID_INPUT, &mut raw as *mut _ as *mut _, &mut size, std::mem::size_of::<RAWINPUTHEADER>() as u32);
-                if got != u32::MAX && raw.header.dwType == RIM_TYPEKEYBOARD {
+                // (no device: a program's synthesized keys, not the player's)
+                if got != u32::MAX && raw.header.dwType == RIM_TYPEKEYBOARD && !raw.header.hDevice.is_null() {
                     let kb = raw.data.keyboard;
                     // fake shifts Windows adds around some extended keys
                     if kb.MakeCode != 0 && kb.MakeCode != 0xFF && !(kb.Flags & RI_KEY_E0 as u16 != 0 && kb.MakeCode == 0x2A) {

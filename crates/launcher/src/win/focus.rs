@@ -3,9 +3,9 @@
 //! started process and its descendants: `wal-loader` starts the game itself) is brought to the
 //! front, as `focus.rs` does on X11 (a frontend keeping the focus hid the game).
 //!
-//! Windows only lets the foreground process give the foreground away: the launcher allows any
-//! process (`AllowSetForegroundWindow`) and attaches to the foreground window's input queue
-//! before activating the game's window.
+//! Windows only lets the foreground process give the foreground away: the GUI allows its launcher
+//! (`AllowSetForegroundWindow`), which allows any process and attaches to the foreground window's
+//! input queue before activating the game's window.
 
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -125,6 +125,9 @@ impl Focus {
             if ok && !self.logged {
                 eprintln!("launcher: game window {:#x} brought to the front", window as usize);
                 self.logged = true;
+            } else if !ok {
+                static FAILED: std::sync::Once = std::sync::Once::new();
+                FAILED.call_once(|| eprintln!("launcher: game window {:#x} not brought to the front (window {:#x} keeps it)", window as usize, foreground as usize));
             }
         }
     }
