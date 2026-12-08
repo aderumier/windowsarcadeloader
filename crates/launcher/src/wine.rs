@@ -196,6 +196,9 @@ impl Wine {
     }
 
     /// Graphics DLLs installed next to the executable: none, they are the prefix's.
+    /// Windows only (the runtimes a game imports): Wine has them built in.
+    pub fn scan_imports(&self, _exe: &Path) {}
+
     pub fn local_dlls(&self, _pe64: bool) -> Vec<(PathBuf, &'static str)> {
         Vec::new()
     }

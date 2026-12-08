@@ -363,7 +363,7 @@ pub fn init() {
     POW2.store(pow2, Ordering::Relaxed);
     let multithreaded = std::env::var("WAL_D3D9_MULTITHREADED").is_ok_and(|v| v == "1");
     MULTITHREADED.store(multithreaded, Ordering::Relaxed);
-    if crate::border::config().is_none() && secs.is_none() && size.is_none() && windowed_size.is_none() && aspect.is_none() && source.is_none() && max_fps.is_none() && !force && !query_fix && !update_texture_fix && !trace && !pow2 && !multithreaded {
+    if crate::border::config().is_none() && secs.is_none() && size.is_none() && windowed_size.is_none() && aspect.is_none() && source.is_none() && max_fps.is_none() && !force && !query_fix && !update_texture_fix && !trace && !pow2 && !multithreaded && !borderless() {
         return;
     }
     // the game and the DLLs of its directory (engines creating the device themselves), also

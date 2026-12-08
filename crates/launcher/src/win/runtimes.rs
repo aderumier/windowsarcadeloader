@@ -5,10 +5,11 @@
 //! DLLs it does not have are found there: the D3DX / D3DCompiler 42-43 family, `dmusic32`,
 //! XACT's plain DLLs (X3DAudio, XAPOFX) and the Visual C++ 2010-2013 runtimes.
 //!
-//! Verbs Windows itself covers (DirectSound, DirectMusic, `gm.dls`, D3DCompiler 47, MFC 4.2,
-//! Windows Script, .NET 4.x) need nothing. Verbs that only an installer sets up (side-by-side
-//! Visual C++ 2005/2008, PhysX, OpenAL, COM-registered XAudio2 2.0-2.7 / XACT engines) are
-//! reported for the user to install.
+//! XACT engines and XAudio2 2.0-2.7 are COM objects: the payload serves their classes from the
+//! folder (`com_local.rs`), nothing registered. Verbs Windows itself covers (DirectSound,
+//! DirectMusic, `gm.dls`, D3DCompiler 47, MFC 4.2, Windows Script, .NET 4.x) need nothing. Verbs
+//! that only an installer sets up (side-by-side Visual C++ 2005/2008, PhysX, OpenAL) are reported
+//! for the user to install.
 //!
 //! Each architecture's folder records the verbs done in `verbs.txt`.
 
@@ -25,6 +26,22 @@ use super::downloads::{self, DIRECTX_APR2006, DIRECTX_JUN2010, Download, VCRUN20
 pub const ARCHES: [&str; 2] = ["x86", "x64"];
 const RECORD: &str = "verbs.txt";
 
+/// LAV Filters (GPL DirectShow splitter and decoders on FFmpeg): the games' videos, created by
+/// the payload from `runtimes/<arch>/lavfilters` (`WAL_LAVFILTERS`), never registered in Windows.
+pub const LAVFILTERS: &str = "lavfilters";
+const LAVFILTERS_ZIP: [Download; 2] = [
+    downloads::dl(
+        "lavfilters",
+        "https://github.com/Nevcairiel/LAVFilters/releases/download/0.83/LAVFilters-0.83-x86.zip",
+        "8189505b593f25ff939f4a070135ec09f417d1d505012f79f43cbb247c7f21b2",
+    ),
+    downloads::dl(
+        "lavfilters",
+        "https://github.com/Nevcairiel/LAVFilters/releases/download/0.83/LAVFilters-0.83-x64.zip",
+        "0126982f47157bb86a6dbb43c4f332f7f98beba9ad552c19b65f9db2e7d4f186",
+    ),
+];
+
 /// What Windows needs for a verb.
 #[derive(Debug, PartialEq, Eq)]
 enum Kind {
@@ -36,13 +53,47 @@ enum Kind {
     Installer(&'static str),
 }
 
+/// The verbs whose DLLs a game imports (DLL names, lowercase): what Wine has built in and Windows
+/// lacks, needed whatever the profile's verbs (Cars imports `xinput1_3.dll`).
+pub fn verbs_for_imports(dlls: &[String]) -> Vec<String> {
+    let mut verbs: Vec<String> = dlls
+        .iter()
+        .filter_map(|dll| {
+            let stem = dll.strip_suffix(".dll")?;
+            let verb = if downloads::jun2010_dll(stem) {
+                stem
+            } else if stem.starts_with("xinput1_") && stem != "xinput1_4" {
+                "xinput"
+            } else if stem.starts_with("x3daudio1_") || stem.starts_with("xapofx1_") || stem.starts_with("xaudio2_") && stem < "xaudio2_8" {
+                "xact"
+            } else {
+                match stem {
+                    "msvcr100" | "msvcp100" | "vcomp100" | "mfc100" | "mfc100u" => "vcrun2010",
+                    "msvcr110" | "msvcp110" | "vcomp110" | "mfc110" | "mfc110u" => "vcrun2012",
+                    "msvcr120" | "msvcp120" | "vcomp120" | "mfc120" | "mfc120u" => "vcrun2013",
+                    "msvcr90" | "msvcp90" => "vcrun2008",
+                    "msvcr80" | "msvcp80" => "vcrun2005",
+                    "msvcr71" | "msvcp71" | "mfc71" => "vcrun2003",
+                    "physxloader" => "physx",
+                    "openal32" => "openal",
+                    _ => return None,
+                }
+            };
+            Some(verb.to_string())
+        })
+        .collect();
+    verbs.sort();
+    verbs.dedup();
+    verbs
+}
+
 /// Whether the launcher provides `verb`'s DLLs in the runtimes folder.
 pub fn local(verb: &str) -> bool {
     kind(verb) == Kind::Local
 }
 
 fn kind(verb: &str) -> Kind {
-    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
+    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
         return Kind::Local;
     }
     match verb {
@@ -90,16 +141,22 @@ impl Runtimes {
         fs::read_to_string(self.dir.join(arch).join(RECORD)).unwrap_or_default().lines().any(|l| l.trim() == verb)
     }
 
+    /// LAV Filters' folder for `arch`, when there.
+    pub fn lavfilters(&self, arch: &str) -> Option<PathBuf> {
+        let dir = self.dir.join(arch).join(LAVFILTERS);
+        (self.done(LAVFILTERS, arch) && dir.join("LAVSplitter.ax").is_file()).then_some(dir)
+    }
+
     /// `verb`'s DLLs for `arch` downloaded and taken out into the folder, recorded.
     pub fn install(&self, verb: &str, arch: &str) -> Result<()> {
-        let dir = self.dir.join(arch);
+        let dir = if verb == LAVFILTERS { self.dir.join(arch).join(LAVFILTERS) } else { self.dir.join(arch) };
         let files = self.files(verb, arch).with_context(|| format!("runtime {verb} ({arch})"))?;
         fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
         for (name, data) in &files {
             let path = dir.join(name);
             fs::write(&path, data).with_context(|| format!("writing {}", path.display()))?;
         }
-        let record = dir.join(RECORD);
+        let record = self.dir.join(arch).join(RECORD);
         let mut list = fs::read_to_string(&record).unwrap_or_default();
         list.push_str(verb);
         list.push('\n');
@@ -117,7 +174,11 @@ impl Runtimes {
         for verb in verbs {
             match kind(verb) {
                 Kind::Windows => {}
-                Kind::Installer(what) => missing.push(format!("{verb}: {what}")),
+                Kind::Installer(what) => {
+                    if !installed(verb, pe64) {
+                        missing.push(format!("{verb}: {what}"));
+                    }
+                }
                 Kind::Local => {
                     has_local = true;
                     if !self.done(verb, arch) {
@@ -129,9 +190,6 @@ impl Runtimes {
         }
         if !missing.is_empty() {
             eprintln!("runtimes: install on this PC if the game needs them: {}", missing.join("; "));
-        }
-        if verbs.iter().any(|v| v == "xact") {
-            eprintln!("runtimes: xact: XAudio2 2.0-2.7 and the XACT engines are COM objects: the DirectX End-User Runtime installs them");
         }
         Ok(has_local.then(|| self.dir.join(arch)))
     }
@@ -154,6 +212,30 @@ impl Runtimes {
                 }
                 let cab = downloads::one(&self.read(&DIRECTX_APR2006)?, "directx.cab", "directx_apr2006_redist.exe")?;
                 vec![("dmusic32.dll".into(), downloads::one(&cab, "dmusic32.dll", "DirectX.cab")?)]
+            }
+            "lavfilters" => {
+                let zip = self.read(&LAVFILTERS_ZIP[x64 as usize])?;
+                let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&zip[..])).context("reading the LAV Filters zip")?;
+                let mut out = Vec::new();
+                for i in 0..archive.len() {
+                    let mut entry = archive.by_index(i)?;
+                    let name = entry.name()?.rsplit('/').next().unwrap_or_default().to_string();
+                    let lower = name.to_ascii_lowercase();
+                    if lower.ends_with(".dll") || lower.ends_with(".ax") || lower.ends_with(".manifest") {
+                        let mut data = Vec::new();
+                        std::io::Read::read_to_end(&mut entry, &mut data)?;
+                        out.push((name, data));
+                    }
+                }
+                out
+            }
+            "xinput" => {
+                let redist = self.read(&DIRECTX_JUN2010)?;
+                let mut out = Vec::new();
+                for (_, cab) in downloads::all(&redist, &format!("*_xinput_{arch}*"), "directx_Jun2010_redist.exe")? {
+                    out.extend(cabinet::extract(&cab, "xinput*.dll")?);
+                }
+                out
             }
             "xact" => {
                 let redist = self.read(&DIRECTX_JUN2010)?;
@@ -182,6 +264,31 @@ impl Runtimes {
         }
         // file names only (the cabinets' paths dropped)
         Ok(files.into_iter().map(|(path, data)| (path.rsplit('/').next().unwrap_or(&path).to_string(), data)).collect())
+    }
+}
+
+/// Whether Windows already has an installer verb's runtime (only the missing ones reported).
+fn installed(verb: &str, pe64: bool) -> bool {
+    let windir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()));
+    // the game's DLL folder (a 32-bit game: SysWOW64)
+    let system = windir.join(if pe64 { "System32" } else { "SysWOW64" });
+    let has = |dll: &str| system.join(dll).is_file();
+    // a side-by-side runtime: its publisher policy (any version maps the game's to the newest)
+    let sxs = |policy: &str| {
+        let prefix = format!("{}_{policy}", if pe64 { "amd64" } else { "x86" });
+        fs::read_dir(windir.join("WinSxS").join("Manifests"))
+            .map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().to_ascii_lowercase().starts_with(&prefix)))
+            .unwrap_or(false)
+    };
+    match verb {
+        "vcrun2005" => sxs("policy.8.0.microsoft.vc80.crt"),
+        "vcrun2008" => sxs("policy.9.0.microsoft.vc90.crt"),
+        "vcrun2015" | "vcrun2017" | "vcrun2019" | "vcrun2022" => has("vcruntime140.dll") && has("msvcp140.dll"),
+        "directplay" => has("dplayx.dll") && has("dpnet.dll"),
+        "physx" => has("PhysXLoader.dll"),
+        "openal" => has("OpenAL32.dll"),
+        "vcrun2003" | "vcrun6" => has("msvcr71.dll"),
+        _ => false,
     }
 }
 
@@ -222,5 +329,8 @@ mod tests {
         assert_eq!(kind("d3dx9_36"), Kind::Local);
         assert_eq!(kind("dmusic"), Kind::Windows);
         assert!(matches!(kind("physx"), Kind::Installer(_)));
+        assert_eq!(kind("xinput"), Kind::Local);
+        let dlls: Vec<String> = ["xinput1_3.dll", "d3dx9_43.dll", "msvcr90.dll", "kernel32.dll", "xinput1_4.dll", "xaudio2_9.dll"].map(String::from).to_vec();
+        assert_eq!(verbs_for_imports(&dlls), ["d3dx9_43", "vcrun2008", "xinput"]);
     }
 }

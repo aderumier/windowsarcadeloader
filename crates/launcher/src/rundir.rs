@@ -285,6 +285,7 @@ fn level(run_dir: &Path, game_dir: &Path, rel: &Path, hide: &[String], dirs: &BT
 #[cfg(test)]
 mod tests {
 
+
     #[test]
     fn in_place_install_and_undo() {
         let root = tmp("inplace");
@@ -402,6 +403,74 @@ pub fn is_pe64(exe: &Path) -> bool {
     let Ok(n) = fs::File::open(exe).and_then(|mut f| std::io::Read::read(&mut f, &mut head)) else { return false };
     let pe = u32::from_le_bytes(head[0x3C..0x40].try_into().unwrap()) as usize;
     n >= pe + 6 && &head[pe..pe + 4] == b"PE\0\0" && u16::from_le_bytes([head[pe + 4], head[pe + 5]]) == 0x8664
+}
+
+/// Whether `dir` holds a dgVoodoo `DDraw.dll` (its version string, ASCII or UTF-16).
+pub fn ships_dgvoodoo(dir: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(dir) else { return false };
+    let Some(ddraw) = entries.flatten().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case("ddraw.dll")) else { return false };
+    let Ok(data) = fs::read(ddraw.path()) else { return false };
+    let wide: Vec<u8> = "dgVoodoo".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    data.windows(8).any(|w| w == b"dgVoodoo") || data.windows(wide.len()).any(|w| w == wide.as_slice())
+}
+
+/// The DLL names a PE file imports (import and delay-load tables), lowercase; empty when it is
+/// not a PE file.
+#[cfg_attr(unix, allow(dead_code))]
+pub fn pe_imports(path: &Path) -> Vec<String> {
+    let Ok(data) = fs::read(path) else { return Vec::new() };
+    pe_imports_of(&data)
+}
+
+#[cfg_attr(unix, allow(dead_code))]
+fn pe_imports_of(data: &[u8]) -> Vec<String> {
+    let u16_at = |at: usize| data.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize);
+    let u32_at = |at: usize| data.get(at..at + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
+    let mut out = Vec::new();
+    let Some(pe) = u32_at(0x3C) else { return out };
+    if data.get(pe..pe + 4) != Some(b"PE\0\0") {
+        return out;
+    }
+    let (Some(sections), Some(opt_size)) = (u16_at(pe + 6), u16_at(pe + 20)) else { return out };
+    let opt = pe + 24;
+    let dirs = match u16_at(opt) {
+        Some(0x10b) => opt + 96,
+        Some(0x20b) => opt + 112,
+        _ => return out,
+    };
+    // (virtual address, virtual size, raw size, raw offset) of each section
+    let table: Vec<(usize, usize, usize, usize)> = (0..sections)
+        .filter_map(|i| {
+            let at = opt + opt_size + i * 40;
+            Some((u32_at(at + 12)?, u32_at(at + 8)?, u32_at(at + 16)?, u32_at(at + 20)?))
+        })
+        .collect();
+    let offset = |rva: usize| {
+        table.iter().find(|(va, vs, rs, _)| rva >= *va && rva < va + (*vs).max(*rs)).map(|(va, _, _, raw)| rva - va + raw)
+    };
+    let name_at = |rva: usize| -> Option<String> {
+        let start = offset(rva)?;
+        let end = start + data.get(start..)?.iter().take(260).position(|b| *b == 0)?;
+        Some(String::from_utf8_lossy(&data[start..end]).to_ascii_lowercase())
+    };
+    // (directory index, descriptor size, name field offset)
+    for (dir, size, name_field) in [(1usize, 20usize, 12usize), (13, 32, 4)] {
+        let Some(mut at) = u32_at(dirs + dir * 8).filter(|r| *r != 0).and_then(offset) else { continue };
+        for _ in 0..512 {
+            match u32_at(at + name_field) {
+                Some(rva) if rva != 0 => {
+                    if let Some(name) = name_at(rva) {
+                        out.push(name);
+                    }
+                }
+                _ => break,
+            }
+            at += size;
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// Copies the PE executable `src` to `dst` (replacing the link) without the DYNAMIC_BASE flag:
