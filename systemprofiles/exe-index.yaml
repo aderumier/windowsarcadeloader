@@ -338,6 +338,7 @@
 - {game: shining-force-cross, exe: project_f-ringedge-release.exe, size: 16115200, md5: c86e1b3908ba2fbd939a6d71eda1c503}
 - {game: shining-force-cross-elysion, exe: project_f-ringedge-release.exe, size: 28001792, md5: c69f13756dd972c6020cb0ae8ec9c4ed}
 - {game: shining-force-cross-exlesia, exe: project_f-ringedge-release.exe, size: 29244928, md5: 9fd32f38e8a4352959972a44c8e27c85}
+- {game: shining-force-cross-exlesia-zenith, exe: project_f-ringedge-release.exe, size: 31271424, md5: b39f301261524a95566281437e4b755a}
 - {game: shining-force-cross-raid, exe: project_f-ringedge-release.exe, size: 21493248, md5: 929d8248a7498564fb08bad27ceb6032}
 - {game: shooty-skies, exe: ShootySkies_Arcade.exe, size: 20671488, md5: 1d7220cf842ec065e720ca1146e29394}
 - {game: showdown, exe: Showdown/Showdown.exe, size: 14635520, md5: abd1805f827e92b44e0725836d511a78}
