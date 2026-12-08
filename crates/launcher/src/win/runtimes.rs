@@ -1,0 +1,226 @@
+//! The profiles' winetricks verbs on Windows: the runtime DLLs Windows 10/11 lacks, taken out of
+//! the same Microsoft downloads as on Linux (`wine/downloads.rs`) into the loader's own folder,
+//! `runtimes/{x86,x64}`, which the launcher puts first in the game's `PATH`. Nothing is installed
+//! in Windows nor written in the dumps. Windows searches `PATH` after its own folders, so only
+//! DLLs it does not have are found there: the D3DX / D3DCompiler 42-43 family, `dmusic32`,
+//! XACT's plain DLLs (X3DAudio, XAPOFX) and the Visual C++ 2010-2013 runtimes.
+//!
+//! Verbs Windows itself covers (DirectSound, DirectMusic, `gm.dls`, D3DCompiler 47, MFC 4.2,
+//! Windows Script, .NET 4.x) need nothing. Verbs that only an installer sets up (side-by-side
+//! Visual C++ 2005/2008, PhysX, OpenAL, COM-registered XAudio2 2.0-2.7 / XACT engines) are
+//! reported for the user to install.
+//!
+//! Each architecture's folder records the verbs done in `verbs.txt`.
+
+use std::cell::RefCell;
+use std::fs;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use anyhow::{Context, Result, bail};
+
+use super::cabinet;
+use super::downloads::{self, DIRECTX_APR2006, DIRECTX_JUN2010, Download, VCRUN2010, VCRUN2012, VCRUN2013};
+
+pub const ARCHES: [&str; 2] = ["x86", "x64"];
+const RECORD: &str = "verbs.txt";
+
+/// What Windows needs for a verb.
+#[derive(Debug, PartialEq, Eq)]
+enum Kind {
+    /// DLLs in the runtimes folder.
+    Local,
+    /// Part of Windows 10/11.
+    Windows,
+    /// An installer the user runs (what to install).
+    Installer(&'static str),
+}
+
+/// Whether the launcher provides `verb`'s DLLs in the runtimes folder.
+pub fn local(verb: &str) -> bool {
+    kind(verb) == Kind::Local
+}
+
+fn kind(verb: &str) -> Kind {
+    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
+        return Kind::Local;
+    }
+    match verb {
+        "dsound" | "dmband" | "dmcompos" | "dmime" | "dmloader" | "dmscript" | "dmstyle" | "dmsynth" | "dmusic" | "dswave"
+        | "dsdmo" | "gmdls" | "d3dcompiler_47" | "mfc42" | "wsh57" | "dotnet40" | "dotnet48" | "sourcehansans"
+        | "fakejapanese" => Kind::Windows,
+        "directplay" => Kind::Installer("the DirectPlay Windows feature (Control Panel > Windows features > Legacy Components)"),
+        "vcrun2005" => Kind::Installer("the Visual C++ 2005 redistributable"),
+        "vcrun2008" => Kind::Installer("the Visual C++ 2008 redistributable"),
+        "vcrun2003" | "vcrun6" => Kind::Installer("the Visual C++ 2003 runtime (msvcr71.dll next to the game)"),
+        "vcrun2015" | "vcrun2017" | "vcrun2019" | "vcrun2022" => Kind::Installer("the Visual C++ 2015-2022 redistributable"),
+        "physx" => Kind::Installer("NVIDIA PhysX System Software"),
+        "openal" => Kind::Installer("OpenAL (oalinst.exe)"),
+        "dotnet11" | "dotnet20" | "dotnet20sp2" | "dotnet35" => Kind::Installer(".NET Framework 3.5 (Windows feature, includes 2.0)"),
+        _ => Kind::Installer("its runtime (no Windows rule for this verb)"),
+    }
+}
+
+/// The runtimes folder of the loader and the downloads read.
+pub struct Runtimes {
+    dir: PathBuf,
+    /// Downloaded file last read (the DirectX redistributables are 50-100 MB: one at a time).
+    last: RefCell<Option<(PathBuf, Rc<Vec<u8>>)>>,
+}
+
+impl Runtimes {
+    pub fn new(dir: PathBuf) -> Runtimes {
+        Runtimes { dir, last: RefCell::new(None) }
+    }
+
+    fn read(&self, download: &Download) -> Result<Rc<Vec<u8>>> {
+        let path = downloads::fetch_to(download, &self.dir.join("downloads"))?;
+        if let Some((p, data)) = &*self.last.borrow()
+            && *p == path
+        {
+            return Ok(data.clone());
+        }
+        let data = Rc::new(fs::read(&path).with_context(|| format!("reading {}", path.display()))?);
+        *self.last.borrow_mut() = Some((path, data.clone()));
+        Ok(data)
+    }
+
+    /// Whether `verb`'s DLLs for `arch` ("x86" / "x64") are in the folder.
+    pub fn done(&self, verb: &str, arch: &str) -> bool {
+        fs::read_to_string(self.dir.join(arch).join(RECORD)).unwrap_or_default().lines().any(|l| l.trim() == verb)
+    }
+
+    /// `verb`'s DLLs for `arch` downloaded and taken out into the folder, recorded.
+    pub fn install(&self, verb: &str, arch: &str) -> Result<()> {
+        let dir = self.dir.join(arch);
+        let files = self.files(verb, arch).with_context(|| format!("runtime {verb} ({arch})"))?;
+        fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+        for (name, data) in &files {
+            let path = dir.join(name);
+            fs::write(&path, data).with_context(|| format!("writing {}", path.display()))?;
+        }
+        let record = dir.join(RECORD);
+        let mut list = fs::read_to_string(&record).unwrap_or_default();
+        list.push_str(verb);
+        list.push('\n');
+        fs::write(&record, list)?;
+        Ok(())
+    }
+
+    /// The verbs' DLLs for a 64-bit (`pe64`) or 32-bit game (the missing ones fetched, when the
+    /// GUI did not at its start): the folder for its `PATH` when any. Verbs Windows cannot get
+    /// that way are reported.
+    pub fn prepare(&self, verbs: &[String], pe64: bool) -> Result<Option<PathBuf>> {
+        let arch = if pe64 { "x64" } else { "x86" };
+        let mut has_local = false;
+        let mut missing = Vec::new();
+        for verb in verbs {
+            match kind(verb) {
+                Kind::Windows => {}
+                Kind::Installer(what) => missing.push(format!("{verb}: {what}")),
+                Kind::Local => {
+                    has_local = true;
+                    if !self.done(verb, arch) {
+                        eprintln!("runtimes: {verb} ({arch}) into {}", self.dir.join(arch).display());
+                        self.install(verb, arch)?;
+                    }
+                }
+            }
+        }
+        if !missing.is_empty() {
+            eprintln!("runtimes: install on this PC if the game needs them: {}", missing.join("; "));
+        }
+        if verbs.iter().any(|v| v == "xact") {
+            eprintln!("runtimes: xact: XAudio2 2.0-2.7 and the XACT engines are COM objects: the DirectX End-User Runtime installs them");
+        }
+        Ok(has_local.then(|| self.dir.join(arch)))
+    }
+
+    /// A verb's DLLs for `arch` ("x86" / "x64"): (file name, contents).
+    fn files(&self, verb: &str, arch: &str) -> Result<Vec<(String, Vec<u8>)>> {
+        let x64 = arch == "x64";
+        let files = match verb {
+            v if downloads::jun2010_dll(v) => {
+                let redist = self.read(&DIRECTX_JUN2010)?;
+                let mut out = Vec::new();
+                for (_, cab) in downloads::all(&redist, &format!("*{v}*{arch}*"), "directx_Jun2010_redist.exe")? {
+                    out.extend(cabinet::extract(&cab, &format!("{v}.dll"))?);
+                }
+                out
+            }
+            "dmusic32" => {
+                if x64 {
+                    return Ok(Vec::new());
+                }
+                let cab = downloads::one(&self.read(&DIRECTX_APR2006)?, "directx.cab", "directx_apr2006_redist.exe")?;
+                vec![("dmusic32.dll".into(), downloads::one(&cab, "dmusic32.dll", "DirectX.cab")?)]
+            }
+            "xact" => {
+                let redist = self.read(&DIRECTX_JUN2010)?;
+                let mut out = Vec::new();
+                for cabs in ["*_xact_*", "*_x3daudio_*", "*_xaudio_*"] {
+                    for (_, cab) in downloads::all(&redist, &format!("{cabs}{arch}*"), "directx_Jun2010_redist.exe")? {
+                        for dlls in ["xactengine*.dll", "xaudio*.dll", "x3daudio*.dll", "xapofx*.dll"] {
+                            out.extend(cabinet::extract(&cab, dlls)?);
+                        }
+                    }
+                }
+                out
+            }
+            "vcrun2010" | "vcrun2012" | "vcrun2013" => {
+                let downloads = match verb {
+                    "vcrun2010" => &VCRUN2010,
+                    "vcrun2012" => &VCRUN2012,
+                    _ => &VCRUN2013,
+                };
+                vcredist_dlls(&self.read(&downloads[x64 as usize])?, arch)
+            }
+            _ => bail!("no DLLs for {verb}"),
+        };
+        if files.is_empty() && !(verb == "dmusic32" && x64) {
+            bail!("no DLLs found for {verb} ({arch})");
+        }
+        // file names only (the cabinets' paths dropped)
+        Ok(files.into_iter().map(|(path, data)| (path.rsplit('/').next().unwrap_or(&path).to_string(), data)).collect())
+    }
+}
+
+/// The DLLs of a Visual C++ 2010-2013 redistributable: its MSI cabinet (inside the installer's
+/// own cabinet, or a Burn bundle's) names them `F_CENTRAL_<dll>_<arch>`.
+fn vcredist_dlls(installer: &[u8], arch: &str) -> Vec<(String, Vec<u8>)> {
+    let pattern = format!("f_central_*_{arch}");
+    let suffix = format!("_{arch}");
+    let dlls = |files: Vec<(String, Vec<u8>)>| -> Vec<(String, Vec<u8>)> {
+        files
+            .into_iter()
+            .filter_map(|(path, data)| {
+                let base = path.rsplit('/').next().unwrap_or(&path).to_string();
+                let stem = base.strip_prefix("f_central_")?.strip_suffix(&suffix)?.to_string();
+                Some((format!("{stem}.dll"), data))
+            })
+            .collect()
+    };
+    // the MSI cabinet directly found in the installer, else inside its cabinets
+    let mut found = dlls(cabinet::extract(installer, &pattern).unwrap_or_default());
+    if found.is_empty() {
+        for (_, inner) in cabinet::extract(installer, "*").unwrap_or_default() {
+            if inner.starts_with(b"MSCF") {
+                found.extend(dlls(cabinet::extract(&inner, &pattern).unwrap_or_default()));
+            }
+        }
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kinds() {
+        assert_eq!(kind("d3dcompiler_43"), Kind::Local);
+        assert_eq!(kind("d3dx9_36"), Kind::Local);
+        assert_eq!(kind("dmusic"), Kind::Windows);
+        assert!(matches!(kind("physx"), Kind::Installer(_)));
+    }
+}

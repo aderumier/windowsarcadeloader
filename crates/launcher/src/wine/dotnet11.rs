@@ -85,7 +85,7 @@ impl Wine {
             eprintln!("wine: .NET 1.1 present in the prefix");
             return Ok(());
         }
-        let installer = super::tricks::fetch(&INSTALLER)?;
+        let installer = super::downloads::fetch(&INSTALLER)?;
         let work = self.prefix.join("drive_c/windows/temp/wal-dotnet11");
         if work.exists() {
             fs::remove_dir_all(&work)?;
@@ -158,4 +158,4 @@ impl Wine {
 }
 
 /// `dotnetfx.exe`: winetricks' cached copy, else downloaded into its cache.
-const INSTALLER: super::tricks::Download = super::tricks::Download { package: "dotnet11", url: URL, sha256: SHA256, file: "dotnetfx.exe" };
+const INSTALLER: super::downloads::Download = super::downloads::Download { package: "dotnet11", url: URL, sha256: SHA256, file: "dotnetfx.exe" };
