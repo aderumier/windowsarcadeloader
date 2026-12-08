@@ -5,13 +5,13 @@
 //! big-endian structure, zlib packed (`allnet::set_title_rd2`), and reads the answer the same
 //! way (`NetData*Response::Binary2Class`: exactly the structure's size, else refused). Each
 //! structure starts with the protocol version (`0x65D9ABBB` Shining Force Cross 2009,
-//! `0xC93D8B0E` Raid 1.05, `0xDDBC372D` Elysion Ver.C, `0x07803A76` Exlesia: the answers' sizes
+//! `0xC93D8B0E` Raid 1.05, `0xDDBC372D` Elysion Ver.C, `0x07803A76` Exlesia, `0x0605FB0A` Exlesia Ver.D: the answers' sizes
 //! and the structures' layouts per game, [`PROTOCOLS`]) and its command: a request's even, its
 //! answer's the next odd one. The player's data is the card's: `start_response` hands back the
 //! `card_body` the request read from the card, the game writes the card itself.
 //!
 //! `WAL_RINGEDGE_SFC_UNCOMPRESS=<rva>`: the game's call to zlib's `uncompress` for the answers
-//! (`NrsHttp`, 0x8aad1a in Raid, 0x9e74ea in Elysion, 0xa0a52a in Exlesia) passes an uninitialized output length (4 under Wine: every
+//! (`NrsHttp`, 0x8aad1a in Raid, 0x9e74ea in Elysion, 0xa0a52a in Exlesia, 0xa56fba in Exlesia Ver.D) passes an uninitialized output length (4 under Wine: every
 //! answer refused, `Z_BUF_ERROR`): the call goes to [`uncompress`], the output buffer's size.
 //!
 //! `WAL_RINGEDGE_SFC_NETWORK=<rva>`: the shop network the game expects its address in (the
@@ -411,6 +411,42 @@ const PROTOCOLS: &[Protocol] = &[
             (0x28, "jedi_regist", 0x10),
             (0x2a, "jedi_unregist", 0x10),
             (0x2c, "client_error_log", 0x79c),
+        ],
+    },
+    // Exlesia Ver.D bugfix01 (2015-01-23, Zenith Ver. 2.0): scratch_farm_conf, a 8634 byte
+    // card_body, larger passcode answers
+    Protocol {
+        version: 0x0605_FB0A,
+        request_fields: 66,
+        card_key: 56,
+        header: 16,
+        card_body: 8634,
+        vs_ip: Some(144),
+        commands: &[
+            (0x00, "init", 0x1b8),
+            (0x02, "ping", 0x7a0),
+            (0x04, "start", 0x2cd3),
+            (0x06, "end", 0x4e),
+            (0x08, "item", 0x21ca),
+            (0x0a, "recognize", 0x68),
+            (0x0c, "passcode_result", 0x30),
+            (0x0e, "shop", 0x2664),
+            (0x10, "game_conf", 0xdd2),
+            (0x12, "event_info", 0x2e3),
+            (0x14, "campaign_info", 0x17e),
+            (0x16, "boost_mode_info", 0x26),
+            (0x18, "assist_mode_info", 0x50),
+            (0x1a, "guild_info", 0x1a0),
+            (0x1c, "scratch_farm_conf", 0x332),
+            (0x1e, "fnet_regist", 0x10),
+            (0x20, "fnet_unregist", 0x10),
+            (0x22, "reissue_entry", 0x14),
+            (0x24, "reissue_exec", 0x2206),
+            (0x26, "get_avatar_info", 0x2202),
+            (0x28, "auto_save", 0x4e),
+            (0x2a, "jedi_regist", 0x10),
+            (0x2c, "jedi_unregist", 0x10),
+            (0x2e, "client_error_log", 0x79c),
         ],
     },
 ];

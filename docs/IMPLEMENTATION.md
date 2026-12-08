@@ -3314,6 +3314,22 @@ game's amLib (its own error strings name every function):
   texture[0], 2D` before `END`, the computed alpha kept), unlit: the line Elysion's dumped
   `shader.farc` carries in all its programs. The translator's `POW` now follows NVIDIA's
   arithmetic (`EX2(b * LG2(a))` with a finite logarithm: `pow(0, 0)` = 1, Mesa's NaN).
+- **Shining Force Cross Exlesia Zenith Ver. 2.0** (Exlesia Ver.D bugfix01, build 2015-01-23,
+  SBVB 3.10, profile `ringedge2/shining-force-cross-exlesia-zenith`): Exlesia's profile with
+  this exe's addresses, found again in the exe alone (the older dump no longer at hand): the
+  `NetData*` classes from their RTTI (vtable slot 12 the structure's size, 13 its command),
+  zlib's `uncompress` (the `inflateInit_` call with `"1.2.3"`, 0x38) and its `NrsHttp` call
+  (output at +0x4d570), the IC card manager's device getter and the card task's Delete query
+  in `iccd::usb::DeviceUSB`'s vtable, the keyboard objects (0x8b0 bytes each, query slot 1),
+  the system settings' free play slot (5, beside the credit slot 4), the shop's closing time
+  computation (the state machine that warns 90/60/30/20/10/5 minutes before it). Its protocol
+  `0x0605FB0A`: 24 commands, `scratch_farm_conf` (0x1c) added after `guild_info`, the later
+  ones shifted by 2; 8634 byte `card_body` (`start_request` 8784 bytes: 28 bytes after it),
+  `recognize_response` 0x68 and `passcode_result_response` 0x30 (larger passcode). Card format
+  `ver2014091800` (`0x725C4A`, the recognize request's `card_key`): a new card is its
+  `iccard.txt` only, the game writes its 4018 byte `iccard.bin` after the character creation.
+  The dump's `.moviefix.exe` (a scene patch of the movie rectangle code at 0x140907b) is not
+  used: the original exe plays its movies.
 - **Shining Force Cross** (2009, the series' first game, SBRT 1.03, profile
   `shining-force-cross`): the same engine, devices and title server with its own protocol
   (`0x65D9ABBB`, 12 commands): bodies not packed, 23 byte request header, 44 byte
@@ -11133,6 +11149,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `shining-force-cross-raid` | Shining Force Cross Raid | ringedge | works (user: 100%); headless tests (2026-11-19): IC card in files, free play tickets, a scenario quest to its end (card saved), input test; user: works on the desktop (2026-11-19) | RingEdge (§6.3d), SBVB 1.05, Project DIVA Arcade's engine (OpenGL, NVIDIA programs translated): its title server (`sfcserver.rs`, binary structures zlib packed, the card's data handed back), the development IC card in files (card input = its Delete key, a blank card created), CTR-251500 touch panel and pointer, JVS stick and buttons, ALL.Net and billing, free play, open all day |
 | `shining-force-cross-elysion` | Shining Force Cross Elysion | ringedge | works (user: 100%); headless tests (2026-11-19): IC card in files, free play GP, a scenario quest to its end (card saved); user: works on the desktop (2026-11-19) | Raid's profile and title server (§6.3d), Ver.C 2.06: its own protocol (22 commands), card format and addresses |
 | `shining-force-cross-exlesia` | Shining Force Cross Exlesia | ringedge2 | user tested on the desktop (2026-12-06); headless tests (2026-12-06): boot, title server, billing, free play, new IC card, character creation, GP, scenario quest to its end, card written at the session's end; lit objects unlit (texture color) | Elysion's profile and title server (§6.3d), SBVB 3.01 (2013): its own protocol (23 commands, `guild_info`), card format and addresses; lit objects drawn with their texture color |
+| `shining-force-cross-exlesia-zenith` | Shining Force Cross Exlesia Zenith Ver. 2.0 | ringedge2 | headless tests (2026-12-08): boot, title server (all init requests), billing, free play, new IC card, character creation (card written), GP, scenario mode, quest started; lit objects unlit (texture color) | Exlesia's profile and title server (§6.3d), Ver.D bugfix01 SBVB 3.10 (2015): its own protocol (24 commands, `scratch_farm_conf`), card format and addresses |
 | `shining-force-cross` | Shining Force Cross | ringedge | headless tests (2026-11-25): boot, free play, new IC card registered, card read and written at a game's start, scenario quest to its end; open: ERROR 8103 after a game's end (ALPB's end credit never finalized), no save at the end | Raid's profile and title server (§6.3d), SBRT 1.03 (2009): its own protocol (12 commands, not packed), card format (`0x7212BC`, the game's own blank card) and addresses, keychip play limit upload |
 | `maimai-green` | maimai GreeN | ringedge | headless tests (2026-11-20): offline, guest play, test menu; user test pending | Chinese edition SBYC 1.01.00, `maimai_dump_.exe` (unpacked), amLib in the game: system, JVS, touch sensors (COM3) and LED boards emulated in the game's process (`WAL_RINGEDGE_MAIMAI`), the two portrait screens side by side (2160x1920) |
 | `maimai-finale` | maimai FiNALE | ringedge | user: perfect (2026-11-22, desktop); online (ARTEMiS), both players' Aime cards | SDEY 1.99B, `maimai_dump_.exe` (unpacked), as `maimai-green` plus the touch controller streaming from the start, player 2's Aime reader on COM2 (`WAL_AIME_READER_2P`), the card touched after the entry button |
