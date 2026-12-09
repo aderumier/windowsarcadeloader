@@ -21,7 +21,7 @@ use std::rc::Rc;
 use anyhow::{Context, Result, bail};
 
 use super::cabinet;
-use super::downloads::{self, DIRECTX_APR2006, DIRECTX_FEB2010, DIRECTX_JUN2010, Download, VCRUN2010, VCRUN2012, VCRUN2013};
+use super::downloads::{self, DIRECTX_APR2006, DIRECTX_FEB2010, DIRECTX_JUN2010, Download, VCRUN2003, VCRUN2010, VCRUN2012, VCRUN2013};
 
 pub const ARCHES: [&str; 2] = ["x86", "x64"];
 const RECORD: &str = "verbs.txt";
@@ -98,7 +98,7 @@ pub fn local(verb: &str) -> bool {
 }
 
 fn kind(verb: &str) -> Kind {
-    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "directplay" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
+    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "directplay" | "vcrun2003" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
         return Kind::Local;
     }
     match verb {
@@ -107,7 +107,7 @@ fn kind(verb: &str) -> Kind {
         | "fakejapanese" => Kind::Windows,
         "vcrun2005" => Kind::Installer("the Visual C++ 2005 redistributable"),
         "vcrun2008" => Kind::Installer("the Visual C++ 2008 redistributable"),
-        "vcrun2003" | "vcrun6" => Kind::Installer("the Visual C++ 2003 runtime (msvcr71.dll next to the game)"),
+        "vcrun6" => Kind::Installer("the Visual C++ 6 runtime"),
         "vcrun2015" | "vcrun2017" | "vcrun2019" | "vcrun2022" => Kind::Installer("the Visual C++ 2015-2022 redistributable"),
         "physx" => Kind::Installer("NVIDIA PhysX System Software"),
         "openal" => Kind::Installer("OpenAL (oalinst.exe)"),
@@ -238,6 +238,20 @@ impl Runtimes {
                 }
                 out
             }
+            "vcrun2003" => {
+                // 32-bit only; BZEdit's NSIS installer read, never run (super::nsis)
+                if x64 {
+                    return Ok(Vec::new());
+                }
+                const DLLS: [&str; 3] = ["msvcr71.dll", "msvcp71.dll", "mfc71.dll"];
+                super::nsis::solid_blocks(&self.read(&VCRUN2003)?)?
+                    .into_iter()
+                    .filter_map(|block| {
+                        let name = super::nsis::pe_export_name(&block)?.to_ascii_lowercase();
+                        DLLS.contains(&name.as_str()).then_some((name, block))
+                    })
+                    .collect()
+            }
             "directplay" => {
                 if x64 {
                     return Ok(Vec::new());
@@ -275,7 +289,7 @@ impl Runtimes {
             }
             _ => bail!("no DLLs for {verb}"),
         };
-        if files.is_empty() && !(matches!(verb, "dmusic32" | "directplay") && x64) {
+        if files.is_empty() && !(matches!(verb, "dmusic32" | "directplay" | "vcrun2003") && x64) {
             bail!("no DLLs found for {verb} ({arch})");
         }
         // file names only (the cabinets' paths dropped)
@@ -302,7 +316,7 @@ fn installed(verb: &str, pe64: bool) -> bool {
         "vcrun2015" | "vcrun2017" | "vcrun2019" | "vcrun2022" => has("vcruntime140.dll") && has("msvcp140.dll"),
         "physx" => has("PhysXLoader.dll"),
         "openal" => has("OpenAL32.dll"),
-        "vcrun2003" | "vcrun6" => has("msvcr71.dll"),
+        "vcrun6" => has("mfc42.dll"),
         _ => false,
     }
 }

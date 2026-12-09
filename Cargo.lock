@@ -3863,6 +3863,7 @@ dependencies = [
  "eframe",
  "evdev",
  "libc",
+ "liblzma",
  "libm",
  "md-5",
  "rfd",

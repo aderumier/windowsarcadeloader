@@ -342,7 +342,7 @@ unsafe extern "system" fn wgl_swap(hdc: *mut c_void) -> i32 {
 }
 
 /// The current context's OpenGL (a swap of a DC without one: nothing).
-fn has_context() -> bool {
+pub(crate) fn has_context() -> bool {
     use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
     unsafe {
         let module = GetModuleHandleA(c"opengl32.dll".as_ptr().cast());
@@ -367,6 +367,15 @@ unsafe fn generic_present(hdc: *mut c_void) {
     }
     let (ww, wh) = (rect.right - rect.left, rect.bottom - rect.top);
     let fixed = AUTO_SIZE.load(Ordering::Relaxed);
+    static TRACED: std::sync::Once = std::sync::Once::new();
+    TRACED.call_once(|| {
+        let top = unsafe { GetAncestor(window, GA_ROOT) };
+        let mut viewport = [0i32; 4];
+        if let Some(gl) = gl() {
+            unsafe { (gl.get_integerv)(0x0BA2, viewport.as_mut_ptr()) };
+        }
+        log!("glscale: first swap: window {ww}x{wh}, requested {:?}, viewport {viewport:?}", crate::window::requested(top as _));
+    });
     let (w, h) = if fixed != 0 {
         ((fixed >> 16) as i32, (fixed & 0xFFFF) as i32)
     } else {

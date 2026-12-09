@@ -439,6 +439,26 @@ unsafe extern "system" fn create_file_w(name: *const u16, a: u32, s: u32, sa: P,
     if let Some(h) = port_w(name) {
         return h;
     }
+    // a device the game opens itself, logged before (an open that never returns: a real device
+    // of the PC)
+    if !name.is_null() {
+        let mut len = 0;
+        while unsafe { *name.add(len) } != 0 {
+            len += 1;
+        }
+        let wide = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name, len) });
+        let upper = wide.to_ascii_uppercase();
+        let bare = upper.trim_start_matches("\\\\.\\").trim_start_matches("\\\\?\\");
+        let every = std::env::var("WAL_FILE_TRACE").is_ok_and(|v| v.trim() == "3");
+        if every {
+            log!("serial: opening {wide}");
+        } else if upper.starts_with("\\\\") || ((bare.starts_with("COM") || bare.starts_with("LPT")) && bare[3..].chars().all(|c| c.is_ascii_digit())) {
+            static LOGGED: AtomicUsize = AtomicUsize::new(0);
+            if LOGGED.fetch_add(1, Ordering::Relaxed) < 40 {
+                log!("serial: the game opens device {wide}");
+            }
+        }
+    }
     let h = unsafe { orig::<unsafe extern "system" fn(*const u16, u32, u32, P, u32, u32, P) -> P>(1)(name, a, s, sa, d, f, t) };
     if trace_files() && !name.is_null() {
         let mut len = 0;
@@ -490,6 +510,16 @@ unsafe extern "system" fn write_file(h: P, buf: *const u8, n: u32, written: *mut
     1
 }
 
+/// `WAL_SERIAL_CALLS=<n>`: the first n reads and queue queries of the emulated ports logged.
+fn trace_call(what: &str) {
+    static LIMIT: OnceLock<usize> = OnceLock::new();
+    static COUNT: AtomicUsize = AtomicUsize::new(0);
+    let limit = *LIMIT.get_or_init(|| std::env::var("WAL_SERIAL_CALLS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0));
+    if COUNT.fetch_add(1, Ordering::Relaxed) < limit {
+        keep_last_error(|| log!("serial: {what}"));
+    }
+}
+
 /// Overlapped calls complete at once: `OVERLAPPED { Internal, InternalHigh, .. }` set to
 /// success and the byte count, its event signaled.
 unsafe fn complete(ov: P, n: u32) {
@@ -534,6 +564,7 @@ unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, 
         return 0;
     }
     let count = (n as usize).min(q.len());
+    trace_call(&format!("read {n} overlapped {} -> {count} of {}", !ov.is_null(), q.len()));
     for i in 0..count {
         unsafe { *buf.add(i) = q.pop_front().unwrap() };
     }
@@ -613,6 +644,7 @@ unsafe extern "system" fn clear_comm_error(h: P, errors: *mut u32, stat: *mut u3
         return unsafe { orig::<unsafe extern "system" fn(P, *mut u32, *mut u32) -> i32>(6)(h, errors, stat) };
     }
     let queued = device(h).map_or(0, |d| d.queue().len() as u32);
+    trace_call(&format!("ClearCommError -> {queued} queued"));
     if !errors.is_null() {
         unsafe { *errors = 0 };
     }

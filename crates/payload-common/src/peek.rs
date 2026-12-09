@@ -8,9 +8,19 @@ use crate::log;
 
 pub fn init() {
     let Ok(spec) = std::env::var("WAL_PEEK") else { return };
-    let addresses: Vec<usize> = spec
+    // `<address>` or `[<address>]+<offset>` (the value at address + offset, followed)
+    let hex = |t: &str| usize::from_str_radix(t.trim().trim_start_matches("0x"), 16).ok();
+    let addresses: Vec<(String, usize, Option<usize>)> = spec
         .split(',')
-        .filter_map(|a| usize::from_str_radix(a.trim().trim_start_matches("0x"), 16).ok())
+        .filter_map(|a| {
+            let a = a.trim();
+            if let Some(rest) = a.strip_prefix('[') {
+                let (ptr, off) = rest.split_once(']')?;
+                Some((a.to_string(), hex(ptr)?, Some(off.trim().strip_prefix('+').map_or(Some(0), hex)?)))
+            } else {
+                Some((a.to_string(), hex(a)?, None))
+            }
+        })
         .collect();
     if addresses.is_empty() {
         return;
@@ -19,7 +29,16 @@ pub fn init() {
     std::thread::spawn(move || {
         let rounds = (60.0 / every) as u32;
         for round in 0..=rounds {
-            let values: Vec<String> = addresses.iter().map(|&a| format!("{a:#x}={}", read(a).map_or("?".into(), |v| format!("{v:#x}")))).collect();
+            let values: Vec<String> = addresses
+                .iter()
+                .map(|(name, a, off)| {
+                    let v = match off {
+                        None => read(*a),
+                        Some(off) => read(*a).and_then(|p| read(p as usize + off)),
+                    };
+                    format!("{name}={}", v.map_or("?".into(), |v| format!("{v:#x}")))
+                })
+                .collect();
             log!("peek: {:.1}s {}", round as f64 * every, values.join(" "));
             std::thread::sleep(Duration::from_secs_f64(every));
         }
@@ -69,6 +88,8 @@ pub fn init_sampler() {
         let (base, size) = game_range();
         let me = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
         let mut counts: std::collections::HashMap<usize, u32> = std::collections::HashMap::new();
+        // (waiting threads: the modules' addresses on their stacks, the waits' callers)
+        let mut waits: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
         let mut samples = 0;
         for _ in 0..300 {
             for id in threads().into_iter().filter(|t| *t != me) {
@@ -76,6 +97,16 @@ pub fn init_sampler() {
                 let in_game = ip >= base && ip < base + size;
                 // a wait's stub (ntdll): not where the game works
                 if !in_game && ntdll_range().is_some_and(|(b, s)| ip >= b && ip < b + s) {
+                    let mut seen = std::collections::HashSet::new();
+                    for i in 0..(if cfg!(target_pointer_width = "64") { 160 } else { 96 }) {
+                        if let Some(v) = read_ptr(sp + i * size_of::<usize>())
+                            && let Some(name) = module_offset(v)
+                            && !name.starts_with("ntdll")
+                            && seen.insert(name.clone())
+                        {
+                            *waits.entry(name).or_default() += 1;
+                        }
+                    }
                     continue;
                 }
                 samples += 1;
@@ -99,7 +130,64 @@ pub fn init_sampler() {
         for (a, n) in top.into_iter().take(40) {
             log!("sample: {a:#x} x{n}");
         }
+        // one snapshot of each thread's stack (the process's first thread: its main one)
+        for id in threads().into_iter().filter(|t| *t != me) {
+            let Some((ip, sp)) = context(id) else { continue };
+            let mut chain = vec![module_offset(ip).unwrap_or_else(|| format!("{ip:#x}"))];
+            for i in 0..(if cfg!(target_pointer_width = "64") { 400 } else { 200 }) {
+                if let Some(v) = read_ptr(sp + i * size_of::<usize>())
+                    && let Some(name) = module_offset(v)
+                    && chain.last() != Some(&name)
+                {
+                    chain.push(name);
+                    if chain.len() >= 14 {
+                        break;
+                    }
+                }
+            }
+            log!("sample: thread {id}: {}", chain.join(" < "));
+        }
+        let mut waits: Vec<(String, u32)> = waits.into_iter().collect();
+        waits.sort_by(|a, b| b.1.cmp(&a.1));
+        for (a, n) in waits.into_iter().take(60) {
+            log!("sample: waiting under {a} x{n}");
+        }
     });
+}
+
+/// A pointer-sized value at `address`, when readable.
+fn read_ptr(address: usize) -> Option<usize> {
+    let lo = read(address)? as usize;
+    if cfg!(target_pointer_width = "64") {
+        let hi = read(address + 4)? as usize;
+        Some(((hi as u64) << 32 | lo as u64) as usize)
+    } else {
+        Some(lo)
+    }
+}
+
+/// `module+offset` of an address in a loaded module's code (its first page skipped: headers).
+fn module_offset(address: usize) -> Option<String> {
+    use windows_sys::Win32::System::LibraryLoader::{
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleFileNameW, GetModuleHandleExW,
+    };
+    if address < 0x10000 {
+        return None;
+    }
+    let mut module = std::ptr::null_mut();
+    let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    if unsafe { GetModuleHandleExW(flags, address as *const u16, &mut module) } == 0 || module.is_null() {
+        return None;
+    }
+    let base = module as usize;
+    if address < base + 0x1000 {
+        return None;
+    }
+    let mut name = [0u16; 260];
+    let n = unsafe { GetModuleFileNameW(module, name.as_mut_ptr(), name.len() as u32) } as usize;
+    let path = String::from_utf16_lossy(&name[..n]);
+    let file = path.rsplit(['\\', '/']).next().unwrap_or(&path).to_lowercase();
+    Some(format!("{file}+{:#x}", address - base))
 }
 
 fn game_range() -> (usize, usize) {
@@ -172,3 +260,4 @@ fn context(id: u32) -> Option<(usize, usize)> {
     let r = (c.Rip as usize, c.Rsp as usize);
     ok.then_some(r)
 }
+

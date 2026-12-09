@@ -636,12 +636,19 @@ fn pinned_dir(requested: &str) -> String {
     let mut exe = vec![0u16; 1024];
     let n = unsafe { GetModuleFileNameW(std::ptr::null_mut(), exe.as_mut_ptr(), exe.len() as u32) } as usize;
     let exe = String::from_utf16_lossy(&exe[..n]);
-    let dir = exe.rsplit_once('\\').map_or(exe.as_str(), |(d, _)| d).to_string();
+    let mut dir = exe.rsplit_once('\\').map_or(exe.as_str(), |(d, _)| d).to_string();
+    // a game at a drive's root (Windows: the image's mount, `Z:\`): `Z:` alone is that drive's
+    // current directory, not its root (Haunted Museum II stayed in data\sh, its sound banks
+    // not found: SOUND ERROR)
+    if dir.len() == 2 && dir.ends_with(':') {
+        dir.push('\\');
+    }
     let lower = requested.to_ascii_lowercase().replace('/', "\\");
+    let base = dir.trim_end_matches('\\');
     let dir = if lower.starts_with(".\\sh") {
-        format!("{dir}\\sh")
+        format!("{base}\\sh")
     } else if lower.starts_with(".\\data\\sh") {
-        format!("{dir}\\data\\sh")
+        format!("{base}\\data\\sh")
     } else {
         dir
     };

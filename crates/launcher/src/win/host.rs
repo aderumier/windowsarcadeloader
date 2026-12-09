@@ -32,6 +32,8 @@ mod cabinet;
 #[allow(dead_code)]
 #[path = "../wine/downloads.rs"]
 mod downloads;
+#[path = "../wine/nsis.rs"]
+mod nsis;
 #[path = "runtimes.rs"]
 pub mod runtimes;
 
@@ -382,7 +384,16 @@ impl Wine {
             match self.runtimes.prepare(&verbs, pe64) {
                 Ok(Some(dir)) => {
                     let path = std::env::var("PATH").unwrap_or_default();
-                    self.set_env("PATH", &format!("{};{path}", dir.display()));
+                    // DirectPlay's folder too: its dpnsvr.exe, which dpnet starts to host a
+                    // session (Chase H.Q. 2: NETWORK SYSTEM ERROR without it); its DLLs stay
+                    // the payload's to load (Windows' stubs come first in the DLL search)
+                    let directplay = dir.join(runtimes::DIRECTPLAY);
+                    let dirs = if directplay.join("dpnsvr.exe").is_file() {
+                        format!("{};{}", dir.display(), directplay.display())
+                    } else {
+                        dir.display().to_string()
+                    };
+                    self.set_env("PATH", &format!("{dirs};{path}"));
                     // their COM classes (XACT, XAudio2) served by the payload (com_local.rs)
                     self.set_env("WAL_RUNTIMES", &dir.display().to_string());
                 }

@@ -55,6 +55,11 @@ pub const D3DCOMPILER_47_64: Download = dl(
     "https://raw.githubusercontent.com/mozilla/fxc2/master/dll/d3dcompiler_47.dll",
     "4432bbd1a390874f3f0a503d45cc48d346abc3a8c0213c289f4b615bf0ee84f3",
 );
+pub const VCRUN2003: Download = dl(
+    "vcrun2003",
+    "https://downloads.sourceforge.net/project/bzflag/bzedit%20win32/1.6.5/BZEditW32_1.6.5.exe",
+    "84d1bda5dbf814742898a2e1c0e4bc793e9bc1fba4b7a93d59a7ef12bd0fd802",
+);
 pub const VCRUN2010: [Download; 2] = [
     dl(
         "vcrun2010",

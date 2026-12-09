@@ -121,6 +121,19 @@ unsafe fn resolve(dll: &str, function: Import) -> usize {
     f.map_or(0, |f| f as usize)
 }
 
+/// An import slot made writable: its previous protection, None when Windows refuses (a module
+/// whose import table shares a page with code: read-write refused, execute-read-write tried;
+/// Half-Life 2 Survivor's Source engine DLLs crashed the hook's write otherwise).
+unsafe fn unprotect(slot: usize) -> Option<u32> {
+    let mut old = 0;
+    for protect in [PAGE_READWRITE, PAGE_EXECUTE_READWRITE] {
+        if unsafe { VirtualProtect(slot as *const _, size_of::<usize>(), protect, &mut old) } != 0 {
+            return Some(old);
+        }
+    }
+    None
+}
+
 unsafe fn hook_import(base: usize, dll: &str, function: Import, replacement: usize) -> Option<usize> {
     unsafe {
         if packed(dll) && base == GetModuleHandleW(std::ptr::null()) as usize {
@@ -128,8 +141,11 @@ unsafe fn hook_import(base: usize, dll: &str, function: Import, replacement: usi
         }
         let (slot, recorded) = find_slot(base, dll, function)?;
         let ptr_size = size_of::<usize>();
-        let mut old = 0;
-        VirtualProtect(slot.cast(), ptr_size, PAGE_READWRITE, &mut old);
+        let Some(old) = unprotect(slot as usize) else {
+            log!("iat: {dll}!{function} not hooked: its import slot {slot:?} cannot be made writable");
+            return None;
+        };
+        let mut old = old;
         let original = slot.read();
         slot.write(replacement);
         VirtualProtect(slot.cast(), ptr_size, old, &mut old);
@@ -329,8 +345,10 @@ unsafe fn replace_pointers(base: usize, pairs: &[(usize, usize)]) -> usize {
                 while p + size_of::<usize>() <= end {
                     let v = (p as *const usize).read();
                     if let Some(&(_, replacement)) = pairs.iter().find(|(from, _)| *from == v) {
-                        let mut old = 0;
-                        VirtualProtect(p as *const _, size_of::<usize>(), PAGE_READWRITE, &mut old);
+                        let Some(mut old) = unprotect(p) else {
+                            p += size_of::<usize>();
+                            continue;
+                        };
                         (p as *mut usize).write(replacement);
                         VirtualProtect(p as *const _, size_of::<usize>(), old, &mut old);
                         slots += 1;

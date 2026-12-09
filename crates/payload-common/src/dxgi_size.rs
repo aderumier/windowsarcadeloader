@@ -30,6 +30,9 @@ static CREATE_SWAP_CHAIN: AtomicUsize = AtomicUsize::new(0);
 static CREATE_SWAP_CHAIN_HWND: AtomicUsize = AtomicUsize::new(0);
 static RESIZE_BUFFERS: AtomicUsize = AtomicUsize::new(0);
 static SET_FULLSCREEN_STATE: AtomicUsize = AtomicUsize::new(0);
+static GET_FULLSCREEN_STATE: AtomicUsize = AtomicUsize::new(0);
+/// The swap chains whose game asked for full screen (kept windowed by [`set_fullscreen_state`]).
+static WANTS_FULLSCREEN: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
 
 /// The factory hooked (by [`init`] or [`fixed_size`]).
 static HOOKED: AtomicBool = AtomicBool::new(false);
@@ -38,7 +41,7 @@ static FIXED: AtomicBool = AtomicBool::new(false);
 static FIXED_SIZE: AtomicU64 = AtomicU64::new(0);
 
 pub fn init() {
-    if (desktop_override().is_some() || crate::screenshot::borderless() || frame_period().is_some()) && !HOOKED.swap(true, Ordering::AcqRel) {
+    if (desktop_override().is_some() || crate::screenshot::borderless() || frame_period().is_some() || trace()) && !HOOKED.swap(true, Ordering::AcqRel) {
         std::thread::spawn(hook_factory);
     }
 }
@@ -147,6 +150,9 @@ unsafe extern "system" fn create_swap_chain(factory: P, device: P, desc: *mut u3
         cover = unsafe { *(desc.add(window) as *const usize) } as P;
     }
     let hr = unsafe { orig(factory, device, desc, out) };
+    if trace() {
+        log!("dxgi: CreateSwapChain {}x{} window {cover:?} -> {hr:#x}", size.0, size.1);
+    }
     if hr >= 0 && crate::screenshot::borderless() {
         borderless_window(cover, size);
     }
@@ -180,13 +186,14 @@ unsafe extern "system" fn create_swap_chain_hwnd(factory: P, device: P, hwnd: P,
 }
 
 /// `WAL_D3D_BORDERLESS`: a swap chain's top-level window placed over its picture's aspect
-/// rectangle of the screen (child windows and tiny pictures left alone).
+/// rectangle of the screen (child windows and tiny pictures left alone: Unreal Engine 4 first
+/// makes a 64x64 swap chain, Starwing Paradox's window was then made square).
 fn borderless_window(hwnd: P, size: (u32, u32)) {
     if hwnd.is_null() || !unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetParent(hwnd as _) }.is_null() {
         return;
     }
     let (w, h) = picture_size(hwnd, size);
-    if w >= 64 && h >= 64 {
+    if w >= 128 && h >= 128 {
         unsafe { crate::screenshot::cover_aspect(hwnd, w, h) };
     }
 }
@@ -202,13 +209,38 @@ fn picture_size(hwnd: P, (w, h): (u32, u32)) -> (u32, u32) {
 
 fn hook_swap_chain(swap: P) {
     hook_slot(swap, 10, set_fullscreen_state as *const () as usize, &SET_FULLSCREEN_STATE);
+    hook_slot(swap, 11, get_fullscreen_state as *const () as usize, &GET_FULLSCREEN_STATE);
     hook_slot(swap, 13, resize_buffers as *const () as usize, &RESIZE_BUFFERS);
     if crate::screenshot::borderless() {
         hook_slot(swap, 14, resize_target as *const () as usize, &RESIZE_TARGET);
     }
-    if frame_period().is_some() {
+    if frame_period().is_some() || trace() {
         // IDXGISwapChain::Present
         hook_slot(swap, 8, present as *const () as usize, &PRESENT);
+    }
+}
+
+/// `WAL_DXGI_TRACE=1`: the swap chains' presents counted in the log (the first, then every
+/// 10 s), and the swap chains' creation.
+fn trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("WAL_DXGI_TRACE").is_ok_and(|v| v.trim() == "1"))
+}
+
+fn count_present(swap: P, interval: u32, flags: u32, hr: HRESULT) {
+    use std::sync::Mutex;
+    use std::time::Instant;
+    static STATE: Mutex<Option<(Instant, u64)>> = Mutex::new(None);
+    let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    let (since, n) = state.get_or_insert_with(|| {
+        log!("dxgi: first present on {swap:?} (interval {interval}, flags {flags:#x}) -> {hr:#x}");
+        (Instant::now(), 0)
+    });
+    *n += 1;
+    if since.elapsed() >= Duration::from_secs(10) {
+        log!("dxgi: {n} present(s) in {:.0} s, last -> {hr:#x}", since.elapsed().as_secs_f64());
+        *since = Instant::now();
+        *n = 0;
     }
 }
 
@@ -247,12 +279,24 @@ unsafe extern "system" fn present(swap: P, interval: u32, flags: u32) -> HRESULT
         *next = Some(if target + period > after { target + period } else { after + period });
     }
     let orig: unsafe extern "system" fn(P, u32, u32) -> HRESULT = unsafe { std::mem::transmute(PRESENT.load(Ordering::Relaxed)) };
-    unsafe { orig(swap, interval, flags) }
+    let hr = unsafe { orig(swap, interval, flags) };
+    if trace() {
+        count_present(swap, interval, flags, hr);
+    }
+    hr
 }
 
-/// `IDXGISwapChain::SetFullscreenState`: always windowed.
+/// `IDXGISwapChain::SetFullscreenState`: always windowed (the state asked for kept for
+/// [`get_fullscreen_state`]).
 unsafe extern "system" fn set_fullscreen_state(swap: P, fullscreen: i32, output: P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, i32, P) -> HRESULT = unsafe { std::mem::transmute(SET_FULLSCREEN_STATE.load(Ordering::Relaxed)) };
+    {
+        let mut wants = WANTS_FULLSCREEN.lock().unwrap_or_else(|e| e.into_inner());
+        wants.retain(|&s| s != swap as usize);
+        if fullscreen != 0 {
+            wants.push(swap as usize);
+        }
+    }
     if fullscreen != 0 {
         static LOGGED: AtomicBool = AtomicBool::new(false);
         if LOGGED.swap(true, Ordering::Relaxed) {
@@ -262,6 +306,19 @@ unsafe extern "system" fn set_fullscreen_state(swap: P, fullscreen: i32, output:
         return 0;
     }
     unsafe { orig(swap, 0, output) }
+}
+
+/// `IDXGISwapChain::GetFullscreenState`: full screen when the game asked for it. Unreal Engine
+/// compares it with the state it set on every frame: windowed, it took its full screen as lost
+/// and minimized its window (Magician's Dead, Fighting EX Layer: the desktop, the game running
+/// behind it).
+unsafe extern "system" fn get_fullscreen_state(swap: P, fullscreen: *mut i32, output: *mut P) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, *mut i32, *mut P) -> HRESULT = unsafe { std::mem::transmute(GET_FULLSCREEN_STATE.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(swap, fullscreen, output) };
+    if hr >= 0 && !fullscreen.is_null() && WANTS_FULLSCREEN.lock().unwrap_or_else(|e| e.into_inner()).contains(&(swap as usize)) {
+        unsafe { *fullscreen = 1 };
+    }
+    hr
 }
 
 static RESIZE_TARGET: AtomicUsize = AtomicUsize::new(0);
