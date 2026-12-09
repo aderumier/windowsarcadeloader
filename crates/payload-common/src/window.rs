@@ -361,6 +361,8 @@ fn native_desktop() {
     // the game in front for itself, as a cabinet's (and Wine's) always is: Battle Gear 4's sound
     // starts only when GetForegroundWindow is its window, else no sound banks, no attract mode
     hook_game("GetForegroundWindow", get_foreground_window as *const () as usize, &ORIG_FOREGROUND);
+    // the screen-sized borderless window keeps its picture's client size for the game
+    hook_game("GetClientRect", get_client_rect as *const () as usize, &ORIG_CLIENT_RECT);
     log!("window: the game's window is the foreground for the game");
     if std::env::var("WAL_FREE_CURSOR").is_ok_and(|v| v.trim() == "0") {
         return;
@@ -374,6 +376,28 @@ fn native_desktop() {
 }
 
 static ORIG_FOREGROUND: AtomicUsize = AtomicUsize::new(0);
+static ORIG_CLIENT_RECT: AtomicUsize = AtomicUsize::new(0);
+
+/// `GetClientRect`: the window borderless mode made screen-sized answers its picture's size.
+unsafe extern "system" fn get_client_rect(hwnd: HWND, rect: *mut windows_sys::Win32::Foundation::RECT) -> i32 {
+    let ok = match ORIG_CLIENT_RECT.load(Ordering::Relaxed) {
+        0 => unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd as _, rect) },
+        f => unsafe { std::mem::transmute::<usize, unsafe extern "system" fn(HWND, *mut windows_sys::Win32::Foundation::RECT) -> i32>(f)(hwnd, rect) },
+    };
+    // (and a window made screen-sized whose OpenGL picture is scaled: the size the game asked
+    // for, Tetris The Grand Master 3 placed its 640x480 viewport from the client's height, at the
+    // window's top, not scaled)
+    let kept = crate::screenshot::covered_client(hwnd).or_else(|| {
+        (crate::glscale::auto() && crate::glscale::has_context() && unsafe { GetParent(hwnd) }.is_null()).then(|| requested(hwnd)).flatten()
+    });
+    if ok != 0
+        && !rect.is_null()
+        && let Some((w, h)) = kept
+    {
+        unsafe { *rect = windows_sys::Win32::Foundation::RECT { left: 0, top: 0, right: w as i32, bottom: h as i32 } };
+    }
+    ok
+}
 
 /// `GetForegroundWindow`: Windows' answer when it is one of the game's windows, else the game's
 /// window (another program in front: the launcher's GUI, a frontend, the test's console).
@@ -416,7 +440,20 @@ fn hook_create() {
 /// The forced place and size (x, y, w, h) when `hwnd` is a top-level window, logging the
 /// replaced geometry.
 pub(crate) fn forced(hwnd: HWND, x: i32, y: i32, cx: i32, cy: i32) -> Option<(i32, i32, i32, i32)> {
-    if !unsafe { GetParent(hwnd) }.is_null() {
+    let parent = unsafe { GetParent(hwnd) };
+    // native Windows: a child sized to fill its enlarged parent's original client area fills
+    // the parent's client area (as at its creation, `created`)
+    if !parent.is_null() && !crate::registry::under_wine() && (x, y) == (0, 0) {
+        let mut client = unsafe { std::mem::zeroed::<windows_sys::Win32::Foundation::RECT>() };
+        if let Some((rw, rh)) = requested(parent)
+            && (cx, cy) == (rw as i32, rh as i32)
+            && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(parent as _, &mut client) } != 0
+            && (client.right, client.bottom) != (cx, cy)
+        {
+            return Some((0, 0, client.right, client.bottom));
+        }
+    }
+    if !parent.is_null() {
         return None;
     }
     let (w, h) = (WIDTH.load(Ordering::Relaxed) as i32, HEIGHT.load(Ordering::Relaxed) as i32);
@@ -442,6 +479,14 @@ pub(crate) fn forced(hwnd: HWND, x: i32, y: i32, cx: i32, cy: i32) -> Option<(i3
     Some((l, t, w, h))
 }
 
+/// Whether the top-level window `hwnd` has the forced size (`WAL_WINDOW_SIZE`, or the
+/// picture's rectangle it was retargeted to).
+fn has_forced_size(hwnd: HWND) -> bool {
+    let (w, h) = (WIDTH.load(Ordering::Relaxed) as i32, HEIGHT.load(Ordering::Relaxed) as i32);
+    let mut r = unsafe { std::mem::zeroed::<windows_sys::Win32::Foundation::RECT>() };
+    w > 0 && h > 0 && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect(hwnd as _, &mut r) } != 0 && (r.right - r.left, r.bottom - r.top) == (w, h)
+}
+
 unsafe extern "system" fn set_window_pos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32 {
     let orig: unsafe extern "system" fn(HWND, HWND, i32, i32, i32, i32, u32) -> i32 =
         unsafe { std::mem::transmute(ORIG_SET_WINDOW_POS.load(Ordering::Relaxed)) };
@@ -449,6 +494,18 @@ unsafe extern "system" fn set_window_pos(hwnd: HWND, after: HWND, x: i32, y: i32
         if let Some((l, t, w, h)) = forced(hwnd, x, y, cx, cy) {
             return unsafe { orig(hwnd, after, l, t, w, h, flags & !SWP_NOMOVE) };
         }
+    } else if flags & SWP_NOMOVE == 0 && unsafe { GetParent(hwnd) }.is_null() && has_forced_size(hwnd) {
+        // a move alone of a window at the forced size: kept in place (Magician's Dead's Unreal
+        // Engine centred its window, the size it set, in the work area: the screen-sized window at
+        // 280,132; the game's other windows, its dialogs, move freely)
+        let (l, t) = (LEFT.load(Ordering::Relaxed), TOP.load(Ordering::Relaxed));
+        if (x, y) != (l, t) {
+            static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !LOGGED.swap(true, Ordering::Relaxed) {
+                log!("window: {hwnd:?} moved to {x},{y}: kept at {l},{t}");
+            }
+        }
+        return unsafe { orig(hwnd, after, l, t, cx, cy, flags) };
     }
     unsafe { orig(hwnd, after, x, y, cx, cy, flags) }
 }
@@ -593,6 +650,19 @@ pub(crate) fn created(ex: u32, style: u32, x: i32, y: i32, w: i32, h: i32, paren
     // child windows, and hidden helper windows created without a size (CRI's
     // CriDSoundOutput, its DirectSound window: as a popup the game was silent)
     if !top_level(parent) || style & WS_CHILD != 0 {
+        // native Windows: a child filling its enlarged parent's original client area grows with
+        // it (Tetris The Grand Master 3 draws in a 640x480 child of its window: the corner)
+        if style & WS_CHILD != 0 && !parent.is_null() && !crate::registry::under_wine() && (x, y) == (0, 0) {
+            let mut client = unsafe { std::mem::zeroed::<windows_sys::Win32::Foundation::RECT>() };
+            if let Some((rw, rh)) = requested(parent)
+                && (w, h) == (rw as i32, rh as i32)
+                && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(parent as _, &mut client) } != 0
+                && (client.right, client.bottom) != (w, h)
+            {
+                log!("window: child {w}x{h} filling its parent -> {}x{}", client.right, client.bottom);
+                return (ex, style, 0, 0, client.right, client.bottom);
+            }
+        }
         return (ex, style, x, y, w, h);
     }
     if w == 0 && h == 0 {

@@ -72,10 +72,71 @@ unsafe extern "system" fn create(device: *const GUID, out: *mut P, outer: P) -> 
     hr
 }
 
+static ORIG_CREATE_BUFFER: AtomicUsize = AtomicUsize::new(0);
+static ORIG_GET_CAPS: AtomicUsize = AtomicUsize::new(0);
+static ORIG_SET_LEVEL: AtomicUsize = AtomicUsize::new(0);
+
+/// `WAL_DSOUND_TRACE=1`: the game's DirectSound calls (buffer creations, caps, cooperative
+/// level) logged with their results.
+fn trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("WAL_DSOUND_TRACE").is_ok_and(|v| v.trim() == "1"))
+}
+
+unsafe fn swap(vtable: *mut usize, index: usize, f: usize, orig: &AtomicUsize) {
+    unsafe {
+        let slot = vtable.add(index);
+        if *slot == f {
+            return;
+        }
+        let mut old = 0;
+        if VirtualProtect(slot.cast(), size_of::<usize>(), PAGE_EXECUTE_READWRITE, &mut old) != 0 {
+            let _ = orig.compare_exchange(0, *slot, Ordering::Relaxed, Ordering::Relaxed);
+            *slot = f;
+            VirtualProtect(slot.cast(), size_of::<usize>(), old, &mut old);
+        }
+    }
+}
+
+unsafe extern "system" fn create_buffer(this: P, desc: *const u32, out: *mut P, outer: P) -> i32 {
+    let orig: unsafe extern "system" fn(P, *const u32, *mut P, P) -> i32 = unsafe { std::mem::transmute(ORIG_CREATE_BUFFER.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(this, desc, out, outer) };
+    // DSBUFFERDESC { dwSize, dwFlags, dwBufferBytes, dwReserved, lpwfxFormat }
+    let (flags, bytes) = if desc.is_null() { (0, 0) } else { unsafe { (*desc.add(1), *desc.add(2)) } };
+    log!("dsound: CreateSoundBuffer flags {flags:#x} bytes {bytes} -> {hr:#x}");
+    hr
+}
+
+unsafe extern "system" fn get_caps(this: P, caps: *mut u32) -> i32 {
+    let orig: unsafe extern "system" fn(P, *mut u32) -> i32 = unsafe { std::mem::transmute(ORIG_GET_CAPS.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(this, caps) };
+    if !caps.is_null() {
+        // DSCAPS: dwFlags +4, dwMaxHwMixingAllBuffers +20, ...
+        log!("dsound: GetCaps -> {hr:#x} flags {:#x} hw buffers {}", unsafe { *caps.add(1) }, unsafe { *caps.add(5) });
+    }
+    hr
+}
+
+unsafe extern "system" fn set_level(this: P, hwnd: P, level: u32) -> i32 {
+    let orig: unsafe extern "system" fn(P, P, u32) -> i32 = unsafe { std::mem::transmute(ORIG_SET_LEVEL.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(this, hwnd, level) };
+    log!("dsound: SetCooperativeLevel({hwnd:?}, {level}) -> {hr:#x}");
+    hr
+}
+
 /// `ds`'s vtable: GetSpeakerConfig replaced (once per vtable).
 unsafe fn patch(ds: P) {
     if ds.is_null() {
         return;
+    }
+    if trace() {
+        unsafe {
+            let vtable = *(ds as *const *mut usize);
+            // IDirectSound: CreateSoundBuffer 3, GetCaps 4, SetCooperativeLevel 6
+            swap(vtable, 3, create_buffer as *const () as usize, &ORIG_CREATE_BUFFER);
+            swap(vtable, 4, get_caps as *const () as usize, &ORIG_GET_CAPS);
+            swap(vtable, 6, set_level as *const () as usize, &ORIG_SET_LEVEL);
+        }
     }
     unsafe {
         let vtable = *(ds as *const *mut usize);

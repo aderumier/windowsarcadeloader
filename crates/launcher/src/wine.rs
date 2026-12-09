@@ -18,6 +18,7 @@ use crate::config::{Graphics, Profile};
 
 mod cabinet;
 pub mod downloads;
+pub mod nsis;
 mod dotnet11;
 pub mod tricks;
 

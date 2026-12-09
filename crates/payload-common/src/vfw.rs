@@ -85,7 +85,20 @@ unsafe extern "system" fn stream_read(
     unsafe { read(stream, start, samples, buffer, size, bytes, samples_read) }
 }
 
+/// Codec DLLs games ship next to their executable, and the codec they decode: installed for the
+/// process on Windows even when the profile lists none (Haunted Museum II's Indeo 5).
+const SHIPPED: [(&str, &str); 5] = [
+    ("ir50_32.dll", "iv50"),
+    ("ir41_32.dll", "iv41"),
+    ("ir32_32.dll", "iv32"),
+    ("ir32_32.dll", "iv31"),
+    ("WMV9VCM.dll", "wmv3"),
+];
+
 fn register_codecs() {
+    if !crate::registry::under_wine() {
+        return install_codecs();
+    }
     let Ok(spec) = std::env::var("WAL_VFW_CODECS") else { return };
     let path = wide("Software\\Microsoft\\Windows NT\\CurrentVersion\\Drivers32");
     let mut key: HKEY = std::ptr::null_mut();
@@ -106,4 +119,51 @@ fn register_codecs() {
         log!("vfw: {entry} {}", if r == 0 { "registered".to_string() } else { format!("error {r}") });
     }
     unsafe { RegCloseKey(key) };
+}
+
+/// Native Windows: codecs installed for this process only (`ICInstall` with `ICINSTALL_FUNCTION`:
+/// the DLL's `DriverProc`), nothing written to the registry (Drivers32 is the machine's, and
+/// Windows 10/11 have no Indeo codec of their own): the profile's `WAL_VFW_CODECS` and the codec
+/// DLLs shipped next to the game executable.
+fn install_codecs() {
+    use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+    let mut wanted: Vec<(String, String)> = Vec::new();
+    if let Ok(spec) = std::env::var("WAL_VFW_CODECS") {
+        for entry in spec.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+            // vidc.wmv3=WMV9VCM.dll
+            if let Some((name, dll)) = entry.split_once('=') {
+                let fourcc = name.trim().rsplit('.').next().unwrap_or_default().to_ascii_lowercase();
+                wanted.push((fourcc, dll.trim().to_string()));
+            }
+        }
+    }
+    let dir = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf()));
+    for (dll, fourcc) in SHIPPED {
+        if dir.as_ref().is_some_and(|d| d.join(dll).is_file()) && !wanted.iter().any(|(f, _)| f == fourcc) {
+            wanted.push((fourcc.to_string(), dll.to_string()));
+        }
+    }
+    if wanted.is_empty() {
+        return;
+    }
+    let msvfw = unsafe { LoadLibraryW(windows_sys::w!("msvfw32.dll")) };
+    let Some(ic_install) = (unsafe { GetProcAddress(msvfw, c"ICInstall".as_ptr().cast()) }) else { return };
+    let ic_install: unsafe extern "system" fn(u32, u32, isize, *const u8, u32) -> i32 = unsafe { std::mem::transmute(ic_install) };
+    let fourcc = |s: &str| {
+        let b = s.as_bytes();
+        (0..4).fold(0u32, |v, i| v | (u32::from(*b.get(i).unwrap_or(&b' ')) << (8 * i)))
+    };
+    for (code, dll) in wanted {
+        // the game directory's DLL, else the DLL search (the loader's runtimes on the PATH)
+        let path = dir.as_ref().map(|d| d.join(&dll)).filter(|p| p.is_file()).map_or(dll.clone(), |p| p.display().to_string());
+        let module = unsafe { LoadLibraryW(wide(&path).as_ptr()) };
+        let proc_ = if module.is_null() { None } else { unsafe { GetProcAddress(module, c"DriverProc".as_ptr().cast()) } };
+        let Some(proc_) = proc_ else {
+            log!("vfw: {code}: {dll} not loaded (no DriverProc)");
+            continue;
+        };
+        // ICTYPE_VIDEO, ICINSTALL_FUNCTION
+        let ok = unsafe { ic_install(fourcc("vidc"), fourcc(&code), proc_ as isize, std::ptr::null(), 1) };
+        log!("vfw: {code} = {dll} {}", if ok != 0 { "installed for the game" } else { "not installed" });
+    }
 }

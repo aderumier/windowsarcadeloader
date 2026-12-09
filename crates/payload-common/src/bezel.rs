@@ -282,7 +282,12 @@ fn run(image: HBITMAP) {
         }
         // the desktop window in front: no program's (a game window Wine never activated)
         let desktop = front == unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetDesktopWindow() };
-        if !front.is_null() && !desktop && pid != unsafe { GetCurrentProcessId() } {
+        // native Windows: the strips stay with the game's window (just below it), whoever is in
+        // front; only a minimized game hides them (a frontend or the launcher's GUI in front
+        // showed the desktop beside a 4:3 game)
+        let native = !crate::registry::under_wine();
+        let minimized = native && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsIconic(game_window()) } != 0;
+        if minimized || (!native && !front.is_null() && !desktop && pid != unsafe { GetCurrentProcessId() }) {
             static LOGGED: std::sync::Once = std::sync::Once::new();
             LOGGED.call_once(|| {
                 let mut class = [0u16; 64];
@@ -306,6 +311,13 @@ fn run(image: HBITMAP) {
         }
         let same = placed.is_some_and(|p| (p.left, p.top, p.right, p.bottom) == (rect.left, rect.top, rect.right, rect.bottom));
         if same {
+            if !crate::registry::under_wine() {
+                // kept just below the game's window as other windows come and go
+                for strip in &STRIPS {
+                    let hwnd = strip.load(Ordering::Relaxed) as HWND;
+                    unsafe { SetWindowPos(hwnd, game, 0, 0, 0, 0, SWP_NOACTIVATE | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOMOVE | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOSIZE) };
+                }
+            }
             continue;
         }
         GAME_L.store(rect.left.max(0) as usize, Ordering::Relaxed);
@@ -315,7 +327,12 @@ fn run(image: HBITMAP) {
             let (w, h) = (r.right - r.left, r.bottom - r.top);
             unsafe {
                 if w > 0 && h > 0 {
-                    SetWindowPos(hwnd, std::ptr::null_mut(), r.left, r.top, w, h, SWP_NOACTIVATE | SWP_NOZORDER);
+                    if crate::registry::under_wine() {
+                        SetWindowPos(hwnd, std::ptr::null_mut(), r.left, r.top, w, h, SWP_NOACTIVATE | SWP_NOZORDER);
+                    } else {
+                        // just below the game's window
+                        SetWindowPos(hwnd, game, r.left, r.top, w, h, SWP_NOACTIVATE);
+                    }
                     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                     InvalidateRect(hwnd, std::ptr::null(), 0);
                 } else {

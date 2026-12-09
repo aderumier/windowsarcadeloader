@@ -28,11 +28,6 @@ const VCRUN6: Download = dl(
     "https://download.microsoft.com/download/vc60pro/Update/2/W9XNT4/EN-US/VC6RedistSetup_deu.exe",
     "c2eb91d9c4448d50e46a32fecbcc3b418706d002beab9b5f4981de552098cee7",
 );
-const VCRUN2003: Download = dl(
-    "vcrun2003",
-    "https://downloads.sourceforge.net/project/bzflag/bzedit%20win32/1.6.5/BZEditW32_1.6.5.exe",
-    "84d1bda5dbf814742898a2e1c0e4bc793e9bc1fba4b7a93d59a7ef12bd0fd802",
-);
 const VCRUN2005: [Download; 2] = [
     dl(
         "vcrun2005",

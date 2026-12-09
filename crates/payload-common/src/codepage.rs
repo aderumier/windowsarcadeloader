@@ -80,7 +80,15 @@ fn install(base: usize, report_acp: bool) {
 unsafe extern "system" fn get_acp() -> u32 { CODEPAGE.load(Ordering::Relaxed) }
 
 fn codepage(cp: u32) -> u32 {
-    if cp == CP_ACP || cp == CP_THREAD_ACP { CODEPAGE.load(Ordering::Relaxed) } else { cp }
+    if cp == CP_ACP || cp == CP_THREAD_ACP || cp == system_acp() { CODEPAGE.load(Ordering::Relaxed) } else { cp }
+}
+
+/// Windows' own ANSI code page: native D3DX converts with the code page of its font's character
+/// set, the system's (1252 on a western Windows) rather than CP_ACP (K-On!'s Shift-JIS texts
+/// drawn as Western glyphs); under Wine the game's locale makes it the game's already.
+fn system_acp() -> u32 {
+    static ACP: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *ACP.get_or_init(|| unsafe { windows_sys::Win32::Globalization::GetACP() })
 }
 
 unsafe extern "system" fn mb2wc(cp: u32, flags: u32, src: *const u8, src_len: i32, dst: *mut u16, dst_len: i32) -> i32 {

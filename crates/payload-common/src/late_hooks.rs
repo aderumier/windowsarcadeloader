@@ -200,23 +200,78 @@ fn orig(i: usize) -> usize {
     unsafe { GetProcAddress(k32, names[i].as_ptr().cast()) }.map_or(0, |p| p as usize)
 }
 
+/// Native Windows: a DLL loaded by its path whose dependencies are not found (Windows searches
+/// the executable's folder, Wine also the DLL's own): loaded again with
+/// `LOAD_WITH_ALTERED_SEARCH_PATH`, its folder searched first (Half-Life 2 Survivor's
+/// `bin\engine.dll` and the root's `ac.dll` / `nesys.dll` needing each other).
+fn retry_from_folder(name: &[u16]) -> usize {
+    use windows_sys::Win32::Foundation::{ERROR_MOD_NOT_FOUND, GetLastError};
+    let error = unsafe { GetLastError() };
+    if crate::registry::under_wine() {
+        return 0;
+    }
+    let text = String::from_utf16_lossy(name);
+    if !(text.contains('\\') || text.contains('/')) {
+        return 0;
+    }
+    if error != ERROR_MOD_NOT_FOUND {
+        static LOGGED: AtomicUsize = AtomicUsize::new(0);
+        if LOGGED.fetch_add(1, Ordering::Relaxed) < 20 {
+            log!("late hooks: {text} not loaded: error {error}");
+        }
+        unsafe { windows_sys::Win32::Foundation::SetLastError(error) };
+        return 0;
+    }
+    let mut path: Vec<u16> = text.replace('/', "\\").encode_utf16().collect();
+    path.push(0);
+    let f: unsafe extern "system" fn(*const u16, usize, u32) -> usize = unsafe { std::mem::transmute(orig(3)) };
+    // LOAD_WITH_ALTERED_SEARCH_PATH
+    let m = unsafe { f(path.as_ptr(), 0, 0x8) };
+    log!("late hooks: {text} loaded with its folder's DLLs: {}", if m != 0 { "ok" } else { "failed" });
+    m
+}
+
+fn wide_of(p: *const u16) -> Vec<u16> {
+    if p.is_null() {
+        return Vec::new();
+    }
+    let n = (0..).take_while(|&i| unsafe { *p.add(i) } != 0).count();
+    unsafe { std::slice::from_raw_parts(p, n) }.to_vec()
+}
+
+fn wide_of_ansi(p: *const u8) -> Vec<u16> {
+    if p.is_null() {
+        return Vec::new();
+    }
+    unsafe { std::ffi::CStr::from_ptr(p.cast()) }.to_string_lossy().encode_utf16().collect()
+}
+
 unsafe extern "system" fn load_a(name: *const u8) -> usize {
     let f: unsafe extern "system" fn(*const u8) -> usize = unsafe { std::mem::transmute(orig(0)) };
-    let m = unsafe { f(name) };
+    let mut m = unsafe { f(name) };
+    if m == 0 {
+        m = retry_from_folder(&wide_of_ansi(name));
+    }
     loaded(m);
     m
 }
 
 unsafe extern "system" fn load_w(name: *const u16) -> usize {
     let f: unsafe extern "system" fn(*const u16) -> usize = unsafe { std::mem::transmute(orig(1)) };
-    let m = unsafe { f(name) };
+    let mut m = unsafe { f(name) };
+    if m == 0 {
+        m = retry_from_folder(&wide_of(name));
+    }
     loaded(m);
     m
 }
 
 unsafe extern "system" fn load_ex_a(name: *const u8, file: usize, flags: u32) -> usize {
     let f: unsafe extern "system" fn(*const u8, usize, u32) -> usize = unsafe { std::mem::transmute(orig(2)) };
-    let m = unsafe { f(name, file, flags) };
+    let mut m = unsafe { f(name, file, flags) };
+    if m == 0 && flags == 0 {
+        m = retry_from_folder(&wide_of_ansi(name));
+    }
     // not data or image resource loads (LOAD_LIBRARY_AS_DATAFILE..., the low bits set)
     if flags & 0x62 == 0 {
         loaded(m);
@@ -226,7 +281,10 @@ unsafe extern "system" fn load_ex_a(name: *const u8, file: usize, flags: u32) ->
 
 unsafe extern "system" fn load_ex_w(name: *const u16, file: usize, flags: u32) -> usize {
     let f: unsafe extern "system" fn(*const u16, usize, u32) -> usize = unsafe { std::mem::transmute(orig(3)) };
-    let m = unsafe { f(name, file, flags) };
+    let mut m = unsafe { f(name, file, flags) };
+    if m == 0 && flags == 0 {
+        m = retry_from_folder(&wide_of(name));
+    }
     if flags & 0x62 == 0 {
         loaded(m);
     }

@@ -739,7 +739,7 @@ unsafe fn override_size_at(params: P, windowed_index: usize) {
         }
         // a helper's tiny device stays windowed (After Dark's videos: 8x8 devices of the video
         // renderer, made fullscreen they took the screen from the game's device)
-        if w >= 64 && h >= 64 {
+        if w >= 128 && h >= 128 {
             unsafe {
                 *p.add(windowed_index) = 0;
                 if *p.add(2) == 0 {
@@ -787,7 +787,7 @@ unsafe fn override_size_at(params: P, windowed_index: usize) {
         }
         let (w, h) = unsafe { (*p, *p.add(1)) };
         // (a helper's tiny device left alone: a video renderer's 8x8)
-        if w >= 64 && h >= 64 {
+        if w >= 128 && h >= 128 {
             if unsafe { *p.add(windowed_index) } == 0 {
                 unsafe { make_windowed(params, windowed_index) };
                 log!("d3d: fullscreen {w}x{h} device made windowed, borderless over the screen");
@@ -895,6 +895,16 @@ unsafe fn fullscreen_fallback(hr: HRESULT, params: P, windowed_index: usize, dev
 /// `WAL_D3D_BORDERLESS`, a picture Direct3D stretches to its whole window (d3d8, d3d9, DXGI): `hwnd`
 /// a borderless window over the largest centered rectangle of the `w`x`h` picture's aspect
 /// ([`borderless_aspect`]), black strips around it; the whole screen when stretched.
+/// The window borderless mode enlarged and its picture's size (hwnd, width << 32 | height).
+static COVERED: Mutex<Option<(usize, u32, u32)>> = Mutex::new(None);
+
+/// The client size a window made screen-sized keeps for its game: its picture's (Source engine
+/// games set their viewport from it: a screen-sized one on a 1360x768 back buffer, its top left
+/// shown).
+pub(crate) fn covered_client(hwnd: P) -> Option<(u32, u32)> {
+    (*COVERED.lock().unwrap()).filter(|c| c.0 == hwnd as usize).map(|c| (c.1, c.2))
+}
+
 pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GWL_STYLE, GetSystemMetrics, GetWindowLongW, HWND_TOP, SM_CXSCREEN, SM_CYSCREEN, SWP_FRAMECHANGED, SWP_SHOWWINDOW,
@@ -903,13 +913,17 @@ pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
     if hwnd.is_null() {
         return;
     }
-    if w >= 64 && h >= 64 {
+    if w >= 128 && h >= 128 {
         borderless_aspect(w, h);
+        *COVERED.lock().unwrap() = Some((hwnd as usize, w, h));
     }
     let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
     // (the profile's `WAL_D3D9_ASPECT` letterboxes in the device's present: the whole screen)
     let aspect = if ASPECT_FIXED.load(Ordering::Relaxed) { None } else { *BORDERLESS_ASPECT.lock().unwrap() };
     let [l, t, r, b] = match aspect {
+        // within 1% of the screen's aspect: the whole screen (Magician's Dead's 1360x768 kept
+        // 4-pixel strips beside a 1912x1080 window, which Windows kept its taskbar over)
+        Some((aw, ah)) if (aw as f64 / ah as f64 - sw as f64 / sh as f64).abs() * (sh as f64 / sw as f64) < 0.01 => [0, 0, sw, sh],
         Some((aw, ah)) => fit(sw, sh, aw, ah),
         None => [0, 0, sw, sh],
     };
@@ -1116,10 +1130,37 @@ unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window:
         cover_borderless(DEVICE_WINDOW.load(Ordering::Relaxed) as P);
         unsafe { log_device("d3d9", params, D3D9_WINDOWED, window) };
         unsafe { wrap_device(*out) };
+        if borderless() {
+            unsafe { wrap_swap_chain(*out) };
+        }
     } else {
         unsafe { log_failure(hr, params, flags) };
     }
     hr
+}
+
+static ORIG_SWAP_PRESENT: AtomicUsize = AtomicUsize::new(0);
+
+/// Borderless: the device's swap chain's own `Present` (Source engine games present through it,
+/// never through the device's) gets the whole-picture rule of [`whole_window`].
+unsafe fn wrap_swap_chain(dev: P) {
+    // IDirect3DDevice9::GetSwapChain
+    let get: unsafe extern "system" fn(P, u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(*(*(dev as *const *const usize)).add(14)) };
+    let mut chain: P = std::ptr::null_mut();
+    if unsafe { get(dev, 0, &mut chain) } < 0 || chain.is_null() {
+        return;
+    }
+    // IDirect3DSwapChain9::Present
+    unsafe { patch(chain, 3, swap_present as *const () as usize, &ORIG_SWAP_PRESENT) };
+    let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(*(*(chain as *const *const usize)).add(2)) };
+    unsafe { release(chain) };
+}
+
+unsafe extern "system" fn swap_present(chain: P, src: P, dst: P, window: P, dirty: P, flags: u32) -> HRESULT {
+    count_present();
+    let orig: unsafe extern "system" fn(P, P, P, P, P, u32) -> HRESULT = unsafe { std::mem::transmute(ORIG_SWAP_PRESENT.load(Ordering::Relaxed)) };
+    let (src, dst) = whole_window(src, dst);
+    unsafe { orig(chain, src, dst, window, dirty, flags) }
 }
 
 unsafe fn log_failure(hr: HRESULT, params: P, flags: u32) {
@@ -1622,7 +1663,30 @@ fn source_rect(src: P, rect: &mut [i32; 4]) -> P {
 /// `Present` rectangles, dropped with `WAL_D3D9_WINDOWED_SIZE` (logged the first time).
 fn whole_window(src: P, dst: P) -> (P, P) {
     static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if WINDOWED_SIZE.lock().unwrap().is_none() || (src.is_null() && dst.is_null()) {
+    if src.is_null() && dst.is_null() {
+        return (src, dst);
+    }
+    if WINDOWED_SIZE.lock().unwrap().is_none() {
+        // borderless: a present of the whole picture 1:1 (a destination of its size at 0,0:
+        // Half-Life 2 Survivor's Source engine, KOF Sky Stage) in the window made screen-sized,
+        // the picture stretched over it instead
+        let picture = if borderless() { *BORDERLESS_ASPECT.lock().unwrap() } else { None };
+        let rect = |r: P| if r.is_null() { None } else { Some(unsafe { std::ptr::read(r as *const [i32; 4]) }) };
+        static LOGGED_RECTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if borderless() && !LOGGED_RECTS.swap(true, Ordering::Relaxed) {
+            log!("d3d9: Present rectangles: source {:?}, destination {:?}, picture {picture:?}", rect(src), rect(dst));
+        }
+        let whole = |r: Option<[i32; 4]>, (w, h): (u32, u32)| r.is_some_and(|r| r[0] == 0 && r[1] == 0 && r[2] == w as i32 && r[3] == h as i32);
+        if let Some(size) = picture
+            && whole(rect(dst), size)
+            && (src.is_null() || whole(rect(src), size))
+        {
+            static LOGGED_WHOLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !LOGGED_WHOLE.swap(true, Ordering::Relaxed) {
+                log!("d3d9: Present of the whole {}x{} picture stretched over the window", size.0, size.1);
+            }
+            return (std::ptr::null_mut(), std::ptr::null_mut());
+        }
         return (src, dst);
     }
     if !LOGGED.swap(true, Ordering::Relaxed) {
@@ -1851,8 +1915,68 @@ mod d3d8 {
         let d3d = unsafe { orig(sdk) };
         if !d3d.is_null() {
             unsafe { patch(d3d, D3D_CREATE_DEVICE, create_device as *const () as usize, &ORIG_CREATE_DEVICE) };
+            if !crate::registry::under_wine() {
+                unsafe {
+                    patch(d3d, MODE_COUNT, mode_count as *const () as usize, &ORIG_MODE_COUNT);
+                    patch(d3d, ENUM_MODES, enum_modes as *const () as usize, &ORIG_ENUM_MODES);
+                    patch(d3d, CHECK_DEVICE_TYPE, check_device_type as *const () as usize, &ORIG_CHECK_DEVICE_TYPE);
+                }
+            }
         }
         d3d
+    }
+
+    // IDirect3D8: GetAdapterModeCount, EnumAdapterModes, CheckDeviceType
+    const MODE_COUNT: usize = 6;
+    const ENUM_MODES: usize = 7;
+    const CHECK_DEVICE_TYPE: usize = 9;
+    static ORIG_MODE_COUNT: AtomicUsize = AtomicUsize::new(0);
+    static ORIG_ENUM_MODES: AtomicUsize = AtomicUsize::new(0);
+    static ORIG_CHECK_DEVICE_TYPE: AtomicUsize = AtomicUsize::new(0);
+    const R5G6B5: u32 = 23;
+    const X8R8G8B8: u32 = 22;
+
+    /// Native Windows 10/11 Direct3D 8 lists no 16-bit display mode (Wine does): a game picking its
+    /// R5G6B5 mode found none (GigaWing Generations: a 32767x32767 device, then a crash). Each
+    /// mode is listed a second time as R5G6B5 (the device is made windowed in 32-bit colour).
+    fn has_16bit(d3d: P, adapter: u32, count: u32) -> bool {
+        let enum_modes: unsafe extern "system" fn(P, u32, u32, *mut [u32; 4]) -> HRESULT =
+            unsafe { std::mem::transmute(ORIG_ENUM_MODES.load(Ordering::Relaxed)) };
+        (0..count).any(|i| {
+            let mut m = [0u32; 4];
+            (unsafe { enum_modes(d3d, adapter, i, &mut m) }) >= 0 && m[3] == R5G6B5
+        })
+    }
+
+    unsafe extern "system" fn mode_count(d3d: P, adapter: u32) -> u32 {
+        let orig: unsafe extern "system" fn(P, u32) -> u32 = unsafe { std::mem::transmute(ORIG_MODE_COUNT.load(Ordering::Relaxed)) };
+        let n = unsafe { orig(d3d, adapter) };
+        if n == 0 || has_16bit(d3d, adapter, n) { n } else { n * 2 }
+    }
+
+    unsafe extern "system" fn enum_modes(d3d: P, adapter: u32, index: u32, mode: *mut [u32; 4]) -> HRESULT {
+        let orig: unsafe extern "system" fn(P, u32, u32, *mut [u32; 4]) -> HRESULT = unsafe { std::mem::transmute(ORIG_ENUM_MODES.load(Ordering::Relaxed)) };
+        let count: unsafe extern "system" fn(P, u32) -> u32 = unsafe { std::mem::transmute(ORIG_MODE_COUNT.load(Ordering::Relaxed)) };
+        let n = unsafe { count(d3d, adapter) };
+        if index < n || has_16bit(d3d, adapter, n) {
+            return unsafe { orig(d3d, adapter, index, mode) };
+        }
+        let hr = unsafe { orig(d3d, adapter, index - n, mode) };
+        if hr >= 0 && !mode.is_null() {
+            unsafe { (*mode)[3] = R5G6B5 };
+        }
+        hr
+    }
+
+    unsafe extern "system" fn check_device_type(d3d: P, adapter: u32, kind: u32, display: u32, back: u32, windowed: i32) -> HRESULT {
+        let orig: unsafe extern "system" fn(P, u32, u32, u32, u32, i32) -> HRESULT =
+            unsafe { std::mem::transmute(ORIG_CHECK_DEVICE_TYPE.load(Ordering::Relaxed)) };
+        let hr = unsafe { orig(d3d, adapter, kind, display, back, windowed) };
+        if hr < 0 && (display == R5G6B5 || back == R5G6B5) {
+            let fix = |f: u32| if f == R5G6B5 { X8R8G8B8 } else { f };
+            return unsafe { orig(d3d, adapter, kind, fix(display), fix(back), windowed) };
+        }
+        hr
     }
 
     unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window: P, flags: u32, params: P, out: *mut P) -> HRESULT {

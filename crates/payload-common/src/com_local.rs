@@ -34,6 +34,8 @@ static ORIG_LOAD_A: AtomicUsize = AtomicUsize::new(0);
 static ORIG_LOAD_W: AtomicUsize = AtomicUsize::new(0);
 static ORIG_LOAD_EX_A: AtomicUsize = AtomicUsize::new(0);
 static ORIG_LOAD_EX_W: AtomicUsize = AtomicUsize::new(0);
+static ORIG_CREATE_PROCESS_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_CREATE_PROCESS_W: AtomicUsize = AtomicUsize::new(0);
 
 /// DirectPlay's DLLs, loaded from the runtimes' DirectPlay folder instead of Windows' stubs.
 const DIRECTPLAY_DLLS: [&str; 6] = ["dpnet", "dpnhpast", "dpnhupnp", "dplayx", "dpwsockx", "dpmodemx"];
@@ -75,6 +77,8 @@ pub fn init() {
     if let Some(orig) = unsafe { iat::hook("ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize) } {
         ORIG_CO_CREATE.store(orig, Ordering::Relaxed);
         log!("com: classes of the runtime DLLs in {dir} served to the game (XACT, XAudio2)");
+        let path = std::env::var("PATH").unwrap_or_default();
+        log!("com: PATH starts with {}", path.split(';').take(3).collect::<Vec<_>>().join(";"));
     }
     if directplay_dir().is_some() {
         unsafe { hook_load_library(crate::iat::game_module()) };
@@ -103,6 +107,60 @@ unsafe fn hook_load_library(module: usize) {
             let _ = orig.compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
         }
     }
+}
+
+/// A DirectPlay DLL's `CreateProcessA/W`: its `dpnsvr.exe` (started to host a session) is the
+/// folder's, not Windows' stub found first in the system folder (Chase H.Q. 2: NETWORK SYSTEM
+/// ERROR).
+unsafe fn hook_create_process(module: usize) {
+    for (name, f, orig) in [
+        ("CreateProcessA", create_process_a as *const () as usize, &ORIG_CREATE_PROCESS_A),
+        ("CreateProcessW", create_process_w as *const () as usize, &ORIG_CREATE_PROCESS_W),
+    ] {
+        if let Some(o) = unsafe { iat::hook_module(module, "kernel32.dll", name, f) } {
+            let _ = orig.compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
+        }
+    }
+}
+
+/// The folder's `dpnsvr.exe` when `app` / `command` start it (by name or from the system folder:
+/// Windows' stub).
+fn dpnsvr_path(app: &str, command: &str) -> Option<String> {
+    let first = |t: &str| -> String {
+        let t = t.trim();
+        let token = match t.strip_prefix('"') {
+            Some(rest) => rest.split('"').next().unwrap_or_default(),
+            None => t.split(' ').next().unwrap_or_default(),
+        };
+        token.to_ascii_lowercase()
+    };
+    let target = if app.is_empty() { first(command) } else { first(app) };
+    if !(target == "dpnsvr.exe" || target.ends_with("\\dpnsvr.exe") || target.ends_with("/dpnsvr.exe")) {
+        return None;
+    }
+    let path = format!("{}\\dpnsvr.exe", directplay_dir()?);
+    log!("com: {target} started as {path}");
+    Some(path)
+}
+
+unsafe extern "system" fn create_process_a(app: *const u8, command: *mut u8, pa: P, ta: P, inherit: i32, flags: u32, env: P, dir: *const u8, si: P, pi: P) -> i32 {
+    type F = unsafe extern "system" fn(*const u8, *mut u8, P, P, i32, u32, P, *const u8, P, P) -> i32;
+    let orig: F = unsafe { std::mem::transmute(ORIG_CREATE_PROCESS_A.load(Ordering::Relaxed)) };
+    if let Some(path) = dpnsvr_path(&ansi_str(app), &ansi_str(command)) {
+        let path = std::ffi::CString::new(path).unwrap_or_default();
+        return unsafe { orig(path.as_ptr().cast(), command, pa, ta, inherit, flags, env, dir, si, pi) };
+    }
+    unsafe { orig(app, command, pa, ta, inherit, flags, env, dir, si, pi) }
+}
+
+unsafe extern "system" fn create_process_w(app: *const u16, command: *mut u16, pa: P, ta: P, inherit: i32, flags: u32, env: P, dir: *const u16, si: P, pi: P) -> i32 {
+    type F = unsafe extern "system" fn(*const u16, *mut u16, P, P, i32, u32, P, *const u16, P, P) -> i32;
+    let orig: F = unsafe { std::mem::transmute(ORIG_CREATE_PROCESS_W.load(Ordering::Relaxed)) };
+    if let Some(path) = dpnsvr_path(&wide_str(app), &wide_str(command)) {
+        let path: Vec<u16> = path.encode_utf16().chain([0]).collect();
+        return unsafe { orig(path.as_ptr(), command, pa, ta, inherit, flags, env, dir, si, pi) };
+    }
+    unsafe { orig(app, command, pa, ta, inherit, flags, env, dir, si, pi) }
 }
 
 /// The DirectPlay folder's path for a DLL name of DirectPlay (`dpnhpast.dll`, `C:\..\dpnet`).
@@ -145,6 +203,7 @@ unsafe fn load_ex_w(path: &[u16]) -> P {
     if !module.is_null() {
         // the DirectPlay DLLs load each other and create each other's classes
         unsafe { hook_load_library(module as usize) };
+        unsafe { hook_create_process(module as usize) };
         unsafe { iat::hook_module(module as usize, "ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize) };
     }
     module
@@ -218,6 +277,7 @@ fn load_servers(directplay: bool) -> Vec<(String, usize)> {
         unsafe { iat::hook_module(module as usize, "ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize) };
         if directplay {
             unsafe { hook_load_library(module as usize) };
+            unsafe { hook_create_process(module as usize) };
         }
         if let Some(get) = unsafe { GetProcAddress(module, c"DllGetClassObject".as_ptr().cast()) } {
             out.push((name, get as usize));
