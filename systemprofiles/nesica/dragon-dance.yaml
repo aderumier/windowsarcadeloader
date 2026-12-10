@@ -5,7 +5,7 @@ name: Dragon Dance
 
 # game.exe (NxL_DD_Check) stands in for the NESiCAxLive launcher: it creates the NxL events,
 # shared memory and pipe, then starts "game_liong.exe -s" (started directly it exits).
-# DirectDraw + Direct3D (DX6) game; the dump's ddraw.dll (DDrawCompat) is hidden.
+# DirectDraw + Direct3D (DX6) game; the dump's ddraw.dll (DDrawCompat) is hidden on Linux.
 # With wine's dsound/DirectMusic it crashed 3 s after start (method call on a NULL object):
 # native ones.
 tricks: [dmband, dmcompos, dmime, dmloader, dmscript, dmstyle, dmsynth, dmusic, dmusic32, dsound, dswave, dsdmo, gmdls]
@@ -21,10 +21,9 @@ graphics: d7vk
 # object (0x7cbfa4) and recreates the device, whose window messages draw a frame before the
 # object is recreated; its "created" flag (0x7cbfa8) is still set. The frame now checks the
 # object itself: mov ecx,[0x7cbfa4] / test ecx,ecx / jne draw / jmp skip.
+# Windows: the dump's ddraw.dll (DDrawCompat), as any dump DLL there: full screen, 4:3 kept.
+# On Windows' own DirectDraw the picture went to a system memory surface nothing showed.
 env:
-  # Windows (its own DirectDraw): the 640x480 display mode is really set. Emulated, the picture
-  # went to a system memory surface only a real mode change shows (a black screen).
-  WAL_DDRAW_MODE_EMULATION: "0"
   WAL_PATCHES: "0xF804:8B0DA4BF7C0085C97517EB20909090"
   WAL_PATCHES_EXE: game_liong.exe
 

@@ -80,6 +80,9 @@ tricks: []
 dll_overrides: {}
 # Game files hidden from the run directory (case insensitive).
 hide: []
+# Game files hidden under Wine (Linux) only: on Windows the dump's own DLLs come first (e.g. Wine's
+# own ddraw/d3d8/wined3d builds a dump ships, conflicting with the runner's under Wine).
+wine_hide: []
 # ReShade setup shipped by some dumps (rotation of vertical games to a landscape screen with a
 # bezel): its files, as the profile lists them (ReShade DLLs and what they chain to, e.g.
 # d3d8to9 or dgVoodoo). true uses them when the dump has them all (they load before DXVK/wined3d),

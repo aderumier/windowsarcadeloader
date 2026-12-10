@@ -72,6 +72,8 @@ pub fn init() {
         log!("hl2ac: test menu, its exit starts the game again");
         return;
     }
+    // nesys.dll opens its socket while it loads: a hang on Windows without this
+    wal_payload_common::winsock_ready::init();
     late_hooks::hook("nesys.dll", "?NesysIncomeOpen@@YA_NXZ", income_open as *const () as usize, &ORIG_INCOME_OPEN);
     log!("hl2ac: settings applied before NesysIncomeOpen");
     // the real keyboard and mouse never reach the engine (its key binds: console, Escape...)

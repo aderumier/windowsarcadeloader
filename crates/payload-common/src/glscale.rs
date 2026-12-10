@@ -340,7 +340,31 @@ pub fn init_generic() {
     AUTO_ON.store(true, Ordering::Relaxed);
     crate::late_hooks::hook("gdi32.dll", "SwapBuffers", gdi_swap as *const () as usize, &ORIG_GDI_SWAP);
     crate::late_hooks::hook("opengl32.dll", "wglSwapBuffers", wgl_swap as *const () as usize, &ORIG_WGL_SWAP);
+    // a renderer taking wglSwapBuffers from GetProcAddress (Wine's wined3d.dll a dump ships:
+    // KOF Maximum Impact Regulation A drew its 640x480 picture in the window's corner)
+    crate::late_hooks::hook("kernel32.dll", "GetProcAddress", get_proc_address as *const () as usize, &ORIG_GET_PROC);
     log!("glscale: OpenGL pictures of the game's own size scaled to the window ({value})");
+}
+
+static ORIG_GET_PROC: AtomicUsize = AtomicUsize::new(0);
+/// The real `wglSwapBuffers` handed out by `GetProcAddress`.
+static ORIG_PROC_SWAP: AtomicUsize = AtomicUsize::new(0);
+
+unsafe extern "system" fn get_proc_address(module: *mut c_void, name: *const u8) -> usize {
+    let orig: unsafe extern "system" fn(*mut c_void, *const u8) -> usize = unsafe { std::mem::transmute(ORIG_GET_PROC.load(Ordering::Relaxed)) };
+    let f = unsafe { orig(module, name) };
+    // by name (not an ordinal); our own hook never handed back as the original
+    if f != 0 && f != proc_swap as *const () as usize && name as usize > 0xffff && unsafe { CStr::from_ptr(name.cast()) }.to_bytes() == b"wglSwapBuffers" {
+        ORIG_PROC_SWAP.store(f, Ordering::Relaxed);
+        return proc_swap as *const () as usize;
+    }
+    f
+}
+
+unsafe extern "system" fn proc_swap(hdc: *mut c_void) -> i32 {
+    unsafe { generic_present(hdc) };
+    let orig: unsafe extern "system" fn(*mut c_void) -> i32 = unsafe { std::mem::transmute(ORIG_PROC_SWAP.load(Ordering::Relaxed)) };
+    unsafe { orig(hdc) }
 }
 
 unsafe extern "system" fn gdi_swap(hdc: *mut c_void) -> i32 {
@@ -465,9 +489,10 @@ unsafe fn generic_scale(hdc: *mut c_void) {
     // only a picture drawn at that size (a viewport of the window's size: drawn at full size)
     let mut viewport = [0i32; 4];
     unsafe { (gl.get_integerv)(0x0BA2, viewport.as_mut_ptr()) }; // GL_VIEWPORT
-    // (or inside it: Exception's 4:3 viewport [160, 0, 960, 720] in its 1280x720 picture)
+    // (or inside it: Exception's 4:3 viewport [160, 0, 960, 720] in its 1280x720 picture; a
+    // pixel or two off: Wine's wined3d presents through a [1, 1, 640, 480] viewport)
     let inside = viewport[0] >= 0 && viewport[1] >= 0 && viewport[2] > 0 && viewport[3] > 0
-        && viewport[0] + viewport[2] <= w && viewport[1] + viewport[3] <= h;
+        && viewport[0] + viewport[2] <= w + 2 && viewport[1] + viewport[3] <= h + 2;
     if fixed == 0 && !inside {
         return;
     }

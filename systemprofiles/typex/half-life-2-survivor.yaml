@@ -7,6 +7,10 @@ name: "Half-Life 2: Survivor"
 # opens a debug console window over the game
 hide: [d3d9.dll, survived.dll]
 
+# 4 GB of address space: on Windows the NVIDIA driver's 32-bit D3D9 takes so much of the 2 GB
+# that the attract's map load failed (server.dll not loaded: error 8) and the game quit
+large_address_aware: true
+
 # Cabinet (as Cyber Diver's, the same Taito Source framework): a movement stick, the head's
 # flight stick (up / down, its twist turning the head), a weapon wheel, the handles' buttons.
 # XIO: start is system switch 1 (JVS down), button 1 the menus' decide; the client never moves,

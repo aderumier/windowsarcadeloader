@@ -432,13 +432,10 @@ pub fn is_pe64(exe: &Path) -> bool {
     n >= pe + 6 && &head[pe..pe + 4] == b"PE\0\0" && u16::from_le_bytes([head[pe + 4], head[pe + 5]]) == 0x8664
 }
 
-/// Whether `dir` holds a dgVoodoo `DDraw.dll` (its version string, ASCII or UTF-16).
-pub fn ships_dgvoodoo(dir: &Path) -> bool {
+/// Whether `dir` holds a `DDraw.dll` (any case).
+pub fn ships_ddraw(dir: &Path) -> bool {
     let Ok(entries) = fs::read_dir(dir) else { return false };
-    let Some(ddraw) = entries.flatten().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case("ddraw.dll")) else { return false };
-    let Ok(data) = fs::read(ddraw.path()) else { return false };
-    let wide: Vec<u8> = "dgVoodoo".encode_utf16().flat_map(u16::to_le_bytes).collect();
-    data.windows(8).any(|w| w == b"dgVoodoo") || data.windows(wide.len()).any(|w| w == wide.as_slice())
+    entries.flatten().any(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case("ddraw.dll"))
 }
 
 /// The DLL names a PE file imports (import and delay-load tables), lowercase; empty when it is

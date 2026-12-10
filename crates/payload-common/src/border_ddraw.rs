@@ -18,7 +18,7 @@
 //! nothing and keeps the size, `GetDisplayMode` answers it, and before a `Flip` of the primary
 //! the back buffer's corner of that size is scaled over the whole back buffer.
 //! `WAL_DDRAW_TRACE=1`: the first 40 `Blt` / `BltFast` / `Flip` calls logged (surfaces, sizes,
-//! caps).
+//! caps); `=<n>`: the first n.
 //!
 //! `WAL_DDRAW_MODE_EMULATION=0`: Windows changes the mode (Dragon Dance: after its mode change
 //! its picture goes to a system memory surface of the mode's size that only a real mode change
@@ -254,12 +254,13 @@ unsafe fn present_to(dst: P, src: P, src_rect: *const [i32; 4], v: usize, target
     Some(unsafe { original(target, std::ptr::null(), composed, std::ptr::null(), DDBLT_WAIT, std::ptr::null_mut()) })
 }
 
-/// The first calls logged (`WAL_DDRAW_TRACE=1`).
+/// The first calls logged (`WAL_DDRAW_TRACE=1`: 40, `=<n>`: n).
 fn trace(what: &str, v: usize, dst: P, rect: *const [i32; 4], src: P, flags: u32) {
     static LEFT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
     if LEFT.load(Ordering::Relaxed) == -1 {
-        let on = std::env::var("WAL_DDRAW_TRACE").is_ok_and(|v| v.trim() == "1");
-        LEFT.store(if on { 40 } else { 0 }, Ordering::Relaxed);
+        // "1": 40 calls, a larger number: that many
+        let n = std::env::var("WAL_DDRAW_TRACE").ok().and_then(|v| v.trim().parse::<i32>().ok()).unwrap_or(0);
+        LEFT.store(if n == 1 { 40 } else { n.max(0) }, Ordering::Relaxed);
     }
     if LEFT.load(Ordering::Relaxed) <= 0 {
         return;
@@ -282,7 +283,7 @@ fn trace(what: &str, v: usize, dst: P, rect: *const [i32; 4], src: P, flags: u32
 
 unsafe extern "system" fn blt<const V: usize>(dst: P, dst_rect: *const [i32; 4], src: P, src_rect: *const [i32; 4], flags: u32, fx: P) -> i32 {
     trace("Blt", V, dst, dst_rect, src, flags);
-    if !src.is_null() && src != dst && flags & DDBLT_COLORFILL == 0 {
+    if !src.is_null() && src != dst && flags & DDBLT_COLORFILL == 0 && !other_api() {
         if let Some(hr) = unsafe { present(dst, src, src_rect, V) } {
             return hr;
         }
@@ -290,6 +291,28 @@ unsafe extern "system" fn blt<const V: usize>(dst: P, dst_rect: *const [i32; 4],
     let original: Blt = unsafe { std::mem::transmute(ORIGINAL[V].load(Ordering::Relaxed)) };
     let dst_rect = unsafe { clamped(dst, dst_rect, src, src_rect, V) };
     unsafe { original(dst, dst_rect, src, src_rect, flags, fx) }
+}
+
+/// The game draws with Direct3D or OpenGL (loaded at run time: the launcher saw only DirectDraw
+/// in its executable's imports): DirectDraw's pictures are not its own, left alone without the
+/// frame. Half-Life 2: Survivor (Source engine, `shaderapidx9.dll`): its attract movies'
+/// DirectShow renderer (VMR-7, `quartz.dll`) copies them to the primary within its window,
+/// that copy scaled onto the whole screen was never seen.
+fn other_api() -> bool {
+    use std::sync::atomic::AtomicBool;
+    static SEEN: AtomicBool = AtomicBool::new(false);
+    if crate::border::config().is_some() {
+        return false;
+    }
+    if SEEN.load(Ordering::Relaxed) {
+        return true;
+    }
+    let loaded = [c"d3d8.dll", c"d3d9.dll", c"d3d11.dll", c"opengl32.dll"].iter().find(|d| !unsafe { GetModuleHandleA(d.as_ptr().cast()) }.is_null());
+    if let Some(d) = loaded {
+        SEEN.store(true, Ordering::Relaxed);
+        log!("ddraw: {} loaded, the game draws with it: DirectDraw's pictures not scaled", d.to_string_lossy());
+    }
+    loaded.is_some()
 }
 
 /// With the mode emulated, a copy to the window's (screen sized) rectangle of a smaller surface

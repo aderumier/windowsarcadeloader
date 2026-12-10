@@ -21,6 +21,8 @@ use windows_sys::Win32::System::Registry::{
     RegSetValueExW,
 };
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use crate::{iat, log};
 
 fn wide(s: &str) -> Vec<u16> {
@@ -162,8 +164,41 @@ fn install_codecs() {
             log!("vfw: {code}: {dll} not loaded (no DriverProc)");
             continue;
         };
+        let Some(slot) = REAL_PROCS.iter().position(|p| p.compare_exchange(0, proc_ as usize, Ordering::Relaxed, Ordering::Relaxed).is_ok()) else {
+            log!("vfw: {code}: {dll} not installed (too many codecs)");
+            continue;
+        };
+        // the driver's start (DRV_LOAD, DRV_ENABLE), as Wine's msvfw32 and a driver opened from
+        // the registry get it: Windows' msvfw32 never sends them to a function installed codec,
+        // Indeo 5 then decoded nothing (ICERR_ERROR: a green movie)
+        let real: DriverProc = unsafe { std::mem::transmute(proc_) };
+        let (load, enable) = unsafe { (real(0, 0, 1, 0, 0), real(0, 0, 2, 0, 0)) };
+        log!("vfw: {code}: {dll} started (DRV_LOAD {load}, DRV_ENABLE {enable})");
         // ICTYPE_VIDEO, ICINSTALL_FUNCTION
-        let ok = unsafe { ic_install(fourcc("vidc"), fourcc(&code), proc_ as isize, std::ptr::null(), 1) };
+        let ok = unsafe { ic_install(fourcc("vidc"), fourcc(&code), WRAPPERS[slot] as isize, std::ptr::null(), 1) };
         log!("vfw: {code} = {dll} {}", if ok != 0 { "installed for the game" } else { "not installed" });
     }
+}
+
+type DriverProc = unsafe extern "system" fn(usize, isize, u32, isize, isize) -> isize;
+
+/// The installed codecs' `DriverProc`s, called by [`WRAPPERS`].
+static REAL_PROCS: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
+const WRAPPERS: [DriverProc; 4] = [driver_proc::<0>, driver_proc::<1>, driver_proc::<2>, driver_proc::<3>];
+
+/// A codec's `DriverProc` as Windows' msvfw32 calls a function installed one: its codec
+/// messages (`ICM_*`, from `DRV_USER`) to driver instance 0 answered "unsupported" without the
+/// codec. msvfw32 asks such a codec without opening it (no `DRV_OPEN`, instance 0) and Indeo
+/// 5's `ir50_32.dll` reads its instance at every message: Haunted Museum II's attract movie,
+/// an access violation reading 0x8 (AVIFile choosing the decoder).
+unsafe extern "system" fn driver_proc<const N: usize>(id: usize, driver: isize, msg: u32, p1: isize, p2: isize) -> isize {
+    const DRV_USER: u32 = 0x4000;
+    const ICERR_UNSUPPORTED: isize = -1;
+    if id == 0 && msg >= DRV_USER {
+        static LOGGED: std::sync::Once = std::sync::Once::new();
+        LOGGED.call_once(|| log!("vfw: codec message {msg:#x} without an open instance answered unsupported"));
+        return ICERR_UNSUPPORTED;
+    }
+    let real: DriverProc = unsafe { std::mem::transmute(REAL_PROCS[N].load(Ordering::Relaxed)) };
+    unsafe { real(id, driver, msg, p1, p2) }
 }
