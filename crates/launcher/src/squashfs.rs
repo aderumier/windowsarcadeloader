@@ -286,21 +286,25 @@ mod win {
             let mut command = Command::new(&program);
             command.arg("-drive").arg(&drive).arg("-overlay").arg(&upper);
             // mount.exe mounts a network drive (`\\mount\<letter>`), which Windows Defender's
-            // exclusions can name (a local WinFsp disk's letter exists only in the user's
-            // session, not for Defender's service: `win/defender.rs`); the payload still reports
-            // it as a fixed disk (WAL_MOUNT_DRIVE). `WAL_MOUNT_NETWORK=0` (the launcher's
-            // environment): a local disk (`-local`).
+            // exclusions can name (`\\mount\`: `win/defender.rs`), reported to the game as a
+            // fixed disk. `WAL_MOUNT_NETWORK=0` (the launcher's environment): a local disk
+            // (`-local`; its files are `\Device\Volume{<GUID>}\...` for Defender, a new GUID at
+            // every mount: the exclusion `\Device\Volume{*}\*`). Either way the payload is told
+            // the image's letter (WAL_MOUNT_DRIVE): an overlapped read of one of its files still
+            // pending when ReadFile returns is completed before returning, the first read of a
+            // file can be on either disk (Unreal Engine 4.12 games took it as an empty file:
+            // "Invalid Json Token").
             let network = !std::env::var("WAL_MOUNT_NETWORK").is_ok_and(|v| v.trim() == "0");
             // `WAL_MOUNT_LOG=<file>` (the launcher's environment): mount.exe's debug log
             if let Ok(log) = std::env::var("WAL_MOUNT_LOG") {
                 command.arg("-log").arg(log);
             }
+            // the network drive: mount.exe's default (no argument: older versions' arguments)
             if !network {
                 command.arg("-local");
-            } else {
-                // SAFETY: set before the game starts, no other thread reads it yet
-                unsafe { std::env::set_var("WAL_MOUNT_DRIVE", letter.to_string()) };
             }
+            // SAFETY: set before the game starts, no other thread reads it yet
+            unsafe { std::env::set_var("WAL_MOUNT_DRIVE", letter.to_string()) };
             let mut child = command
                 .arg(&image)
                 .stdin(Stdio::null())
@@ -321,9 +325,7 @@ mod win {
                 std::thread::sleep(Duration::from_millis(50));
             }
             eprintln!("launcher: {} mounted on {drive} (writes in {})", image.display(), upper.display());
-            if network {
-                crate::defender::ensure_excluded(&format!("\\\\mount\\{}", letter.to_ascii_lowercase()));
-            }
+            crate::defender::ensure_excluded(network);
             Ok(Mount { root, save, child, _job: job })
         }
 

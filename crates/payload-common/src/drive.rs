@@ -463,8 +463,8 @@ fn game_drive() -> Option<&'static GameDrive> {
         .as_ref()
 }
 
-/// `WAL_MOUNT_DRIVE=<letter>` (the launcher, native Windows): the image mounted as a network
-/// drive, reported as a fixed disk (games refusing to save on a remote drive).
+/// `WAL_MOUNT_DRIVE=<letter>` (the launcher, native Windows): the image's drive letter (a local
+/// disk, or a network drive reported as a fixed disk: games refusing to save on a remote drive).
 fn mount_drive() -> Option<u8> {
     static LETTER: OnceLock<Option<u8>> = OnceLock::new();
     *LETTER.get_or_init(|| {
@@ -473,26 +473,27 @@ fn mount_drive() -> Option<u8> {
     })
 }
 
-/// Whether `h` is a file of the image mounted as a network drive (`WAL_MOUNT_DRIVE`): a disk
-/// file whose final path is `\\?\UNC\mount\<letter>\...` (or `<letter>:\...`).
-pub fn on_network_mount(h: *mut c_void) -> bool {
-    use windows_sys::Win32::Storage::FileSystem::{FILE_TYPE_DISK, GetFileType, GetFinalPathNameByHandleW};
-    let Some(letter) = mount_drive() else {
+/// Whether `h` is a file of the mounted image (`WAL_MOUNT_DRIVE`): a disk file of the volume
+/// whose serial number is the image drive's (a WinFsp local disk's files have no `<letter>:\`
+/// final path: the volume has no mount manager name).
+pub fn on_mount(h: *mut c_void) -> bool {
+    use windows_sys::Win32::Storage::FileSystem::{FILE_TYPE_DISK, GetFileType, GetVolumeInformationByHandleW, GetVolumeInformationW};
+    static SERIAL: OnceLock<Option<u32>> = OnceLock::new();
+    let Some(serial) = *SERIAL.get_or_init(|| {
+        let letter = mount_drive()?;
+        let root: Vec<u16> = format!("{}:\\", letter as char).encode_utf16().chain([0]).collect();
+        let mut serial = 0u32;
+        let ok = unsafe { GetVolumeInformationW(root.as_ptr(), std::ptr::null_mut(), 0, &mut serial, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), 0) };
+        (ok != 0).then_some(serial)
+    }) else {
         return false;
     };
     if unsafe { GetFileType(h) } != FILE_TYPE_DISK {
         return false;
     }
-    let mut wide = [0u16; 1024];
-    let n = unsafe { GetFinalPathNameByHandleW(h, wide.as_mut_ptr(), wide.len() as u32, 0) } as usize;
-    if n == 0 || n >= wide.len() {
-        return false;
-    }
-    let path = String::from_utf16_lossy(&wide[..n]).to_ascii_lowercase();
-    let letter = (letter as char).to_ascii_lowercase();
-    let unc = format!("\\\\?\\unc\\mount\\{letter}\\");
-    let dos = format!("\\\\?\\{letter}:\\");
-    path.starts_with(&unc) || path.starts_with(&dos)
+    let mut file_serial = 0u32;
+    let ok = unsafe { GetVolumeInformationByHandleW(h, std::ptr::null_mut(), 0, &mut file_serial, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), 0) };
+    ok != 0 && file_serial == serial
 }
 
 fn drive_bits() -> u32 {
