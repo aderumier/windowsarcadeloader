@@ -5,6 +5,12 @@ name: 'Vampire Savior: The Lord of Vampire'
 
 # Direct3D 9 game (DXVK), XAudio2. test.exe is the test menu.
 
+# The game asks for a 1280x768 display mode and draws its 1280x768 picture into a back buffer
+# of the screen's size otherwise (a band across the screen): it sees a 1280x768 desktop,
+# fitted onto the screen.
+env:
+  WAL_DESKTOP_SIZE: 1280x768
+
 # Buttons LP MP HP / LK MK HK (FastIO btn1-btn6): virtual top row b1-b3 =
 # punches, bottom row b5-b7 = kicks.
 native_map:

@@ -141,6 +141,11 @@ unsafe fn hook_import(base: usize, dll: &str, function: Import, replacement: usi
         }
         let (slot, recorded) = find_slot(base, dll, function)?;
         let ptr_size = size_of::<usize>();
+        // one patch at a time: two threads patching slots of one page (the late hooks and the code
+        // page's hooks of a DLL just loaded) each restored the protection it found, read-only
+        // under the other's write (Half-Life 2 Survivor, Cyber Diver: crash in the payload)
+        static PATCHING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _patching = PATCHING.lock().unwrap_or_else(|e| e.into_inner());
         let Some(old) = unprotect(slot as usize) else {
             log!("iat: {dll}!{function} not hooked: its import slot {slot:?} cannot be made writable");
             return None;

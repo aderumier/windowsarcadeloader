@@ -9,7 +9,10 @@
 //! DirectPlay: Windows 10/11 registers its classes to stub DLLs that ask to install the DirectPlay
 //! feature (Battle Gear 4's "Play"). Its classes come from the real DLLs of
 //! `runtimes/x86/directplay` first, before Windows' registration, and a `LoadLibrary` of one of
-//! its DLLs (Battle Gear 4 loads `dpnhpast.dll` itself) loads the folder's one.
+//! its DLLs (Battle Gear 4 loads `dpnhpast.dll` itself) loads the folder's one. A DirectPlay 8
+//! session hosted (`IDirectPlay8Peer/Server::Host`) never returned (Valve Limit R, Chase H.Q. 2:
+//! waiting on the `dpnsvr.exe` it started, no picture): hosted without it (`DPNSESSION_NODPNSVR`,
+//! the cabinets of a link connect to the host's port directly).
 
 use std::ffi::c_void;
 use std::sync::Mutex;
@@ -317,11 +320,84 @@ unsafe fn create_local(directplay: bool, clsid: *const GUID, outer: P, iid: *con
     None
 }
 
+static ORIG_PEER_HOST: AtomicUsize = AtomicUsize::new(0);
+static ORIG_SERVER_HOST: AtomicUsize = AtomicUsize::new(0);
+type HostFn = unsafe extern "system" fn(P, *const u32, P, u32, P, P, P, u32) -> HRESULT;
+const IID_IDIRECTPLAY8_PEER: u128 = 0x5102dacf_241b_11d3_aea7_006097b01411;
+const IID_IDIRECTPLAY8_SERVER: u128 = 0x5102dace_241b_11d3_aea7_006097b01411;
+/// DPN_APPLICATION_DESC's dwFlags: no DPNSVR (port enumeration helper) for the session.
+const DPNSESSION_NODPNSVR: u32 = 0x40;
+
+fn same_guid(a: &GUID, b: u128) -> bool {
+    let b = GUID::from_u128(b);
+    a.data1 == b.data1 && a.data2 == b.data2 && a.data3 == b.data3 && a.data4 == b.data4
+}
+
+/// `Host` (Peer slot 9, Server slot 13) of a DirectPlay 8 object made for interface `iid`.
+unsafe fn hook_host(iid: *const GUID, object: P) {
+    if iid.is_null() || object.is_null() {
+        return;
+    }
+    let iid = unsafe { &*iid };
+    let (slot, orig, replacement) = if same_guid(iid, IID_IDIRECTPLAY8_PEER) {
+        (9, &ORIG_PEER_HOST, peer_host as *const () as usize)
+    } else if same_guid(iid, IID_IDIRECTPLAY8_SERVER) {
+        (13, &ORIG_SERVER_HOST, server_host as *const () as usize)
+    } else {
+        return;
+    };
+    let entry = unsafe { (*(object as *const *mut usize)).add(slot) };
+    if unsafe { entry.read() } == replacement {
+        return;
+    }
+    let mut old = 0;
+    unsafe {
+        use windows_sys::Win32::System::Memory::{PAGE_READWRITE, VirtualProtect};
+        if VirtualProtect(entry.cast(), size_of::<usize>(), PAGE_READWRITE, &mut old) == 0 {
+            return;
+        }
+        orig.store(entry.read(), Ordering::Relaxed);
+        entry.write(replacement);
+        VirtualProtect(entry.cast(), size_of::<usize>(), old, &mut old);
+    }
+    log!("com: DirectPlay 8 sessions hosted without dpnsvr");
+}
+
+unsafe fn host(orig: &AtomicUsize, this: P, desc: *const u32, devices: P, count: u32, security: P, credentials: P, context: P, flags: u32) -> HRESULT {
+    let f: HostFn = unsafe { std::mem::transmute(orig.load(Ordering::Relaxed)) };
+    // the descriptor copied (dwSize bytes), dwFlags with DPNSESSION_NODPNSVR
+    let mut copy = Vec::new();
+    let mut desc = desc;
+    if !desc.is_null() {
+        let size = unsafe { desc.read() } as usize;
+        if (8..=0x400).contains(&size) {
+            copy = unsafe { std::slice::from_raw_parts(desc, size.div_ceil(4)) }.to_vec();
+            copy[1] |= DPNSESSION_NODPNSVR;
+            desc = copy.as_ptr();
+        }
+    }
+    let hr = unsafe { f(this, desc, devices, count, security, credentials, context, flags) };
+    log!("com: DirectPlay 8 Host -> {hr:#x}");
+    drop(copy);
+    hr
+}
+
+unsafe extern "system" fn peer_host(this: P, desc: *const u32, devices: P, count: u32, security: P, credentials: P, context: P, flags: u32) -> HRESULT {
+    unsafe { host(&ORIG_PEER_HOST, this, desc, devices, count, security, credentials, context, flags) }
+}
+
+unsafe extern "system" fn server_host(this: P, desc: *const u32, devices: P, count: u32, security: P, credentials: P, context: P, flags: u32) -> HRESULT {
+    unsafe { host(&ORIG_SERVER_HOST, this, desc, devices, count, security, credentials, context, flags) }
+}
+
 unsafe extern "system" fn co_create_instance(clsid: *const GUID, outer: P, ctx: u32, iid: *const GUID, out: *mut P) -> HRESULT {
     let orig: CoCreateFn = unsafe { std::mem::transmute(ORIG_CO_CREATE.load(Ordering::Relaxed)) };
     // DirectPlay: the real DLLs before Windows' stubs
     if !clsid.is_null() && !out.is_null() && is_directplay(unsafe { &*clsid }) {
         if let Some(local) = unsafe { create_local(true, clsid, outer, iid, out) } {
+            if local >= 0 {
+                unsafe { hook_host(iid, *out) };
+            }
             return local;
         }
     }

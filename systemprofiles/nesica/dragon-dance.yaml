@@ -22,6 +22,9 @@ graphics: d7vk
 # object is recreated; its "created" flag (0x7cbfa8) is still set. The frame now checks the
 # object itself: mov ecx,[0x7cbfa4] / test ecx,ecx / jne draw / jmp skip.
 env:
+  # Windows (its own DirectDraw): the 640x480 display mode is really set. Emulated, the picture
+  # went to a system memory surface only a real mode change shows (a black screen).
+  WAL_DDRAW_MODE_EMULATION: "0"
   WAL_PATCHES: "0xF804:8B0DA4BF7C0085C97517EB20909090"
   WAL_PATCHES_EXE: game_liong.exe
 

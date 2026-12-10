@@ -12,10 +12,19 @@ tricks: [xact]
 # (first audio packet at byte 26066951): Wine's FFmpeg splitter reads in file order and the
 # intro has no sound for ~20 s. Fix the file once (no re-encode):
 #   ffmpeg -i opening.wmv.orig -map 0 -c copy opening.wmv
+# The original is played when the dump has it (WAL_FILE_REDIRECT below): GE-Proton's ASF
+# splitter reads it now (2026-12-10), and native Windows gave the remuxed file's movie texture
+# no frame (a gray screen after the SNK logo).
 
 # Buttons A B C D = b1 b2 b3 b4 (virtual top row) = FastIO btn1-btn4 (default mapping).
 
 env:
+  # Native Windows: the device is made at 640x480 then reset to 1280x720, a Reset Direct3D 9
+  # refused (D3DERR_INVALIDCALL), the device lost: made at 1280x720 from the start, the Reset
+  # to the same size skipped.
+  WAL_D3D9_BORDERLESS_SIZE: 1280x720
+  WAL_D3D9_RESET_SKIP: "1"
+  WAL_FILE_REDIRECT: media\video\opening.wmv=media\video\opening.wmv.orig
   # The content key comes from the crypto service: RSA key shipped with the game,
   # KOF XIII Climax wants the key as a plaintext blob encrypted for the game.
   WAL_NESICA_KEY: 303002.key

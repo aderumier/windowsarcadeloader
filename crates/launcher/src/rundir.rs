@@ -70,6 +70,8 @@ fn merge(from: &Path, to: &Path) -> Result<()> {
 
 /// The record of an in-place install ([`install_in_place`]), next to the image's overlay.
 pub const IN_PLACE_RECORD: &str = "wal-installed.txt";
+/// The profile's `hide` paths already hidden in an image's overlay (`install_in_place`).
+const HIDDEN_ONCE: &str = "wal-hidden-once.txt";
 
 /// A game run in its own writable tree (Windows: a SquashFS image mounted with its overlay by
 /// mount.exe): no run directory. The payloads (`(source, path from the game root)`) are copied
@@ -96,13 +98,38 @@ pub fn install_in_place(game_dir: &Path, hide: &[String], levels: &[PathBuf], pa
             lines.push(format!("hide\t{rel_s}"));
         }
     }
+    // paths from the game's root (`data/default/free.dat`: a dump's leftover settings): hidden
+    // once per image (`wal-hidden-once.txt` next to the record), what the game writes there
+    // afterwards is its own and stays
+    let once_list = record.with_file_name(HIDDEN_ONCE);
+    let mut once: Vec<String> = fs::read_to_string(&once_list).unwrap_or_default().lines().map(str::to_string).collect();
+    let before = once.len();
+    for h in hide.iter().filter(|h| h.contains(['/', '\\'])) {
+        let rel_s = h.replace('\\', "/");
+        if once.iter().any(|o| o.eq_ignore_ascii_case(&rel_s)) {
+            continue;
+        }
+        let path = game_dir.join(&rel_s);
+        if path.exists() {
+            let removed = if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+            removed.with_context(|| format!("hiding {}", path.display()))?;
+            eprintln!("launcher: {rel_s} hidden (once for this image)");
+        }
+        once.push(rel_s);
+    }
+    if once.len() != before {
+        fs::write(&once_list, once.iter().map(|l| format!("{l}\n")).collect::<String>()).with_context(|| format!("writing {}", once_list.display()))?;
+    }
     for (src, rel) in payloads {
         let dst = game_dir.join(rel);
         if let Some(parent) = dst.parent() {
             fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
         }
-        // copied over (no delete first: the overlay would keep a whiteout)
-        fs::copy(src, &dst).with_context(|| format!("installing {}", dst.display()))?;
+        // copied over (no delete first: the overlay would keep a whiteout), read and
+        // written: CopyFile writes through a mapping the mount's Windows cache keeps a
+        // moment, the copied exe could not be started at once (ERROR_SHARING_VIOLATION)
+        let data = fs::read(src).with_context(|| format!("reading {}", src.display()))?;
+        fs::write(&dst, data).with_context(|| format!("installing {}", dst.display()))?;
         lines.push(format!("file\t{}", rel.to_string_lossy().replace('\\', "/")));
     }
     // (written as it goes: the executable's patched copy is added by [`record_in_place`])

@@ -283,11 +283,25 @@ mod win {
             let letter = free_letter().context("no free drive letter for the image")?;
             let drive = format!("{letter}:");
             let program = program();
-            let mut child = Command::new(&program)
-                .arg("-drive")
-                .arg(&drive)
-                .arg("-overlay")
-                .arg(&upper)
+            let mut command = Command::new(&program);
+            command.arg("-drive").arg(&drive).arg("-overlay").arg(&upper);
+            // mount.exe mounts a network drive (`\\mount\<letter>`), which Windows Defender's
+            // exclusions can name (a local WinFsp disk's letter exists only in the user's
+            // session, not for Defender's service: `win/defender.rs`); the payload still reports
+            // it as a fixed disk (WAL_MOUNT_DRIVE). `WAL_MOUNT_NETWORK=0` (the launcher's
+            // environment): a local disk (`-local`).
+            let network = !std::env::var("WAL_MOUNT_NETWORK").is_ok_and(|v| v.trim() == "0");
+            // `WAL_MOUNT_LOG=<file>` (the launcher's environment): mount.exe's debug log
+            if let Ok(log) = std::env::var("WAL_MOUNT_LOG") {
+                command.arg("-log").arg(log);
+            }
+            if !network {
+                command.arg("-local");
+            } else {
+                // SAFETY: set before the game starts, no other thread reads it yet
+                unsafe { std::env::set_var("WAL_MOUNT_DRIVE", letter.to_string()) };
+            }
+            let mut child = command
                 .arg(&image)
                 .stdin(Stdio::null())
                 .creation_flags(crate::wine::CREATE_NO_WINDOW)
@@ -307,6 +321,9 @@ mod win {
                 std::thread::sleep(Duration::from_millis(50));
             }
             eprintln!("launcher: {} mounted on {drive} (writes in {})", image.display(), upper.display());
+            if network {
+                crate::defender::ensure_excluded(&format!("\\\\mount\\{}", letter.to_ascii_lowercase()));
+            }
             Ok(Mount { root, save, child, _job: job })
         }
 

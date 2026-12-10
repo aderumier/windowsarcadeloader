@@ -359,6 +359,61 @@ unsafe fn generic_present(hdc: *mut c_void) {
     if !AUTO_ON.load(Ordering::Relaxed) || !has_context() {
         return;
     }
+    unsafe { generic_scale(hdc) };
+    unsafe { capture(hdc) };
+}
+
+/// `WAL_SCREENSHOT`: the back buffer about to be shown saved (the screen's own capture is black
+/// for a full screen OpenGL window on Windows: shown without the desktop compositor).
+unsafe fn capture(hdc: *mut c_void) {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
+    let Some(path) = crate::screenshot::screenshot_due() else { return };
+    let window = unsafe { windows_sys::Win32::Graphics::Gdi::WindowFromDC(hdc as _) };
+    let mut rect = unsafe { std::mem::zeroed::<RECT>() };
+    if window.is_null() || unsafe { GetClientRect(window, &mut rect) } == 0 {
+        return;
+    }
+    let (w, h) = (rect.right - rect.left, rect.bottom - rect.top);
+    if w <= 0 || h <= 0 {
+        return;
+    }
+    unsafe {
+        let module = GetModuleHandleA(c"opengl32.dll".as_ptr().cast());
+        let (Some(read_buffer), Some(read_pixels), Some(get)) = (
+            GetProcAddress(module, c"glReadBuffer".as_ptr().cast()),
+            GetProcAddress(module, c"glReadPixels".as_ptr().cast()),
+            GetProcAddress(module, c"glGetIntegerv".as_ptr().cast()),
+        ) else {
+            return;
+        };
+        let read_buffer: unsafe extern "system" fn(u32) = std::mem::transmute(read_buffer);
+        let read_pixels: unsafe extern "system" fn(i32, i32, i32, i32, u32, u32, *mut c_void) = std::mem::transmute(read_pixels);
+        let get: unsafe extern "system" fn(u32, *mut i32) = std::mem::transmute(get);
+        // the read framebuffer and buffer restored after
+        let (mut fbo, mut buffer) = (0i32, 0i32);
+        get(0x8CAA, &mut fbo); // GL_READ_FRAMEBUFFER_BINDING
+        get(0x0C02, &mut buffer); // GL_READ_BUFFER
+        let bind = gl().map(|g| g.bind_framebuffer);
+        if let Some(bind) = bind {
+            bind(0x8CA8, 0); // GL_READ_FRAMEBUFFER
+        }
+        read_buffer(0x0405); // GL_BACK
+        let mut pixels = vec![0u8; (w * h * 4) as usize];
+        read_pixels(0, 0, w, h, 0x80E1, 0x1401, pixels.as_mut_ptr().cast()); // BGRA, bytes
+        read_buffer(buffer as u32);
+        if let Some(bind) = bind {
+            bind(0x8CA8, fbo as u32);
+        }
+        let row = (w * 4) as usize;
+        let flipped: Vec<u8> = pixels.chunks(row).rev().flatten().copied().collect();
+        if let Err(e) = crate::screenshot::write_bmp(&path, w as u32, h as u32, &flipped) {
+            log!("screenshot: {path}: {e}");
+        }
+    }
+}
+
+unsafe fn generic_scale(hdc: *mut c_void) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetClientRect};
     let window = unsafe { windows_sys::Win32::Graphics::Gdi::WindowFromDC(hdc as _) };
     let mut rect = unsafe { std::mem::zeroed::<RECT>() };
@@ -396,7 +451,10 @@ unsafe fn generic_present(hdc: *mut c_void) {
     // only a picture drawn at that size (a viewport of the window's size: drawn at full size)
     let mut viewport = [0i32; 4];
     unsafe { (gl.get_integerv)(0x0BA2, viewport.as_mut_ptr()) }; // GL_VIEWPORT
-    if fixed == 0 && (viewport[0], viewport[1], viewport[2], viewport[3]) != (0, 0, w, h) {
+    // (or inside it: Exception's 4:3 viewport [160, 0, 960, 720] in its 1280x720 picture)
+    let inside = viewport[0] >= 0 && viewport[1] >= 0 && viewport[2] > 0 && viewport[3] > 0
+        && viewport[0] + viewport[2] <= w && viewport[1] + viewport[3] <= h;
+    if fixed == 0 && !inside {
         return;
     }
     let stretch = std::env::var("WAL_KEEP_ASPECT_RATIO").is_ok_and(|v| v.trim() == "0") && w * 3 != h * 4;

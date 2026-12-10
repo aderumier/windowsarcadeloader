@@ -7,6 +7,22 @@
 //! copied whole to the primary. `IDirectDrawSurface`'s `Blt` is hooked in its vtables (one per
 //! interface version in Wine's ddraw.dll), found on a surface of a DirectDraw object of ours;
 //! [`init`] goes before [`crate::crosshair::init_ddraw`] (whose `Blt` then calls this one).
+//!
+//! `WAL_DDRAW_SCALE=1` (set by the launcher on Windows when the game runs on Windows' own
+//! DirectDraw: no d7vk, no dgVoodoo): the same without the frame. Windows' DirectDraw does not
+//! scale and the display mode change is refused: Suggoi! Arcana Heart 2 and Dragon Dance drew
+//! their 1280x720 / 640x480 picture in the top left corner of the screen. The picture is scaled
+//! onto the whole primary instead (aspect kept, centered, black around). Windows' DirectDraw
+//! changes the display mode itself (`SetDisplayMode`, not the game's `ChangeDisplaySettings`):
+//! Arcana Heart 2 put the screen in 1024x768. The mode is emulated: `SetDisplayMode` changes
+//! nothing and keeps the size, `GetDisplayMode` answers it, and before a `Flip` of the primary
+//! the back buffer's corner of that size is scaled over the whole back buffer.
+//! `WAL_DDRAW_TRACE=1`: the first 40 `Blt` / `BltFast` / `Flip` calls logged (surfaces, sizes,
+//! caps).
+//!
+//! `WAL_DDRAW_MODE_EMULATION=0`: Windows changes the mode (Dragon Dance: after its mode change
+//! its picture goes to a system memory surface of the mode's size that only a real mode change
+//! shows: black otherwise).
 use std::ffi::c_void;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -64,6 +80,31 @@ struct Composed {
 unsafe impl Send for Composed {}
 
 static COMPOSED: Mutex<Option<Composed>> = Mutex::new(None);
+
+/// `WAL_DDRAW_SCALE=1`: the picture scaled onto the primary without the frame.
+static SCALE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Where the `sw` x `sh` picture goes on the `w` x `h` primary: in the frame, else (scaling)
+/// the largest centered rectangle of its aspect (the whole primary within 1%). `None`: the
+/// game's own copy.
+fn place(w: u32, h: u32, sw: u32, sh: u32) -> Option<[i32; 4]> {
+    if let Some(rect) = picture(w, h, sw, sh) {
+        return Some(rect);
+    }
+    if !SCALE.load(Ordering::Relaxed) || (sw, sh) == (w, h) {
+        return None;
+    }
+    let (w64, h64, sw64, sh64) = (w as i64, h as i64, sw as i64, sh as i64);
+    let (pw, ph) = if (sw64 * h64 - sh64 * w64).abs() * 100 <= sh64 * w64 {
+        (w64, h64)
+    } else if w64 * sh64 > h64 * sw64 {
+        (h64 * sw64 / sh64, h64)
+    } else {
+        (w64, w64 * sh64 / sw64)
+    };
+    let (x, y) = (((w64 - pw) / 2) as i32, ((h64 - ph) / 2) as i32);
+    Some([x, y, x + pw as i32, y + ph as i32])
+}
 
 /// The picture's rectangle (left, top, right, bottom) of a `aw`:`ah` source on a `w` x `h`
 /// screen with the frame: the largest centered one in the frame's opening. `None` without the
@@ -141,6 +182,10 @@ unsafe fn compose_surface(primary: P, v: usize, desc: &[u32; 31]) -> Option<usiz
     }
     // black, then the colored ring (its black outline left)
     let Some((_, bx, by, rgb)) = crate::border::geometry(w, h) else {
+        if SCALE.load(Ordering::Relaxed) {
+            unsafe { fill(surface, v, None, 0) };
+            return Some(surface as usize);
+        }
         com!(surface, 2, fn() -> u32);
         return None;
     };
@@ -156,6 +201,11 @@ unsafe fn compose_surface(primary: P, v: usize, desc: &[u32; 31]) -> Option<usiz
 /// The back buffer `src` (`src_rect`) about to be copied to `dst_rect` of the primary `dst`:
 /// composed with the frame and copied to the primary instead, the result (`None`: not done).
 unsafe fn present(dst: P, src: P, src_rect: *const [i32; 4], v: usize) -> Option<i32> {
+    unsafe { present_to(dst, src, src_rect, v, dst) }
+}
+
+/// [`present`], the composed picture copied to `target` (the primary, or its back buffer).
+unsafe fn present_to(dst: P, src: P, src_rect: *const [i32; 4], v: usize, target: P) -> Option<i32> {
     let mut caps = [0u32; 4];
     if com!(dst, GET_CAPS, fn(*mut [u32; 4]) -> i32, &mut caps) < 0 || caps[0] & DDSCAPS_PRIMARYSURFACE == 0 {
         return None;
@@ -179,7 +229,7 @@ unsafe fn present(dst: P, src: P, src_rect: *const [i32; 4], v: usize) -> Option
         unsafe { *src_rect }
     };
     let (sw, sh) = ((source[2] - source[0]).max(1) as u32, (source[3] - source[1]).max(1) as u32);
-    let rect = picture(w, h, sw, sh)?;
+    let rect = place(w, h, sw, sh)?;
     let mut guard = COMPOSED.lock().unwrap();
     if guard.as_ref().is_some_and(|c| c.size != (w, h) || c.version != v) {
         let old = guard.take().unwrap();
@@ -188,7 +238,8 @@ unsafe fn present(dst: P, src: P, src_rect: *const [i32; 4], v: usize) -> Option
     if guard.is_none() {
         let surface = unsafe { compose_surface(dst, v, &desc) }?;
         let [l, t, r, b] = rect;
-        log!("sinden: DirectDraw {sw}x{sh} picture scaled to {}x{} at {l},{t} in the frame of the {w}x{h} primary", r - l, b - t);
+        let place = if crate::border::config().is_some() { "in the frame of" } else { "on" };
+        log!("ddraw: {sw}x{sh} picture scaled to {}x{} at {l},{t} {place} the {w}x{h} primary", r - l, b - t);
         *guard = Some(Composed { surface, version: v, size: (w, h) });
     }
     let composed = guard.as_ref()?.surface as P;
@@ -200,23 +251,192 @@ unsafe fn present(dst: P, src: P, src_rect: *const [i32; 4], v: usize) -> Option
         com!(old.surface as P, 2, fn() -> u32);
         return None;
     }
-    Some(unsafe { original(dst, std::ptr::null(), composed, std::ptr::null(), DDBLT_WAIT, std::ptr::null_mut()) })
+    Some(unsafe { original(target, std::ptr::null(), composed, std::ptr::null(), DDBLT_WAIT, std::ptr::null_mut()) })
+}
+
+/// The first calls logged (`WAL_DDRAW_TRACE=1`).
+fn trace(what: &str, v: usize, dst: P, rect: *const [i32; 4], src: P, flags: u32) {
+    static LEFT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+    if LEFT.load(Ordering::Relaxed) == -1 {
+        let on = std::env::var("WAL_DDRAW_TRACE").is_ok_and(|v| v.trim() == "1");
+        LEFT.store(if on { 40 } else { 0 }, Ordering::Relaxed);
+    }
+    if LEFT.load(Ordering::Relaxed) <= 0 {
+        return;
+    }
+    LEFT.fetch_sub(1, Ordering::Relaxed);
+    let mut caps = [0u32; 4];
+    com!(dst, GET_CAPS, fn(*mut [u32; 4]) -> i32, &mut caps);
+    let rect = if rect.is_null() { None } else { Some(unsafe { *rect }) };
+    let size = |s: P| {
+        if s.is_null() {
+            return (0, 0);
+        }
+        let mut d = [0u32; 31];
+        d[0] = if v >= 3 { 124 } else { 108 };
+        com!(s, GET_SURFACE_DESC, fn(*mut [u32; 31]) -> i32, &mut d);
+        (d[3], d[2])
+    };
+    log!("ddraw: {what} v{v} dst {dst:?} {:?} caps {:#x} rect {rect:?} src {src:?} {:?} flags {flags:#x}", size(dst), caps[0], size(src));
 }
 
 unsafe extern "system" fn blt<const V: usize>(dst: P, dst_rect: *const [i32; 4], src: P, src_rect: *const [i32; 4], flags: u32, fx: P) -> i32 {
+    trace("Blt", V, dst, dst_rect, src, flags);
     if !src.is_null() && src != dst && flags & DDBLT_COLORFILL == 0 {
         if let Some(hr) = unsafe { present(dst, src, src_rect, V) } {
             return hr;
         }
     }
     let original: Blt = unsafe { std::mem::transmute(ORIGINAL[V].load(Ordering::Relaxed)) };
+    let dst_rect = unsafe { clamped(dst, dst_rect, src, src_rect, V) };
     unsafe { original(dst, dst_rect, src, src_rect, flags, fx) }
+}
+
+/// With the mode emulated, a copy to the window's (screen sized) rectangle of a smaller surface
+/// (of the mode's size (Dragon Dance's system memory surface after
+/// its mode change: the copy failed, a black screen)): to the whole surface.
+unsafe fn clamped(dst: P, dst_rect: *const [i32; 4], src: P, src_rect: *const [i32; 4], v: usize) -> *const [i32; 4] {
+    let _ = src_rect;
+    if dst_rect.is_null() || src.is_null() || MODE.lock().unwrap().is_none() {
+        return dst_rect;
+    }
+    let size = |s: P| {
+        let mut d = [0u32; 31];
+        d[0] = if v >= 3 { 124 } else { 108 };
+        (com!(s, GET_SURFACE_DESC, fn(*mut [u32; 31]) -> i32, &mut d) >= 0).then_some((d[3] as i32, d[2] as i32))
+    };
+    let r = unsafe { *dst_rect };
+    match (size(dst), size(src)) {
+        (Some(d), Some(s)) if r[0] <= 0 && r[1] <= 0 && (r[2] > d.0 || r[3] > d.1) => {
+            static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !LOGGED.swap(true, Ordering::Relaxed) {
+                log!("ddraw: {}x{} copy to {r:?} made to the whole {}x{} surface", s.0, s.1, d.0, d.1);
+            }
+            std::ptr::null()
+        }
+        _ => dst_rect,
+    }
+}
+
+/// The display mode the game set (emulated: `WAL_DDRAW_SCALE`).
+static MODE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
+/// `IDirectDraw` slots: GetDisplayMode, SetDisplayMode; `IDirectDrawSurface`: Flip, GetAttachedSurface.
+const DD_GET_DISPLAY_MODE: usize = 12;
+const DD_SET_DISPLAY_MODE: usize = 21;
+const FLIP: usize = 11;
+const GET_ATTACHED_SURFACE: usize = 12;
+const DDSCAPS_BACKBUFFER: u32 = 0x4;
+/// IDirectDraw2, 4, 7 (IDirectDraw's is the object DirectDrawCreate gives).
+const DD_IIDS: [[u8; 16]; 3] = [
+    guid(0xb3a6_f3e0, 0x2b43, 0x11cf, [0xa2, 0xde, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56]),
+    guid(0x9c59_509a, 0x39bd, 0x11d1, [0x8c, 0x4a, 0x00, 0xc0, 0x4f, 0xd9, 0x30, 0xc5]),
+    IID_IDIRECTDRAW7,
+];
+/// Originals: GetDisplayMode / SetDisplayMode of IDirectDraw, 2, 4, 7; Flip of each surface version.
+static ORIG_GET_MODE: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
+static ORIG_SET_MODE: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
+static ORIG_FLIP: [AtomicUsize; 5] = [const { AtomicUsize::new(0) }; 5];
+
+fn keep_mode(w: u32, h: u32, bpp: u32) -> i32 {
+    let mut mode = MODE.lock().unwrap();
+    if *mode != Some((w, h)) {
+        log!("ddraw: display mode {w}x{h} {bpp} bits emulated (not changed)");
+    }
+    *mode = Some((w, h));
+    0
+}
+
+unsafe extern "system" fn set_mode1(_dd: P, w: u32, h: u32, bpp: u32) -> i32 {
+    keep_mode(w, h, bpp)
+}
+
+unsafe extern "system" fn set_mode(_dd: P, w: u32, h: u32, bpp: u32, _refresh: u32, _flags: u32) -> i32 {
+    keep_mode(w, h, bpp)
+}
+
+/// The mode's size in the DDSURFACEDESC(2) GetDisplayMode filled (height 8, width 12).
+unsafe extern "system" fn get_mode<const V: usize>(dd: P, desc: *mut u32) -> i32 {
+    let original: unsafe extern "system" fn(P, *mut u32) -> i32 = unsafe { std::mem::transmute(ORIG_GET_MODE[V].load(Ordering::Relaxed)) };
+    let hr = unsafe { original(dd, desc) };
+    if hr >= 0 && !desc.is_null() && let Some((w, h)) = *MODE.lock().unwrap() {
+        unsafe {
+            *desc.add(2) = h;
+            *desc.add(3) = w;
+        }
+    }
+    hr
+}
+
+/// Before a flip of the primary: its back buffer's mode-sized corner scaled over it.
+unsafe extern "system" fn flip<const V: usize>(primary: P, target: P, flags: u32) -> i32 {
+    trace("Flip", V, primary, std::ptr::null(), target, flags);
+    if let Some((w, h)) = *MODE.lock().unwrap() {
+        // DDSCAPS (interfaces 1-3), DDSCAPS2 (4, 7)
+        let caps = [DDSCAPS_BACKBUFFER, 0, 0, 0];
+        let mut back: P = std::ptr::null_mut();
+        if com!(primary, GET_ATTACHED_SURFACE, fn(*const [u32; 4], *mut P) -> i32, &caps, &mut back) >= 0 && !back.is_null() {
+            let rect = [0, 0, w as i32, h as i32];
+            unsafe { present_to(primary, back, &rect, V, back) };
+            com!(back, 2, fn() -> u32);
+        }
+    }
+    let original: unsafe extern "system" fn(P, P, u32) -> i32 = unsafe { std::mem::transmute(ORIG_FLIP[V].load(Ordering::Relaxed)) };
+    unsafe { original(primary, target, flags) }
+}
+
+static ORIG_BLT_FAST: [AtomicUsize; 5] = [const { AtomicUsize::new(0) }; 5];
+const BLT_FAST: usize = 7;
+
+unsafe extern "system" fn blt_fast<const V: usize>(dst: P, _x: u32, _y: u32, src: P, src_rect: *const [i32; 4], flags: u32) -> i32 {
+    trace("BltFast", V, dst, src_rect, src, flags);
+    let original: unsafe extern "system" fn(P, u32, u32, P, *const [i32; 4], u32) -> i32 = unsafe { std::mem::transmute(ORIG_BLT_FAST[V].load(Ordering::Relaxed)) };
+    unsafe { original(dst, _x, _y, src, src_rect, flags) }
+}
+
+/// The mode emulation's methods hooked in the vtables of `dd` (IDirectDraw) and `surface`.
+#[allow(unused_unsafe)]
+unsafe fn emulate_mode(dd: P, surface: P) {
+    unsafe {
+        patch_slot(dd, DD_SET_DISPLAY_MODE, set_mode1 as *const () as usize, &ORIG_SET_MODE[0]);
+        patch_slot(dd, DD_GET_DISPLAY_MODE, get_mode::<0> as *const () as usize, &ORIG_GET_MODE[0]);
+        let gets = [get_mode::<1> as *const () as usize, get_mode::<2> as *const () as usize, get_mode::<3> as *const () as usize];
+        for (i, iid) in DD_IIDS.iter().enumerate() {
+            let mut other: P = std::ptr::null_mut();
+            if com!(dd, 0, fn(*const [u8; 16], *mut P) -> i32, iid, &mut other) >= 0 && !other.is_null() {
+                patch_slot(other, DD_SET_DISPLAY_MODE, set_mode as *const () as usize, &ORIG_SET_MODE[i + 1]);
+                patch_slot(other, DD_GET_DISPLAY_MODE, gets[i], &ORIG_GET_MODE[i + 1]);
+                com!(other, 2, fn() -> u32);
+            }
+        }
+        let flips: [usize; 5] = [flip::<0> as *const () as usize, flip::<1> as *const () as usize, flip::<2> as *const () as usize, flip::<3> as *const () as usize, flip::<4> as *const () as usize];
+        let fasts: [usize; 5] = [blt_fast::<0> as *const () as usize, blt_fast::<1> as *const () as usize, blt_fast::<2> as *const () as usize, blt_fast::<3> as *const () as usize, blt_fast::<4> as *const () as usize];
+        let tracing = std::env::var("WAL_DDRAW_TRACE").is_ok_and(|v| v.trim() == "1");
+        patch_slot(surface, FLIP, flips[0], &ORIG_FLIP[0]);
+        if tracing {
+            patch_slot(surface, BLT_FAST, fasts[0], &ORIG_BLT_FAST[0]);
+        }
+        for (i, iid) in IIDS.iter().enumerate().skip(1) {
+            let mut other: P = std::ptr::null_mut();
+            if com!(surface, 0, fn(*const [u8; 16], *mut P) -> i32, iid, &mut other) >= 0 && !other.is_null() {
+                if tracing {
+                    patch_slot(other, BLT_FAST, fasts[i], &ORIG_BLT_FAST[i]);
+                }
+                patch_slot(other, FLIP, flips[i], &ORIG_FLIP[i]);
+                com!(other, 2, fn() -> u32);
+            }
+        }
+    }
 }
 
 /// `Blt` replaced in `surface`'s vtable by `f`.
 unsafe fn patch(surface: P, f: usize, original: &AtomicUsize) {
+    unsafe { patch_slot(surface, BLT, f, original) }
+}
+
+/// Method `slot` replaced in `obj`'s vtable by `f`.
+unsafe fn patch_slot(obj: P, slot: usize, f: usize, original: &AtomicUsize) {
     unsafe {
-        let slot = (*(surface as *const *mut usize)).add(BLT);
+        let slot = (*(obj as *const *mut usize)).add(slot);
         let mut old = 0;
         VirtualProtect(slot as *const _, 4, PAGE_EXECUTE_READWRITE, &mut old);
         if *slot != f {
@@ -228,10 +448,16 @@ unsafe fn patch(surface: P, f: usize, original: &AtomicUsize) {
 }
 
 /// The frame of a DirectDraw game presenting with a `Blt` to its primary surface, when the
-/// frame is on. Whether it is drawn.
-#[allow(unused_unsafe)]
+/// frame is on (or `WAL_DDRAW_SCALE`). Whether it is drawn (once: later calls answer the same).
 pub fn init() -> bool {
-    if crate::border::config().is_none() {
+    static DONE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DONE.get_or_init(hook)
+}
+
+#[allow(unused_unsafe)]
+fn hook() -> bool {
+    SCALE.store(std::env::var("WAL_DDRAW_SCALE").is_ok_and(|v| v.trim() == "1"), Ordering::Relaxed);
+    if crate::border::config().is_none() && !SCALE.load(Ordering::Relaxed) {
         return false;
     }
     unsafe {
@@ -273,9 +499,17 @@ pub fn init() -> bool {
                 com!(other, 2, fn() -> u32);
             }
         }
+        let emulation = !std::env::var("WAL_DDRAW_MODE_EMULATION").is_ok_and(|v| v.trim() == "0");
+        if SCALE.load(Ordering::Relaxed) && crate::border::config().is_none() && emulation {
+            emulate_mode(dd, surface);
+        }
         com!(surface, 2, fn() -> u32);
         com!(dd, 2, fn() -> u32);
     }
-    log!("sinden: frame drawn around the DirectDraw primary surface's picture");
+    if crate::border::config().is_some() {
+        log!("sinden: frame drawn around the DirectDraw primary surface's picture");
+    } else if SCALE.load(Ordering::Relaxed) {
+        log!("ddraw: pictures copied to the primary surface scaled onto it");
+    }
     true
 }

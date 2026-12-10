@@ -10,6 +10,10 @@
 //! * `WAL_D3D9_FULLSCREEN_SIZE=<w>x<h>`: fullscreen devices are created (and reset) with this
 //!   back buffer size. For games asking a display mode Wine cannot emulate (Type X2 1280x768);
 //!   Wine's fullscreen scaling then fits it to the monitor.
+//! * `WAL_D3D9_BORDERLESS_SIZE=<w>x<h>`: with `WAL_D3D_BORDERLESS` (native Windows), the back
+//!   buffer size of a fullscreen device made borderless (its picture scaled to the screen).
+//! * `WAL_D3D9_RESET_SKIP=1`: a windowed `Reset` to a back buffer no larger than the device's not
+//!   done ([`reset_skipped`]).
 //! * `WAL_D3D9_FULLSCREEN=1`: windowed devices are created (and reset) fullscreen instead,
 //!   with the same back buffer size, for games that only run in a window under Wine (not the
 //!   tiny devices, under 64x64, of a video renderer).
@@ -182,6 +186,8 @@ static MULTITHREADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 static QUERY_FIX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static UPDATE_TEXTURE_FIX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static FULLSCREEN_SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
+/// `WAL_D3D9_BORDERLESS_SIZE`: the back buffer of a fullscreen device made borderless.
+static BORDERLESS_SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
 /// A fullscreen device could not be created (a display mode the screen does not have: Xorg
 /// only offers the output's real modes, a TV has no 1280x800): devices are windowed from then on.
 static WINDOWED_FALLBACK: AtomicBool = AtomicBool::new(false);
@@ -332,6 +338,7 @@ pub fn init() {
     };
     let size = parse_size("WAL_D3D9_FULLSCREEN_SIZE");
     *FULLSCREEN_SIZE.lock().unwrap() = size;
+    *BORDERLESS_SIZE.lock().unwrap() = parse_size("WAL_D3D9_BORDERLESS_SIZE");
     let windowed_size = parse_size("WAL_D3D9_WINDOWED_SIZE");
     *WINDOWED_SIZE.lock().unwrap() = windowed_size;
     KEEP_WINDOW.store(std::env::var("WAL_D3D9_KEEP_WINDOW").is_ok_and(|v| v.trim() == "1"), Ordering::Relaxed);
@@ -419,6 +426,102 @@ unsafe extern "system" fn create9ex(sdk: u32, out: *mut P) -> HRESULT {
 /// Device methods wrapped on every created device (9 and 9Ex devices share their vtable in
 /// DXVK and wined3d).
 unsafe fn wrap_device(dev: P) {
+    // Windows' Direct3D 9: the device's vtable is its own copy (in the heap), copied again from
+    // d3d9.dll's templates (Valve Limit R: the hooks gone after its first frames, Present never
+    // reached): the templates get the same hooks
+    let before = unsafe { vtable_snapshot(dev) };
+    unsafe { wrap_device_slots(dev) };
+    if let Some(before) = before {
+        unsafe { patch_vtable_templates(dev, &before) };
+    }
+}
+
+const VTABLE_SLOTS: usize = 119;
+
+/// The device's vtable entries, when it lies outside d3d9.dll's image (a copy of a template).
+unsafe fn vtable_snapshot(dev: P) -> Option<Vec<usize>> {
+    if crate::registry::under_wine() {
+        return None;
+    }
+    let (base, size) = d3d9_image()?;
+    let vt = unsafe { *(dev as *const *const usize) };
+    if (base..base + size).contains(&(vt as usize)) {
+        return None;
+    }
+    Some(unsafe { std::slice::from_raw_parts(vt, VTABLE_SLOTS) }.to_vec())
+}
+
+/// d3d9.dll's image (base, size).
+fn d3d9_image() -> Option<(usize, usize)> {
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
+    let base = unsafe { GetModuleHandleA(c"d3d9.dll".as_ptr().cast()) } as usize;
+    if base == 0 {
+        return None;
+    }
+    // PE header: e_lfanew, then SizeOfImage at optional header + 56
+    let pe = base + unsafe { ((base + 0x3c) as *const u32).read_unaligned() } as usize;
+    let size = unsafe { ((pe + 24 + 56) as *const u32).read_unaligned() } as usize;
+    Some((base, size))
+}
+
+/// The hooked slots (those changed since `before`) written in every d3d9.dll table with the
+/// device's original IUnknown, Reset and Present entries.
+unsafe fn patch_vtable_templates(dev: P, before: &[usize]) {
+    use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_READWRITE, VirtualProtect, VirtualQuery};
+    let Some((base, size)) = d3d9_image() else { return };
+    let vt = unsafe { *(dev as *const *const usize) };
+    let now = unsafe { std::slice::from_raw_parts(vt, VTABLE_SLOTS) };
+    let hooked: Vec<usize> = (0..VTABLE_SLOTS).filter(|&i| now[i] != before[i]).collect();
+    if hooked.is_empty() {
+        return;
+    }
+    let word = size_of::<usize>();
+    let inside = |v: usize| (base..base + size).contains(&v);
+    let key: Vec<usize> = (0..=DEV_PRESENT.max(DEV_RESET)).filter(|&i| inside(before[i])).collect();
+    let mut found = 0;
+    let mut addr = base;
+    while addr < base + size {
+        let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+        if unsafe { VirtualQuery(addr as *const _, &mut info, size_of::<MEMORY_BASIC_INFORMATION>()) } == 0 {
+            break;
+        }
+        let start = info.BaseAddress as usize;
+        let end = (start + info.RegionSize).min(base + size);
+        // readable (Windows' DLLs keep their read-only data in .text)
+        let readable = info.State == MEM_COMMIT && matches!(info.Protect & 0xff, 0x02 | 0x04 | 0x08 | 0x20 | 0x40 | 0x80);
+        if readable {
+            let mut p = start;
+            while p + VTABLE_SLOTS * word <= end {
+                let table = p as *mut usize;
+                // the device's entries that are d3d9.dll's own (another hook may have replaced
+                // some before ours: Gouketsuji Ichizoku's Type X2 build found no template, its
+                // frames then never reached the payload); 8 of the first 18 at least
+                let same = key.len() >= 8 && key.iter().all(|&i| unsafe { table.add(i).read() } == before[i]);
+                if same {
+                    for &i in &hooked {
+                        let slot = unsafe { table.add(i) };
+                        if unsafe { slot.read() } != before[i] {
+                            continue;
+                        }
+                        let mut old = 0;
+                        if unsafe { VirtualProtect(slot.cast(), word, PAGE_READWRITE, &mut old) } != 0 {
+                            unsafe { slot.write(now[i]) };
+                            unsafe { VirtualProtect(slot.cast(), word, old, &mut old) };
+                        }
+                    }
+                    found += 1;
+                    p += VTABLE_SLOTS * word;
+                } else {
+                    p += word;
+                }
+            }
+        }
+        addr = start + info.RegionSize;
+    }
+    log!("d3d9: device vtable copied from d3d9.dll: {found} template(s) hooked too ({} slots, {} of d3d9.dll's entries compared)", hooked.len(), key.len());
+}
+
+unsafe fn wrap_device_slots(dev: P) {
     unsafe {
         patch(dev, DEV_PRESENT, present as *const () as usize, &ORIG_PRESENT);
         patch(dev, DEV_RESET, reset as *const () as usize, &ORIG_RESET);
@@ -585,15 +688,47 @@ unsafe extern "system" fn query_get_data(query: P, data: *mut u8, size: u32, fla
     hr
 }
 
+/// The fullscreen request's fields of the game's D3DPRESENT_PARAMETERS (format, Windowed,
+/// refresh rate), saved before the payload makes them windowed and put back once Direct3D has
+/// made the device: the game sees its own request. The Rumble Fish 2 compares Windowed with
+/// the mode it chose on every frame: windowed, it reset its device on every frame until its
+/// resources' release crashed (Game.exe+0x231e1).
+struct Asked(P, [u32; 3]);
+
+impl Asked {
+    unsafe fn save(params: P, windowed_index: usize) -> Option<Asked> {
+        let p = params as *const u32;
+        if params.is_null() || unsafe { *p.add(windowed_index) } != 0 {
+            return None;
+        }
+        Some(Asked(params, unsafe { [*p.add(2), *p.add(windowed_index), *p.add(windowed_index + 4)] }))
+    }
+
+    unsafe fn restore(self, windowed_index: usize) {
+        let p = self.0 as *mut u32;
+        unsafe {
+            *p.add(2) = self.1[0];
+            *p.add(windowed_index) = self.1[1];
+            *p.add(windowed_index + 4) = self.1[2];
+        }
+    }
+}
+
 unsafe extern "system" fn create_device_ex(d3d: P, adapter: u32, kind: u32, window: P, flags: u32, params: P, mode: P, out: *mut P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, u32, u32, P, u32, P, P, *mut P) -> HRESULT =
         unsafe { std::mem::transmute(ORIG_CREATE_DEVICE_EX.load(Ordering::Relaxed)) };
     FOCUS_WINDOW.store(window as usize, Ordering::Relaxed);
+    let asked = unsafe { Asked::save(params, D3D9_WINDOWED) };
     unsafe { override_size(params) };
     unsafe { crate::rotate_d3d9::prepare(params, window) };
     let mut fallback = DisplayModeEx::default();
     let mode = unsafe { fullscreen_mode(params, mode, &mut fallback) };
     let hr = unsafe { orig(d3d, adapter, kind, window, flags, params, mode, out) };
+    let hr = unsafe { restored_after(hr, asked, |hr| create_device_ex_done(hr, window, flags, params, out)) };
+    hr
+}
+
+unsafe fn create_device_ex_done(hr: HRESULT, window: P, flags: u32, params: P, out: *mut P) -> HRESULT {
     if hr >= 0 && !out.is_null() && !unsafe { *out }.is_null() {
         unsafe {
             remember_window(params, window);
@@ -668,12 +803,24 @@ unsafe fn fullscreen_mode(params: P, mode: P, fallback: &mut DisplayModeEx) -> P
 
 unsafe extern "system" fn reset_ex(dev: P, params: P, mode: P) -> HRESULT {
     unsafe { overlay_reset(dev) };
+    let asked = unsafe { Asked::save(params, D3D9_WINDOWED) };
     unsafe { override_size(params) };
     unsafe { crate::rotate_d3d9::prepare(params, FOCUS_WINDOW.load(Ordering::Relaxed) as P) };
     let mut fallback = DisplayModeEx::default();
     let mode = unsafe { fullscreen_mode(params, mode, &mut fallback) };
     let orig: unsafe extern "system" fn(P, P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_RESET_EX.load(Ordering::Relaxed)) };
-    unsafe { orig(dev, params, mode) }
+    let hr = unsafe { orig(dev, params, mode) };
+    unsafe { restored_after(hr, asked, |hr| hr) }
+}
+
+/// `done` (what follows the call, reading the parameters as Direct3D got them), then the game's
+/// fullscreen request put back ([`Asked`]).
+unsafe fn restored_after(hr: HRESULT, asked: Option<Asked>, done: impl FnOnce(HRESULT) -> HRESULT) -> HRESULT {
+    let hr = done(hr);
+    if let Some(a) = asked {
+        unsafe { a.restore(D3D9_WINDOWED) };
+    }
+    hr
 }
 
 /// Next screenshot path when one is due (`WAL_SCREENSHOT`; Direct3D 11: `pointer_d3d11`).
@@ -763,6 +910,14 @@ unsafe fn override_size_at(params: P, windowed_index: usize) {
     }
     if crate::border::config().is_some() {
         unsafe { make_windowed(params,windowed_index) };
+    }
+    if borderless() && unsafe { *p.add(windowed_index) } == 0 && let Some((w, h)) = *BORDERLESS_SIZE.lock().unwrap() {
+        let (old_w, old_h) = unsafe { (*p, *p.add(1)) };
+        unsafe {
+            *p = w;
+            *p.add(1) = h;
+        }
+        log!("d3d: borderless back buffer {old_w}x{old_h} -> {w}x{h}");
     }
     if borderless() && WINDOWED_SIZE.lock().unwrap().is_none() {
         if unsafe { *p == 0 || *p.add(1) == 0 } {
@@ -919,7 +1074,11 @@ pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
     }
     let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
     // (the profile's `WAL_D3D9_ASPECT` letterboxes in the device's present: the whole screen)
-    let aspect = if ASPECT_FIXED.load(Ordering::Relaxed) { None } else { *BORDERLESS_ASPECT.lock().unwrap() };
+    // (`WAL_ROTATE` lays the turned picture and its bezel out over the window: the whole screen
+    // too; fitted to the picture, Raiden III's and KOF Sky Stage's were drawn in a 4:3 window,
+    // the desktop beside it)
+    let composed = crate::rotate::angle().is_some();
+    let aspect = if ASPECT_FIXED.load(Ordering::Relaxed) || composed { None } else { *BORDERLESS_ASPECT.lock().unwrap() };
     let [l, t, r, b] = match aspect {
         // within 1% of the screen's aspect: the whole screen (Magician's Dead's 1360x768 kept
         // 4-pixel strips beside a 1912x1080 window, which Windows kept its taskbar over)
@@ -960,14 +1119,52 @@ pub(crate) unsafe fn cover_screen(hwnd: P) {
 
 unsafe extern "system" fn reset(dev: P, params: P) -> HRESULT {
     unsafe { overlay_reset(dev) };
+    let asked = unsafe { Asked::save(params, D3D9_WINDOWED) };
     unsafe { override_size(params) };
     unsafe { crate::rotate_d3d9::prepare(params, FOCUS_WINDOW.load(Ordering::Relaxed) as P) };
+    if unsafe { reset_skipped(dev, params) } {
+        return unsafe { restored_after(0, asked, |hr| hr) };
+    }
     let orig: unsafe extern "system" fn(P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_RESET.load(Ordering::Relaxed)) };
     let hr = unsafe { orig(dev, params) };
     if hr != 0 {
-        log!("d3d9: Reset failed {hr:#x}");
+        unsafe { log_call_failure("Reset", hr, params, 0) };
     }
-    hr
+    unsafe { restored_after(hr, asked, |hr| hr) }
+}
+
+/// `WAL_D3D9_RESET_SKIP=1`: a `Reset` to a windowed back buffer no larger not done, the device
+/// keeps its back buffer (the game draws over its whole size, scaled to the window). The King
+/// of Fighters XIII creates its device at the desktop's size and resets it to 1280x720: Windows' Direct3D 9 refused it (D3DERR_INVALIDCALL: resources of the
+/// default pool still held, which DXVK lets go), the device lost, a small picture.
+unsafe fn reset_skipped(dev: P, params: P) -> bool {
+    if params.is_null() || !std::env::var("WAL_D3D9_RESET_SKIP").is_ok_and(|v| v.trim() == "1") {
+        return false;
+    }
+    let p = params as *const u32;
+    let (w, h, windowed) = unsafe { (*p, *p.add(1), *p.add(8)) };
+    if windowed == 0 || w == 0 || h == 0 {
+        return false;
+    }
+    // the back buffer's size (IDirect3DDevice9::GetBackBuffer, IDirect3DSurface9::GetDesc:
+    // Width at 24, Height at 28)
+    const DEV_GET_BACK_BUFFER: usize = 18;
+    const SURFACE_GET_DESC: usize = 12;
+    let get: unsafe extern "system" fn(P, u32, u32, u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(method(dev, DEV_GET_BACK_BUFFER)) };
+    let mut back: P = std::ptr::null_mut();
+    if unsafe { get(dev, 0, 0, 0, &mut back) } < 0 || back.is_null() {
+        return false;
+    }
+    let mut desc = [0u32; 8];
+    let describe: unsafe extern "system" fn(P, *mut u32) -> HRESULT = unsafe { std::mem::transmute(method(back, SURFACE_GET_DESC)) };
+    let ok = unsafe { describe(back, desc.as_mut_ptr()) } >= 0;
+    unsafe { release(back) };
+    let (bw, bh) = (desc[6], desc[7]);
+    if !ok || w > bw || h > bh {
+        return false;
+    }
+    log!("d3d9: Reset to {w}x{h} not done: the {bw}x{bh} back buffer kept");
+    true
 }
 
 /// D3DDISPLAYMODE.
@@ -1115,6 +1312,7 @@ unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window:
     // D3DCREATE_MULTITHREADED
     let flags = if MULTITHREADED.load(Ordering::Relaxed) { flags | 0x4 } else { flags };
     FOCUS_WINDOW.store(window as usize, Ordering::Relaxed);
+    let asked = unsafe { Asked::save(params, D3D9_WINDOWED) };
     unsafe { override_size(params) };
     unsafe { crate::rotate_d3d9::prepare(params, window) };
     let mut hr = unsafe { orig(d3d, adapter, kind, window, flags, params, out) };
@@ -1136,7 +1334,7 @@ unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window:
     } else {
         unsafe { log_failure(hr, params, flags) };
     }
-    hr
+    unsafe { restored_after(hr, asked, |hr| hr) }
 }
 
 static ORIG_SWAP_PRESENT: AtomicUsize = AtomicUsize::new(0);
@@ -1164,13 +1362,17 @@ unsafe extern "system" fn swap_present(chain: P, src: P, dst: P, window: P, dirt
 }
 
 unsafe fn log_failure(hr: HRESULT, params: P, flags: u32) {
+    unsafe { log_call_failure("CreateDevice", hr, params, flags) }
+}
+
+unsafe fn log_call_failure(call: &str, hr: HRESULT, params: P, flags: u32) {
     if params.is_null() {
         return;
     }
     let p = params as *const u32;
     unsafe {
         log!(
-            "d3d9: CreateDevice failed {hr:#x}: {}x{} format {} buffers {} multisample {} swap {} windowed {} depth {}/{} flags {:#x} refresh {} interval {:#x}, behavior {flags:#x}",
+            "d3d9: {call} failed {hr:#x}: {}x{} format {} buffers {} multisample {} swap {} windowed {} depth {}/{} flags {:#x} refresh {} interval {:#x}, behavior {flags:#x}",
             *p, *p.add(1), *p.add(2), *p.add(3), *p.add(4), *p.add(6), *p.add(8), *p.add(9), *p.add(10), *p.add(11), *p.add(12), *p.add(13)
         );
     }

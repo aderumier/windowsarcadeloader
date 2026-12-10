@@ -425,16 +425,18 @@ pub fn dump_threads_at() {
             // `WAL_DUMP_MAIN=1`: the process's first thread only (the game's main loop), its
             // waits included, a few stack scans showing what it waits on
             let main_only = std::env::var("WAL_DUMP_MAIN").is_ok_and(|v| v.trim() == "1");
+            // `WAL_DUMP_DEPTH=<n>`: code addresses logged per stack (default 24)
+            let depth = std::env::var("WAL_DUMP_DEPTH").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(24);
             let mut threads = other_threads(0);
             if main_only {
                 threads.truncate(1);
                 for _ in 0..5 {
-                    dump_thread(threads[0], 24, false);
+                    dump_thread(threads[0], depth, false);
                     std::thread::sleep(std::time::Duration::from_millis(97));
                 }
             } else {
                 for &id in &threads {
-                    dump_thread(id, 24, false);
+                    dump_thread(id, depth, false);
                 }
             }
             // where the threads run between their waits: 2 s of instruction pointer samples
