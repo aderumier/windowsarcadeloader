@@ -473,6 +473,28 @@ fn mount_drive() -> Option<u8> {
     })
 }
 
+/// Whether `h` is a file of the image mounted as a network drive (`WAL_MOUNT_DRIVE`): a disk
+/// file whose final path is `\\?\UNC\mount\<letter>\...` (or `<letter>:\...`).
+pub fn on_network_mount(h: *mut c_void) -> bool {
+    use windows_sys::Win32::Storage::FileSystem::{FILE_TYPE_DISK, GetFileType, GetFinalPathNameByHandleW};
+    let Some(letter) = mount_drive() else {
+        return false;
+    };
+    if unsafe { GetFileType(h) } != FILE_TYPE_DISK {
+        return false;
+    }
+    let mut wide = [0u16; 1024];
+    let n = unsafe { GetFinalPathNameByHandleW(h, wide.as_mut_ptr(), wide.len() as u32, 0) } as usize;
+    if n == 0 || n >= wide.len() {
+        return false;
+    }
+    let path = String::from_utf16_lossy(&wide[..n]).to_ascii_lowercase();
+    let letter = (letter as char).to_ascii_lowercase();
+    let unc = format!("\\\\?\\unc\\mount\\{letter}\\");
+    let dos = format!("\\\\?\\{letter}:\\");
+    path.starts_with(&unc) || path.starts_with(&dos)
+}
+
 fn drive_bits() -> u32 {
     let mut bits = 1 << 2;
     if let Some(letter) = mount_drive() {

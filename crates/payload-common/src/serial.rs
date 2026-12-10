@@ -581,6 +581,43 @@ unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, 
         }
         let start = std::time::Instant::now();
         let r = unsafe { orig::<unsafe extern "system" fn(P, *mut u8, u32, *mut u32, P) -> i32>(3)(h, buf, n, read, ov) };
+        let call_error = unsafe { windows_sys::Win32::Foundation::GetLastError() };
+        // an overlapped read of the image's file pending on the network mount, completed here:
+        // games read their files through overlapped handles and take only a read that
+        // completes at once (Unreal Engine 4.12, Magician's Dead: a pending read of its
+        // .uproject failed, "Invalid Json Token"); a local disk's cached reads, Wine's, and
+        // WinFsp's local disk complete at once, the network drive's go to the mount. A
+        // synchronous completion is one an overlapped read may have: event set, completion
+        // packet queued alike.
+        if r == 0 && !ov.is_null() && call_error == windows_sys::Win32::Foundation::ERROR_IO_PENDING && crate::drive::on_network_mount(h) {
+            // waited until the read's status is no longer STATUS_PENDING: with no event in the
+            // OVERLAPPED, GetOverlappedResult waits on the file handle, which another I/O left
+            // signaled, and returned TRUE with 0 bytes, the read still pending (the game took
+            // an empty file)
+            let mut got = 0u32;
+            let mut ok;
+            let start = std::time::Instant::now();
+            loop {
+                ok = unsafe { windows_sys::Win32::System::IO::GetOverlappedResult(h, ov.cast(), &mut got, 1) };
+                let status = unsafe { std::ptr::read_volatile(ov as *const usize) };
+                if status != 0x103 || start.elapsed() > std::time::Duration::from_secs(30) {
+                    break;
+                }
+                std::thread::yield_now();
+            }
+            static LOGGED: AtomicUsize = AtomicUsize::new(0);
+            if LOGGED.fetch_add(1, Ordering::Relaxed) < 6 {
+                let off = unsafe { *(ov as *const u32).add(4) as u64 | (*(ov as *const u32).add(5) as u64) << 32 };
+                let mut size = 0i64;
+                unsafe { windows_sys::Win32::Storage::FileSystem::GetFileSizeEx(h, &mut size) };
+                let status = unsafe { *(ov as *const usize) };
+                keep_last_error(|| log!("file: overlapped read pending on the network mount completed before returning: {n} bytes at {off} -> {got}, {ok}, status {status:#x}, file size {size}"));
+            }
+            if !read.is_null() {
+                unsafe { *read = got };
+            }
+            return ok;
+        }
         let took = start.elapsed();
         if keep_last_error(|| is_traced_pipe(h)) {
             let got = if read.is_null() { 0 } else { unsafe { *read } };
@@ -592,8 +629,8 @@ unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, 
             let got = if read.is_null() { 0 } else { unsafe { *read } };
             let slow = all_reads() && took.as_micros() > 2000;
             if (r == 0 || got != n || slow) && COUNT.fetch_add(1, Ordering::Relaxed) < 2000 {
-                let err = unsafe { windows_sys::Win32::Foundation::GetLastError() };
-                keep_last_error(|| log!("file: {h:?} read {n} -> {r} got {got} overlapped {} err {err} in {} us", !ov.is_null(), took.as_micros()));
+                let status = if ov.is_null() { 0 } else { unsafe { *(ov as *const usize) } };
+                keep_last_error(|| log!("file: {h:?} read {n} -> {r} got {got} overlapped {} err {call_error} status {status:#x} in {} us", !ov.is_null(), took.as_micros()));
             }
         }
         return r;
