@@ -107,6 +107,9 @@ merged. `exe` is a Windows path (`Z:\...`, `C:\...`). Run: `arcade-launcher <pro
 Port `batocera-wine-guns` behaviour (evdev guns via `ID_INPUT_GUN`, mouse fallback, DemulShooter packets to
 port 33610) into the launcher's gun input backend, reusing the common ArcadeState.
 
+Credit: Tovarichtch's original `batocera-wine-guns` bridge (https://github.com/Tovarichtch) was the
+reference for the initial lightgun implementation.
+
 ## Toolchain
 
 rustup (in ~/.cargo, not in the shell PATH: build.sh adds it) with `i686-pc-windows-gnu` +
