@@ -229,15 +229,34 @@ fn security_key() -> &'static [u8; 16] {
     static KEY: OnceLock<[u8; 16]> = OnceLock::new();
     KEY.get_or_init(|| {
         let path = std::env::var("WAL_NESICA_RFID_KEY_FILE").unwrap_or_else(|_| "C:\\TypeX3Temp.dat".into());
-        match std::fs::read(&path) {
+        if let Ok(d) = std::fs::read(&path)
+            && d.len() >= 16
+        {
+            return d[..16].try_into().unwrap();
+        }
+        let Err(e) = std::fs::write(&path, [0u8; 16]) else { return [0; 16] };
+        // native Windows: the root of drive C: is not writable for a user; the key in the
+        // game's folder, the game's reads of the path sent there
+        let name = path.rsplit(['\\', '/']).next().unwrap_or(&path).to_string();
+        let local = std::env::current_dir().map(|d| d.join(&name)).ok();
+        let Some(local) = local else {
+            log!("rfid: {path} not written: {e}");
+            return [0; 16];
+        };
+        let key = match std::fs::read(&local) {
             Ok(d) if d.len() >= 16 => d[..16].try_into().unwrap(),
             _ => {
-                if let Err(e) = std::fs::write(&path, [0u8; 16]) {
-                    log!("rfid: {path} not written: {e}");
+                if let Err(e2) = std::fs::write(&local, [0u8; 16]) {
+                    log!("rfid: {path} not written ({e}), nor {} ({e2})", local.display());
+                    return [0; 16];
                 }
                 [0; 16]
             }
-        }
+        };
+        let local = local.display().to_string();
+        log!("rfid: {path} not writable ({e}): the key in {local}");
+        wal_payload_common::drive::redirect_file(&path, &local);
+        key
     })
 }
 

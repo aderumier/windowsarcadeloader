@@ -6,6 +6,17 @@ name: Gouketsuji Ichizoku - Matsuri Senzo Kuyou
 # 6 buttons (b1-b6 -> btn1-b6, default mapping). Known build
 # (CRC 0x777df862) only through windowed-mode tweaks: no code patches needed.
 
+# The dump's saved settings (data/default/*.dat, left by its cabinet) kept the game on a black
+# screen after loading the logo, on Wine and Windows alike: hidden, the game writes fresh ones
+# (in the image's overlay).
+hide: [data/default/free.dat, data/default/property.dat, data/default/rank.dat, data/default/win.dat]
+
+# The game reads its .vsa archives in 3000-byte pieces, a few per frame: from an image or a
+# share (a round trip per read) the loading took minutes behind a black screen. Read whole
+# when opened, served from memory.
+env:
+  WAL_READ_CACHE: .vsa
+
 # Control names (the GUI's mapping rows).
 controls:
   b1: Button 1

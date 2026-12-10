@@ -24,6 +24,9 @@ mod gui;
 mod input;
 mod keys;
 #[cfg(windows)]
+#[path = "win/defender.rs"]
+mod defender;
+#[cfg(windows)]
 #[path = "win/keyboard.rs"]
 mod keyboard;
 mod mapping;

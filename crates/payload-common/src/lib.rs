@@ -7,6 +7,8 @@
 // the card binders' software canvas (Super Dragon Ball Heroes, Injustice Arcade)
 #[cfg(feature = "card-ui")]
 pub mod card_ui;
+pub mod file_cache;
+pub mod shell;
 // the ABAAS game server (player data, rankings) of Sega's APM3 and ALLS games
 pub mod abaas_gs;
 // AimeDB, the Aime card database (the card's Aime id)
@@ -289,6 +291,11 @@ pub fn start(name: &'static str) {
             if border::config().is_some() { border_d3d11::init(); }
             screenshot::init();
             window::init();
+            shell::init();
+            #[cfg(target_arch = "x86")]
+            if std::env::var("WAL_DDRAW_SCALE").is_ok_and(|v| v.trim() == "1") {
+                border_ddraw::init();
+            }
             // OpenGL pictures of the game's own size scaled to the window (`WAL_GL_SCALE`)
             glscale::init_generic();
             split_capture::init();

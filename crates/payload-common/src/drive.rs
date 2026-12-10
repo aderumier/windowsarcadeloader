@@ -249,6 +249,7 @@ fn dirs() -> &'static [MappedDir] {
 
 /// A file of the launcher's `WAL_RUN_FALLBACK`: the run directory's path (full, lower case,
 /// `\\` separators) and the dump's file.
+#[derive(Clone)]
 struct RunFile {
     run: Vec<u16>,
     ansi: Vec<u8>,
@@ -308,13 +309,84 @@ fn full_normalized(path: &[u16]) -> Option<Vec<u16>> {
     Some(normalized(&buf))
 }
 
-fn find_run_file(path: &[u16]) -> Option<&'static RunFile> {
+fn find_run_file(path: &[u16]) -> Option<RunFile> {
     let full = full_normalized(path)?;
-    run_files().iter().find(|f| f.run == full)
+    if let Some(f) = run_files().iter().find(|f| f.run == full) {
+        return Some(f.clone());
+    }
+    EXTRA_FILES.lock().unwrap().iter().find(|f| f.run == full).cloned()
+}
+
+/// Files the payload itself redirects ([`redirect_file`]).
+static EXTRA_FILES: std::sync::Mutex<Vec<RunFile>> = std::sync::Mutex::new(Vec::new());
+
+/// No `WAL_RUN_FALLBACK` file and no payload file redirect.
+fn no_files() -> bool {
+    run_files().is_empty() && EXTRA_FILES.lock().unwrap().is_empty()
+}
+
+/// The payload's own file redirect of `path` ([`redirect_file`]), for hooks that replace the file
+/// functions of a module (the serial ports' `CreateFile` of Left 4 Dead: Survivors'
+/// `inputsystem.dll`, which also reads the Type X3 key): `None` without one.
+pub fn own_redirect_a(path: *const u8) -> Option<Vec<u8>> {
+    if EXTRA_FILES.lock().unwrap().is_empty() {
+        return None;
+    }
+    run_fallback_ansi(path).and_then(|r| r.replaced)
+}
+
+/// Wide [`own_redirect_a`].
+pub fn own_redirect_w(path: *const u16) -> Option<Vec<u16>> {
+    if EXTRA_FILES.lock().unwrap().is_empty() {
+        return None;
+    }
+    run_fallback_wide(path).and_then(|r| r.replaced)
+}
+
+/// `WAL_FILE_REDIRECT=<from>=<to>|...`: files the game opens replaced by others (paths from the
+/// game's folder, or absolute), when the replacement exists: KOF XIII Climax's original
+/// `opening.wmv.orig` instead of the remux its dumps carry for older Wine (native Windows gave
+/// the remux's movie texture no frame). Read once.
+fn file_redirects() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let Ok(spec) = std::env::var("WAL_FILE_REDIRECT") else { return };
+        let mut exe = vec![0u16; 1024];
+        let n = unsafe { GetModuleFileNameW(std::ptr::null_mut(), exe.as_mut_ptr(), exe.len() as u32) } as usize;
+        let exe = String::from_utf16_lossy(&exe[..n]);
+        let dir = exe.rsplit_once('\\').map_or("", |(d, _)| d).to_string();
+        let full = |p: &str| {
+            let p = p.trim().replace('/', "\\");
+            if p.len() > 1 && (p.as_bytes()[1] == b':' || p.starts_with("\\\\")) { p } else { format!("{dir}\\{p}") }
+        };
+        for entry in spec.split('|').filter(|e| !e.trim().is_empty()) {
+            if let Some((from, to)) = entry.split_once('=') {
+                let (from, to) = (full(from), full(to));
+                // a dump without the replacement keeps its file
+                if !std::path::Path::new(&to).is_file() {
+                    log!("drive: {from} kept ({to} absent)");
+                    continue;
+                }
+                let run = normalized(&from.encode_utf16().collect::<Vec<_>>());
+                EXTRA_FILES.lock().unwrap().push(RunFile { run, ansi: ansi_path(&to), wide: to.encode_utf16().collect() });
+                log!("drive: {from} redirected to {to}");
+            }
+        }
+    });
+}
+
+/// `from` (an absolute path) opened as `to` by the game's file functions, the hooks installed if
+/// needed: a file a game reads where a real Windows user cannot write (Left 4 Dead: Survivors'
+/// Type X3 key `C:\TypeX3Temp.dat`).
+pub fn redirect_file(from: &str, to: &str) {
+    let run = normalized(&from.encode_utf16().collect::<Vec<_>>());
+    EXTRA_FILES.lock().unwrap().push(RunFile { run, ansi: ansi_path(to), wide: to.encode_utf16().collect() });
+    log!("drive: {from} redirected to {to}");
+    init_drives();
 }
 
 fn run_fallback_wide(p: *const u16) -> Option<Redirected<u16>> {
-    if run_files().is_empty() || p.is_null() {
+    if no_files() || p.is_null() {
         return None;
     }
     let mut len = 0;
@@ -328,7 +400,7 @@ fn run_fallback_wide(p: *const u16) -> Option<Redirected<u16>> {
 
 fn run_fallback_ansi(p: *const u8) -> Option<Redirected<u8>> {
     use windows_sys::Win32::Globalization::{CP_ACP, MultiByteToWideChar};
-    if run_files().is_empty() || p.is_null() {
+    if no_files() || p.is_null() {
         return None;
     }
     let n = unsafe { MultiByteToWideChar(CP_ACP, 0, p, -1, std::ptr::null_mut(), 0) };
@@ -391,8 +463,21 @@ fn game_drive() -> Option<&'static GameDrive> {
         .as_ref()
 }
 
+/// `WAL_MOUNT_DRIVE=<letter>` (the launcher, native Windows): the image mounted as a network
+/// drive, reported as a fixed disk (games refusing to save on a remote drive).
+fn mount_drive() -> Option<u8> {
+    static LETTER: OnceLock<Option<u8>> = OnceLock::new();
+    *LETTER.get_or_init(|| {
+        let letter = std::env::var("WAL_MOUNT_DRIVE").ok()?.bytes().next()?.to_ascii_uppercase();
+        letter.is_ascii_uppercase().then_some(letter)
+    })
+}
+
 fn drive_bits() -> u32 {
     let mut bits = 1 << 2;
+    if let Some(letter) = mount_drive() {
+        bits |= 1 << (letter - b'A');
+    }
     if let Some(letter) = letter() {
         bits |= 1 << (letter - b'A');
     }
@@ -492,7 +577,7 @@ unsafe extern "C" fn sqlite3_open16(path: *const u16, db: P) -> i32 {
 /// The payload's stand-in for SQLite's open function `name` (`real` its own), for the
 /// `DllImport`s resolved by `mono_imports`; `None` for another function or without a redirect.
 pub fn sqlite_import(name: &str, real: usize) -> Option<usize> {
-    if real == 0 || (letter().is_none() && game_drive().is_none() && mapped().is_empty() && dirs().is_empty() && run_files().is_empty()) {
+    if real == 0 || (letter().is_none() && game_drive().is_none() && mapped().is_empty() && dirs().is_empty() && no_files()) {
         return None;
     }
     let (i, f) = match name {
@@ -602,7 +687,7 @@ fn init_game_drive() {
     if let Some(o) = unsafe { iat::hook("ole32.dll", "CoCreateInstance", CoCreateInstance as *const () as usize) } {
         GRAPH_ORIG[0].store(o, Ordering::Relaxed);
     }
-    if game_drive().is_none() && mapped().is_empty() {
+    if game_drive().is_none() && mapped().is_empty() && mount_drive().is_none() {
         return;
     }
     // the current directory is the game drive's root: with the cabinet drives alone, it is
@@ -769,7 +854,8 @@ macro_rules! hooks {
         /// Installs the redirection of the launcher's cabinet drives (`WAL_DRIVES`), in every
         /// program the payload runs in; a system's own [`init_letter`] adds its drive to it.
         pub fn init_drives() {
-            if !mapped().is_empty() || !dirs().is_empty() || !run_files().is_empty() {
+            file_redirects();
+            if !mapped().is_empty() || !dirs().is_empty() || !no_files() {
                 install();
             }
         }
@@ -790,7 +876,7 @@ macro_rules! hooks {
                 }
                 // the payload's own files on the cabinet drives (the AMEX board's Y:\amex, the
                 // image information E:\ICF1)
-                if !mapped().is_empty() || !dirs().is_empty() || !run_files().is_empty() {
+                if !mapped().is_empty() || !dirs().is_empty() || !no_files() {
                     redirect_self();
                 }
                 profile_hooks();

@@ -10,6 +10,11 @@ name: The King of Fighters XIII Climax (Type X2)
 tricks: [xact]
 
 env:
+  # Native Windows: the device is made at 640x480 then reset to 1280x720, a Reset Direct3D 9
+  # refused (D3DERR_INVALIDCALL), the device lost: made at 1280x720 from the start, the Reset
+  # to the same size skipped.
+  WAL_D3D9_BORDERLESS_SIZE: 1280x720
+  WAL_D3D9_RESET_SKIP: "1"
   # media.kof is encrypted: its content key comes from Taito's crypto service
   # (\\.\pipe\TtxAppCtyptPipe), as on the NESiCA build (same RSA key as the dump's
   # TypeXmulti\txac\303002.key, plaintext key reply).

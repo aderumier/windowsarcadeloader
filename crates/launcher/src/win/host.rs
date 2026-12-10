@@ -58,6 +58,8 @@ pub struct Wine {
     /// The loader's runtime DLLs and the profile's verbs (`apply_tricks`).
     runtimes: runtimes::Runtimes,
     tricks: std::cell::RefCell<Vec<String>>,
+    /// The executable's imported DLLs ([`Self::scan_imports`]).
+    exe_imports: std::cell::RefCell<Vec<String>>,
 }
 
 /// `CREATE_NO_WINDOW`: a console program started without a console window.
@@ -100,6 +102,7 @@ impl Wine {
             fonts: Default::default(),
             runtimes: runtimes::Runtimes::new(config.path(Path::new("runtimes"))),
             tricks: Default::default(),
+            exe_imports: Default::default(),
         };
         host.set_env("DXVK_LOG_LEVEL", "none");
         host.set_env("VKD3D_DEBUG", "none");
@@ -330,6 +333,7 @@ impl Wine {
     /// Wine has them built in, a profile lists none of them.
     pub fn scan_imports(&self, exe: &Path) {
         let mut dlls = rundir_imports(exe);
+        *self.exe_imports.borrow_mut() = dlls.clone();
         if let Some(dir) = exe.parent()
             && let Ok(entries) = fs::read_dir(dir)
         {
@@ -439,6 +443,7 @@ impl Wine {
                 None => eprintln!("host: no DXVK in {} ({arch}): Windows' Direct3D", self.runner.display()),
             }
         }
+        let mut windows_ddraw = matches!(self.graphics, Graphics::Wine);
         if matches!(self.graphics, Graphics::D7vk) && !pe64 {
             match component("d7vk").and_then(|d| file_in(&d, "ddraw.dll")) {
                 Some(src) => {
@@ -447,8 +452,20 @@ impl Wine {
                     let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
                     out.push((Path::new(&windir).join("SysWOW64\\ddraw.dll"), "ddraw_.dll"));
                 }
-                None => eprintln!("host: this runner has no d7vk: Windows' DirectDraw"),
+                None => {
+                    eprintln!("host: this runner has no d7vk: Windows' DirectDraw");
+                    windows_ddraw = true;
+                }
             }
+        }
+        // Windows' DirectDraw does not scale: a game's picture copied to the primary surface
+        // (its display mode refused) is scaled onto the screen by the payload (border_ddraw.rs)
+        // (not for a game drawing with another API: Direct3D 8/9/11, OpenGL)
+        let other_api = self.exe_imports.borrow().iter().any(|d| {
+            ["d3d8.dll", "d3d9.dll", "d3d10.dll", "d3d11.dll", "dxgi.dll", "opengl32.dll"].iter().any(|a| d.eq_ignore_ascii_case(a))
+        });
+        if windows_ddraw && !other_api && !pe64 && !self.dry_run {
+            self.set_env("WAL_DDRAW_SCALE", "1");
         }
         out
     }

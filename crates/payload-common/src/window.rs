@@ -319,7 +319,17 @@ unsafe extern "system" fn change_display_settings(mode: *const c_void, flags: u3
 unsafe extern "system" fn change_display_settings_ex(_name: *const c_void, mode: *const c_void, _hwnd: HWND, flags: u32, _param: P) -> i32 {
     static LOGGED: AtomicBool = AtomicBool::new(false);
     if !LOGGED.swap(true, Ordering::Relaxed) {
-        log!("window: display mode change (mode {mode:?}, flags {flags:#x}) not done");
+        // DEVMODEW (dmSize at 68): dmBitsPerPel at 168, dmPelsWidth at 172, dmPelsHeight at 176;
+        // DEVMODEA (dmSize at 36, the A function's mode passed on): 104, 108, 112
+        let size = if mode.is_null() { String::new() } else {
+            let m = mode as *const u8;
+            let at = |o: usize| unsafe { (m.add(o) as *const u32).read_unaligned() };
+            let ansi = matches!(unsafe { (m.add(36) as *const u16).read_unaligned() }, 124 | 148 | 156);
+            let wide = !ansi;
+            let o = if wide { 168 } else { 104 };
+            format!(" {}x{} {} bits", at(o + 4), at(o + 8), at(o))
+        };
+        log!("window: display mode change{size} (flags {flags:#x}) not done");
     }
     0 // DISP_CHANGE_SUCCESSFUL
 }

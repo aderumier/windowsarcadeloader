@@ -806,6 +806,12 @@ fn process(packet: &[u8]) -> Vec<u8> {
     // reports (status 3) and the game resends the same bytes, then stops (error 903, "JVS
     // error"). The packet is answered as it parses; its outputs a b, still before `33 06`, hold
     // the card dispenser's motor.
+    // and its output thread, polling without a pause, took the port from its input thread on
+    // Windows (its inputs read once every 1-4 s: the dispenser's ENABLE seen too late, error
+    // 100): a packet without an input poll answered after a real board's time
+    if board.wontertainment && !cmds.contains(&0x20) && !crate::registry::under_wine() {
+        std::thread::sleep(std::time::Duration::from_millis(3));
+    }
     if board.wontertainment && crate::jvs::bad_checksum(packet) {
         if let Some(p) = packet.windows(2).skip(5).position(|w| w == [0x33, 0x06]).map(|p| p + 5) {
             won_output(board, packet[p - 2]);

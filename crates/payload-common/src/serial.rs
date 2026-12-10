@@ -414,7 +414,14 @@ unsafe extern "system" fn create_file_a(name: *const u8, a: u32, s: u32, sa: P, 
     if let Some(h) = port_a(name) {
         return h;
     }
+    // the payload's own file redirects, whichever hook took this module's entry first
+    let own = crate::drive::own_redirect_a(name);
+    let name = own.as_ref().map_or(name, |v| v.as_ptr());
     let h = unsafe { orig::<unsafe extern "system" fn(*const u8, u32, u32, P, u32, u32, P) -> P>(0)(name, a, s, sa, d, f, t) };
+    if !name.is_null() {
+        let path = unsafe { std::ffi::CStr::from_ptr(name.cast()) }.to_string_lossy().into_owned();
+        keep_last_error(|| crate::file_cache::opened(h, &path, a, f));
+    }
     if trace_files() && !name.is_null() {
         trace_open(unsafe { std::ffi::CStr::from_ptr(name.cast()) }.to_string_lossy().into_owned(), h);
     }
@@ -449,7 +456,7 @@ unsafe extern "system" fn create_file_w(name: *const u16, a: u32, s: u32, sa: P,
         let wide = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name, len) });
         let upper = wide.to_ascii_uppercase();
         let bare = upper.trim_start_matches("\\\\.\\").trim_start_matches("\\\\?\\");
-        let every = std::env::var("WAL_FILE_TRACE").is_ok_and(|v| v.trim() == "3");
+        let every = std::env::var("WAL_FILE_TRACE").is_ok_and(|v| matches!(v.trim(), "3" | "4" | "5"));
         if every {
             log!("serial: opening {wide}");
         } else if upper.starts_with("\\\\") || ((bare.starts_with("COM") || bare.starts_with("LPT")) && bare[3..].chars().all(|c| c.is_ascii_digit())) {
@@ -459,7 +466,17 @@ unsafe extern "system" fn create_file_w(name: *const u16, a: u32, s: u32, sa: P,
             }
         }
     }
+    let own = crate::drive::own_redirect_w(name);
+    let name = own.as_ref().map_or(name, |v| v.as_ptr());
     let h = unsafe { orig::<unsafe extern "system" fn(*const u16, u32, u32, P, u32, u32, P) -> P>(1)(name, a, s, sa, d, f, t) };
+    if !name.is_null() {
+        let mut len = 0;
+        while unsafe { *name.add(len) } != 0 {
+            len += 1;
+        }
+        let path = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name, len) });
+        keep_last_error(|| crate::file_cache::opened(h, &path, a, f));
+    }
     if trace_files() && !name.is_null() {
         let mut len = 0;
         while unsafe { *name.add(len) } != 0 {
@@ -536,6 +553,18 @@ unsafe fn complete(ov: P, n: u32) {
     }
 }
 
+/// `WAL_FILE_TRACE=4`: short or failed file reads logged.
+fn read_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("WAL_FILE_TRACE").is_ok_and(|v| matches!(v.trim(), "4" | "5")))
+}
+
+/// `WAL_FILE_TRACE=5`: file reads slower than 2 ms logged too (2000 at most).
+fn all_reads() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("WAL_FILE_TRACE").is_ok_and(|v| v.trim() == "5"))
+}
+
 unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, ov: P) -> i32 {
     if is_sink_handle(h) {
         if SINK_TRACE_COUNT.fetch_add(1, Ordering::Relaxed) < 40 {
@@ -547,11 +576,25 @@ unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, 
         return 1;
     }
     let Some(device) = device(h) else {
+        if ov.is_null() && let Some(r) = crate::file_cache::read(h, buf, n, read) {
+            return r;
+        }
+        let start = std::time::Instant::now();
         let r = unsafe { orig::<unsafe extern "system" fn(P, *mut u8, u32, *mut u32, P) -> i32>(3)(h, buf, n, read, ov) };
+        let took = start.elapsed();
         if keep_last_error(|| is_traced_pipe(h)) {
             let got = if read.is_null() { 0 } else { unsafe { *read } };
             let err = unsafe { windows_sys::Win32::Foundation::GetLastError() };
             keep_last_error(|| log!("file: pipe {h:?} read {n} -> {r} got {got} overlapped {} err {err}", !ov.is_null()));
+        } else if read_trace() {
+            // `WAL_FILE_TRACE=4`: every file read (its size asked and got), 2000 at most
+            static COUNT: AtomicUsize = AtomicUsize::new(0);
+            let got = if read.is_null() { 0 } else { unsafe { *read } };
+            let slow = all_reads() && took.as_micros() > 2000;
+            if (r == 0 || got != n || slow) && COUNT.fetch_add(1, Ordering::Relaxed) < 2000 {
+                let err = unsafe { windows_sys::Win32::Foundation::GetLastError() };
+                keep_last_error(|| log!("file: {h:?} read {n} -> {r} got {got} overlapped {} err {err} in {} us", !ov.is_null(), took.as_micros()));
+            }
         }
         return r;
     };
@@ -620,6 +663,7 @@ unsafe extern "system" fn close_handle(h: P) -> i32 {
         log!("file: pipe {h:?} closed");
         PIPES.lock().unwrap().retain(|p| *p != h as usize);
     }
+    crate::file_cache::closed(h);
     unsafe { orig::<unsafe extern "system" fn(P) -> i32>(4)(h) }
 }
 
