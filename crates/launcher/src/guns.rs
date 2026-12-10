@@ -1,5 +1,8 @@
 //! Lightguns and mice aiming like lightguns, read with evdev (port of batocera-wine-guns).
 //!
+//! Credit: the initial lightgun implementation used Tovarichtch's original batocera-wine-guns
+//! bridge (<https://github.com/Tovarichtch>) as its reference. Thanks!
+//!
 //! * Guns: devices udev tags `ID_INPUT_GUN=1`. When none is tagged (no Batocera gun rules), an
 //!   absolute pointer, `ABS_X`/`ABS_Y` + `BTN_LEFT`, that is not a touchpad nor a virtual
 //!   device (Wolf's/Sunshine's streaming pointers). With tags, only them: a Sinden's raw mouse
