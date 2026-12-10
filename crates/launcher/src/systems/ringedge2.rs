@@ -1,4 +1,5 @@
-//! Sega RingEdge 2 (NRS engine): Border Break Scramble (`nrs.exe`).
+//! Sega RingEdge 2 (NRS engine): Border Break Air Burst, Scramble and X (`nrs.exe`), Shining
+//! Force Cross Exlesia.
 //!
 //! The same amLib stack as RingEdge (amDongle keychip, amJvs JVS board, amSram/amEeprom,
 //! amBackup, amPlatform, ALL.Net): it reuses the `payload-ringedge` payload (`wal_ringedge.dll`),

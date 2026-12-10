@@ -169,8 +169,53 @@ pub(crate) fn init() {
             None => log!("devices: {dll}!{name} not imported"),
         }
     }
+    if graphic_device().is_some() {
+        match unsafe { iat::hook("user32.dll", "EnumDisplayDevicesA", enum_display_devices_a as *const () as usize) } {
+            Some(o) => ENUM_DISPLAY_DEVICES.store(o, Ordering::Relaxed),
+            None => log!("devices: user32.dll!EnumDisplayDevicesA not imported"),
+        }
+    }
     log!("devices: SRAM and EEPROM in {dir}");
     crate::pcp::init_ds_file(&dir);
+}
+
+// ── The graphics chip ───────────────────────────────────────────────────────────────────────
+
+/// `WAL_RINGEDGE_GRAPHIC_DEVICE=<vendor>:<device>` (hex, HwInfo.ini's graphic-device): the PCI
+/// id of the display adapters amPlatformGetGraphicInfo reads (EnumDisplayDevicesA's DeviceID,
+/// `PCI\VEN_..&DEV_..`), and their name. Border Break Air Burst wants the RingEdge's GeForce
+/// 9600 GS (`10de:0623`), else "Error 0905 Graphic Function Not Found".
+fn graphic_device() -> Option<&'static (String, String)> {
+    static ID: std::sync::OnceLock<Option<(String, String)>> = std::sync::OnceLock::new();
+    ID.get_or_init(|| {
+        let v = std::env::var("WAL_RINGEDGE_GRAPHIC_DEVICE").ok()?;
+        let (vendor, device) = v.trim().split_once(':')?;
+        let (vendor, device) = (vendor.to_ascii_uppercase(), device.to_ascii_uppercase());
+        let name = if vendor == "10DE" { "NVIDIA GeForce 9600 GS" } else { "Display adapter" };
+        Some((format!("PCI\\VEN_{vendor}&DEV_{device}&SUBSYS_00000000&REV_A1"), name.to_string()))
+    })
+    .as_ref()
+}
+
+static ENUM_DISPLAY_DEVICES: AtomicUsize = AtomicUsize::new(0);
+
+/// `EnumDisplayDevicesA`: the adapters (no device name asked) with the cabinet's chip id.
+unsafe extern "system" fn enum_display_devices_a(device: *const u8, index: u32, info: *mut u8, flags: u32) -> i32 {
+    let f: unsafe extern "system" fn(*const u8, u32, *mut u8, u32) -> i32 = unsafe { std::mem::transmute(ENUM_DISPLAY_DEVICES.load(Ordering::Relaxed)) };
+    let ok = unsafe { f(device, index, info, flags) };
+    if ok != 0 && device.is_null() && !info.is_null() {
+        if let Some((id, name)) = graphic_device() {
+            // DISPLAY_DEVICEA { cb, DeviceName[32], DeviceString[128], StateFlags, DeviceID[128], DeviceKey[128] }
+            let put = |at: usize, text: &str| unsafe {
+                let bytes = &text.as_bytes()[..text.len().min(127)];
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), info.add(at), bytes.len());
+                *info.add(at + bytes.len()) = 0;
+            };
+            put(36, name);
+            put(168, id);
+        }
+    }
+    ok
 }
 
 /// Device name of a path opened by the game (`\\.\mxsram` -> `mxsram`), lower case.

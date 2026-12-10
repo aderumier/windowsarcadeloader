@@ -256,6 +256,12 @@ const SCRAMBLE: Build = Build { role_crc: 0x1296aa8, role: 0x1296ad8, credit_rea
 /// Border Break X 5.7.1 (built 2017-11-06): the same code, its data moved.
 const X: Build = Build { role_crc: 0x1216c48, role: 0x1216c78, credit_ready: 0xe4ae90, credit_config: 0xe4ae9a, credit_record: 0x11c3e22, complete: true };
 
+/// Border Break Air Burst 1.00.00 (built 2010-09-07): an older protocol (flat attend settings),
+/// its answers completed by the game's classes as X's. amCreditInit FUN_007acff0 (its
+/// configuration copied from 0xf08fbc, the backup's credit record); its role left as it is (the
+/// boot shows SERVER: 01).
+const AIR_BURST: Build = Build { role_crc: 0, role: 0, credit_ready: 0x8cbbf0, credit_config: 0x8cbbf6, credit_record: 0xb08fbe, complete: true };
+
 /// The running build, told by its PE header's time stamp (Scramble's when unknown).
 pub(crate) fn build() -> &'static Build {
     let base = base();
@@ -266,6 +272,7 @@ pub(crate) fn build() -> &'static Build {
     match stamp {
         0x59ff_cf08 => &X,
         0x5477_ee2e => &SCRAMBLE,
+        0x4c85_fcaf => &AIR_BURST,
         _ => {
             log!("bbserver: unknown build {stamp:#x}, Scramble's addresses");
             &SCRAMBLE
@@ -281,6 +288,9 @@ pub(crate) fn build() -> &'static Build {
 pub(crate) fn set_role() {
     let role = std::env::var("WAL_RINGEDGE_BB_ROLE").ok().and_then(|v| v.trim().parse::<u8>().ok()).unwrap_or(1);
     let (base, build) = (base(), build());
+    if build.role == 0 {
+        return;
+    }
     std::thread::spawn(move || {
         let (crc, at) = ((base + build.role_crc) as *const u32, (base + build.role) as *mut u8);
         for _ in 0..60_000 {
@@ -305,6 +315,9 @@ pub(crate) fn free_play() {
         return;
     }
     let (base, build) = (base(), build());
+    if build.credit_ready == 0 {
+        return;
+    }
     std::thread::spawn(move || {
         let (ready, config, record) = ((base + build.credit_ready) as *const u32, (base + build.credit_config) as *mut u8, (base + build.credit_record) as *mut u8);
         for _ in 0..120_000 {
@@ -514,6 +527,9 @@ fn complete(command: &str, pairs: &mut [(String, String)]) {
     if command != "attend_response" {
         return;
     }
+    if pairs.iter().any(|(k, _)| k == "gp_by_1credit") {
+        return complete_flat(pairs);
+    }
     let Some((_, rules)) = pairs.iter_mut().find(|(k, _)| k == "rules") else {
         return;
     };
@@ -543,6 +559,43 @@ fn complete(command: &str, pairs: &mut [(String, String)]) {
         }
     }
     *rules = fields.iter().map(|f| format!("{f}del")).collect();
+}
+
+/// Border Break Air Burst's `attend_response`: its settings flat, each rule's field a key of
+/// its own with one value per rule (8), the GP a credit buys as a key each (all 0 by default:
+/// "0 GP" for any credit). Its stages 11 ILND01, 12 ILND02, 13 EURO01, 14 EURO02, 15 CANY01,
+/// 16 CANY02 (`WAL_RINGEDGE_BB_STAGES`, default `11,13,15,12`).
+fn complete_flat(pairs: &mut [(String, String)]) {
+    let stages = match std::env::var("WAL_RINGEDGE_BB_STAGES") {
+        Ok(_) => stages(),
+        Err(_) => [11, 13, 15, 12],
+    };
+    let mut per_rule: Vec<(&str, u32)> = vec![
+        ("map_member", 10),
+        ("bot_member", 10),
+        ("map_limit_time", 600),
+        ("map_limit_core", 100),
+        ("tmp_limit_time", 600),
+        ("tmp_limit_core", 100),
+        // seconds
+        ("battle_time", 600),
+        ("respawn_interval", 10),
+        ("break_chance_rate", 100),
+        ("doubleup_rate", 100),
+        ("cp_bounus_rate", 100),
+    ];
+    let names = ["stage_id_1", "stage_id_2", "stage_id_3", "stage_id_4"];
+    per_rule.extend(names.iter().zip(stages).map(|(n, s)| (*n, s)));
+    // the arcade's prices: 260 GP a credit
+    let single = [("gp_by_1credit", 260), ("gp_by_2credit", 520), ("gp_by_3credit", 780), ("gp_by_5credit", 1300)];
+    for (key, value) in pairs.iter_mut() {
+        if let Some((_, v)) = per_rule.iter().find(|(k, _)| k == key) {
+            let count = value.matches("del").count();
+            *value = format!("{v}del").repeat(count);
+        } else if let Some((_, v)) = single.iter().find(|(k, _)| k == key) {
+            *value = v.to_string();
+        }
+    }
 }
 
 /// The game's response classes (`NetData<Command>Response`, found by their RTTI names) parse

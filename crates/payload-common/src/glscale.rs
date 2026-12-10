@@ -8,7 +8,8 @@
 //! `GetClientRect` reports that size: it draws that much, in the lower left corner of its
 //! window's back buffer; before each `wglSwapBuffers` that
 //! corner is copied (a framebuffer of its own) and drawn back over the whole back buffer,
-//! scaled, aspect kept (black bars).
+//! scaled, aspect kept (black bars). `WAL_RINGEDGE_GL_SCALE_GLUT=1`: the same for a window GLUT
+//! (glut32.dll) creates.
 
 use std::ffi::{CStr, c_char, c_void};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
@@ -31,17 +32,30 @@ pub(crate) fn init() -> bool {
     };
     WIDTH.store(w, Ordering::Relaxed);
     HEIGHT.store(h, Ordering::Relaxed);
-    if let Some(o) = unsafe { iat::hook("user32.dll", "GetClientRect", get_client_rect as *const () as usize) } {
-        ORIG_CLIENT_RECT.store(o, Ordering::Relaxed);
-    }
-    for (name, hook, orig) in [
-        ("RegisterClassA", register_class_a as *const () as usize, &ORIG_REGISTER_A),
-        ("RegisterClassExA", register_class_ex_a as *const () as usize, &ORIG_REGISTER_EX_A),
-        ("RegisterClassExW", register_class_ex_w as *const () as usize, &ORIG_REGISTER_EX_W),
-    ] {
-        if let Some(o) = unsafe { iat::hook("user32.dll", name, hook) } {
-            orig.store(o, Ordering::Relaxed);
+    // the game's module, and with `WAL_RINGEDGE_GL_SCALE_GLUT=1` GLUT's (Border Break Air
+    // Burst: glut32.dll registers the window's class, handles its size and asks its client area)
+    let glut = if std::env::var("WAL_RINGEDGE_GL_SCALE_GLUT").is_ok_and(|v| v.trim() == "1") {
+        unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleA(c"glut32.dll".as_ptr().cast()) as usize }
+    } else {
+        0
+    };
+    let modules = [Some(iat::game_module()), Some(glut).filter(|&m| m != 0)];
+    for module in modules.into_iter().flatten() {
+        if let Some(o) = unsafe { iat::hook_module(module, "user32.dll", "GetClientRect", get_client_rect as *const () as usize) } {
+            ORIG_CLIENT_RECT.store(o, Ordering::Relaxed);
         }
+        for (name, hook, orig) in [
+            ("RegisterClassA", register_class_a as *const () as usize, &ORIG_REGISTER_A),
+            ("RegisterClassExA", register_class_ex_a as *const () as usize, &ORIG_REGISTER_EX_A),
+            ("RegisterClassExW", register_class_ex_w as *const () as usize, &ORIG_REGISTER_EX_W),
+        ] {
+            if let Some(o) = unsafe { iat::hook_module(module, "user32.dll", name, hook) } {
+                orig.store(o, Ordering::Relaxed);
+            }
+        }
+    }
+    if glut != 0 {
+        log!("glscale: GLUT's window too");
     }
     log!("glscale: drawn at {w}x{h}, scaled to the window");
     true
