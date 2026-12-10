@@ -788,10 +788,20 @@ pub fn requested(hwnd: HWND) -> Option<(u32, u32)> {
     requested.iter().find(|r| r.0 == hwnd as usize).map(|r| (r.1 as u32, r.2 as u32))
 }
 
-/// A new top-level window forced to another size: the size it asked for remembered.
+/// A new top-level window forced to another size: the client size it asked for remembered
+/// (its frame of the style it asked for taken off: KOF Maximum Impact's 656x519 captioned
+/// window draws 640x480, scaled as 656x519 its picture was shifted, the top of the buffer shown).
 pub(crate) fn remember_created(hwnd: HWND, parent: HWND, style: u32, w: i32, h: i32, forced: (i32, i32)) {
     if top_level(parent) && style & WS_CHILD == 0 && w > 0 && h > 0 && (w, h) != forced {
-        remember(hwnd, w, h);
+        let mut frame = windows_sys::Win32::Foundation::RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        let (cw, ch) = if unsafe { windows_sys::Win32::UI::WindowsAndMessaging::AdjustWindowRectEx(&mut frame, style, 0, 0) } != 0 {
+            (w - (frame.right - frame.left), h - (frame.bottom - frame.top))
+        } else {
+            (w, h)
+        };
+        if cw > 0 && ch > 0 {
+            remember(hwnd, cw, ch);
+        }
     }
 }
 

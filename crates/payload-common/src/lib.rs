@@ -71,6 +71,9 @@ pub mod desktop;
 // the cabinet's DNS: the store's router and ALL.Net's hosts, the virtual router
 #[cfg(windows)]
 pub mod dns;
+// Winsock started before the game's DLL loads (DLLs opening sockets under the loader lock)
+#[cfg(windows)]
+pub mod winsock_ready;
 pub mod dxgi_size;
 #[cfg(windows)]
 mod crypto_keys;

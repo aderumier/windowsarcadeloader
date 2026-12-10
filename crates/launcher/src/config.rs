@@ -75,6 +75,8 @@ pub struct Profile {
     pub tricks: Vec<String>,
     pub dll_overrides: BTreeMap<String, String>,
     pub hide: Vec<String>,
+    /// Hidden under Wine (Linux) only: on Windows the dump's own DLLs come first.
+    pub wine_hide: Vec<String>,
     pub reshade: bool,
     /// The game can run split screen (two linked instances, [`crate::split`]): the common
     /// option (`WAL_SPLITSCREEN`, the GUI's, Batocera's 2 PLAYERS SPLITSCREEN) applies to it.
@@ -407,6 +409,11 @@ pub fn profiles_root(root: Option<&Path>) -> Result<PathBuf> {
 }
 
 impl Profile {
+    /// The files hidden on this platform: `hide`, and `wine_hide` under Wine (Linux).
+    pub fn hidden(&self) -> impl Iterator<Item = &String> {
+        self.hide.iter().chain(self.wine_hide.iter().filter(|_| cfg!(unix)))
+    }
+
     /// Loads the profile of a game dump (its directory or `<gameid>.windowsloader` file): the
     /// game id selects `systemprofiles/<system>/<id>.yaml` (+ `userprofiles/`), the dump gives
     /// the executable. A game id (`<id>` or `<system>/<id>`) loads the profile alone.

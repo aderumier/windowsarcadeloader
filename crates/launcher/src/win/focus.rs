@@ -3,6 +3,12 @@
 //! started process and its descendants: `wal-loader` starts the game itself) is brought to the
 //! front, as `focus.rs` does on X11 (a frontend keeping the focus hid the game).
 //!
+//! An "Open with" dialog shown then is closed (as its Cancel): Windows' game
+//! detection opens an `ms-gamingoverlay:` link for the games it knows (Left 4 Dead: Survivors'
+//! `left4dead2.exe`), and without the Xbox Game Bar app installed the shell asks which app opens
+//! it (`OpenWith.exe -Embedding`, started by svchost); the game, its window behind, stopped
+//! drawing. Windows' own settings are left alone.
+//!
 //! Windows only lets the foreground process give the foreground away: the GUI allows its launcher
 //! (`AllowSetForegroundWindow`), which allows any process and attaches to the foreground window's
 //! input queue before activating the game's window.
@@ -15,7 +21,7 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindow, GetWindowRect,
-    GetWindowThreadProcessId, GW_OWNER, IsWindowVisible, SetForegroundWindow,
+    GetWindowThreadProcessId, GW_OWNER, IsWindowVisible, PostMessageW, SetForegroundWindow, WM_CLOSE,
 };
 
 /// How long the launcher watches the focus after the game starts.
@@ -65,6 +71,42 @@ fn process_tree(root: u32) -> HashSet<u32> {
     tree
 }
 
+/// The processes named `exe` (case insensitive).
+fn processes_named(exe: &str) -> HashSet<u32> {
+    let mut found = HashSet::new();
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return found;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        if Process32FirstW(snap, &mut entry) != 0 {
+            loop {
+                let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+                if String::from_utf16_lossy(&entry.szExeFile[..len]).eq_ignore_ascii_case(exe) {
+                    found.insert(entry.th32ProcessID);
+                }
+                if Process32NextW(snap, &mut entry) == 0 {
+                    break;
+                }
+            }
+        }
+        CloseHandle(snap);
+    }
+    found
+}
+
+unsafe extern "system" fn close_open_with(hwnd: HWND, lparam: LPARAM) -> i32 {
+    let pids = unsafe { &*(lparam as *const HashSet<u32>) };
+    if unsafe { IsWindowVisible(hwnd) } != 0 && pids.contains(&window_pid(hwnd)) {
+        unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
+        static CLOSED: std::sync::Once = std::sync::Once::new();
+        CLOSED.call_once(|| eprintln!("launcher: Windows' \"Open with\" dialog over the game closed"));
+    }
+    1
+}
+
 fn window_pid(hwnd: HWND) -> u32 {
     let mut pid = 0u32;
     unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
@@ -105,6 +147,10 @@ impl Focus {
             return;
         }
         self.last = Instant::now();
+        let open_with = processes_named("OpenWith.exe");
+        if !open_with.is_empty() {
+            unsafe { EnumWindows(Some(close_open_with), &open_with as *const HashSet<u32> as LPARAM) };
+        }
         let pids = process_tree(self.root);
         let foreground = unsafe { GetForegroundWindow() };
         if !foreground.is_null() && pids.contains(&window_pid(foreground)) {

@@ -669,11 +669,16 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     };
     let reshade: &[String] = if use_reshade { &profile.reshade_files } else { &[] };
     wine.setup_d3d(profile.dxvk, reshade)?;
-    // Windows: a DirectDraw game the profile runs on Wine's DirectDraw takes the dgVoodoo its dump
-    // ships (Direct3D 11: scaled and borderless like the other games), not Windows' DirectDraw
-    // (no scaling, its mode changes refused)
-    let graphics = if cfg!(windows) && profile.graphics == Graphics::Wine && rundir::ships_dgvoodoo(game_dir) {
-        eprintln!("launcher: the game's own dgVoodoo for DirectDraw (Windows)");
+    // Windows: the dump's own DLLs first. A DirectDraw game takes the ddraw.dll its dump ships
+    // (dgVoodoo: Direct3D 11, scaled and borderless; DDrawCompat), not Windows' DirectDraw (no
+    // scaling, its mode changes refused; Dragon Dance drew to a surface nothing showed). The
+    // runner never has d7vk on Windows. A profile's `hide: [ddraw.dll]` still keeps it out.
+    let own_ddraw = cfg!(windows)
+        && matches!(profile.graphics, Graphics::Wine | Graphics::D7vk)
+        && !profile.hidden().any(|h| h.eq_ignore_ascii_case("ddraw.dll"))
+        && rundir::ships_ddraw(game_dir);
+    let graphics = if own_ddraw {
+        eprintln!("launcher: the game's own ddraw.dll for DirectDraw (Windows)");
         Graphics::Dgvoodoo
     } else {
         profile.graphics
@@ -683,7 +688,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     wine.scan_imports(&exe);
     payloads.extend(wine.local_dlls(rundir::is_pe64(&exe)));
 
-    let mut hide: Vec<String> = profile.hide.clone();
+    let mut hide: Vec<String> = profile.hidden().cloned().collect();
     if !use_reshade {
         hide.extend(profile.reshade_files.iter().cloned());
     }

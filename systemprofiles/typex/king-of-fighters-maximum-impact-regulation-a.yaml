@@ -16,8 +16,11 @@ input:
 # The dump's dinput8.dll is Microsoft's: use wine's. The dump also ships Wine
 # 10.16's own d3d8/d3d9/ddraw/wined3d: Wine loads them from the game dir as
 # "builtin" despite the `=b` overrides, and the runner's ddraw then binds to the
-# dump's older wined3d. Hide them all.
-hide: [dinput8.dll, d3d8.dll, d3d9.dll, ddraw.dll, wined3d.dll]
+# dump's older wined3d. Hidden under Wine; on Windows they are what works: with
+# Windows' own d3d8/ddraw the intro movie changed the display mode to 640x480 and
+# the game was never seen. wined3d's OpenGL picture is scaled by the payload.
+hide: [dinput8.dll]
+wine_hide: [d3d8.dll, d3d9.dll, ddraw.dll, wined3d.dll]
 
 # The intro movies (CRI Sofdec) are a DirectDraw YUY2 overlay, emulated by the
 # runner's patched ddraw (GE-Proton patches/ge-video-rework/0075) with wined3d
