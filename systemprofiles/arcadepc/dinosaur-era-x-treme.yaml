@@ -1,0 +1,65 @@
+# Dinosaur Era X-Treme (DinosaurEraX.exe, Unity 5.6, Mono, 32-bit), the four water guns cabinet -
+# template, override values in userprofiles/arcadepc/dinosaur-era-x-treme.yaml.
+# Four guns on pivots (analog aim; the cabinet shoots water, the payload's trigger shoots). The
+# payload emulates the cabinet's TOPUSB board (coins, start, the guns' potentiometers, the
+# operator's keys, the water tank), its board search (BoysUSB), the triggers (the game's debug
+# keys), the dongle switch C:\Boys and the free play of the operator menu; the board's outputs go
+# to the network outputs (WAL_OUTPUTS) (WAL_ARCADEPC_BOARD=dinosaurerax, docs §6.3i).
+# The dump as received carried a community PC mod (DinosaurPC.dll, DinosaurOutputs.dll,
+# DemulShooter, an AutoHotkey script): removed, the game's own Assembly-CSharp.dll code restored.
+system: arcadepc
+name: Dinosaur Era X-Treme
+
+# Unity tries xinput1_4.dll first: disabled, it loads the payload (xinput1_3.dll) at start
+dll_overrides:
+  xinput1_4: ""
+  xinput1_3: "n,b"
+
+# full screen at the screen's largest 16:9 size (the whole screen when 16:9; on another screen the
+# payload gives the game a desktop of that size, fitted on the screen, stretched over it with
+# WAL_KEEP_ASPECT_RATIO=0)
+args: [-screen-fullscreen, "1", -screen-width, "{aspect_width}", -screen-height, "{aspect_height}"]
+
+files:
+  # the gun calibration: linear (the payload's potentiometer values), the same for the four guns
+  DinosaurEraX_Data/StreamingAssets/IniSetting/GunAdjustData.ini: systemprofiles/arcadepc/files/dinosaur-era-x-treme/GunAdjustData.ini
+  # FullResolution 0,0: the game keeps Unity's size (the arguments') instead of setting 1920x1080
+  DinosaurEraX_Data/StreamingAssets/BackstageSetting/Setting/BackstageConfig.ini: systemprofiles/arcadepc/files/dinosaur-era-x-treme/BackstageConfig.ini
+
+env:
+  # the network outputs' game name (DemulShooter's, its MAMEHooker .ini)
+  WAL_OUTPUTS_NAME: "dinosaurex"
+  WAL_ARCADEPC_BOARD: dinosaurerax
+  # where each gun points (the game draws no sight, only its water): the common crosshair
+  # option's default
+  WAL_CROSSHAIR: "1"
+  # the game's shape: its interface and the gun calibration are laid out for 16:9
+  WAL_D3D9_ASPECT: "16:9"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins (the operator menu's free game). Off: the menu's coins per
+          game.
+
+input:
+  # each player's gun (or mouse) aims, its trigger shoots
+  guns_enabled: true
+  stick_as_dpad: false
+
+controls:
+  lx: Gun aim (x)
+  ly: Gun aim (y)
+  b1: Trigger
+  start: Start
+  coin: Coin
+  test: Operator menu
+  service: Operator OK
+  down: Operator menu / down
+  up: Operator up
+  left: Operator OK
+  right: Operator right

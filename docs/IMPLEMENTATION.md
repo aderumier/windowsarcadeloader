@@ -5548,6 +5548,69 @@ references):
   the Direct3D 11 picture: `crosshair::init_d3d11`, the pictures as `images_d3d11` quads at
   each player's aim, their width following the screen's aspect; four players.
 
+#### Dinosaur Era X-Treme
+
+The same water gun cabinet's X-Treme edition (`DinosaurEraX.exe`, Unity 5.6, Mono `mono.dll`,
+32-bit, `85597412_Water`: `WATER_4P`, version V7.9, 13-point gun calibration), the board of
+`dinosaurerax.rs` (`WAL_ARCADEPC_BOARD=dinosaurerax`). The dump came with the same community PC
+mod: removed (`DinosaurPC.dll`, `DinosaurOutputs.dll`, `Controls` with DemulShooter, the
+AutoHotkey launcher, `PCControls.ini`, its log). Unlike Dinosaur Era's, the dump's
+`Assembly-CSharp.dll` was rewritten once, offline: the mod's copy without the outputs calls with
+its eight `DinosaurPC` call sites given back the game's code (the methods the mod replaced were
+gone; the compiler-generated coroutines they started were still there), no reference to the
+mod's assemblies left:
+
+- `BootLoaderBuilder.OnEnable`: the settings database opened (`DataBase.InitDataBase`, closed by
+  `DestroyBuilder`), its coroutines started: `UartHandle` (the board search through
+  `BoysUSB.dll`'s `hid_open`, the found board's `UartSetting_<n>` copied over `Uart/*.ini`, then
+  `RootGame`) and `TextHandle` (the loading text).
+- `UartToolsCreator.CreateTools`: `UartFileReader.InitReader()` (its only caller), then
+  `UsbUartCommunication` (`UartType` 0) or `SerialPortUartCommunication` added to the object
+  and started (`InitCommunication`).
+- `HaspRetoolBuilder.Handle`: its own coroutine (`<Handle>c__Iterator0`).
+- `ADMapTools.UpdateAD`: `Percent` from the mode (`ADDataPercent`): the board's potentiometers
+  (`GetUartData`) through the calibration (2 points: `GetPercent_P2(0, 1)`; 13 points:
+  `GetPercent_P13` with the centre 6 and the corners 0, 2, 10, 12), the mouse or the automatic
+  aim. `GetCameraPosi(Camera)`: `Percent` (the calibration's points at +-`Scale` of the screen,
+  0.7; the mouse's +-1 its edges) in the camera's `pixelRect`.
+- `HandleKeyboardInput.ReceiveInput`: `Input.GetKey(SoftKey)`; `UsedCoinsCounter.Update`'s
+  debug coin `Input.GetKeyDown`, `PlayerButtonDebug`'s debug fire `Input.GetMouseButton(1)` (the
+  mod's names, `CoinDown` / `NeverMouse`, kept their branches).
+
+The payload:
+
+- **Board search.** `hid_open` answers the second board only (`0483:5750`, the dump's
+  `Uart/*.ini` are `UartSetting_2`'s: the copy changes nothing).
+- **Board.** `TOPUSB.dll`'s `USB_Routine` (stdcall), answering for that board: 32-byte frames,
+  `AA`, the frame count at 30, the complement of the 31 bytes' sum at 31. Byte 1 the operator's
+  keys (menu / down 0x08, up 0x04, right 0x02, left / OK 0x01, which is also the service coin),
+  byte 2 the water tank (no low water warning 0x80, normal 0x20), each player's six bytes from 3:
+  coin 0x80, start 0x40, the gun's potentiometers (16 bits each, big endian).
+- **Guns.** The profile's `GunAdjustData.ini` (a file of the run directory) holds a linear
+  calibration for the four guns (point (u, v) of the 13 at `2048 + 1000 u`, `2048 + 1000 v`):
+  each gun's place on the picture is sent as `2048 + 1000 (2x - 1) / 0.7` (y up), kept while it
+  points off the picture. The common crosshair (`pointer_d3d11`, four players) is on by default:
+  the game draws only its water.
+- **Triggers.** The board has no trigger (`ShootButton<n>` is in no layout); the game also asks
+  the debug keys (`SoftDebugKey.PlayerShootButtonKey`: Z X C V): `ReceiveInput` replaced
+  (`Mono::replace`), those keys the players' triggers, the others never pressed.
+- **Dongle.** `C:\Boys` created (no retool request, no licence time).
+- **Free play** (`WAL_FREEPLAY`, on by default): `Value_FreeGame` of `BackstageDataBase.db`'s
+  `GlobalSettingTable` (`Name1`), written at start through the game's own `sqlite3.dll`.
+- **Display.** Unity full screen at `{aspect_width}` x `{aspect_height}` (`WAL_D3D9_ASPECT`
+  16:9); the profile's `BackstageConfig.ini` has `FullResolution = 0,0` (`GameWindowTools` then
+  keeps that size instead of 1920x1080). On a screen not 16:9 the payload gives the game a
+  desktop of that size (`WAL_DESKTOP_SIZE`, fitted, stretched with `WAL_KEEP_ASPECT_RATIO=0`):
+  the interface and the calibration are laid out for 16:9 (at the screen's size it was cut at
+  the sides and the aim off).
+- **Outputs.** The PC's frames (`Uart_WriteSetting.ini` of `UartSetting_2`): `Pn_WaterFire`
+  (small or big water gun), `Pn_LmpGun`, `Pn_LmpStart`, `Pn_GunMotor` / `Pn_CtmRecoil`,
+  `Pn_SeatMotor`, `WaterFog`, `MachineTopLight`.
+- Verified headless (2026-12-11): attract in free play, the operator menu (menu, down), coin and
+  start, stage select, a game: player 1 aims across the screen (the crosshair on the water's
+  splash), shoots, hits and scores; 1920x1080 and 1280x1024 (letterboxed 16:9); outputs (start
+  lamps blinking, the water gun while shooting, the seat motor).
+
 #### Hot Shots Fire Rescue
 
 Dacheng's "UAF" framework (`FireHero.exe`, Unity 2019.2, IL2CPP, 32-bit: `GameAssembly.dll`,

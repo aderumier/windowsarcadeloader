@@ -107,6 +107,11 @@
 //! removed PC mod's calls out of the game's IL, emulates its `TOPUSB.dll` board (coins, starts,
 //! the operator's keys, outputs) and gives the guns' aim and triggers.
 //!
+//! Dinosaur Era X-Treme (`WAL_ARCADEPC_BOARD=dinosaurerax`, x86 build): `dinosaurerax.rs`
+//! emulates its board search (`BoysUSB.dll`) and its `TOPUSB.dll` board (coins, starts, the
+//! guns' potentiometers, the operator's keys, outputs), the triggers (the game's debug keys) and
+//! its free play; the dump's `Assembly-CSharp.dll` is the game's own (the PC mod removed).
+//!
 //! Zombie Land (`WAL_ARCADEPC_BOARD=zombieland`, x86 build): `zombieland.rs` feeds its community
 //! package's TCP input bridge (four guns, start, coin, the operator's keys) and writes its
 //! display settings.
@@ -259,6 +264,8 @@ mod cuttherope;
 mod dcop;
 #[cfg(target_arch = "x86")]
 mod dinosaurera;
+#[cfg(target_arch = "x86")]
+mod dinosaurerax;
 mod demul;
 #[cfg(target_arch = "x86_64")]
 mod dolphin;
@@ -392,6 +399,11 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
         if board.trim() == "dcop" {
             dcop::prepare();
         }
+        // Dinosaur Era X-Treme on a screen not 16:9: a 16:9 desktop
+        #[cfg(target_arch = "x86")]
+        if board.trim() == "dinosaurerax" {
+            dinosaurerax::prepare();
+        }
         #[cfg(target_arch = "x86")]
         if board.trim() == "bugbusters" {
             bugbusters::prepare();
@@ -407,17 +419,18 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
         // the common crosshair option: player 1's gun on the picture (Direct3D 11; the
         // reflection packet plugins show the game's own, `WAL_DEMUL_FIELDS`)
         let demul_dot = std::env::var("WAL_DEMUL_PORT").is_ok() && std::env::var("WAL_DEMUL_FIELDS").is_err();
-        if (matches!(board.trim(), "syfire" | "jxboard" | "jxcamera" | "bullseye" | "dcop") || demul_dot) && wal_payload_common::crosshairs(false) {
+        if (matches!(board.trim(), "syfire" | "jxboard" | "jxcamera" | "bullseye" | "dcop" | "dinosaurerax") || demul_dot) && wal_payload_common::crosshairs(false) {
             wal_payload_common::pointer_d3d11::init(wal_payload_common::pointer_d3d11::Dot {
                 color: [1.0, 0.15, 0.15],
                 size: 0.06,
                 position: demul::gun_in_picture,
                 crosshair: true,
             });
-            // Top Gun 2's second gun, Mech Dinosaur's and Wisdom Zombies' guns 2 to 4
+            // Top Gun 2's second gun, Mech Dinosaur's, Wisdom Zombies' and Dinosaur Era
+            // X-Treme's guns 2 to 4
             match board.trim() {
                 "jxcamera" => wal_payload_common::pointer_d3d11::more_players(2, demul::gun_of_player_in_picture),
-                "jxboard" => wal_payload_common::pointer_d3d11::more_players(4, demul::gun_of_player_in_picture),
+                "jxboard" | "dinosaurerax" => wal_payload_common::pointer_d3d11::more_players(4, demul::gun_of_player_in_picture),
                 _ => {}
             }
         }
@@ -728,6 +741,13 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
                 // Unity 5.6: the player is the executable
                 wal_payload_common::input_filter::init(unsafe { GetModuleHandleW(std::ptr::null()) } as usize, |_| false);
                 dinosaurera::init();
+            }
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "dinosaurerax" => {
+                pads::disconnect();
+                // Unity 5.6: the player is the executable
+                wal_payload_common::input_filter::init(unsafe { GetModuleHandleW(std::ptr::null()) } as usize, |_| false);
+                dinosaurerax::init();
             }
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "zombieland" => {
