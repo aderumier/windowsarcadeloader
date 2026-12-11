@@ -337,6 +337,34 @@ impl Mono {
         true
     }
 
+    /// Marks `method` `NoInlining` (its implementation flags), before any caller is compiled: a
+    /// small method then stays a call, which [`Mono::replace`] reaches. The flags are
+    /// `MonoMethod`'s second `u16` (after `flags`), checked against `mono_method_get_flags`
+    /// before the write; `false` when they differ or the export is missing.
+    pub fn no_inlining(&self, method: P) -> bool {
+        if method.is_null() {
+            return false;
+        }
+        let mut module = unsafe { GetModuleHandleW(windows_sys::w!("mono-2.0-bdwgc.dll")) };
+        if module.is_null() {
+            module = unsafe { GetModuleHandleW(windows_sys::w!("mono.dll")) };
+        }
+        let Some(get_flags) = (unsafe { GetProcAddress(module, c"mono_method_get_flags".as_ptr().cast()) }) else {
+            return false;
+        };
+        let get_flags: unsafe extern "C" fn(P, *mut u32) -> u32 = unsafe { std::mem::transmute(get_flags) };
+        let mut iflags = 0u32;
+        let flags = unsafe { get_flags(method, &mut iflags) };
+        let at = method as *mut u16;
+        if unsafe { (*at as u32, *at.add(1) as u32) } != (flags, iflags) {
+            crate::log!("mono: method flags {flags:#x} / {iflags:#x} not where expected: inlining unchanged");
+            return false;
+        }
+        // METHOD_IMPL_ATTRIBUTE_NOINLINING
+        unsafe { *at.add(1) |= 0x0008 };
+        true
+    }
+
     /// Calls `hook(first argument)` (the instance of an instance method) at each call of
     /// `method`, before its own code, which then runs (Harmony's prefix): the compiled method's
     /// first instructions (Mono's prologue: `push`, `mov rbp, rsp`, `sub rsp`, register saves to

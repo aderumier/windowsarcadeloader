@@ -5506,6 +5506,48 @@ logs; its `TopData.db` (SQLite) holds the settings and the guns' aim calibration
 - **Dongle.** The developer's switch `C:\Boys` (`HASP.EnvConfig.IsBoys`: no retool request,
   unlimited time): the payload creates it.
 
+#### Dinosaur Era
+
+The "Boys" water gun cabinet (Coastal Amusements, `DinosaurEra.exe`, Unity 5.6, Mono
+`mono.dll`, 32-bit, version V7.9), four guns on potentiometers. The dump came with a community
+PC mod, removed from it (`DinosaurPC.dll`, `DinosaurOutputs.dll`, DemulShooter, an AutoHotkey
+launcher, `PCControls.ini`); its `Assembly-CSharp.dll` is the mod's copy without the outputs
+calls (`.cursor-hide.original`), which still calls `DinosaurPC` where the game's own code was
+deleted (no clean copy exists). `dinosaurera.rs` (`WAL_ARCADEPC_BOARD=dinosaurera`) rewrites
+those methods' IL from a thread attached to Mono once `Assembly-CSharp` is loaded, before the
+first scene, each checked against the dump's bytes (the tokens of `DinosaurPC`'s member
+references):
+
+- **Boot.** `BootLoaderBuilder.OnEnable`: `DinosaurPC.Initialize` turned into `nop`s (the scene
+  `RootGame` at once, no board search: the dump's `Uart/*.ini` are `UartSetting_2`'s).
+- **Board.** `UartToolsCreator.CreateTools` returned the mod's transport: replaced
+  (`Mono::replace`, after `Mono::no_inlining`: a 7-byte method is otherwise inlined into its
+  caller) by the payload's, which adds the game's own `UsbUartCommunication` to the object
+  (`GameObject.AddComponent(Type)`) and starts it (`InitCommunication`). It polls
+  `TOPUSB.dll`'s `USB_Routine` (stdcall), resolved to the payload's: 32-byte frames, `AA`, the
+  inputs at their `Uart_ReadSetting.ini` places (byte, bit 8..1 from the high bit, length; read
+  at start), the frame count at 30, the complement of the 31 bytes' sum at 31. The operator's
+  keys (`EnterMenuButton` / `MenuDownButton` share a bit, as `InsetCoinButton` /
+  `MenuLeftButton`), each player's `Coin<n>` and `StartButton<n>`, `LowWater` and
+  `NormalWater` set (as the mod's board: no water warning). The PC's frames
+  (`Uart_WriteSetting.ini`) to the network outputs.
+- **Triggers.** The layout has no `ShootButton<n>` (never pressed); each button's input also
+  asks its debug key (`HandleKeyboardInput.ReceiveInput`, `SoftDebugKey`: starts A S D F,
+  triggers Z X C V), replaced by the payload's: that player's start or trigger.
+- **Aim.** `ADMapTools.UpdateAD` replaced: the player's gun as `Percent` (-1..1, y up).
+  `GetCameraPosi(Camera)` returns a `Vector2` (a native returning a structure is avoided on
+  x86): its 13 bytes call `GetUartData()`, whose 78 bytes (only the calibration menu reads it
+  otherwise) compute `((Percent + 1) * 0.5) * Screen.width / height`.
+- **Dongle.** `RetoolHandle` (`BoysFrameworkTools`) no longer starts `HaspRetoolBuilder.Handle`
+  (`pop; ldnull`), `IsFinish` read as true; `C:\Boys` created. `DinosaurPC.CoinDown` and
+  `NeverMouse` answer false.
+- **Free play** (`WAL_FREEPLAY`, on by default): `GameSetting.IsFreePlay` (the menu's
+  `Value_FreeGame`) answers the option.
+- **Crosshairs** (`WAL_CROSSHAIR`, on by default: the game draws no sight). The common
+  crosshairs' pictures (style, size, each player's PNG image and tint, hidden while still) over
+  the Direct3D 11 picture: `crosshair::init_d3d11`, the pictures as `images_d3d11` quads at
+  each player's aim, their width following the screen's aspect; four players.
+
 #### Hot Shots Fire Rescue
 
 Dacheng's "UAF" framework (`FireHero.exe`, Unity 2019.2, IL2CPP, 32-bit: `GameAssembly.dll`,

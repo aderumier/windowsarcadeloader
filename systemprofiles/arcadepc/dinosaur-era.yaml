@@ -1,0 +1,107 @@
+# Dinosaur Era (Coastal Amusements / Boys, DinosaurEra.exe, Unity 5.6, Mono, 32-bit) - template,
+# override values in userprofiles/arcadepc/dinosaur-era.yaml.
+# Four water guns. The dump's community PC mod is removed (DinosaurPC.dll, DinosaurOutputs.dll,
+# DemulShooter); the payload takes its calls out of the game's code, emulates the cabinet's USB
+# board (TOPUSB: coins, starts, the operator's keys, outputs) and gives each gun's aim and trigger
+# (docs §6.3i).
+system: arcadepc
+name: Dinosaur Era
+
+# Unity tries xinput1_4.dll first: disabled, it loads the payload (xinput1_3.dll) at start
+dll_overrides:
+  xinput1_4: ""
+  xinput1_3: "n,b"
+
+env:
+  # the network outputs' game name (DemulShooter's ROM name for this game)
+  WAL_OUTPUTS_NAME: "dinosaur"
+  WAL_ARCADEPC_BOARD: dinosaurera
+  WAL_HIDE_CURSOR: "1"
+  WAL_FREEPLAY: "1"
+  # each gun's crosshair (the game draws no sight, only its water): the common crosshairs,
+  # four players, the built-in ring and cross in the player's color unless an image is given
+  WAL_CROSSHAIR: "1"
+  WAL_CROSSHAIR_PLAYERS: "4"
+  WAL_CROSSHAIR_STYLE: ring-cross
+  WAL_CROSSHAIR_SIZE: "6"
+  WAL_CROSSHAIR_HIDE: "5"
+  WAL_CROSSHAIR_P1: ""
+  WAL_CROSSHAIR_P2: ""
+  WAL_CROSSHAIR_P3: ""
+  WAL_CROSSHAIR_P4: ""
+  WAL_CROSSHAIR_TINT: "1"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins (the operator menu's free game). Off: the menu's coins per
+          game.
+      - key: WAL_CROSSHAIR
+        label: Crosshair
+        kind: bool
+        description: >-
+          Each gun's crosshair drawn over the picture, in the player's color (hidden after a
+          few seconds without moving). Off: no sight, only the water.
+  - title: Crosshair
+    options:
+      - key: WAL_CROSSHAIR_STYLE
+        label: Style
+        kind: choice
+        choices: [ring-cross, cross, ring, dot]
+        description: The built-in crosshair, when no image of its own is given.
+      - key: WAL_CROSSHAIR_SIZE
+        label: Size (% of the screen height)
+        kind: number
+        min: 2
+        max: 20
+      - key: WAL_CROSSHAIR_HIDE
+        label: Hide after (seconds still, 0 never)
+        kind: number
+        min: 0
+        max: 30
+      - key: WAL_CROSSHAIR_P1
+        label: Image, player 1
+        kind: text
+        description: >-
+          A PNG file (full path) drawn instead of the built-in crosshair, e.g. an icon from a
+          crosshair icon collection. Empty: the built-in one.
+      - key: WAL_CROSSHAIR_P2
+        label: Image, player 2
+        kind: text
+        description: "Player 2's PNG crosshair (full path). Empty: the built-in one."
+      - key: WAL_CROSSHAIR_P3
+        label: Image, player 3
+        kind: text
+        description: "Player 3's PNG crosshair (full path). Empty: the built-in one."
+      - key: WAL_CROSSHAIR_P4
+        label: Image, player 4
+        kind: text
+        description: "Player 4's PNG crosshair (full path). Empty: the built-in one."
+      - key: WAL_CROSSHAIR_TINT
+        label: Images in the player's color
+        kind: bool
+        description: >-
+          A dark image (an icon silhouette) is drawn in the player's color (1 blue, 2 red,
+          3 green, 4 yellow), a colored one tinted with it. Off: the images as they are.
+
+input:
+  # each player's gun (or mouse) aims, its trigger shoots
+  guns_enabled: true
+  stick_as_dpad: false
+
+controls:
+  lx: Gun aim (x)
+  ly: Gun aim (y)
+  b1: Trigger
+  start: Start
+  coin: Coin
+  test: Operator menu
+  service: Service coin / operator left
+  up: Operator up
+  down: Operator down
+  left: Operator left
+  right: Operator right

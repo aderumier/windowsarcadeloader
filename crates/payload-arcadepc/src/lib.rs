@@ -103,6 +103,10 @@
 //! game's I/O layer over in Mono (the cabinet's `MemAPI32.dll` registers, `VectorUtility.dll`, the
 //! I/O program: controls, coins and credits, starts and continues).
 //!
+//! Dinosaur Era (`WAL_ARCADEPC_BOARD=dinosaurera`, x86 build): `dinosaurera.rs` takes the
+//! removed PC mod's calls out of the game's IL, emulates its `TOPUSB.dll` board (coins, starts,
+//! the operator's keys, outputs) and gives the guns' aim and triggers.
+//!
 //! Zombie Land (`WAL_ARCADEPC_BOARD=zombieland`, x86 build): `zombieland.rs` feeds its community
 //! package's TCP input bridge (four guns, start, coin, the operator's keys) and writes its
 //! display settings.
@@ -253,6 +257,8 @@ mod commking;
 mod comeonbaby;
 mod cuttherope;
 mod dcop;
+#[cfg(target_arch = "x86")]
+mod dinosaurera;
 mod demul;
 #[cfg(target_arch = "x86_64")]
 mod dolphin;
@@ -716,6 +722,13 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
             _ if board.trim() == "afterlife" => afterlife::init(unity),
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "tankattack" => tankattack::init(unsafe { GetModuleHandleW(std::ptr::null()) } as usize),
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "dinosaurera" => {
+                pads::disconnect();
+                // Unity 5.6: the player is the executable
+                wal_payload_common::input_filter::init(unsafe { GetModuleHandleW(std::ptr::null()) } as usize, |_| false);
+                dinosaurera::init();
+            }
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "zombieland" => {
                 pads::disconnect();

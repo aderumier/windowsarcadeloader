@@ -393,6 +393,52 @@ unsafe fn draw(dev: P, _window: P) -> Option<P> {
     None
 }
 
+/// Direct3D 11 games (Dinosaur Era): the crosshairs, the same pictures (style, the players' PNG
+/// images and tint, size, hidden while still), drawn as `images_d3d11`'s quads over the back
+/// buffer before each `Present`. `place` maps an aim (fractions of the screen) to fractions of
+/// the back buffer, `None` off it; the first `players` players' crosshairs (with
+/// `WAL_CROSSHAIR_PLAYERS`). A crosshair's width follows the screen's aspect (the game's
+/// picture fills it). Whether the crosshairs are on.
+pub fn init_d3d11(place: fn(f32, f32) -> Option<(f32, f32)>, players: usize) -> bool {
+    if !load() {
+        return false;
+    }
+    let images = {
+        let guard = STATE.lock().unwrap();
+        let Some(state) = guard.as_ref() else { return false };
+        state.images.iter().map(|i| crate::images_d3d11::Image { w: i.w, h: i.h, bgra: i.bgra.clone() }).collect()
+    };
+    let _ = D3D11.set((place, players.min(MAX_PLAYERS)));
+    crate::images_d3d11::init(images, quads_d3d11);
+    true
+}
+
+/// `init_d3d11`'s `place` and players.
+static D3D11: std::sync::OnceLock<(fn(f32, f32) -> Option<(f32, f32)>, usize)> = std::sync::OnceLock::new();
+
+/// The shown crosshairs' quads (fractions of the back buffer), each frame.
+fn quads_d3d11() -> Vec<crate::images_d3d11::Quad> {
+    let Some(&(place, players)) = D3D11.get() else { return Vec::new() };
+    let mut guard = STATE.lock().unwrap();
+    let Some(state) = guard.as_mut() else { return Vec::new() };
+    let shown = aims(state);
+    let (sw, sh) = crate::gun::screen_size();
+    let aspect = if sw > 0.0 { sh / sw } else { 9.0 / 16.0 };
+    let ch = state.size;
+    shown
+        .iter()
+        .enumerate()
+        .take(players)
+        .filter_map(|(player, aim)| {
+            let aim = (*aim)?;
+            let image = state.images.get(player)?;
+            let (ax, ay) = place((aim.0 as f32 + 32768.0) / 65535.0, (aim.1 as f32 + 32768.0) / 65535.0)?;
+            let cw = ch * aspect * image.w as f32 / image.h.max(1) as f32;
+            Some(crate::images_d3d11::Quad { image: player, rect: [ax - cw / 2.0, ay - ch / 2.0, cw, ch] })
+        })
+        .collect()
+}
+
 /// DirectDraw games presenting with a `Blt` of their back buffer to the primary surface
 /// (Dream Hunting): the crosshairs drawn into that back buffer before the `Blt`, alpha-blended
 /// in software (16 or 32 bits per pixel). `place` maps an aim (fractions of the screen) to
