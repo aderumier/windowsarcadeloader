@@ -28,6 +28,11 @@ fn extensions() -> &'static [String] {
     })
 }
 
+/// The extensions read now (by the file hooks' installation, not inside a hook).
+pub fn warm() {
+    extensions();
+}
+
 fn cached() -> &'static Mutex<HashMap<usize, Arc<Vec<u8>>>> {
     static MAP: OnceLock<Mutex<HashMap<usize, Arc<Vec<u8>>>>> = OnceLock::new();
     MAP.get_or_init(Default::default)

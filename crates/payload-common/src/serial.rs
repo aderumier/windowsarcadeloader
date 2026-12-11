@@ -143,11 +143,7 @@ pub fn install_none() {
 fn install_device(device: Device, modules: &[usize]) {
     let device = Box::leak(Box::new(device));
     DEVICES.lock().unwrap().push(device);
-    if !HOOKED.swap(true, Ordering::Relaxed) {
-        // read now: an environment lookup inside a hook sets the thread's last error
-        trace_files();
-        pending_reads();
-    }
+    HOOKED.store(true, Ordering::Relaxed);
     hook_modules(modules);
 }
 
@@ -188,6 +184,18 @@ pub fn replacement(name: &str) -> Option<usize> {
 /// be another hook's chaining to ours (Medal no Gunman: JVS, the RingEdge devices, then its
 /// COM1 board), which hooking it again would skip.
 fn hook_modules(modules: &[usize]) {
+    // the hooks' switches read now, whatever installs them (a device, a sink, none): an
+    // environment lookup inside a hook, after the call it passes through, sets the thread's last
+    // error (Windows sets ERROR_ENVVAR_NOT_FOUND for a variable not set): Initial D ARCADE STAGE
+    // Zero's amdaemon, its hardware monitor not initialized (amHmInit -5, error 4105)
+    static SWITCHES: std::sync::Once = std::sync::Once::new();
+    SWITCHES.call_once(|| {
+        trace_files();
+        pending_reads();
+        read_trace();
+        all_reads();
+        crate::file_cache::warm();
+    });
     let modules: Vec<usize> = {
         let mut hooked = HOOKED_MODULES.lock().unwrap();
         let new: Vec<usize> = modules.iter().copied().filter(|m| !hooked.contains(m)).collect();
@@ -590,7 +598,10 @@ unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, 
         // drive, on a local disk too), where an NTFS disk's cached reads and Wine's complete at
         // once. A synchronous completion is one an overlapped read may have: event set,
         // completion packet queued alike.
-        if r == 0 && !ov.is_null() && call_error == windows_sys::Win32::Foundation::ERROR_IO_PENDING && crate::drive::on_mount(h) {
+        // (`on_mount` keeps the read's ERROR_IO_PENDING: its first call reads the environment,
+        // its file checks set the last error; Initial D ARCADE STAGE Zero's amdaemon took its
+        // pending reads for failures, its hardware monitor not initialized, error 4105)
+        if r == 0 && !ov.is_null() && call_error == windows_sys::Win32::Foundation::ERROR_IO_PENDING && keep_last_error(|| crate::drive::on_mount(h)) {
             // waited until the read's status is no longer STATUS_PENDING: with no event in the
             // OVERLAPPED, GetOverlappedResult waits on the file handle, which another I/O left
             // signaled, and returned TRUE with 0 bytes, the read still pending (the game took
