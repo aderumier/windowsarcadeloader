@@ -297,6 +297,7 @@
 - {game: powerboat-gt, exe: AquadelicGT/Run-ENG-V1.7.exe, size: 2357248, md5: 763563859ff2cbcc83883e0a01cbb8f2}
 - {game: project-diva-arcade, exe: diva.exe, size: 9746432, md5: ff8c8dcc0c0550061e6414d1cd730da8}
 - {game: project-diva-arcade-future-tone, exe: App/diva.exe, size: 14068736, md5: 36f7ced65c0b320c9dd2e9877af5b912}
+- {game: ps-attack, exe: mame.exe, size: 58626048, md5: 7abf1a126212397b85b570368121dadc}
 - {game: psychic-force-2012, exe: game.exe, size: 91136, md5: 43f520f59aa0159e78a086800756f244}
 - {game: pull-the-trigger, exe: PTW-BootTest.exe, size: 839680, md5: 6227768166d19c3c5a88fbccb89afd5b}
 - {game: puyo-puyo-e-sports, exe: puyoe.exe, size: 4707328, md5: 3298f994ed6ff96ea7bf699677267d69}

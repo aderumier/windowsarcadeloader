@@ -132,8 +132,9 @@
 //! In The Groove 2 (`WAL_ARCADEPC_BOARD=itg`, x86 build): `itg.rs` is its DirectInput keyboard
 //! (both players' dance pads and menu buttons) and sets its preferences (free play, window).
 //!
-//! Galaxian 3 (`WAL_ARCADEPC_BOARD=mame`, a patched `mame.exe`): `mame.rs` is MAME's raw input
-//! devices (a keyboard and the players' guns, from the virtual sticks).
+//! Galaxian 3, Michael Jackson's Scramble Training, P's Attack (`WAL_ARCADEPC_BOARD=mame`, the
+//! dumps' `mame.exe`): `mame.rs` is MAME's raw input devices (a keyboard and the players' guns,
+//! from the virtual sticks) and its crosshairs option.
 //!
 //! Akuma Mortis Immortal (`WAL_ARCADEPC_BOARD=ngun`, x86 build): `ngun.rs` is its parallel port
 //! gun board (`inpout32.dll`'s `Inp32` / `Out32`); the common crosshair option draws the guns

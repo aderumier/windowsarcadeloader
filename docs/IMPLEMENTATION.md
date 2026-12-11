@@ -6022,6 +6022,37 @@ keyboard and guns, `payload_loader`, `xinput1_3` native):
   the screen quad's two triangles. `WAL_MAME_STRETCH` as in Galaxian 3. MAME's `cfg`, `nvram` and
   `ui.ini` are hidden: written in the run directory, not in the dump.
 
+#### P's Attack
+
+Uniana's two-player gun game (2004, ADChips SE3208 + MagicEyes VRender0 board) in the dump's MAME
+0.289 build (`mame.exe psattack`: upstream's driver, flagged not working, plays fully): the ROMs
+in `roms\psattack.zip`, the CompactFlash in `roms\psattack\psattack.chd`. Board `mame` (`mame.rs`,
+`payload_loader`, `xinput1_3` native):
+
+- **Guns.** The driver's light pen ports (`P1_GUNX`...) follow `GUNCODE_<n>` axes: the
+  operator menu's gun check puts the shots where the guns aim (no calibration in the game or the
+  driver). The game's button 2 is its out-of-screen trigger (reload): `ctrlr\wal.cfg` maps it to
+  the gun's trigger while it points off the screen (the gun's button 5, `offscreen`: the
+  profile's `input.gun.offscreen: b6`; the trigger is button 1 only on the screen) or trigger 2.
+  Starts, coins per player; service (a credit) F1 (`WAL_MAP`), test mode F2.
+- **Free play.** The operator menu's COIN OPTIONS > FREE PLAY is byte 0x21, bit 0x10 of the
+  93C86 EEPROM (no checksum). The autoboot script `wal.lua` sets it from `WAL_FREEPLAY` in
+  MAME's EEPROM data (the `:eeprom` save item `m_data`) before the game reads it. A first boot
+  (no `nvram\psattack\eeprom`: the game writes its factory settings, the `APOR` header first)
+  is changed 2 s after the header appears, then a hard reset (MAME saves the EEPROM, starts the
+  machine again: the board froze on its boot screen after a soft reset); the next starts find
+  it saved. The launcher stops the game with `wineserver -k`: MAME saves nothing else at the
+  end (settings changed in the operator menu, rankings).
+- **Crosshairs.** MAME's own (OpenGL: the payload's Direct3D overlay does not apply): the common
+  `WAL_CROSSHAIR` option writes the `<crosshairs>` of `cfg\psattack.cfg` at each start (`mame.rs`:
+  MAME reads them nowhere else), auto mode (shown while a gun moves, an idle player's hidden)
+  or off.
+- **Display.** `-nowindow -video opengl`, 4:3 kept (`WAL_MAME_STRETCH` as in Galaxian 3), no mouse
+  cursor (`WAL_HIDE_CURSOR`: MAME's arrow showed over the picture with its mouse off). The
+  dump's `psattack.ini` (a window, a bgfx CRT shader, the dump's mouse mapping) is hidden, as
+  MAME's `cfg`, `nvram`, `diff` (the CompactFlash's writes), `ui.ini` and `ini` (the dump's folder:
+  through its link `mame.rs` replaced the dump's `ini\psattack.ini`): written in the run directory.
+
 #### Burning Striker
 
 Eolith's two-player football game (2003, "Eoforce" PC, `ewcs.exe`, DirectDraw / Direct3D 7,
@@ -11307,6 +11338,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `top-gun-2` | Top Gun 2 | arcadepc | works (headless tests 2026-11-04: coins, start, aim and shots scoring, operator menu; user: display, crosshairs; 2026-11-05 user: levels full screen in landscape; 2026-11-22: aim at any screen size), 2 camera guns, landscape option | JXCompany's "ShotRedLight" (Unity 2017.2, 64-bit, §6.3i): rebuilt dump without BepInEx/ReShade (`TopGun2.exe`); the payload emulates the JX COM1 board (`jxboard.rs`, `jxcamera`), the SoftKey HID dongle and the camera tracker's positions; landscape by default (levels full screen, not stretched; menus, attract and loading in the bezel), portrait 1080x1920 fitted as an option, crosshair |
 | `galaxian-3` | Galaxian 3 | arcadepc | user 100% (2026-11-09), 4 guns (of the cabinet's 6) | Namco's Theater 6 LaserDisc game in the dump's patched MAME (`mame.exe gal3`, H.264 laserdiscs, §6.3i): the payload is MAME's raw input devices (a keyboard and one absolute mouse per player, `mame.rs`), `ctrlr\wal.cfg` maps them; startup popups patched out; ReShade off by default; stretch option (`keepaspect`) |
 | `michael-jackson-scramble-training` | Michael Jackson's Scramble Training | arcadepc | headless OK (2026-12-06), 4 seats (of the ride's 8) | Sega AS-1 ride in the dump's MAME build (`mame.exe as1c`, laserdisc CHD): board `mame` (§ above), `ctrlr\wal.cfg` maps seats by port tag (fire, landing mats, start), `wal.lua` fastens the seatbelts, startup popups patched out, Game Screen view, OpenGL renderer |
+| `ps-attack` | P's Attack | arcadepc | headless tests (2026-12-11), 2 guns | Uniana's gun game in the dump's MAME build (`mame.exe psattack`): board `mame` (§ above), `ctrlr\wal.cfg` maps the guns (out-of-screen trigger = the trigger off the screen), `wal.lua` writes free play in the EEPROM, MAME's crosshairs from the common option, the dump's ini hidden |
 | `burning-striker` | Burning Striker | arcadepc | user 100% (2026-11-09), 2 players (stick, 3 buttons) | Eolith's football game (DirectDraw / D3D7, 32-bit, §6.3i): COM1 board and DIP switches emulated (free play option), the protection's 3ddata.pak key from the dump's `eolith.key`; intro movie needs GE patches 0116/0117 (qasf DMO wrapper); focus loss no longer minimizes (wined3d behind d7vk) |
 | `come-on-baby` | Come on Baby! | arcadepc | user 100% (2026-11-14), 2 players (stick, 2 buttons, start) | ExtraLine's party game (Glide 2, 32-bit, §6.3i): the parallel port board's reader replaced (sticks, buttons, operator keys), the menu's service select given its own edge detection, free play option over `eep.rom`'s coins, the C: serial check patched; the frame timer's mixed clocks made one (`GetTickCount` is `timeGetTime`: the title was never drawn); the dump's dgVoodoo 2.53 in its own window, its packed `SetWindowPos` kept on the centered 4:3, black bezel |
 | `come-on-baby-2` | Come On Baby! 2 Winter Championship | arcadepc | user 100% (2026-11-09), 2 players (stick, 2 buttons, start) | The sequel (DirectDraw / Direct3D 7 on d7vk, §6.3i): `comeonbaby.rs`'s second build (the parallel port reader, free play over `eep.rom`), the lamps' `out` writers and the C: serial check patched, the attract movie's `IDirectDrawVideo` setup skipped (the MPEG plays), the Korean operator menu in code page 949 |

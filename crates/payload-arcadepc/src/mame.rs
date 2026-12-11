@@ -18,12 +18,20 @@
 //!
 //! Natives (each player's gun): `trigger`, `trigger2` (gun buttons 1, 2), `start`, `coin`
 //! (buttons 3, 4: the profile's MAME controller file `ctrlr/wal.cfg` maps them to the game's
-//! starts and coins); the keyboard's `key_<name>` (every player's alike).
+//! starts and coins), `offscreen` (button 5, held while the gun points off the screen: the
+//! profile's `input.gun.offscreen`, a reload shot in `wal.cfg`); the keyboard's `key_<name>`
+//! (every player's alike).
 //!
 //! `WAL_MAME_STRETCH=1`: the picture stretched to the screen (MAME's `keepaspect` off), written
 //! at boot to the system's own ini (`ini\<system>.ini` of the run directory, read over
 //! `mame.ini`; MAME's command line takes no value for its switches). The profile's code
 //! patches (`WAL_PATCHES`: Galaxian 3's startup popups skipped) are applied first.
+//!
+//! `WAL_CROSSHAIR` (the common option, when the profile sets it): MAME's crosshairs of every
+//! player shown while their gun moves (`1`: MAME's auto mode, an idle player's hidden) or
+//! never (`0`), written at boot to the `<crosshairs>` of the system's
+//! settings (`cfg\<system>.cfg`, the only place MAME reads them from; the file's other
+//! settings kept).
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -73,7 +81,7 @@ static SLOT_BODY: [[AtomicU64; BODY / 8]; SLOTS] = [const { [const { AtomicU64::
 
 #[derive(Clone, Copy, PartialEq)]
 enum Native {
-    /// A gun button (0-based: trigger 0, trigger2 1, start 2, coin 3).
+    /// A gun button (0-based: trigger 0, trigger2 1, start 2, coin 3, offscreen 4).
     Gun(u8),
     /// A keyboard key: its scan code, extended (E0).
     Key(u16, bool),
@@ -114,6 +122,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("b2", "trigger2"),
     ("start", "start"),
     ("coin", "coin"),
+    ("b6", "offscreen"),
     ("test", "key_f2"),
     // MAME's menus and popups (its keyboard: the arrows, Enter selects; Tab opens its menu)
     ("up", "key_up"),
@@ -127,7 +136,7 @@ const DEFAULTS: &[(&str, &str)] = &[
 fn natives() -> &'static [(&'static str, Native)] {
     static NATIVES: OnceLock<Vec<(&'static str, Native)>> = OnceLock::new();
     NATIVES.get_or_init(|| {
-        let mut n = vec![("trigger", Native::Gun(0)), ("trigger2", Native::Gun(1)), ("start", Native::Gun(2)), ("coin", Native::Gun(3))];
+        let mut n = vec![("trigger", Native::Gun(0)), ("trigger2", Native::Gun(1)), ("start", Native::Gun(2)), ("coin", Native::Gun(3)), ("offscreen", Native::Gun(4))];
         let mut keys: Vec<(String, u16, bool)> = KEY_NAMES.iter().map(|&(name, scan, e0)| (name.to_string(), scan, e0)).collect();
         keys.extend(DIGITS.iter().enumerate().map(|(i, &c)| ((c as char).to_string(), 0x02 + i as u16, false)));
         for &(row, first) in LETTERS {
@@ -323,10 +332,48 @@ fn write_ini() {
     }
 }
 
+/// Writes the crosshairs' visibility (`WAL_CROSSHAIR`) into `cfg\<system>.cfg`: its
+/// `<crosshairs>` replaced (or added to the system's node; the file created when absent).
+fn write_crosshairs() {
+    if std::env::var("WAL_CROSSHAIR").is_err() {
+        return;
+    }
+    let Some(system) = std::env::args().nth(1).filter(|a| !a.starts_with('-')) else { return };
+    // MAME's visibility: 0 off, 1 on, 2 auto (shown while the gun moves)
+    let mode = if wal_payload_common::crosshairs(true) { 2 } else { 0 };
+    let mut node = String::from("<crosshairs>");
+    for player in 0..MAX_PLAYERS {
+        node.push_str(&format!("<crosshair player=\"{player}\" mode=\"{mode}\" />"));
+    }
+    node.push_str("</crosshairs>");
+    let path = std::path::Path::new("cfg").join(format!("{system}.cfg"));
+    let text = match std::fs::read_to_string(&path) {
+        Ok(old) => match (old.find("<crosshairs>"), old.find("</crosshairs>")) {
+            (Some(a), Some(b)) if a < b => format!("{}{node}{}", &old[..a], &old[b + "</crosshairs>".len()..]),
+            _ => match old.find(&format!("<system name=\"{system}\">")) {
+                Some(at) => {
+                    let at = at + format!("<system name=\"{system}\">").len();
+                    format!("{}{node}{}", &old[..at], &old[at..])
+                }
+                None => {
+                    log!("mame: {}: no system node, crosshairs not written", path.display());
+                    return;
+                }
+            },
+        },
+        Err(_) => format!("<?xml version=\"1.0\"?>\r\n<mameconfig version=\"10\"><system name=\"{system}\">{node}</system></mameconfig>\r\n"),
+    };
+    match std::fs::create_dir_all("cfg").and_then(|_| std::fs::write(&path, text)) {
+        Ok(()) => log!("mame: {} (crosshairs mode {mode})", path.display()),
+        Err(e) => log!("mame: {}: {e}", path.display()),
+    }
+}
+
 /// Installs the hooks in the executable's imports and starts the reports.
 pub fn init() {
     wal_payload_common::patches::apply();
     write_ini();
+    write_crosshairs();
     let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
     let hooks: [(&str, usize, Option<&AtomicUsize>); 4] = [
         ("GetRawInputDeviceList", get_raw_input_device_list as *const () as usize, None),
