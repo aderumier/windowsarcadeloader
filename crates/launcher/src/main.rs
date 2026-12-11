@@ -27,6 +27,9 @@ mod keys;
 #[path = "win/defender.rs"]
 mod defender;
 #[cfg(windows)]
+#[path = "win/gamebar.rs"]
+mod gamebar;
+#[cfg(windows)]
 #[path = "win/keyboard.rs"]
 mod keyboard;
 mod mapping;
@@ -985,6 +988,9 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         eprintln!("launcher: {count} lightgun(s) (WAL_GUN_COUNT)");
         cmd.env("WAL_GUN_COUNT", count.to_string());
     }
+    // no "ms-gamingoverlay" window over the game (restored when the run ends)
+    #[cfg(windows)]
+    let _gamebar = gamebar::GameBarOff::new();
     let mut child = cmd.spawn().context("starting the game")?;
     wine.adopt(&child);
     // its window to the front (a frontend keeping the focus hid it)
