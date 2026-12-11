@@ -19,6 +19,7 @@ mod bnusio;
 mod jvs;
 mod ipc;
 mod machstorm;
+mod machstorm_hud;
 mod netlog;
 mod profile;
 mod sdbh;
