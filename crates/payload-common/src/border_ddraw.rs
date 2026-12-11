@@ -16,7 +16,9 @@
 //! changes the display mode itself (`SetDisplayMode`, not the game's `ChangeDisplaySettings`):
 //! Arcana Heart 2 put the screen in 1024x768. The mode is emulated: `SetDisplayMode` changes
 //! nothing and keeps the size, `GetDisplayMode` answers it, and before a `Flip` of the primary
-//! the back buffer's corner of that size is scaled over the whole back buffer.
+//! the back buffer's corner of that size is scaled over the whole back buffer. A depth buffer
+//! of the mode's size is made the screen's (Re-Volt: refused attached to the screen-sized back
+//! buffer, the game quit).
 //! `WAL_DDRAW_TRACE=1`: the first 40 `Blt` / `BltFast` / `Flip` calls logged (surfaces, sizes,
 //! caps); `=<n>`: the first n.
 //!
@@ -390,10 +392,43 @@ unsafe extern "system" fn get_mode<const V: usize>(dd: P, desc: *mut u32) -> i32
     hr
 }
 
+static ORIG_CREATE_SURFACE: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
+const DD_CREATE_SURFACE: usize = 6;
+const DDSCAPS_ZBUFFER: u32 = 0x20000;
+
+/// A depth buffer of the emulated mode's size made the screen's: the primary's flip chain is the
+/// screen's size (the mode kept), and a depth buffer of another size is not attached to its back
+/// buffer (Re-Volt quit at its start, its 640x480 one refused); the game draws in the corner
+/// (its viewport) and the corner is scaled at the flip ([`flip`]). DDSURFACEDESC(2): height 2,
+/// width 3, caps 26.
+unsafe extern "system" fn create_surface<const V: usize>(dd: P, desc: *mut u32, out: *mut P, outer: P) -> i32 {
+    let mode = *MODE.lock().unwrap();
+    if !desc.is_null() && let Some((w, h)) = mode {
+        unsafe {
+            if *desc.add(26) & DDSCAPS_ZBUFFER != 0 && *desc.add(1) & 0x6 == 0x6 && (*desc.add(3), *desc.add(2)) == (w, h) {
+                use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+                let (sw, sh) = (GetSystemMetrics(SM_CXSCREEN) as u32, GetSystemMetrics(SM_CYSCREEN) as u32);
+                if sw >= w && sh >= h && (sw, sh) != (w, h) {
+                    static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+                    if !LOGGED.swap(true, Ordering::Relaxed) {
+                        log!("ddraw: {w}x{h} depth buffer made {sw}x{sh} (the back buffer's size)");
+                    }
+                    *desc.add(3) = sw;
+                    *desc.add(2) = sh;
+                }
+            }
+        }
+    }
+    let original: unsafe extern "system" fn(P, *mut u32, *mut P, P) -> i32 = unsafe { std::mem::transmute(ORIG_CREATE_SURFACE[V].load(Ordering::Relaxed)) };
+    unsafe { original(dd, desc, out, outer) }
+}
+
 /// Before a flip of the primary: its back buffer's mode-sized corner scaled over it.
 unsafe extern "system" fn flip<const V: usize>(primary: P, target: P, flags: u32) -> i32 {
     trace("Flip", V, primary, std::ptr::null(), target, flags);
-    if let Some((w, h)) = *MODE.lock().unwrap() {
+    // (the lock not held while scaling: its surfaces' CreateSurface takes it, [`create_surface`])
+    let mode = *MODE.lock().unwrap();
+    if let Some((w, h)) = mode {
         // DDSCAPS (interfaces 1-3), DDSCAPS2 (4, 7)
         let caps = [DDSCAPS_BACKBUFFER, 0, 0, 0];
         let mut back: P = std::ptr::null_mut();
@@ -422,12 +457,15 @@ unsafe fn emulate_mode(dd: P, surface: P) {
     unsafe {
         patch_slot(dd, DD_SET_DISPLAY_MODE, set_mode1 as *const () as usize, &ORIG_SET_MODE[0]);
         patch_slot(dd, DD_GET_DISPLAY_MODE, get_mode::<0> as *const () as usize, &ORIG_GET_MODE[0]);
+        patch_slot(dd, DD_CREATE_SURFACE, create_surface::<0> as *const () as usize, &ORIG_CREATE_SURFACE[0]);
         let gets = [get_mode::<1> as *const () as usize, get_mode::<2> as *const () as usize, get_mode::<3> as *const () as usize];
+        let creates = [create_surface::<1> as *const () as usize, create_surface::<2> as *const () as usize, create_surface::<3> as *const () as usize];
         for (i, iid) in DD_IIDS.iter().enumerate() {
             let mut other: P = std::ptr::null_mut();
             if com!(dd, 0, fn(*const [u8; 16], *mut P) -> i32, iid, &mut other) >= 0 && !other.is_null() {
                 patch_slot(other, DD_SET_DISPLAY_MODE, set_mode as *const () as usize, &ORIG_SET_MODE[i + 1]);
                 patch_slot(other, DD_GET_DISPLAY_MODE, gets[i], &ORIG_GET_MODE[i + 1]);
+                patch_slot(other, DD_CREATE_SURFACE, creates[i], &ORIG_CREATE_SURFACE[i + 1]);
                 com!(other, 2, fn() -> u32);
             }
         }
