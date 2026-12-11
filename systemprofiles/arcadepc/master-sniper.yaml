@@ -1,0 +1,73 @@
+# Master Sniper (SY's MasterSniper, Unity 2019.3, Mono, 32-bit, portrait) - template, override
+# values in userprofiles/arcadepc/master-sniper.yaml.
+# Two guns. The dump's game is a PC conversion that a community mod hooked: the mod's assemblies
+# are hidden, its calls taken out of the game's IL, and the payload feeds the game's own keys and
+# gun positions (WAL_ARCADEPC_BOARD=mastersniper, docs §6.3i).
+system: arcadepc
+name: Master Sniper
+
+# Unity's own log beside the game
+args: [-logFile, Player.log]
+
+# the community mod: its assemblies (the game's IL calls into them are removed by the payload),
+# its settings, log and launcher script
+hide:
+  - MasterSniper_Data/Managed/MSMod.dll
+  - MasterSniper_Data/Managed/DesktopControls.dll
+  - MasterSniper_Data/Managed/NativeGunFeed.dll
+  - MasterSniper_Data/Managed/MasterSniperOutputs.dll
+  - MasterSniper_Data/Managed/MasterSniperBridge.dll
+  - MasterSniper.ini
+  - MSMod.log
+  - Master Sniper.ahk
+  - Backup
+
+dll_overrides:
+  # Unity tries xinput1_4.dll first: disabled, it loads the payload (xinput1_3.dll) at start
+  xinput1_4: ""
+  xinput1_3: "n,b"
+
+env:
+  # the network outputs' game name (DemulShooter's / U-Shoot's, their MAMEHooker .ini)
+  WAL_OUTPUTS_NAME: "mastersniper"
+  WAL_ARCADEPC_BOARD: mastersniper
+  # the cabinet's portrait monitor: the game renders 1080x1920 full screen (its UI is laid out
+  # for it), fitted to the screen
+  WAL_DESKTOP_SIZE: 1080x1920
+  # the guns' crosshairs (none on the cabinet's camera guns): the common crosshair option's default
+  WAL_CROSSHAIR: "1"
+  # the cabinet art around the picture
+  WAL_BEZEL: Bezel/MasterSniper-Bezel-2160p.bmp
+  WAL_BEZEL_FIT: "1"
+  # the game's language (its operator setting, at each start)
+  WAL_MASTERSNIPER_LANGUAGE: english
+
+input:
+  # each gun (or mouse) aims, its trigger shoots
+  guns_enabled: true
+  stick_as_dpad: false
+  gun:
+    offscreen: b6
+
+options:
+  - title: Game
+    options:
+      - key: WAL_MASTERSNIPER_LANGUAGE
+        label: Language
+        kind: choice
+        choices: [english, chinese, traditional_chinese]
+        description: The game's language (its operator setting, set at each start).
+
+controls:
+  lx: Gun aim (x)
+  ly: Gun aim (y)
+  b1: Trigger
+  b2: Scope
+  b6: Gun off screen
+  start: Start
+  coin: Coin
+  left: Left
+  right: Right
+  test: Settings (confirm)
+  up: Settings up
+  down: Settings down

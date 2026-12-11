@@ -233,6 +233,7 @@
 - {game: mario-and-sonic-at-tokyo-2020-olympic-games, exe: package/app.exe, size: 9977856, md5: 31bdd392c1048d999afe06718279ec79}
 - {game: mario-kart-arcade-gp-dx, exe: MK_AGP3_FINAL.exe, size: 7432704, md5: d37248b8711df6a92e04acef8f59a874}
 - {game: mars-sortie, exe: Shooter.exe, size: 21298176, md5: f3096d4d06894e1ade08ee6d36c51413}
+- {game: master-sniper, exe: MasterSniper.exe, size: 640000, md5: 85f22e5e3d9104b7358475f2aef14f1e}
 - {game: mech-dinosaur, exe: MechDinosaur.exe, size: 102400, md5: 88efabbfb02005ab171fda835877f333}
 - {game: mech-tornado, exe: mecha.exe, size: 81408, md5: 2f88ef95783d5f65ae777706fa42eed5}
 - {game: medal-no-gunman, exe: exe/gunman_dxF.exe, size: 6823424, md5: ffd6e3c06a2bf4a0abbe0961589432cc}

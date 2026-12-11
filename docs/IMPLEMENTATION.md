@@ -5548,6 +5548,52 @@ references):
   the Direct3D 11 picture: `crosshair::init_d3d11`, the pictures as `images_d3d11` quads at
   each player's aim, their width following the screen's aspect; four players.
 
+#### Master Sniper
+
+SY's two-gun sniper cabinet (`MasterSniper.exe`, Unity 2019.3, Mono `mono-2.0-bdwgc.dll`,
+32-bit, portrait 1080x1920). The dump's `Assembly-CSharp.dll` is a PC conversion (the SY Fire
+board code of Top Gun's framework left out: `SYFireAndroidIO` opens no port, `IOManager` checks
+no dongle) hooked by a community mod: five calls into its assemblies at the start of
+`Main`3.Update` (`DesktopControls.Tick`), `MSMain.InitGameSettings` (`DesktopControls.Configure`,
+which also loads `MSMod.dll`), `MSGameFunc.SpawnFireEffect`, `MSPlayer.Update`,
+`MSSpawnCollector.OnBulletHit` (`MasterSniperOutputs.Shot` / `Poll` / `Impact`). The profile
+hides the mod's files (`MSMod`, `DesktopControls`, `NativeGunFeed`, `MasterSniperOutputs`,
+`MasterSniperBridge`, `MasterSniper.ini`, its log, AutoHotkey script and backup);
+`mastersniper.rs` (`WAL_ARCADEPC_BOARD=mastersniper`), from a thread attached to Mono once
+`Assembly-CSharp` is loaded (before the first scene):
+
+- **The mod's calls** turned into `nop`s, each checked against the dump's bytes (a `call` of a
+  member reference, the instruction after it).
+- **Settings the mod forced.** `useLicence` read as false (`MSMain.InitGameLicence`,
+  `MSFlowLogin.On`: the licence counts coins down to an "overdue" error), `setDefaultLanguage`
+  true and `language` from `WAL_MASTERSNIPER_LANGUAGE` (`MSMain.InitGameSettingsData`): each
+  `ldfld` replaced by `pop; ldc.i4.<n>` (the field's token from `mono_class_get_field_token`).
+  Free play (`WAL_FREEPLAY`): `switchModeData[0]` (`GameData.Set`), two seconds after the game
+  has loaded its data.
+- **The board.** The game reads its keys from `GameBase.IO.KeyController` (locked: the cabinet's
+  serial thread called it) and each gun's place from `SYFireAndroidIO.GetGunPosition` (Unity
+  pixels from the top left). The payload's thread finds them through
+  `SingletonComponent<GameManager>.m_instance` and calls `SetKeyState` / `SetKeyCumulativeState`
+  / `SetKeyData` / `SetGunPosition` (`mono_runtime_invoke`): per player (`key + 100 * player`)
+  the trigger (`P_FIRE` 116 pressed for one poll, `P_DOWN` 101 held), the scope (`P_UP` 100),
+  left / right (102 / 103), start (105), coins (`P_COIN` 106, counted), a shot off the picture
+  `P_OUT_RANGE` (119: the game's "please aim at the screen"); the operator's
+  `SETTINGS_CONFIRM` / `UP` / `DOWN` (2 / 3 / 4). `P1_CtmRecoil` / `P2_CtmRecoil` pulse at each
+  shot.
+- **Display.** `WAL_DESKTOP_SIZE=1080x1920` (its UI is laid out for it), the dump's bezel art
+  (`Bezel/MasterSniper-Bezel-2160p.bmp`, its opening fitted to the window), the payload's
+  crosshairs (Direct3D 11).
+
+The attract movies (H.264 in `sharedassets0.resource`, Unity's `VideoPlayer` through Media
+Foundation) need two runner fixes, not in GE-Proton11-17 (black screen there):
+- mfreadwrite: Unity sets shared D3D11 output textures on the source reader's video processor,
+  then changes the output type. The reader recreated its transforms, losing those attributes
+  (`MF_E_ATTRIBUTENOTFOUND`, then a NULL `GetSharedHandle`). It now sets the type on the
+  existing processor.
+- winedmo: the video processor's D3D sample pool stopped at 10 samples and then gave system
+  memory samples. Unity holds more and fails on `IMFDXGIBuffer` after about 15 s, so the pool
+  now grows to 32.
+
 #### Dinosaur Era X-Treme
 
 The same water gun cabinet's X-Treme edition (`DinosaurEraX.exe`, Unity 5.6, Mono `mono.dll`,
