@@ -371,6 +371,9 @@ fn native_desktop() {
     // the game in front for itself, as a cabinet's (and Wine's) always is: Battle Gear 4's sound
     // starts only when GetForegroundWindow is its window, else no sound banks, no attract mode
     hook_game("GetForegroundWindow", get_foreground_window as *const () as usize, &ORIG_FOREGROUND);
+    // and bringing one of its windows to the front succeeds: Windows refuses it while another
+    // process's window holds the foreground (Harikiri Professional Baseball exited at boot)
+    hook_game("SetForegroundWindow", set_foreground_window as *const () as usize, &ORIG_SET_FOREGROUND);
     // the screen-sized borderless window keeps its picture's client size for the game
     hook_game("GetClientRect", get_client_rect as *const () as usize, &ORIG_CLIENT_RECT);
     log!("window: the game's window is the foreground for the game");
@@ -386,6 +389,7 @@ fn native_desktop() {
 }
 
 static ORIG_FOREGROUND: AtomicUsize = AtomicUsize::new(0);
+static ORIG_SET_FOREGROUND: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CLIENT_RECT: AtomicUsize = AtomicUsize::new(0);
 
 /// `GetClientRect`: the window borderless mode made screen-sized answers its picture's size.
@@ -425,6 +429,28 @@ unsafe extern "system" fn get_foreground_window() -> HWND {
     }
     let game = crate::bezel::game_window();
     if game.is_null() { real } else { game }
+}
+
+/// `SetForegroundWindow`: Windows' answer, or success for a window of the game's own when
+/// Windows refused it (the foreground lock: another program in front).
+unsafe extern "system" fn set_foreground_window(hwnd: HWND) -> i32 {
+    let ok = match ORIG_SET_FOREGROUND.load(Ordering::Relaxed) {
+        0 => unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow(hwnd as _) },
+        f => unsafe { std::mem::transmute::<usize, unsafe extern "system" fn(HWND) -> i32>(f)(hwnd) },
+    };
+    if ok != 0 || hwnd.is_null() {
+        return ok;
+    }
+    let mut pid = 0;
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(hwnd as _, &mut pid) };
+    if pid != unsafe { windows_sys::Win32::System::Threading::GetCurrentProcessId() } {
+        return ok;
+    }
+    static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !LOGGED.swap(true, Ordering::Relaxed) {
+        log!("window: SetForegroundWindow refused by Windows (another program in front): success for the game");
+    }
+    1
 }
 
 unsafe extern "system" fn clip_cursor(_rect: *const windows_sys::Win32::Foundation::RECT) -> i32 {
