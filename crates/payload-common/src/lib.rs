@@ -296,6 +296,8 @@ pub fn start(name: &'static str) {
             if border::config().is_some() { border_d3d11::init(); }
             screenshot::init();
             window::init();
+            // the game folder's programs it starts: the cabinet's drives for them too
+            helper::hook_children();
             shell::init();
             #[cfg(target_arch = "x86")]
             if std::env::var("WAL_DDRAW_SCALE").is_ok_and(|v| v.trim() == "1") {

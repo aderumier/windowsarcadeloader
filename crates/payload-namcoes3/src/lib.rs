@@ -113,6 +113,11 @@ pub(crate) fn game_pads_hidden(base: usize) {
 
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
+    // a program of the game folder the game started (payload-common helper.rs): only the
+    // cabinet's drives
+    if reason == DLL_PROCESS_ATTACH && wal_payload_common::helper::attach("namcoes3 helper") {
+        return 1;
+    }
     if reason == DLL_PROCESS_ATTACH {
         wal_payload_common::start("namcoes3");
         let exe = std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));

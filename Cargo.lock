@@ -3846,6 +3846,13 @@ name = "wal-easrv"
 version = "0.1.0"
 
 [[package]]
+name = "wal-inject"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "wal-jojo-text"
 version = "0.1.0"
 dependencies = [
@@ -3883,6 +3890,7 @@ version = "0.1.0"
 dependencies = [
  "sha2",
  "wal-easrv",
+ "wal-inject",
  "windows-sys 0.61.2",
 ]
 
@@ -3951,6 +3959,7 @@ dependencies = [
  "png 0.17.16",
  "sha1_smol",
  "sha2",
+ "wal-inject",
  "wal-protocol",
  "windows-sys 0.61.2",
  "zune-jpeg",

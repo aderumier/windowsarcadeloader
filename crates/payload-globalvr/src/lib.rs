@@ -119,6 +119,12 @@ fn module_name(module: HINSTANCE) -> String {
 
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
+    // a program of the game folder the game started (payload-common helper.rs): only the
+    // cabinet's drives
+    if reason == DLL_PROCESS_ATTACH && wal_payload_common::helper::attach("globalvr helper") {
+        wal_payload_common::drive::init_letter(b'W', "WAL_GLOBALVR_WDRIVE", ".");
+        return 1;
+    }
     if reason == DLL_PROCESS_ATTACH {
         // the copies installed as gvrNetComm.dll / GvrLinking.dll and as PGA TOUR's GvrNet*.dll /
         // UsbTrackerDll.dll: their exports only (the GvrIO.dll copy initializes)

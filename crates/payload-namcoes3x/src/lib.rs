@@ -588,6 +588,11 @@ pub(crate) unsafe extern "system" fn co_create_instance(
 
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
+    // a program of the game folder the game started (payload-common helper.rs): only the
+    // cabinet's drives
+    if reason == DLL_PROCESS_ATTACH && wal_payload_common::helper::attach("namcoes3x helper") {
+        return 1;
+    }
     if reason == DLL_PROCESS_ATTACH && bnusio::installed_as_bnusio(module) {
         bnusio::init();
     } else if reason == DLL_PROCESS_ATTACH && machstorm::is_machstorm() {

@@ -101,6 +101,13 @@ fn game_exe_path() -> (Vec<u8>, Vec<u16>) {
     (ansi, wide)
 }
 
+/// Whether the game has drive redirects (a system drive, the profile's cabinet drives or
+/// folders, the game drive, file replacements): its helper programs need them too
+/// ([`crate::helper`]).
+pub fn redirects_active() -> bool {
+    letter().is_some() || !mapped().is_empty() || !dirs().is_empty() || game_drive().is_some() || std::env::var("WAL_FILE_REDIRECT").is_ok()
+}
+
 /// Creates the data folder.
 fn prepare_data_dir() {
     let dir = data_dir();

@@ -1,41 +1,75 @@
-//! A game's helper programs (daemons the cabinet starts beside the game) run with the payload,
-//! reduced to the cabinet's drives: under Wine a profile's `drives` are Wine drives every
-//! process sees, on Windows they exist only in processes whose file calls the payload
-//! redirects. Usagi Online's lobby and relay daemons read `d:/config/gameconf.txt`: started
-//! without the payload on Windows they found no D:, came up as slaves and the game's network
-//! check never ended.
+//! A game's helper programs (daemons and tools of its folder it starts beside it) run with the
+//! payload, reduced to the cabinet's drives: under Wine a profile's `drives` are Wine drives
+//! every process sees, on Windows they exist only in processes whose file calls the payload
+//! redirects (and a system's own drive, Type X's D:, exists only through the payload on both).
+//! Usagi Online's lobby and relay daemons read `d:/config/gameconf.txt`: started without the
+//! payload on Windows they found no D:, came up as slaves and the game's network check never
+//! ended.
 //!
-//! [`spawn`] starts a program of the game folder through `wal-loader` with this payload, in a job
-//! that ends it with the game, `WAL_HELPER_PROCESS=1` in its environment only (and the game's
-//! executable, `WAL_HELPER_GAME_EXE`: its drive folders are the game folder's). In the helper,
-//! [`is_helper`] is true and [`init`] installs the log, crash reports and the profile's drives:
-//! no connection to the launcher (the game has it), no patches, no devices; the system's
-//! payload adds its own default drive (Type X's D:).
+//! Every program of the game folder the game (or a helper) starts with `CreateProcessA` / `W`
+//! is started suspended, this payload loaded before its entry point (`wal-inject`, as
+//! `wal-loader` does for the game), `WAL_HELPER_PROCESS=1` and the game's executable
+//! (`WAL_HELPER_GAME_EXE`) added to its environment; the caller gets the real process. Only
+//! while the game has drive redirects (`drive::redirects_active`), for an executable of the
+//! payload's bitness, not the loaders; `WAL_HELPERS=0` turns it off. [`spawn`] starts one itself
+//! (Type X's `WAL_TYPEX_SERVERS`).
+//!
+//! In the helper, [`attach`] (first thing in every payload's DllMain) installs the log, crash
+//! reports and the cabinet's drives, resolved from the game's folder: no connection to the
+//! launcher (the game has it), no patches, no devices; the system's payload adds its own
+//! default drive. Programs a system's own code starts with its payload (`wal-loader`: the Type X
+//! switcher, ALLS children, RingEdge's card daemon) are not helpers.
 
+use std::ffi::{CStr, c_char, c_void};
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, HANDLE};
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
     JobObjectExtendedLimitInformation, SetInformationJobObject,
 };
 use windows_sys::Win32::System::Threading::{
-    CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
+    CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, ResumeThread, STARTUPINFOW,
 };
 
 use crate::log;
 
 const VAR: &str = "WAL_HELPER_PROCESS";
+const GAME_EXE: &str = "WAL_HELPER_GAME_EXE";
 
-/// Whether this process is a helper started by [`spawn`].
+/// Whether this process is a helper.
 pub fn is_helper() -> bool {
     std::env::var(VAR).is_ok_and(|v| v.trim() == "1")
 }
 
-/// The helper's payload: log, crash reports and the profile's cabinet drives (`WAL_DRIVES`).
+/// In a payload's DllMain, first: a helper gets its reduced payload ([`init`]) and `true` (the
+/// system adds its default drive and returns); `false` in the game.
+pub fn attach(name: &'static str) -> bool {
+    if !is_helper() {
+        return false;
+    }
+    init(name);
+    true
+}
+
+/// The helper's payload: log, crash reports, the profile's cabinet drives (`WAL_DRIVES`), and
+/// its own children as helpers too.
 pub fn init(name: &'static str) {
     crate::start_helper(name);
     crate::drive::init_drives();
+    hook_children();
+}
+
+/// The game's executable: this process's, or in a helper the game's that started it.
+pub fn game_exe() -> Option<PathBuf> {
+    if is_helper()
+        && let Ok(exe) = std::env::var(GAME_EXE)
+    {
+        return Some(PathBuf::from(exe));
+    }
+    std::env::current_exe().ok()
 }
 
 /// This payload's DLL (payload-common is linked into it).
@@ -53,23 +87,52 @@ fn payload_path() -> Option<PathBuf> {
     (n > 0 && n < buf.len()).then(|| PathBuf::from(String::from_utf16_lossy(&buf[..n])))
 }
 
-/// This process's environment with `WAL_HELPER_PROCESS=1`, as a CreateProcessW block.
-fn helper_environment() -> Vec<u16> {
-    let mut block: Vec<u16> = Vec::new();
-    for (k, v) in std::env::vars_os() {
-        if k.to_string_lossy().eq_ignore_ascii_case(VAR) || k.to_string_lossy().eq_ignore_ascii_case("WAL_HELPER_GAME_EXE") {
-            continue;
+/// The variables of an environment block (`base`: the caller's, ANSI unless `unicode`; null:
+/// this process's) without the helper's, then the helper's, as a CreateProcessW block.
+unsafe fn helper_environment(base: *const c_void, unicode: bool) -> Vec<u16> {
+    let mut vars: Vec<Vec<u16>> = Vec::new();
+    if base.is_null() {
+        for (k, v) in std::env::vars_os() {
+            let mut entry: Vec<u16> = k.encode_wide().collect();
+            entry.push(u16::from(b'='));
+            entry.extend(v.encode_wide());
+            vars.push(entry);
         }
-        block.extend(k.encode_wide());
-        block.push(u16::from(b'='));
-        block.extend(v.encode_wide());
+    } else if unicode {
+        let mut p = base as *const u16;
+        loop {
+            let len = (0..).take_while(|&i| unsafe { *p.add(i) } != 0).count();
+            if len == 0 {
+                break;
+            }
+            vars.push(unsafe { std::slice::from_raw_parts(p, len) }.to_vec());
+            p = unsafe { p.add(len + 1) };
+        }
+    } else {
+        let mut p = base as *const c_char;
+        loop {
+            let s = unsafe { CStr::from_ptr(p) };
+            let bytes = s.to_bytes();
+            if bytes.is_empty() {
+                break;
+            }
+            vars.push(ansi_to_wide(bytes));
+            p = unsafe { p.add(bytes.len() + 1) };
+        }
+    }
+    let name_is = |entry: &[u16], name: &str| {
+        let key: String = String::from_utf16_lossy(entry).split('=').next().unwrap_or("").to_string();
+        key.eq_ignore_ascii_case(name)
+    };
+    let mut block: Vec<u16> = Vec::new();
+    for entry in vars.iter().filter(|e| !name_is(e, VAR) && !name_is(e, GAME_EXE)) {
+        block.extend(entry);
         block.push(0);
     }
     block.extend(format!("{VAR}=1").encode_utf16());
     block.push(0);
-    // the game's executable: the helper's cabinet folders are the game folder's (`drive`)
-    if let Ok(exe) = std::env::current_exe() {
-        block.extend("WAL_HELPER_GAME_EXE=".encode_utf16());
+    if let Some(exe) = game_exe() {
+        block.extend(format!("{GAME_EXE}=").encode_utf16());
         block.extend(exe.as_os_str().encode_wide());
         block.push(0);
     }
@@ -77,40 +140,186 @@ fn helper_environment() -> Vec<u16> {
     block
 }
 
+/// ANSI (the process code page) to UTF-16.
+fn ansi_to_wide(bytes: &[u8]) -> Vec<u16> {
+    use windows_sys::Win32::Globalization::{CP_ACP, MultiByteToWideChar};
+    let n = unsafe { MultiByteToWideChar(CP_ACP, 0, bytes.as_ptr(), bytes.len() as i32, std::ptr::null_mut(), 0) };
+    let mut wide = vec![0u16; n.max(0) as usize];
+    unsafe { MultiByteToWideChar(CP_ACP, 0, bytes.as_ptr(), bytes.len() as i32, wide.as_mut_ptr(), n) };
+    wide
+}
+
+/// Whether `path` is a PE executable of this process's bitness.
+fn same_bitness(path: &Path) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(path) else { return false };
+    let mut dos = [0u8; 64];
+    if f.read_exact(&mut dos).is_err() || &dos[..2] != b"MZ" {
+        return false;
+    }
+    let pe = u32::from_le_bytes([dos[60], dos[61], dos[62], dos[63]]) as u64;
+    let mut head = [0u8; 6];
+    if f.seek(SeekFrom::Start(pe)).is_err() || f.read_exact(&mut head).is_err() || &head[..4] != b"PE\0\0" {
+        return false;
+    }
+    let machine = u16::from_le_bytes([head[4], head[5]]);
+    machine == if cfg!(target_pointer_width = "64") { 0x8664 } else { 0x14C }
+}
+
+/// The program a CreateProcess call starts, when it is an executable of the game's folder that
+/// may be a helper.
+fn helper_program(app: Option<&str>, cmdline: Option<&str>, cwd: Option<&str>) -> Option<PathBuf> {
+    let first = match app.filter(|a| !a.trim().is_empty()) {
+        Some(a) => a.trim().to_string(),
+        None => {
+            let c = cmdline?.trim_start();
+            match c.strip_prefix('"') {
+                Some(q) => q.split('"').next()?.to_string(),
+                None => c.split([' ', '\t']).next()?.to_string(),
+            }
+        }
+    };
+    let mut path = PathBuf::from(first.replace('/', "\\"));
+    if path.extension().is_none() {
+        path.set_extension("exe");
+    }
+    let game_dir = game_exe()?.parent()?.to_path_buf();
+    if path.is_relative() {
+        let base = cwd.map(PathBuf::from).or_else(|| std::env::current_dir().ok())?;
+        let in_base = base.join(&path);
+        path = if in_base.is_file() { in_base } else { game_dir.join(&path) };
+    }
+    let path = std::path::absolute(&path).ok()?;
+    let lower = |p: &Path| p.to_string_lossy().to_ascii_lowercase();
+    let dir = lower(&std::path::absolute(&game_dir).ok()?);
+    let name = lower(Path::new(path.file_name()?));
+    if !lower(&path).starts_with(&format!("{}\\", dir.trim_end_matches('\\'))) || name.starts_with("wal-loader") || name.starts_with("wal-avs-boot") {
+        return None;
+    }
+    (path.is_file() && same_bitness(&path)).then_some(path)
+}
+
+/// Loads this payload into the suspended `pi` and resumes it unless the caller asked for it
+/// suspended.
+unsafe fn inject_and_resume(pi: &PROCESS_INFORMATION, program: &Path, payload: &Path, resume: bool) {
+    match unsafe { wal_inject::inject(pi.hProcess, pi.hThread, &payload.display().to_string()) } {
+        Ok(_) => log!("helper: {} started with the payload", program.display()),
+        Err(e) => log!("helper: {} started without the payload ({e})", program.display()),
+    }
+    if resume {
+        unsafe { ResumeThread(pi.hThread) };
+    }
+}
+
+static ORIG_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_W: AtomicUsize = AtomicUsize::new(0);
+
+type CreateA = unsafe extern "system" fn(*const c_char, *mut c_char, *const c_void, *const c_void, i32, u32, *const c_void, *const c_char, *const c_void, *mut PROCESS_INFORMATION) -> i32;
+type CreateW = unsafe extern "system" fn(*const u16, *mut u16, *const c_void, *const c_void, i32, u32, *const c_void, *const u16, *const c_void, *mut PROCESS_INFORMATION) -> i32;
+
+/// The game's (or helper's) programs of its folder started as helpers.
+pub fn hook_children() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        if std::env::var("WAL_HELPERS").is_ok_and(|v| v.trim() == "0") {
+            return;
+        }
+        crate::late_hooks::hook("kernel32.dll", "CreateProcessA", create_a as *const () as usize, &ORIG_A);
+        crate::late_hooks::hook("kernel32.dll", "CreateProcessW", create_w as *const () as usize, &ORIG_W);
+    });
+}
+
+/// The helper program and payload for a call, when it becomes a helper.
+fn helper_for(app: Option<String>, cmd: Option<String>, cwd: Option<String>) -> Option<(PathBuf, PathBuf)> {
+    if !crate::drive::redirects_active() {
+        return None;
+    }
+    let program = helper_program(app.as_deref(), cmd.as_deref(), cwd.as_deref())?;
+    Some((program, payload_path()?))
+}
+
+unsafe extern "system" fn create_a(
+    app: *const c_char, cmd: *mut c_char, pa: *const c_void, ta: *const c_void, inherit: i32, flags: u32, env: *const c_void, cwd: *const c_char,
+    si: *const c_void, pi: *mut PROCESS_INFORMATION,
+) -> i32 {
+    let orig: CreateA = unsafe { std::mem::transmute(ORIG_A.load(Ordering::Relaxed)) };
+    let text = |p: *const c_char| (!p.is_null()).then(|| unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned());
+    let Some((program, payload)) = helper_for(text(app), text(cmd), text(cwd)) else {
+        return unsafe { orig(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi) };
+    };
+    let block = unsafe { helper_environment(env, flags & CREATE_UNICODE_ENVIRONMENT != 0) };
+    let ok = unsafe { orig(app, cmd, pa, ta, inherit, flags | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT, block.as_ptr().cast(), cwd, si, pi) };
+    if ok != 0 && !pi.is_null() {
+        let error = unsafe { GetLastError() };
+        unsafe { inject_and_resume(&*pi, &program, &payload, flags & CREATE_SUSPENDED == 0) };
+        unsafe { windows_sys::Win32::Foundation::SetLastError(error) };
+    }
+    ok
+}
+
+unsafe extern "system" fn create_w(
+    app: *const u16, cmd: *mut u16, pa: *const c_void, ta: *const c_void, inherit: i32, flags: u32, env: *const c_void, cwd: *const u16,
+    si: *const c_void, pi: *mut PROCESS_INFORMATION,
+) -> i32 {
+    let orig: CreateW = unsafe { std::mem::transmute(ORIG_W.load(Ordering::Relaxed)) };
+    let text = |p: *const u16| {
+        (!p.is_null()).then(|| {
+            let len = (0..).take_while(|&i| unsafe { *p.add(i) } != 0).count();
+            String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p, len) })
+        })
+    };
+    let Some((program, payload)) = helper_for(text(app), text(cmd), text(cwd)) else {
+        return unsafe { orig(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi) };
+    };
+    let block = unsafe { helper_environment(env, flags & CREATE_UNICODE_ENVIRONMENT != 0) };
+    let ok = unsafe { orig(app, cmd, pa, ta, inherit, flags | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT, block.as_ptr().cast(), cwd, si, pi) };
+    if ok != 0 && !pi.is_null() {
+        let error = unsafe { GetLastError() };
+        unsafe { inject_and_resume(&*pi, &program, &payload, flags & CREATE_SUSPENDED == 0) };
+        unsafe { windows_sys::Win32::Foundation::SetLastError(error) };
+    }
+    ok
+}
+
 /// Starts `program` (a path relative to `dir`, the game's folder) with `args` in its own folder,
-/// without a window, with this payload as a helper; it ends with the game. Without `wal-loader`
-/// in `dir` (or the payload's path) it starts without the payload. `false`: not started.
+/// without a window, as a helper with this payload (without it: not of the payload's bitness);
+/// it ends with the game. `false`: not started.
 pub fn spawn(dir: &Path, program: &str, args: &str) -> bool {
     let path = dir.join(program.replace('/', "\\"));
     let Some(cwd) = path.parent() else { return false };
-    let loader = dir.join("wal-loader.exe");
-    let line = match payload_path().filter(|_| loader.is_file()) {
-        Some(payload) => format!("\"{}\" \"{}\" \"{}\" {}", loader.display(), payload.display(), path.display(), args.trim()),
-        None => {
-            log!("helper: no wal-loader: {program} without the payload");
-            format!("\"{}\" {}", path.display(), args.trim())
-        }
-    };
-    let mut line: Vec<u16> = std::ffi::OsStr::new(&line).encode_wide().chain([0]).collect();
+    let payload = payload_path().filter(|_| same_bitness(&path));
+    let mut line: Vec<u16> = std::ffi::OsStr::new(&format!("\"{}\" {}", path.display(), args.trim())).encode_wide().chain([0]).collect();
     let cwd: Vec<u16> = cwd.as_os_str().encode_wide().chain([0]).collect();
-    let env = helper_environment();
+    let env = unsafe { helper_environment(std::ptr::null(), true) };
     unsafe {
         let mut si: STARTUPINFOW = std::mem::zeroed();
         si.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
         let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
-        let flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
-        if CreateProcessW(std::ptr::null(), line.as_mut_ptr(), std::ptr::null(), std::ptr::null(), 0, flags, env.as_ptr().cast(), cwd.as_ptr(), &si, &mut pi) == 0 {
-            log!("helper: cannot start {program} (error {})", windows_sys::Win32::Foundation::GetLastError());
+        let flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED;
+        // the original function: not this payload's hook
+        let create: CreateW = match ORIG_W.load(Ordering::Relaxed) {
+            0 => std::mem::transmute::<usize, CreateW>(CreateProcessW as *const () as usize),
+            f => std::mem::transmute::<usize, CreateW>(f),
+        };
+        if create(std::ptr::null(), line.as_mut_ptr(), std::ptr::null(), std::ptr::null(), 0, flags, env.as_ptr().cast(), cwd.as_ptr(), (&si as *const STARTUPINFOW).cast(), &mut pi) == 0 {
+            log!("helper: cannot start {program} (error {})", GetLastError());
             return false;
         }
-        // the job handle stays open until the game exits: the helper (and its loader) die with it
-        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        // the job handle stays open until the game exits: the helper dies with it
+        let job: HANDLE = CreateJobObjectW(std::ptr::null(), std::ptr::null());
         let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         SetInformationJobObject(job, JobObjectExtendedLimitInformation, (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(), std::mem::size_of_val(&limits) as u32);
         AssignProcessToJobObject(job, pi.hProcess);
-        windows_sys::Win32::Foundation::CloseHandle(pi.hThread);
-        windows_sys::Win32::Foundation::CloseHandle(pi.hProcess);
+        match payload {
+            Some(payload) => inject_and_resume(&pi, &path, &payload, true),
+            None => {
+                log!("helper: {program} without the payload (other bitness)");
+                ResumeThread(pi.hThread);
+            }
+        }
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
     }
     true
 }

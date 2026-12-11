@@ -7,6 +7,7 @@ version.workspace = true
 
 [dependencies]
 wal-protocol = { path = "../protocol" }
+wal-inject = { path = "../inject" }
 png = "0.17"
 aes = "0.8"
 miniz_oxide = "0.8"

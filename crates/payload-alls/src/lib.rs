@@ -126,6 +126,11 @@ fn is_daemon() -> bool {
 
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
+    // a program of the game folder the game started (payload-common helper.rs): only the
+    // cabinet's drives
+    if reason == DLL_PROCESS_ATTACH && wal_payload_common::helper::attach("alls helper") {
+        return 1;
+    }
     if reason == DLL_PROCESS_ATTACH {
         unsafe { MODULE = module };
         // a packed program (CHUNITHM SUPERSTAR): started once it is decrypted

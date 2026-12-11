@@ -22,6 +22,7 @@ members = [
     "crates/payload-adrenaline",
     "crates/payload-apm3",
     "crates/payload-alls",
+    "crates/inject",
     "crates/loader",
     "crates/easrv",
     "crates/namcoes3srv",

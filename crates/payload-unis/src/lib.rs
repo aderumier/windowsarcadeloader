@@ -59,6 +59,11 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
+    // a program of the game folder the game started (payload-common helper.rs): only the
+    // cabinet's drives
+    if reason == DLL_PROCESS_ATTACH && wal_payload_common::helper::attach("unis helper") {
+        return 1;
+    }
     if reason == DLL_PROCESS_ATTACH {
         wal_payload_common::start("unis");
         let board = std::env::var("WAL_UNIS_BOARD").unwrap_or_default();

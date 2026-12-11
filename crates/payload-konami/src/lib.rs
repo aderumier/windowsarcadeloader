@@ -238,6 +238,11 @@ pub use ccj::*;
 #[cfg(target_arch = "x86")]
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
+    // a program of the game folder the game started (payload-common helper.rs): only the
+    // cabinet's drives
+    if reason == DLL_PROCESS_ATTACH && wal_payload_common::helper::attach("konami helper") {
+        return 1;
+    }
     if reason == DLL_PROCESS_ATTACH {
         // Cooper's 9: the executable's imports are rebuilt before the common hooks look them up
         if coopers9::detected(module) {
@@ -396,6 +401,11 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
 #[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
+    // a program of the game folder the game started (payload-common helper.rs): only the
+    // cabinet's drives
+    if reason == DLL_PROCESS_ATTACH && wal_payload_common::helper::attach("konami helper") {
+        return 1;
+    }
     if reason == DLL_PROCESS_ATTACH && bbg::detected(module) {
         bbg_system::set_module(module as usize);
         bbg::init();

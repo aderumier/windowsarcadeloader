@@ -19,6 +19,7 @@ path = "src/gasguzzlers.rs"
 
 [dependencies]
 wal-easrv = { path = "../easrv" }
+wal-inject = { path = "../inject" }
 sha2 = "0.10"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",

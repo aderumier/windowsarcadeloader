@@ -279,6 +279,11 @@ unsafe extern "system" fn reg_open_key_ex_w(key: *mut c_void, sub: *const u16, o
 
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
+    // a program of the game folder the game started (payload-common helper.rs): only the
+    // cabinet's drives
+    if reason == DLL_PROCESS_ATTACH && wal_payload_common::helper::attach("adrenaline helper") {
+        return 1;
+    }
     if reason == DLL_PROCESS_ATTACH {
         wal_payload_common::start("adrenaline");
         // the profile's code patches (WAL_PATCHES)
