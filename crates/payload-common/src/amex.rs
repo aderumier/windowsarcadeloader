@@ -90,7 +90,8 @@ const ENUM_IF: usize = 5;
 const IF_DETAIL: usize = 6;
 const DESTROY: usize = 7;
 const WRITE: usize = 8;
-static ORIG: [AtomicUsize; 9] = [const { AtomicUsize::new(0) }; 9];
+const READ: usize = 9;
+static ORIG: [AtomicUsize; 10] = [const { AtomicUsize::new(0) }; 10];
 
 /// A game's own change to its EEPROM writes: (offset, the bytes written), changed in place.
 static EEPROM_WRITE_FILTER: OnceLock<fn(u64, &mut [u8])> = OnceLock::new();
@@ -120,7 +121,7 @@ pub fn init(b: Board) {
         }
     }
     crate::jvs_board::init(JVS_PORT);
-    let hooks: [(&str, &str, usize); 9] = [
+    let hooks: [(&str, &str, usize); 10] = [
         ("kernel32.dll", "CreateFileA", create_file_a as *const () as usize),
         ("kernel32.dll", "CreateFileW", create_file_w as *const () as usize),
         ("kernel32.dll", "DeviceIoControl", device_io_control as *const () as usize),
@@ -130,6 +131,7 @@ pub fn init(b: Board) {
         ("setupapi.dll", "SetupDiGetDeviceInterfaceDetailW", interface_detail as *const () as usize),
         ("setupapi.dll", "SetupDiDestroyDeviceInfoList", destroy_info_list as *const () as usize),
         ("kernel32.dll", "WriteFile", write_file as *const () as usize),
+        ("kernel32.dll", "ReadFile", read_file as *const () as usize),
     ];
     for (i, (dll, name, f)) in hooks.into_iter().enumerate() {
         match unsafe { iat::hook(dll, name, f) } {
@@ -153,8 +155,9 @@ fn open_device(path: &str, access: u32, share: u32, flags: u32) -> Option<P> {
             let (i, slot) = if lower.ends_with("eeprom") { (0, &EEPROM_HANDLE) } else { (1, &SRAM_HANDLE) };
             let file: Vec<u16> = files()[i].0.encode_utf16().chain([0]).collect();
             let create: unsafe extern "system" fn(*const u16, u32, u32, P, u32, u32, P) -> P = orig(CREATE_W);
-            // OPEN_EXISTING (made by init)
-            let h = unsafe { create(file.as_ptr(), access, share, std::ptr::null_mut(), 3, flags, std::ptr::null_mut()) };
+            // OPEN_EXISTING (made by init); not overlapped: the game's overlapped calls done at
+            // once ([`file_io`])
+            let h = unsafe { create(file.as_ptr(), access, share, std::ptr::null_mut(), 3, flags & !FILE_FLAG_OVERLAPPED, std::ptr::null_mut()) };
             if h as isize != -1 {
                 slot.store(h as usize, Ordering::Relaxed);
             }
@@ -194,6 +197,53 @@ unsafe extern "system" fn create_file_w(name: *const u16, a: u32, s: u32, sa: P,
     unsafe { orig::<unsafe extern "system" fn(*const u16, u32, u32, P, u32, u32, P) -> P>(CREATE_W)(name, a, s, sa, d, f, t) }
 }
 
+const FILE_FLAG_OVERLAPPED: u32 = 0x4000_0000;
+
+/// Whether `h` is the EEPROM or SRAM file.
+fn is_save(h: P) -> bool {
+    let hv = h as usize;
+    hv != 0 && (hv == EEPROM_HANDLE.load(Ordering::Relaxed) || hv == SRAM_HANDLE.load(Ordering::Relaxed))
+}
+
+/// An overlapped read or write of the EEPROM or SRAM file done at once, at its offset, and
+/// completed as the driver's are (status, size, event): the files were opened synchronous. Their
+/// folder may be on the image mounted as a network drive, where the file's own overlapped reads
+/// stayed pending (Initial D ARCADE STAGE Zero's amdaemon: "amBackupRecordRead(). ErrCode -23",
+/// the game's error 0800).
+unsafe fn file_io(h: P, buf: *mut u8, n: u32, done: *mut u32, ov: *mut OVERLAPPED, write: bool) -> i32 {
+    use windows_sys::Win32::Storage::FileSystem::{FILE_BEGIN, SetFilePointerEx};
+    let offset = unsafe { (*ov).Anonymous.Anonymous.Offset as u64 | ((*ov).Anonymous.Anonymous.OffsetHigh as u64) << 32 };
+    let mut got = 0u32;
+    let ok = unsafe { SetFilePointerEx(h, offset as i64, std::ptr::null_mut(), FILE_BEGIN) } != 0
+        && if write {
+            unsafe { orig::<unsafe extern "system" fn(P, *const u8, u32, *mut u32, *mut OVERLAPPED) -> i32>(WRITE)(h, buf, n, &mut got, std::ptr::null_mut()) != 0 }
+        } else {
+            unsafe { orig::<unsafe extern "system" fn(P, *mut u8, u32, *mut u32, *mut OVERLAPPED) -> i32>(READ)(h, buf, n, &mut got, std::ptr::null_mut()) != 0 }
+        };
+    if !ok {
+        return 0;
+    }
+    unsafe {
+        (*ov).Internal = 0;
+        (*ov).InternalHigh = got as usize;
+        if !done.is_null() {
+            *done = got;
+        }
+        let event = ((*ov).hEvent as usize & !1) as P;
+        if !event.is_null() {
+            SetEvent(event);
+        }
+    }
+    1
+}
+
+unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, ov: *mut OVERLAPPED) -> i32 {
+    if is_save(h) && !ov.is_null() {
+        return unsafe { file_io(h, buf, n, read, ov, false) };
+    }
+    unsafe { orig::<unsafe extern "system" fn(P, *mut u8, u32, *mut u32, *mut OVERLAPPED) -> i32>(READ)(h, buf, n, read, ov) }
+}
+
 /// The game's EEPROM writes through [`EEPROM_WRITE_FILTER`] (its buffer changed in place: an
 /// overlapped write may complete after the call).
 unsafe extern "system" fn write_file(h: P, buf: *const u8, n: u32, written: *mut u32, ov: *mut OVERLAPPED) -> i32 {
@@ -204,6 +254,9 @@ unsafe extern "system" fn write_file(h: P, buf: *const u8, n: u32, written: *mut
     {
         let offset = unsafe { (*ov).Anonymous.Anonymous.Offset as u64 | ((*ov).Anonymous.Anonymous.OffsetHigh as u64) << 32 };
         filter(offset, unsafe { std::slice::from_raw_parts_mut(buf as *mut u8, n as usize) });
+    }
+    if is_save(h) && !ov.is_null() {
+        return unsafe { file_io(h, buf as *mut u8, n, written, ov, true) };
     }
     unsafe { orig::<unsafe extern "system" fn(P, *const u8, u32, *mut u32, *mut OVERLAPPED) -> i32>(WRITE)(h, buf, n, written, ov) }
 }

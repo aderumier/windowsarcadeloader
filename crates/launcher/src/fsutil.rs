@@ -102,6 +102,10 @@ mod win {
     /// `path` without the `\\?\` prefix of a canonical path.
     fn plain(path: &Path) -> String {
         let s = path.display().to_string();
+        // `\\?\UNC\server\share\...` (a network drive's folder): `\\server\share\...`
+        if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+            return format!(r"\\{rest}");
+        }
         s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s)
     }
 

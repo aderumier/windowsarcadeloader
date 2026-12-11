@@ -144,6 +144,18 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
 /// The payload's start: the system's hooks in amdaemon or the game.
 fn start() {
     {
+        // a program the game started (the store server), its windows hidden: the game's window
+        // switches not applied to it (on Windows the launcher's borderless window, bezel and
+        // desktop size showed Initial D ARCADE STAGE Zero's "PC MODE DUMMY" status window over
+        // the game)
+        if child::is_child() {
+            for var in [
+                "WAL_D3D_BORDERLESS", "WAL_WINDOW_POPUP", "WAL_WINDOW_SIZE", "WAL_BEZEL", "WAL_SINDEN_BORDER", "WAL_DESKTOP_SIZE",
+                "WAL_DESKTOP_STRETCH", "WAL_DESKTOP_CLIENT", "WAL_SCREENSHOT",
+            ] {
+                unsafe { std::env::remove_var(var) };
+            }
+        }
         wal_payload_common::start("alls");
         if std::env::var("WAL_ALLS_CLOCK").map_or(true, |v| v.trim() != "0") { wal_payload_common::clock::init(); }
         stat::init();

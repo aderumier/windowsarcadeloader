@@ -630,6 +630,15 @@ unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, 
             if !read.is_null() {
                 unsafe { *read = got };
             }
+            // the read's event signaled again, as a read completed at once leaves it: the wait
+            // above took an auto-reset event's signal (Initial D ARCADE STAGE Zero's amdaemon then
+            // waited for its SRAM read forever, the game on a black screen). OVERLAPPED.hEvent
+            // after Internal, InternalHigh and the 8-byte offset; its low bit only asks for no
+            // completion packet.
+            let event = unsafe { *((ov as *const u8).add(2 * size_of::<usize>() + 8) as *const usize) } & !1;
+            if event != 0 {
+                unsafe { windows_sys::Win32::System::Threading::SetEvent(event as P) };
+            }
             return ok;
         }
         let took = start.elapsed();

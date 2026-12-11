@@ -130,7 +130,9 @@ fn first_start() {
 
 pub(crate) fn apply() {
     config_free_play(wal_payload_common::free_play("WAL_ALLS_FREEPLAY").unwrap_or(true));
-    if std::fs::metadata(PATH).is_err() {
+    // `WAL_ALLS_FIRST_START=0`: no first start (a Nu amdaemon that never writes the backup:
+    // Initial D ARCADE STAGE Zero, its 60 s wait at every start for nothing)
+    if std::fs::metadata(PATH).is_err() && std::env::var("WAL_ALLS_FIRST_START").map_or(true, |v| v.trim() != "0") {
         first_start();
     }
     let Ok(mut file) = std::fs::read(PATH) else {

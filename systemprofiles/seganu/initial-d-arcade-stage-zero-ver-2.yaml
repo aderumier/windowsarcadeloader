@@ -80,6 +80,9 @@ env:
   # configuration: idz::hold_start, the screen waited forever)
   WAL_PATCHES: "0x6b6454:9090"
   WAL_PATCHES_EXE: InitialD0_DX11_Nu.exe
+  # no amdaemon first start: the Nu's amdaemon never writes E:\sysfile.dat (the 60 s wait for
+  # it at every start, the game's own wait for amdaemon over: error 0800 on Windows)
+  WAL_ALLS_FIRST_START: "0"
   # the unpacked programs' sizes (segatools' idzhook crt.c)
   WAL_ALLS_STAT_BYPASS: InitialD0_DX11_Nu.exe,amdaemon.exe
   # ALL.Net's authentication accepted (the payload's server), the game server (the players'

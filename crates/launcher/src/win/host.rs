@@ -491,6 +491,12 @@ impl Wine {
     /// The path as the game sees it (without the `\\?\` of a canonical path).
     pub fn windows_path(&self, path: &Path) -> String {
         let s = path.display().to_string();
+        // a folder of the image mounted as a network drive canonicalizes to `\\?\UNC\mount\z\...`:
+        // `\\mount\z\...` (`UNC\mount\...` alone was a relative path: Initial D ARCADE STAGE
+        // Zero's Y: drive not found, the game's settings copy not made, the game crashed)
+        if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+            return format!(r"\\{rest}");
+        }
         s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s)
     }
 }

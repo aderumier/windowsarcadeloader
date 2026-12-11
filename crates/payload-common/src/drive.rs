@@ -660,6 +660,43 @@ fn init_mmio(base: Option<usize>) {
     }
 }
 
+static SHELL_ORIG: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
+
+/// `shell32!SHCreateDirectoryExA/W`, `SHCreateDirectory`: folders made with their parents
+/// (Initial D ARCADE STAGE Zero's amdaemon makes `Y:\SDDF\`: on Windows, no Y: drive, error 3,
+/// "create directory" runtime exception, the game on a black screen).
+unsafe extern "system" fn SHCreateDirectoryExA(hwnd: P, path: *const u8, sa: P) -> i32 {
+    let original: unsafe extern "system" fn(P, *const u8, P) -> i32 = unsafe { std::mem::transmute(SHELL_ORIG[0].load(Ordering::Relaxed)) };
+    let p = ansi(path);
+    unsafe { original(hwnd, p.ptr(), sa) }
+}
+
+unsafe extern "system" fn SHCreateDirectoryExW(hwnd: P, path: *const u16, sa: P) -> i32 {
+    let original: unsafe extern "system" fn(P, *const u16, P) -> i32 = unsafe { std::mem::transmute(SHELL_ORIG[1].load(Ordering::Relaxed)) };
+    let p = wide(path);
+    unsafe { original(hwnd, p.ptr(), sa) }
+}
+
+unsafe extern "system" fn SHCreateDirectory(hwnd: P, path: *const u16) -> i32 {
+    let original: unsafe extern "system" fn(P, *const u16) -> i32 = unsafe { std::mem::transmute(SHELL_ORIG[2].load(Ordering::Relaxed)) };
+    let p = wide(path);
+    unsafe { original(hwnd, p.ptr()) }
+}
+
+/// The game's shell folder-making imports.
+fn init_shell() {
+    let hooks = [
+        ("SHCreateDirectoryExA", SHCreateDirectoryExA as *const () as usize),
+        ("SHCreateDirectoryExW", SHCreateDirectoryExW as *const () as usize),
+        ("SHCreateDirectory", SHCreateDirectory as *const () as usize),
+    ];
+    for (i, (name, f)) in hooks.into_iter().enumerate() {
+        if let Some(o) = unsafe { iat::hook("shell32.dll", name, f) } {
+            let _ = SHELL_ORIG[i].compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
+        }
+    }
+}
+
 static GRAPH_ORIG: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 
 type Guid = windows_sys::core::GUID;
@@ -908,6 +945,7 @@ macro_rules! hooks {
             ONCE.call_once(|| {
                 init_game_drive();
                 init_mmio(None);
+                init_shell();
                 $(
                     if let Some(o) = unsafe { iat::hook("kernel32.dll", stringify!($name), $name as *const () as usize) } {
                         ORIG[$idx].store(o, Ordering::Relaxed);
