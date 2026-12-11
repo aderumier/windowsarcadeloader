@@ -9,6 +9,10 @@ name: Dariusburst Another Chronicle EX
 env:
   # encrypted data: crypto service with the Dariusburst key
   WAL_NESICA_KEY: darius
+  # the content key answered as a PLAINTEXTKEYBLOB encrypted with the game's RSA key: it
+  # decrypts the reply itself and imports it with no key; a SIMPLEBLOB
+  # failed its fcf.dat check on native Windows ("Crypt file is not found.", black screen)
+  WAL_NESICA_CRYPT_REPLY: plaintext
   # Taito FIO.dll reads 0x4140/0x4144/0x41C0/0x41C4 as coin counters and consumes
   # coins by writing -n: with one-shot coin reads no coin was ever credited.
   WAL_FASTIO_COIN: counter

@@ -9,6 +9,10 @@ name: Dariusburst Another Chronicle (1.05)
 env:
   # encrypted data: crypto service with the Dariusburst key
   WAL_NESICA_KEY: darius
+  # the content key answered as a PLAINTEXTKEYBLOB encrypted with the game's RSA key: it
+  # decrypts the reply itself and imports it with no key (game.exe 0x81bb00); a SIMPLEBLOB
+  # failed its fcf.dat check on native Windows ("Crypt file is not found.", black screen)
+  WAL_NESICA_CRYPT_REPLY: plaintext
   # coin counters consumed by the game (as EX)
   WAL_FASTIO_COIN: counter
   # 4-player cabinet: a second FastIO board (players 3/4) must answer, else I/O error
