@@ -291,6 +291,21 @@ unsafe extern "system" fn icmp_send_echo2(
     1
 }
 
+/// `IcmpParseReplies`: the replies [`icmp_send_echo2`] wrote (`ICMP_ECHO_REPLY.Reserved`). The
+/// real one parses the driver's own reply format on Windows: amdaemon's router ping never
+/// answered, no ALL.Net lookup (Initial D ARCADE STAGE Zero: error 0800); Wine's only read the
+/// count.
+unsafe extern "system" fn icmp_parse_replies(reply: *mut u8, reply_size: u32) -> u32 {
+    if reply.is_null() || reply_size < 40 {
+        return 0;
+    }
+    let n = unsafe { std::ptr::read_unaligned(reply.add(14) as *const u16) } as u32;
+    if n == 0 {
+        unsafe { SetLastError(11010) }; // IP_REQ_TIMED_OUT
+    }
+    n
+}
+
 /// `IcmpSendEcho` (the game's own router ping): [`icmp_send_echo2`] without its event.
 unsafe extern "system" fn icmp_send_echo(
     handle: usize,
@@ -338,7 +353,7 @@ pub(crate) fn init(subnet: [u8; 4]) {
 /// The iphlpapi imports answered with the cabinet's adapter.
 fn hook_adapters() {
     unsafe {
-        let hooks: [(&str, usize); 7] = [
+        let hooks: [(&str, usize); 8] = [
             ("GetAdaptersAddresses", get_adapters_addresses as *const () as usize),
             ("GetAdaptersInfo", get_adapters_info as *const () as usize),
             ("GetIfEntry", get_if_entry as *const () as usize),
@@ -346,6 +361,7 @@ fn hook_adapters() {
             ("GetBestRoute", get_best_route as *const () as usize),
             ("IcmpSendEcho2", icmp_send_echo2 as *const () as usize),
             ("IcmpSendEcho", icmp_send_echo as *const () as usize),
+            ("IcmpParseReplies", icmp_parse_replies as *const () as usize),
         ];
         for (name, f) in hooks {
             if iat::hook("iphlpapi.dll", name, f).is_none() {

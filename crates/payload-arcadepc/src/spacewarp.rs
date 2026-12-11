@@ -9,7 +9,8 @@
 //!   `/dev/disk/by-id/` (an empty folder of `C:`) has no disk: the two empty serials agree, the
 //!   licence's key is then always [`LOCAL_KEY`].
 //! - **The paths.** `/touchmagix/config/` (the settings, the profile's `c_folders`) and
-//!   `/dev/disk/by-id/` are on the current drive: `C:` (the launcher's run directory).
+//!   `/dev/disk/by-id/` are on the current drive: `C:` (the launcher's run directory) under Wine,
+//!   the run directory's drive on Windows.
 //! - **The settings** (`Config.xml`): made here with the game's own defaults, the licence's key
 //!   and the common `WAL_FREEPLAY` written at each start. The dump's `StreamingAssets/Config.xml`
 //!   is an old one the game does not read.
@@ -55,8 +56,10 @@ const GAME_PORT: &str = "/dev/ttyUSB1";
 /// `find`'s answer: the credits board first.
 const PORTS: &str = "/dev/ttyUSB0\n/dev/ttyUSB1\n";
 
-const CONFIG_DIR: &str = r"C:\touchmagix\config";
-const DISKS_DIR: &str = r"C:\dev\disk\by-id";
+// the current drive's (the game's `/touchmagix`, `/dev`): C: under Wine, the run directory's
+// drive on Windows (the image's Z:, the folders made on C: before: the licence asked for)
+const CONFIG_DIR: &str = r"\touchmagix\config";
+const DISKS_DIR: &str = r"\dev\disk\by-id";
 /// The licence's key without a disk serial: MD5(MD5(key1) + key2), `GameManager.checkforLicence`.
 const LOCAL_KEY: &str = "66c43ccaa9bc28ef668cac779b4cea2b";
 /// `GameManager.createConfigXML`'s settings.

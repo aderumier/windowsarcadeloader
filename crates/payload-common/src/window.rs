@@ -39,7 +39,7 @@
 //! 2000x1500 from y=150, cut at the bottom).
 //!
 //! `WAL_HIDE_CURSOR=1`: no mouse cursor over the game (a cabinet has none; Battle Gear 4 shows
-//! the arrow of its window class): `LoadCursorA/W` return no cursor and `SetCursor` sets none.
+//! the arrow of its window class): `LoadCursorA/W` return a transparent one and `SetCursor` sets none.
 //!
 //! Always: Direct3D (DXVK's d3d9, also behind its d3d8, and wined3d) minimizes a fullscreen
 //! window when it is deactivated. A game started while another fullscreen window keeps the
@@ -291,8 +291,17 @@ fn split_rect() -> Option<(i32, i32, i32, i32)> {
 
 static ORIG_SET_CURSOR: AtomicUsize = AtomicUsize::new(0);
 
+/// A transparent cursor, never NULL: MFC asserts its standard cursors load (Beach Head 2000 and
+/// PGA TOUR's UniverShell: "auxdata.cpp" line 83 on `LoadCursor(IDC_WAIT)`).
 unsafe extern "system" fn load_cursor(_instance: *mut c_void, _name: *const c_void) -> *mut c_void {
-    std::ptr::null_mut()
+    static BLANK: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *BLANK.get_or_init(|| {
+        use windows_sys::Win32::UI::WindowsAndMessaging::CreateCursor;
+        let and = [0xFFu8; 32 * 32 / 8];
+        let xor = [0u8; 32 * 32 / 8];
+        let module = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) };
+        unsafe { CreateCursor(module, 0, 0, 32, 32, and.as_ptr().cast(), xor.as_ptr().cast()) as usize }
+    }) as *mut c_void
 }
 
 unsafe extern "system" fn set_cursor(_cursor: *mut c_void) -> *mut c_void {

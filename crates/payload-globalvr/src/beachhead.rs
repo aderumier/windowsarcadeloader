@@ -454,10 +454,15 @@ unsafe extern "system" fn ole_initialize(reserved: usize) -> i32 {
         ORIG_CREATE_FILE.store(o, Ordering::Relaxed);
     }
     // the control the pages create later (the same module)
-    let control = unsafe { LoadLibraryW(wide("C:\\Orion\\ShellControl.ocx").as_ptr()) } as usize;
+    let control = unsafe { LoadLibraryW(wide(&wal_payload_common::drive::redirected("C:\\Orion\\ShellControl.ocx")).as_ptr()) } as usize;
     if control == 0 {
         log!("beachhead: no C:\\Orion\\ShellControl.ocx");
         return hr;
+    }
+    // native Windows: the game's hooks in it too (its registry calls redirected); Wine runs it
+    // as before
+    if !wal_payload_common::registry::under_wine() {
+        wal_payload_common::late_hooks::adopt(control);
     }
     crate::beachhead_io::hook(control);
     crate::pga::hook_control(control);

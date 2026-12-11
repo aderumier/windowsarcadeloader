@@ -181,6 +181,17 @@ fn ansi(p: *const u8) -> Redirected<u8> {
     Redirected { original: p, replaced: None }
 }
 
+/// `path` as the drive and folder redirects give it (itself without one), for a call the hooks do
+/// not see (`LoadLibraryW` of a control in a `c_folders` folder: Beach Head 2000's
+/// `C:\Orion\ShellControl.ocx` on Windows).
+pub fn redirected(path: &str) -> String {
+    let w: Vec<u16> = path.encode_utf16().chain([0]).collect();
+    match wide(w.as_ptr()).replaced {
+        Some(r) => String::from_utf16_lossy(&r[..r.iter().position(|&c| c == 0).unwrap_or(r.len())]),
+        None => path.to_string(),
+    }
+}
+
 fn wide(p: *const u16) -> Redirected<u16> {
     if let Some(letter) = letter() {
         let r = skip(unsafe { rewrite_drive(p, letter, &target().wide) }, target().wide.len());

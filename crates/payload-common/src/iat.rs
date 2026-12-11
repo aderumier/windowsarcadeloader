@@ -139,7 +139,7 @@ unsafe fn hook_import(base: usize, dll: &str, function: Import, replacement: usi
         if packed(dll) && base == GetModuleHandleW(std::ptr::null()) as usize {
             return hook_packed(base, dll, function, replacement);
         }
-        let (slot, recorded) = find_slot(base, dll, function)?;
+        let (slot, recorded) = find_slot(base, dll, function, replacement)?;
         let ptr_size = size_of::<usize>();
         // one patch at a time: two threads patching slots of one page (the late hooks and the code
         // page's hooks of a DLL just loaded) each restored the protection it found, read-only
@@ -155,6 +155,15 @@ unsafe fn hook_import(base: usize, dll: &str, function: Import, replacement: usi
         slot.write(replacement);
         VirtualProtect(slot.cast(), ptr_size, old, &mut old);
         HOOKED.lock().unwrap().push((recorded.unwrap_or(original), replacement));
+        // the same DLL imported again under another descriptor (the payload's own: windows-sys'
+        // "kernel32.dll" and the standard library's "KERNEL32.dll"; std::fs not redirected,
+        // Beach Head 2000's shell state not saved on Windows): every slot patched
+        for _ in 0..4 {
+            let Some((more, _)) = find_slot(base, dll, function, replacement) else { break };
+            let Some(mut prot) = unprotect(more as usize) else { break };
+            more.write(replacement);
+            VirtualProtect(more.cast(), ptr_size, prot, &mut prot);
+        }
         log!("iat: hooked {dll}!{function}");
         Some(original)
     }
@@ -166,7 +175,7 @@ unsafe fn hook_import(base: usize, dll: &str, function: Import, replacement: usi
 /// The game must import `dll!function`.
 pub unsafe fn hook_addr(dll: &str, function: &str) -> Option<usize> {
     unsafe {
-        find_slot(GetModuleHandleW(std::ptr::null()) as usize, dll, Import::Name(function)).map(|(s, _)| s as usize)
+        find_slot(GetModuleHandleW(std::ptr::null()) as usize, dll, Import::Name(function), 0).map(|(s, _)| s as usize)
     }
 }
 
@@ -179,7 +188,7 @@ pub unsafe fn hook_addr(dll: &str, function: &str) -> Option<usize> {
 /// `base` must be a loaded module.
 pub unsafe fn foreign_hook(base: usize, dll: &str, function: &str) -> bool {
     unsafe {
-        let Some((slot, _)) = find_slot(base, dll, Import::Name(function)) else { return false };
+        let Some((slot, _)) = find_slot(base, dll, Import::Name(function), 0) else { return false };
         let value = slot.read();
         let real = resolve(dll, Import::Name(function));
         real != 0 && value != real && !HOOKED.lock().unwrap().iter().any(|(_, h)| *h == value)
@@ -188,8 +197,9 @@ pub unsafe fn foreign_hook(base: usize, dll: &str, function: &str) -> bool {
 
 /// The IAT slot of `dll!function` in the module loaded at `base`, with what to record in
 /// `HOOKED` when patching it: the resolved address for imports without a lookup table (a slot
-/// without a name once loaded), the original slot value otherwise.
-unsafe fn find_slot(base: usize, dll: &str, function: Import) -> Option<(*mut usize, Option<usize>)> {
+/// without a name once loaded), the original slot value otherwise. A slot holding `skip` (a
+/// hook already made there, not 0) is passed over.
+unsafe fn find_slot(base: usize, dll: &str, function: Import, skip: usize) -> Option<(*mut usize, Option<usize>)> {
     unsafe {
         let nt = base + read::<u32>(base, 0x3C) as usize;
         let optional = nt + 24;
@@ -247,6 +257,10 @@ unsafe fn find_slot(base: usize, dll: &str, function: Import) -> Option<(*mut us
                             Import::Ordinal(o) => entry & ORDINAL_FLAG != 0 && entry & 0xFFFF == o as usize,
                         }
                     };
+                    if found && skip != 0 && read::<usize>(iat, i * ptr_size) == skip {
+                        i += 1;
+                        continue;
+                    }
                     if found {
                         let recorded = (lookup_rva == 0).then(|| resolve(dll, function)).filter(|r| *r != 0);
                         return Some(((iat + i * ptr_size) as *mut usize, recorded));

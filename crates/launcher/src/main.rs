@@ -886,7 +886,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     // request (WAL_RELAUNCH=1)
     // `exe`: another executable of the game directory (a relaunch to the test menu program)
     let game_command = |args: &[String], relaunched: bool, exe: Option<&str>| {
-        let args = screen_args(args);
+        let args = wine.game_args(&screen_args(args));
         let args = args.as_slice();
         let game_exe = exe.map_or_else(|| game_exe.clone(), |e| wine.windows_path(&run_exe_dir.join(e)));
         let mut cmd = match loader.or(exe.and(program_loader)) {

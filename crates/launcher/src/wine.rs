@@ -366,6 +366,11 @@ impl Wine {
         Ok(())
     }
 
+    /// The game's arguments: unchanged (the `c_folders` are folders of the prefix's drive C:).
+    pub fn game_args(&self, args: &[String]) -> Vec<String> {
+        args.to_vec()
+    }
+
     /// Imports registry files (`regedit /S`, the 32-bit view of the games: WOW6432Node) before
     /// the game starts: values a cabinet's installer wrote.
     pub fn import_registry(&self, files: &[PathBuf]) -> Result<()> {

@@ -135,6 +135,18 @@ fn hook_loads(modules: &[usize]) {
 
 /// A module just loaded: the hooks, when it is a new DLL of the game's directory.
 fn loaded(module: usize) {
+    loaded_from(module, false)
+}
+
+/// A DLL of the game the payload loads itself: the hooks, wherever its path (Beach Head 2000's
+/// `ShellControl.ocx` from a `c_folders` folder, `\\mount\z\ORION\...` on Windows, not the
+/// game's `Z:\Orion\`: its registry calls not redirected, PGA TOUR's stats path 256 bytes of
+/// garbage, crash).
+pub fn adopt(module: usize) {
+    loaded_from(module, true)
+}
+
+fn loaded_from(module: usize, any_dir: bool) {
     if module == 0 {
         return;
     }
@@ -146,7 +158,7 @@ fn loaded(module: usize) {
     let file = path(module);
     // not this payload, installed under a DLL's name the game loads (Unity's xinput1_3.dll): its
     // own calls are the real functions' (the fake desktop's real screen size)
-    if dir.is_empty() || !file.starts_with(&dir) || module == crate::workarea::this_module() {
+    if (!any_dir && (dir.is_empty() || !file.starts_with(&dir))) || module == crate::workarea::this_module() {
         return;
     }
     done.push(module);

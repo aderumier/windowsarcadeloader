@@ -131,10 +131,23 @@ unsafe fn text(p: *const u16) -> String {
     String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p, n) })
 }
 
+/// `Software\Classes\...`: COM classes, the user's own ones (`HKCU\Software\Classes`, merged
+/// into `HKEY_CLASSES_ROOT`) instead of the redirect, which COM never reads (PGA TOUR Golf's
+/// cabinet database ProgIDs: the pages' `new ActiveXObject` failed); as the launcher's `.reg`
+/// imports.
+unsafe fn user_classes(sub: *const u16) -> bool {
+    const PREFIX: &str = "software\\classes";
+    let path = unsafe { text(sub) }.to_ascii_lowercase();
+    path.starts_with(PREFIX) && matches!(path.as_bytes().get(PREFIX.len()), None | Some(b'\\'))
+}
+
 unsafe extern "system" fn reg_open_key_ex_w(key: HKEY, sub: *const u16, options: u32, sam: u32, out: *mut HKEY) -> u32 {
     let real = open_ex_w();
     if !is_hklm(key) || sub.is_null() {
         return unsafe { real(key, sub, options, sam, out) };
+    }
+    if unsafe { user_classes(sub) } && unsafe { real(HKEY_CURRENT_USER, sub, options, no_view(sam), out) } == 0 {
+        return 0;
     }
     if let Some(root) = root()
         && unsafe { real(root, sub, options, no_view(sam), out) } == 0
@@ -155,6 +168,9 @@ unsafe extern "system" fn reg_create_key_ex_w(
     let real = create_ex_w();
     if !is_hklm(key) || sub.is_null() {
         return unsafe { real(key, sub, reserved, class, options, sam, sa, out, disposition) };
+    }
+    if unsafe { user_classes(sub) } {
+        return unsafe { real(HKEY_CURRENT_USER, sub, reserved, class, options, no_view(sam), sa, out, disposition) };
     }
     if let Some(root) = root()
         && unsafe { open_ex_w()(root, sub, 0, no_view(sam), out) } == 0

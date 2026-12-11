@@ -60,6 +60,9 @@ pub struct Wine {
     tricks: std::cell::RefCell<Vec<String>>,
     /// The executable's imported DLLs ([`Self::scan_imports`]).
     exe_imports: std::cell::RefCell<Vec<String>>,
+    /// The `c_folders` (`BH2000_Shell`) and their run directory folders, for registry values
+    /// ([`Self::import_registry`]).
+    c_folders: std::cell::RefCell<Vec<(String, String)>>,
 }
 
 /// `CREATE_NO_WINDOW`: a console program started without a console window.
@@ -103,6 +106,7 @@ impl Wine {
             runtimes: runtimes::Runtimes::new(config.path(Path::new("runtimes"))),
             tricks: Default::default(),
             exe_imports: Default::default(),
+            c_folders: Default::default(),
         };
         host.set_env("DXVK_LOG_LEVEL", "none");
         host.set_env("VKD3D_DEBUG", "none");
@@ -222,6 +226,10 @@ impl Wine {
                     crate::fsutil::link(&dump, &target)?;
                 }
             }
+            // the real path (a mounted image's \\mount\z\...: Internet Explorer opens no page of
+            // the image's drive letter, Global VR frontends)
+            let real = target.canonicalize().map(|t| self.windows_path(&t)).unwrap_or_else(|_| target.display().to_string());
+            self.c_folders.borrow_mut().push((name.replace('/', "\\"), real.trim_end_matches('\\').to_string()));
         }
         Ok(())
     }
@@ -277,8 +285,15 @@ impl Wine {
             let tmp = std::env::temp_dir().join(format!("wal-{}.reg", std::process::id()));
             if redirect {
                 let data = fs::read(file).with_context(|| format!("reading {}", file.display()))?;
+                let data = redirect_reg_folders(&data, &self.c_folders.borrow());
                 fs::write(&tmp, redirect_reg(&data)).with_context(|| format!("writing {}", tmp.display()))?;
                 cmd.arg("import").arg(&tmp);
+                // COM classes in the 32-bit view too (a 32-bit game reads HKCU's classes there)
+                if has_user_classes(&redirect_reg(&data)) {
+                    let mut cmd32 = Command::new("reg");
+                    std::os::windows::process::CommandExt::creation_flags(&mut cmd32, CREATE_NO_WINDOW);
+                    let _ = cmd32.arg("import").arg(&tmp).arg("/reg:32").status();
+                }
             } else {
                 cmd.arg("import").arg(file).arg("/reg:32");
             }
@@ -296,6 +311,15 @@ impl Wine {
     pub fn override_dll(&mut self, _spec: &str) {}
 
     pub fn builtin_unlisted_tricks(&mut self, _prefix_tricks: &[String], _tricks: &[String], _keep: &[&str]) {}
+
+    /// The game's arguments with paths in the `c_folders` (`c:\\TW2002_Shell\\Shell\\...html`, the
+    /// Global VR frontends' first page) given as their run directory folders: the payload's
+    /// folder redirect never sees a program's arguments (Internet Explorer: "Can't reach this
+    /// page").
+    pub fn game_args(&self, args: &[String]) -> Vec<String> {
+        let folders = self.c_folders.borrow();
+        args.iter().map(|a| c_folder_arg(a, &folders)).collect()
+    }
 
     /// `<program> <args>`, with the game's environment.
     pub fn command(&self, program: impl AsRef<OsStr>) -> Command {
@@ -507,6 +531,67 @@ const REG_REDIRECT: &str = "HKEY_CURRENT_USER\\Software\\WindowsArcadeLoader\\HK
 /// A `.reg` file with its HKEY_LOCAL_MACHINE keys moved to the redirect (no 32/64-bit views
 /// there: `Wow6432Node` dropped), in its own encoding (UTF-16 with a BOM, else its bytes kept:
 /// REGEDIT4's ANSI strings).
+/// Paths of the `c_folders` in a `.reg` file's values (`"c:/BH2000_Shell/Shell/Attract.html"`)
+/// given as their run directory folders: what reads them without the payload's folder redirect
+/// sees no such folder of C: (Beach Head 2000's frontend pages, opened by Internet Explorer's
+/// control: "Can't reach this page").
+fn redirect_reg_folders(data: &[u8], folders: &[(String, String)]) -> Vec<u8> {
+    if folders.is_empty() {
+        return data.to_vec();
+    }
+    let utf16 = data.starts_with(&[0xFF, 0xFE]);
+    let text: String = if utf16 {
+        String::from_utf16_lossy(&data[2..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>())
+    } else {
+        data.iter().map(|&b| b as char).collect()
+    };
+    let out: String = text.split_inclusive('\n').map(|line| if line.trim_start().starts_with('[') { line.to_string() } else { folder_values(line, folders) }).collect();
+    if utf16 {
+        let mut bytes = vec![0xFF, 0xFE];
+        bytes.extend(out.encode_utf16().flat_map(u16::to_le_bytes));
+        bytes
+    } else {
+        out.chars().map(|c| c as u32 as u8).collect()
+    }
+}
+
+/// One `.reg` line with `C:\\<folder>` / `c:/<folder>` replaced by the folder's target, written
+/// with the same separator.
+fn folder_values(line: &str, folders: &[(String, String)]) -> String {
+    let mut out = line.to_string();
+    for (name, target) in folders {
+        for sep in ["\\\\", "/"] {
+            let from = format!("c:{sep}{}", name.replace('\\', sep));
+            let to = target.replace('\\', sep);
+            let mut at = 0;
+            while let Some(found) = out[at..].to_ascii_lowercase().find(&from.to_ascii_lowercase()) {
+                let start = at + found;
+                let end = start + from.len();
+                let rest = &out[end..];
+                if !(rest.is_empty() || rest.starts_with(sep) || rest.starts_with('"') || rest.starts_with('\r') || rest.starts_with('\n')) {
+                    at = end;
+                    continue;
+                }
+                out.replace_range(start..end, &to);
+                at = start + to.len();
+            }
+        }
+    }
+    out
+}
+
+/// `arg` starting with a `c_folders` folder (`c:\\<name>` or `c:/<name>`): that folder's target.
+fn c_folder_arg(arg: &str, folders: &[(String, String)]) -> String {
+    let lower = arg.to_ascii_lowercase().replace('/', "\\");
+    for (name, target) in folders {
+        let from = format!("c:\\{}", name.to_ascii_lowercase());
+        if lower.starts_with(&from) && matches!(lower.as_bytes().get(from.len()), None | Some(b'\\')) {
+            return format!("{target}{}", &arg[from.len()..]);
+        }
+    }
+    arg.to_string()
+}
+
 fn redirect_reg(data: &[u8]) -> Vec<u8> {
     let utf16 = data.starts_with(&[0xFF, 0xFE]);
     let text: String = if utf16 {
@@ -527,6 +612,16 @@ fn redirect_reg(data: &[u8]) -> Vec<u8> {
 }
 
 /// A key line (`[HKEY_LOCAL_MACHINE\...]`, `[-HKLM\...]`) moved to the redirect; other lines kept.
+/// Whether a rewritten `.reg` file has keys of the user's COM classes ([`redirect_line`]).
+fn has_user_classes(data: &[u8]) -> bool {
+    let text = if data.starts_with(&[0xFF, 0xFE]) {
+        String::from_utf16_lossy(&data[2..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>())
+    } else {
+        data.iter().map(|&b| b as char).collect()
+    };
+    text.to_ascii_lowercase().contains("[hkey_current_user\\software\\classes")
+}
+
 fn redirect_line(line: &str) -> String {
     let trimmed = line.trim_start();
     let Some(rest) = trimmed.strip_prefix('[') else { return line.to_string() };
@@ -544,6 +639,13 @@ fn redirect_line(line: &str) -> String {
         if matches!(tail.as_bytes().get(after), Some(b'\\' | b']')) {
             tail.replace_range(at..after, "");
         }
+    }
+    // COM classes (an ActiveX control's CLSID): the user's own classes, which Windows merges into
+    // HKEY_CLASSES_ROOT (the redirect is the payload's only: Beach Head 2000's frontend control
+    // not found, "auxdata.cpp" assertion)
+    let lower = tail.to_ascii_lowercase();
+    if lower.starts_with("\\software\\classes") && matches!(tail.as_bytes().get("\\software\\classes".len()), Some(b'\\' | b']')) {
+        return format!("[{minus}HKEY_CURRENT_USER{tail}");
     }
     format!("[{minus}{REG_REDIRECT}{tail}")
 }
@@ -567,6 +669,16 @@ mod tests {
         assert_eq!(redirect_line("[HKEY_CURRENT_USER\\Software\\X]\n"), "[HKEY_CURRENT_USER\\Software\\X]\n");
         assert_eq!(redirect_line("\"a\"=dword:00000001\n"), "\"a\"=dword:00000001\n");
         assert_eq!(redirect_line("[HKEY_LOCAL_MACHINEX\\Y]\n"), "[HKEY_LOCAL_MACHINEX\\Y]\n");
+        assert_eq!(redirect_line("[HKEY_LOCAL_MACHINE\\Software\\Classes\\CLSID\\{1}]\n"), "[HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{1}]\n");
+        assert_eq!(redirect_line("[HKEY_LOCAL_MACHINE\\Software\\ClassesX]\n"), format!("[{REG_REDIRECT}\\Software\\ClassesX]\n"));
+        let folders = [("BH2000_Shell".to_string(), "Z:\\BH2000_Shell".to_string())];
+        assert_eq!(folder_values("\"Play\"=\"c:/BH2000_Shell/Shell/A.html\"\r\n", &folders), "\"Play\"=\"Z:/BH2000_Shell/Shell/A.html\"\r\n");
+        assert_eq!(folder_values("\"M\"=\"C:\\\\BH2000_SHELL\\\\Operator\\\\f.html\"\n", &folders), "\"M\"=\"Z:\\\\BH2000_Shell\\\\Operator\\\\f.html\"\n");
+        assert_eq!(folder_values("\"X\"=\"C:\\\\BH2000_ShellX\"\n", &folders), "\"X\"=\"C:\\\\BH2000_ShellX\"\n");
+        assert_eq!(c_folder_arg("c:\\BH2000_Shell\\Shell\\A.html", &folders), "Z:\\BH2000_Shell\\Shell\\A.html");
+        assert_eq!(c_folder_arg("c:/bh2000_shell", &folders), "Z:\\BH2000_Shell");
+        assert_eq!(c_folder_arg("-width", &folders), "-width");
+        assert!(has_user_classes(redirect_line("[HKLM\\SOFTWARE\\Classes\\X]\n").as_bytes()));
     }
 
     #[test]
