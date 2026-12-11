@@ -8,7 +8,8 @@ name: Usagi - Yasei no Toupai Online
 # the local message relay (bin/lmrd.exe) and lobby (bin/llb.exe) daemons, which the game connects
 # to on TCP 52001 at boot: its network check screen never ends without them. mjc.exe is started
 # directly, the daemons by the payload, as game.exe does (WAL_TYPEX_SERVERS). The lobby reads the
-# cabinet settings on D: (master or slave): D: is a Wine drive, for them too.
+# cabinet settings on D: (master or slave): the daemons run with the payload as helpers, D:
+# redirected for them too (a Wine drive under Wine; on Windows only the payload has it).
 drives:
   d: WindowsLoader
 
@@ -16,13 +17,6 @@ files:
   # The relay asks NESYS (nesys.taito.co.jp, gone) for its world relay host: a local one
   # instead (nothing answers, as NESYS: the game goes on offline), no request to the Internet.
   etc/lmrd.conf: systemprofiles/typex/files/usagi-online/lmrd.conf
-  # The daemons read the cabinet settings at d:/config/gameconf.txt unless their folder's
-  # confpath.txt names another file: the game folder's copy (the one the game reads through
-  # its D: redirect), with no D: drive (they run without the payload: on native Windows D: was
-  # not there, the game's network check showed MASTER / LLB / NESYS errors forever). Their
-  # parser takes the text after the first word only when the file does NOT start with
-  # "CONFPATH" (a bug): another word first.
-  bin/confpath.txt: systemprofiles/typex/files/usagi-online/confpath.txt
 
 initial_files:
   # The game's default settings with FACTORYSETTING FALSE: a first boot otherwise starts with

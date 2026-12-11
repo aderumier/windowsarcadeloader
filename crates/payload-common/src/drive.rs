@@ -54,14 +54,7 @@ fn target() -> &'static Target {
         let (var, default) = CONFIG.get().map_or(("WAL_DDRIVE", "WindowsLoader"), |c| (&c.var, &c.default));
         let folder = std::env::var(var).unwrap_or_else(|_| default.to_string());
         let absolute = folder.contains(':') || folder.starts_with('\\');
-        let mut ansi = vec![0u8; 1024];
-        let mut wide = vec![0u16; 1024];
-        unsafe {
-            let n = GetModuleFileNameA(std::ptr::null_mut(), ansi.as_mut_ptr(), ansi.len() as u32) as usize;
-            ansi.truncate(n);
-            let n = GetModuleFileNameW(std::ptr::null_mut(), wide.as_mut_ptr(), wide.len() as u32) as usize;
-            wide.truncate(n);
-        }
+        let (mut ansi, mut wide) = game_exe_path();
         if absolute {
             ansi.clear();
             wide.clear();
@@ -78,6 +71,34 @@ fn target() -> &'static Target {
         log!("drive: {}:\\ redirected to {}", letter().unwrap_or(b'D') as char, String::from_utf16_lossy(&wide));
         Target { ansi, wide }
     })
+}
+
+/// The game's executable path (ANSI, wide): this process's, or in a helper the game's that
+/// started it (`WAL_HELPER_GAME_EXE`, [`crate::helper::spawn`]): the cabinet's folders are the
+/// game folder's (Usagi Online's daemons in bin\ read D:, the game's WindowsLoader).
+fn game_exe_path() -> (Vec<u8>, Vec<u16>) {
+    if crate::helper::is_helper()
+        && let Ok(exe) = std::env::var("WAL_HELPER_GAME_EXE")
+    {
+        let wide: Vec<u16> = exe.encode_utf16().collect();
+        let ansi = unsafe {
+            use windows_sys::Win32::Globalization::{CP_ACP, WideCharToMultiByte};
+            let n = WideCharToMultiByte(CP_ACP, 0, wide.as_ptr(), wide.len() as i32, std::ptr::null_mut(), 0, std::ptr::null(), std::ptr::null_mut());
+            let mut ansi = vec![0u8; n.max(0) as usize];
+            WideCharToMultiByte(CP_ACP, 0, wide.as_ptr(), wide.len() as i32, ansi.as_mut_ptr(), n, std::ptr::null(), std::ptr::null_mut());
+            ansi
+        };
+        return (ansi, wide);
+    }
+    let mut ansi = vec![0u8; 1024];
+    let mut wide = vec![0u16; 1024];
+    unsafe {
+        let n = GetModuleFileNameA(std::ptr::null_mut(), ansi.as_mut_ptr(), ansi.len() as u32) as usize;
+        ansi.truncate(n);
+        let n = GetModuleFileNameW(std::ptr::null_mut(), wide.as_mut_ptr(), wide.len() as u32) as usize;
+        wide.truncate(n);
+    }
+    (ansi, wide)
 }
 
 /// Creates the data folder.
@@ -351,9 +372,7 @@ fn file_redirects() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let Ok(spec) = std::env::var("WAL_FILE_REDIRECT") else { return };
-        let mut exe = vec![0u16; 1024];
-        let n = unsafe { GetModuleFileNameW(std::ptr::null_mut(), exe.as_mut_ptr(), exe.len() as u32) } as usize;
-        let exe = String::from_utf16_lossy(&exe[..n]);
+        let exe = String::from_utf16_lossy(&game_exe_path().1);
         let dir = exe.rsplit_once('\\').map_or("", |(d, _)| d).to_string();
         let full = |p: &str| {
             let p = p.trim().replace('/', "\\");
@@ -447,14 +466,7 @@ fn game_drive() -> Option<&'static GameDrive> {
                 return None;
             }
             // the game directory, without its trailing separator
-            let mut ansi = vec![0u8; 1024];
-            let mut wide = vec![0u16; 1024];
-            unsafe {
-                let n = GetModuleFileNameA(std::ptr::null_mut(), ansi.as_mut_ptr(), ansi.len() as u32) as usize;
-                ansi.truncate(n);
-                let n = GetModuleFileNameW(std::ptr::null_mut(), wide.as_mut_ptr(), wide.len() as u32) as usize;
-                wide.truncate(n);
-            }
+            let (mut ansi, mut wide) = game_exe_path();
             ansi.truncate(ansi.iter().rposition(|c| *c == b'\\').unwrap_or(0));
             wide.truncate(wide.iter().rposition(|c| *c == b'\\' as u16).unwrap_or(0));
             log!("drive: {}:\\ redirected to {} (the game's drive)", letter as char, String::from_utf16_lossy(&wide));

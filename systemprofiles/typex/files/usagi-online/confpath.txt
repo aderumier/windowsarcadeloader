@@ -1,1 +1,0 @@
-GAMECONF ../WindowsLoader/config/gameconf.txt

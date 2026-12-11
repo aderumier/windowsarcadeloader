@@ -67,6 +67,12 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 #[unsafe(no_mangle)]
 pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
     if reason == DLL_PROCESS_ATTACH {
+        // a daemon the game started (WAL_TYPEX_SERVERS): only the cabinet's drives
+        if wal_payload_common::helper::is_helper() {
+            wal_payload_common::helper::init("typex helper");
+            drive::init("WAL_TYPEX_DDRIVE", "WindowsLoader");
+            return TRUE;
+        }
         wal_payload_common::start("typex");
         // the program switches (switch.exe): the switcher itself does nothing else
         switcher::init(module);

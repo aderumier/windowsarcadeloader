@@ -84,6 +84,8 @@ pub mod mouse_stick;
 #[cfg(windows)]
 pub mod drive;
 #[cfg(windows)]
+pub mod helper;
+#[cfg(windows)]
 pub mod registry;
 #[cfg(windows)]
 pub mod ini;
