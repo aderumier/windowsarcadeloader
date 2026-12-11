@@ -608,7 +608,9 @@ unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, 
             }
             static LOGGED: AtomicUsize = AtomicUsize::new(0);
             if LOGGED.fetch_add(1, Ordering::Relaxed) < 6 {
-                let off = unsafe { *(ov as *const u32).add(4) as u64 | (*(ov as *const u32).add(5) as u64) << 32 };
+                // OVERLAPPED.Offset after Internal and InternalHigh (two pointer-sized fields)
+                let at = 2 * size_of::<usize>() / 4;
+                let off = unsafe { *(ov as *const u32).add(at) as u64 | (*(ov as *const u32).add(at + 1) as u64) << 32 };
                 let mut size = 0i64;
                 unsafe { windows_sys::Win32::Storage::FileSystem::GetFileSizeEx(h, &mut size) };
                 let status = unsafe { *(ov as *const usize) };
@@ -624,7 +626,10 @@ unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, 
             let got = if read.is_null() { 0 } else { unsafe { *read } };
             let err = unsafe { windows_sys::Win32::Foundation::GetLastError() };
             keep_last_error(|| log!("file: pipe {h:?} read {n} -> {r} got {got} overlapped {} err {err}", !ov.is_null()));
-        } else if read_trace() {
+        } else if keep_last_error(read_trace) {
+            // (its first call reads the environment: Windows sets the last error for a variable
+            // not set, the game's read error lost: KOF '98 UMFE / 2002 UM's NESYS client stopped
+            // at its first pipe read)
             // `WAL_FILE_TRACE=4`: every file read (its size asked and got), 2000 at most
             static COUNT: AtomicUsize = AtomicUsize::new(0);
             let got = if read.is_null() { 0 } else { unsafe { *read } };
@@ -701,7 +706,7 @@ unsafe extern "system" fn close_handle(h: P) -> i32 {
         log!("file: pipe {h:?} closed");
         PIPES.lock().unwrap().retain(|p| *p != h as usize);
     }
-    crate::file_cache::closed(h);
+    keep_last_error(|| crate::file_cache::closed(h));
     unsafe { orig::<unsafe extern "system" fn(P) -> i32>(4)(h) }
 }
 
