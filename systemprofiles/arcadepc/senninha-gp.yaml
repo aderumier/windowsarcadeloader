@@ -8,11 +8,19 @@ name: Senninha GP
 
 # the game's input library: the payload, in place of the dump's community one
 payload_install: [bin/s_input.dll]
+# ... also loaded at each program's start (wal-loader): the engine opens its Direct3D device before
+# it loads the library, a device the payload never saw on Windows (a real 800x600 full screen
+# mode, the screen shims off)
+payload_loader: true
 
 env:
   WAL_ARCADEPC_BOARD: senninha
   # the engine's DirectInput: the payload's, without devices
   WAL_DINPUT_DISABLE: "1"
+  # Windows: the window keeps the engine's size (made screen-sized, the engine opened no device:
+  # "Can't open video device"); its device made windowed scales the 800x600 picture over the
+  # screen (4:3)
+  WAL_WINDOW_SIZE: none
 
 input:
   stick_as_dpad: false
