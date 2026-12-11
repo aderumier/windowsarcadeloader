@@ -19,7 +19,8 @@
 //!   `Render` / `Connect` tried again with LAV's decoders in the graph (its connections try the
 //!   filters already in it first).
 //!
-//! All are installed by an IAT hook of `ole32!CoCreateInstance` in the game executable: graphs
+//! All are installed by an IAT hook of `ole32!CoCreateInstance` in the game executable and its
+//! folder's DLLs (`late_hooks`): graphs
 //! (`CLSID_FilterGraph[NoThread]`) get the methods of their shared vtable wrapped.
 
 use std::ffi::c_void;
@@ -28,7 +29,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use windows_sys::core::GUID;
 use windows_sys::Win32::System::Memory::{PAGE_READWRITE, VirtualProtect};
 
-use crate::{iat, log};
+use crate::log;
 
 type HRESULT = i32;
 type P = *mut c_void;
@@ -119,8 +120,10 @@ pub fn init() {
     if !ASF_READER.load(Ordering::Relaxed) && !FIND_FILTER.load(Ordering::Relaxed) && !TRACE.load(Ordering::Relaxed) && !LAV.load(Ordering::Relaxed) {
         return;
     }
-    if let Some(o) = unsafe { iat::hook("ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize) } {
-        ORIG_CO_CREATE.store(o, Ordering::Relaxed);
+    // the game and its folder's DLLs (Senninha GP: the 3D GameStudio engine's acknex.dll plays
+    // the videos, its executable imports no ole32)
+    crate::late_hooks::hook("ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize, &ORIG_CO_CREATE);
+    {
         log!(
             "dshow: shims enabled (asf reader: {}, find filter: {}, LAV Filters: {})",
             ASF_READER.load(Ordering::Relaxed),
@@ -133,6 +136,10 @@ pub fn init() {
 unsafe extern "system" fn co_create_instance(clsid: *const GUID, outer: P, ctx: u32, iid: *const GUID, out: *mut P) -> HRESULT {
     let orig: CoCreateFn = unsafe { std::mem::transmute(ORIG_CO_CREATE.load(Ordering::Relaxed)) };
     let hr = unsafe { orig(clsid, outer, ctx, iid, out) };
+    if TRACE.load(Ordering::Relaxed) && !clsid.is_null() {
+        let g = unsafe { &*clsid };
+        log!("dshow: CoCreateInstance {:08x}-{:04x}-{:04x}-{:02x?} -> {hr:#x}", g.data1, g.data2, g.data3, g.data4);
+    }
     if hr >= 0
         && !out.is_null()
         && (guid_eq(clsid, &CLSID_FILTER_GRAPH) || guid_eq(clsid, &CLSID_FILTER_GRAPH_NO_THREAD))
