@@ -1,0 +1,75 @@
+# Frost Island (UNIS, 2013, Virtools, 32-bit, 1280x720) - template, override values in
+# userprofiles/arcadepc/frost-island.yaml.
+# Two water guns. The dump has the game's object files and the Virtools engine but neither the
+# cabinet's player nor its root composition (main.vmo): the loader's own Virtools player
+# (wal-virtools.exe, installed as FrostIsland.exe) plays them from the boot script beside it,
+# and the payload's board stands in for the cabinet's I/O board: each gun's potentiometers, the
+# start / middle / operator buttons as the cabinet's messages, the coins, free play, the
+# outputs (docs §6.3i).
+system: arcadepc
+name: Frost Island
+
+# loaded at the executable's entry point (the player imports no DLL of ours)
+payload_loader: true
+dll_overrides:
+  xinput1_3: "n,b"
+
+files:
+  # the player and its boot script (the cabinet's main.vmo's setup)
+  FrostIsland.exe: "{payloads}/wal-virtools.exe"
+  virtools.txt: systemprofiles/arcadepc/files/frost-island/virtools.txt
+  # the cabinet's gun mode (MouseControl=0: each gun's potentiometers, the board's) and a
+  # linear gun calibration (0..255 across the picture, which the payload's guns follow)
+  Setting/WaterShooterConfig.ini: systemprofiles/arcadepc/files/frost-island/WaterShooterConfig.ini
+  Setting/dianweiqi.ini: systemprofiles/arcadepc/files/frost-island/dianweiqi.ini
+
+env:
+  WAL_ARCADEPC_BOARD: frostisland
+  WAL_VIRTOOLS_TITLE: FrostIsland
+  # the game's picture (Setting/Config.ini Size): the render context's size
+  WAL_VIRTOOLS_SIZE: 1280x720
+  # the engine's input manager (dx5inputmanager.dll, loaded by the engine) gets the fake
+  # DirectInput: no PC keyboard, the payload's coin keys
+  WAL_DINPUT_DISABLE: "1"
+  WAL_DINPUT_LATE: "1"
+  # the 1280x720 window on a 1280x720 desktop fitted onto the screen (aspect kept; stretched
+  # over a 4:3 screen with WAL_KEEP_ASPECT_RATIO "0"), borderless
+  WAL_DESKTOP_SIZE: 1280x720
+  WAL_WINDOW_POPUP: "1"
+  WAL_DESKTOP_STRETCH: "1"
+  # the engine presents its 1280x720 back buffer to a 1280x720 destination (the window's
+  # corner): the rectangles dropped, the whole picture stretched to the window
+  WAL_D3D9_WINDOWED_SIZE: 1280x720
+  # the game draws each gun's mark
+  WAL_HIDE_CURSOR: "1"
+  WAL_FREEPLAY: "1"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          The operator menu's Free Play kept on: a start press plays. Off: the coins (one
+          coin per game at the default settings).
+
+input:
+  # two lightguns (or mice, or the left sticks): each aims its player's water gun, which
+  # sprays as long as the player plays
+  guns_enabled: true
+  stick_as_dpad: false
+
+controls:
+  lx: Water gun aim (x)
+  ly: Water gun aim (y)
+  start: Start (operator menu left)
+  b1: Start (gun trigger)
+  b2: Middle button
+  coin: Coin
+  service: Coin
+  test: Operator menu
+  up: Operator menu up
+  down: Operator menu down
+  left: Operator menu left
+  right: Operator menu right

@@ -387,9 +387,7 @@ impl Dump {
             bail!("{}: {rel:?} must be a path inside the dump", file.display());
         }
         let root = file.parent().context("dump root")?.to_path_buf();
-        if !root.join(&exe).is_file() {
-            bail!("{}: game executable not found: {}", file.display(), root.join(&exe).display());
-        }
+        // a missing executable may be a profile file (a player the dump lacks): checked at launch
         Ok(Some(Dump { id, root, exe }))
     }
 }

@@ -1,0 +1,46 @@
+# Frost Island's boot for wal-virtools.exe (loader virtools.rs): what the cabinet's missing
+# main.vmo did, from the game's own object files.
+
+# asset search paths (0 bitmaps, 1 data, 2 sounds), English (Setting\Config.ini Language=0)
+path 0 Textures Textures_EN Videos_EN
+path 1 nmo Videos Videos_EN Setting DynamicSetting Effects EnemyList EnemyWeapon PropList
+path 2 Sounds Sounds_EN
+
+# the game's entrance: the UNIS framework (settings, coins, UART board) and the main flow
+load nmo/UNIS_Main_Entrance.nmo
+# the I/O board's fields (the payload's board writes the guns there)
+load nmo/UNIS_UART.nmo
+level "Frost Island"
+add UNIS_Main_Entrance 19 scripts
+add UNIS_MainFlowGroup 19 scripts
+
+# the operator menu (geometry + animations into the context: the shared settings arrays kept)
+load nmo/UNIS_Menu.nmo 3
+load nmo/UNIS_Menu_Main.nmo 3
+add Menu_Main
+add "Menu main_Group"
+add MenuBackgroundFrame 27
+add MenuValue 27
+add MenuTitle 27
+add MenueHotBox 27
+add MenuContainer 27
+add Menu_Version 27
+add "Menu Change Z Order" 23
+add Menu_InitShow 23
+add "Menu Camera" 35
+add "Menu Camera_Render" 35
+
+play
+wait 500
+activate UNIS_Main_Entrance "UNIS_Main_Entrance Script" 1
+activate UNIS_MainFlowGroup "UNIS_MainFlowGroup Script" 1
+wait 2000
+message UNIS_Main_Entrance UNIS_Game_Start
+
+# the attract mode and the stages, once the main flow has loaded them
+add Stage01_Main
+add ProjectWS_LoadControl
+add Coin_Control_Main
+camera RootCamera
+wait 1500
+message ProjectWS_LoadControl StartGameLoadControl

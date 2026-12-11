@@ -30,7 +30,7 @@ install_file "target/$PROFILE/arcade-launcher" dist/arcade-launcher
 if [ -n "$WINDOWS_LAUNCHER" ]; then
     install_file "target/x86_64-pc-windows-gnu/$PROFILE/arcade-launcher.exe" dist/arcade-launcher.exe
 fi
-for f in wal_nesica.dll wal_typex.dll wal_globalvr.dll wal_tsunami.dll wal_rawthrills.dll wal_ringedge.dll wal_seganu.dll wal_segashell.dll wal_wahlap.dll wal_europar.dll wal_adrenaline.dll wal_apm3.dll wal_konami.dll wal_bngrw.dll wal-loader.exe wal-avs-boot.exe wal-gasguzzlers.exe; do
+for f in wal_nesica.dll wal_typex.dll wal_globalvr.dll wal_tsunami.dll wal_rawthrills.dll wal_ringedge.dll wal_seganu.dll wal_segashell.dll wal_wahlap.dll wal_europar.dll wal_adrenaline.dll wal_apm3.dll wal_konami.dll wal_bngrw.dll wal-loader.exe wal-avs-boot.exe wal-gasguzzlers.exe wal-virtools.exe; do
     install_file "target/i686-pc-windows-gnu/$PROFILE/$f" "dist/payloads/$f"
 done
 install_file "target/x86_64-pc-windows-gnu/$PROFILE/wal_namcoes3.dll" dist/payloads/wal_namcoes3.dll

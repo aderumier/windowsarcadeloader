@@ -547,9 +547,6 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     let mut wine = wine::Wine::new(profile, dry_run)?;
 
     let exe = wine.unix_path(&profile.exe)?;
-    if !exe.is_file() {
-        bail!("game executable not found: {} ({})", profile.exe, exe.display());
-    }
     let game_dir = exe.parent().context("executable without directory")?;
     let exe_name = exe.file_name().context("executable without name")?;
     let mut game_root = game_dir;
@@ -558,6 +555,18 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     }
     // path of the executable folder inside the game root
     let exe_subdir = game_dir.strip_prefix(game_root)?;
+    // the executable's file: the dump's, else a profile file installed in its place (a player
+    // the dump lacks: Frost Island's wal-virtools.exe)
+    let exe = if exe.is_file() {
+        exe.clone()
+    } else {
+        let rel = exe_subdir.join(exe_name).to_string_lossy().replace('\\', "/");
+        match profile.files.get(&rel).map(|src| (src.strip_prefix("{payloads}"), src)) {
+            Some((Ok(file), _)) => profile.path(&profile.payloads_dir).join(file),
+            Some((_, src)) => profile.path(src),
+            None => bail!("game executable not found: {} ({})", profile.exe, exe.display()),
+        }
+    };
 
     let payload_dir = profile.path(&profile.payloads_dir);
     let system_payloads = match system.payloads64() {

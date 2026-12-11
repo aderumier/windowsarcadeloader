@@ -8056,6 +8056,78 @@ the real keyboard and mouse filtered:
   by the game), battles won with the buttons (round 2, Special Skill Chance).
 - The user: 100% (2026-12-02, desktop: binder scans, battles).
 
+#### Frost Island
+
+UNIS's two-player water gun game (2013, `FrostIsland 2013 Ver2.8_TimeVersion`; Virtools 4,
+32-bit, 1280x720). The dump holds the game's object files (`nmo\*.nmo`), its settings and the
+Virtools engine (`ck2.dll`, `vxmath.dll`, render engines, managers, plug-ins, building blocks)
+but neither the cabinet's player nor its root composition (`main.vmo`, which `setting.ini`
+names). It came as a PC repack: a .NET host embedding the Virtools web player in Internet
+Explorer (it hung under Wine at the page's navigation), a P1 position plugin, an outputs DLL, an
+AutoHotkey launcher, light gun settings and logs; all removed from the dump (with the web
+player's `WebPlayer.ocx`, `webplayerconfig.exe`, its manifest and `virtoolsview.dll`).
+
+- **Player.** `wal-virtools.exe` (loader `virtools.rs`), installed by the profile's `files:` as
+  `FrostIsland.exe` (the `.windowsloader`'s, absent from the dump: the launcher takes a
+  missing executable from the profile's `files:`), is a generic Virtools player: it starts the
+  engine (`CKStartUp`, the plug-in folders beside it), creates the context, the render context
+  on the first Direct3D 9 hardware driver at the game's size (`WAL_VIRTOOLS_SIZE`, whatever
+  the window became: the scripts place their 2D frames and pick in its pixels), then runs the
+  boot script `virtools.txt` (`WAL_VIRTOOLS_SCRIPT`) between NeMo's frame loop (time manager
+  limits, `CKContext::Process`, the render context's `Render`). The script's commands: `path`
+  (asset folders), `load` (`CKContext::Load`), `level` (the level, its scene, the render
+  context), `add` (an object and its scripts in the level, waiting for it), `camera`, `play`,
+  `wait`, `activate` (a script in the scene), `message` / `broadcast`, `cell` (a data array's
+  cell); debugging: `graph` (an object's behavior trees with their parameters), `messages`
+  (the message types), `load ... list`, `WAL_VIRTOOLS_WATCH` (data arrays logged as they
+  change). It removes the engine's stale `%TEMP%\VTmp*` folders (25 MB a run, left when the
+  launcher ends the game).
+- **Boot.** Frost Island's script does what `main.vmo` did: the asset paths (English,
+  `Setting\Config.ini` `Language=0`), `UNIS_Main_Entrance.nmo` (the UNIS framework and the
+  main flow, their scripts activated, `UNIS_Game_Start`), `UNIS_UART.nmo` (the I/O board's
+  fields: `UART_Read_ControlData`, `UART_Write_ControlData`), the operator menu
+  (`UNIS_Menu*.nmo`), then `StartGameLoadControl` once the main flow loaded the attract and
+  stages.
+- **I/O board.** The cabinet's USB HID board (`USB_C8051F320RunTime.dll`) was read by
+  `main.vmo` into `UART_Read_ControlData` (rows `Setting\UNIS_UART_Read.ini`'s fields, value in
+  column 1); its buttons were messages to every behavioral object, named as the fields. Board
+  `frostisland` (`frostisland.rs`) does that before each `CKContext::Process` (the host looks it
+  up with `GetProcAddress`: the payload's in its place):
+  - **Guns.** With `Setting\WaterShooterConfig.ini`'s `MouseControl=0` (the cabinet's mode;
+    the dump had the repack's 1: player 1 on the arrows, player 2 on the mouse) the scripts of
+    `Point_Left` / `Point_Right` read `Player1X`/`Player1Y`/`Player2X`/`Player2Y` (8 bits)
+    through the operator calibration (`Setting\dianweiqi.ini`, 9 points a gun; the profile's:
+    linear 0..255) and place each gun's mark; `Mouse Main` picks under it and the water hits
+    (sprayed as long as the player plays). On the 1280x720 picture player 1 picks at
+    `(5 x + 30, 2.8125 y + 29)` (its mark drawn 30 pixels up and left of that), player 2 at
+    `(5 x, 2.8125 y)`: the payload writes the values putting the pick where the gun points.
+  - **Buttons.** `KeyLeft` / `KeyRight` (player 1's / player 2's start; the operator menu's
+    left / right), `KeyMiddle` (the console's middle button), `KeyM` (the operator menu),
+    `KeyUp` / `KeyDown` (its moves) broadcast at a press, again after 30 frames held, then every
+    10 (`Config.ini`'s `ButtonWait`, `ButtonFrame`).
+  - **Coins.** `UNIS_keyboard.nmo`'s `KeyEvent Coin In_0000<n>` adds a coin (`UNIS_Coins`) at
+    a key of the engine's DirectInput keyboard (`dx5inputmanager.dll`, given the fake
+    DirectInput: `WAL_DINPUT_DISABLE`, `WAL_DINPUT_LATE`): `1` / `2`, the coin managers' start
+    keys too. The board moves them to `5` / `6` (the `Key Event` blocks' key parameter) and
+    holds them for the coin buttons. The fake keyboard reports its key changes as buffered data
+    too (`GetDeviceData`, `dinput::buffered_keyboard`), where the input manager takes key
+    presses from.
+  - **Free play** (the common `WAL_FREEPLAY`, on by default): the operator menu's Free Play
+    (`UNIS_GameSetting` and `Menu Save Value`, row 0 column 0), kept as the option says.
+  - **Outputs** (`WAL_OUTPUTS`): `UART_Write_ControlData`'s start lamps, gun valves and shakers
+    (`P1_LmpStart`, `P1_GunValve`, `P1_GunMotor`, player 2's).
+- **Display.** The 1280x720 window on a 1280x720 desktop fitted onto the screen
+  (`WAL_DESKTOP_SIZE`); the engine presents its back buffer to a 1280x720 destination (the
+  screen-sized window's corner): `WAL_D3D9_WINDOWED_SIZE` drops the rectangles, the picture
+  stretched to the window. The payload hooks the engine's later DLLs as they load
+  (`late_hooks::watch_all_loads`: the rasterizer's Direct3D 9, screenshots). The player's
+  window has no mouse pointer (`WM_SETCURSOR`): the launcher's mouse place drifts from the
+  desktop's pointer, the game draws each gun's mark.
+- Verified headless (2026-12-11): UNIS logo, attract, free play, both players' starts, stage
+  select (timed out to a stage), both players aiming and scoring (Cave), coins in pay mode
+  (player 1: 1, player 2: 2, a start spending one), the operator menu (opened, moved).
+- The user: OK (2026-12-11, desktop: picture scaled, pointer hidden).
+
 ### 6.3j UNIS (`crates/payload-unis`)
 
 UNIS's PC-based arcade games. System `unis`, payload `wal_unis.dll` (64-bit; `wal_unis32.dll`
@@ -11225,6 +11297,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `rerave` | ReRave | arcadepc | user 100% (2026-11-12), 1 touch (player 1 alone) | Step Revolution's touch screen rhythm game (Unity 3.5, 32-bit, §6.3i): the payload is the cabinet's RaveSvc service (coins, settings), replaces the SenseLock dongle checks, plays the touch with a touch screen, the gun or the mouse, free play as the game's Event Mode, a 1920x1080 desktop stretched |
 | `deathsmiles-ii` | Deathsmiles II | arcadepc | user 100% (2026-11-12), 2 players | Cave's shooting game (Direct3D 9, 32-bit, 640x480, §6.3i, board `cave`): the payload emulates the COM3 I/O board (4-byte messages on change: sticks, 3 buttons, start, service, test, coins), clears the file loader's allocation (a boot divide by zero), free play as the SYSTEM menu's COIN MODE |
 | `dino-king-battle` | Dino King Battle - King of Jurassic | arcadepc | user 100% (2026-12-02), 2 players | Netdol's Korean card battle game (Direct3D 8, 32-bit, 640x480, §6.3i, board `dinoking`): the payload emulates the COM1 board (buttons, coin, card dispenser), the camera card reader replaced by card binders drawn over the game (the game's developer scan keys), free play as the game's Event mode |
+| `frost-island` | Frost Island | arcadepc | headless tests (2026-12-11), 2 players | UNIS's Virtools water gun game (§6.3i, board `frostisland`): the dump's missing player and root composition replaced by the loader's Virtools player (`wal-virtools.exe`) and a boot script; the payload stands in for the I/O board (both guns' potentiometers, the start / middle / menu buttons as messages, coins as keys, free play, outputs); the PC repack removed |
 | `omatsuri-yasan-kingyo-sukui` | Omatsuri Yasan Kingyo Sukui | arcadepc | user 100% (2026-11-15), 1 player | Cave's goldfish scooping touch game (Direct3D 9, 32-bit, 1024x768, §6.3i, board `omatsuri`): the payload emulates the COM3 I/O board (coins, service, test), plays the touch screen (cursor + DirectInput mouse button events), passes the machine check (`common.log`), native `d3dx9_36` (mesh crash), free play as credits kept at 1 |
 | `omatsuri-yasan-ganso-takoyaki` | Omatsuri Yasan Ganso Takoyaki | arcadepc | user 100% (2026-11-15), 1 player | Cave's takoyaki cooking touch game (Direct3D 9, 32-bit, 1024x768, §6.3i, board `omatsuri`): as Kingyo Sukui, plus the prize dispenser's answer |
 | `quake-arcade-tournament-edition` | Quake: Arcade Tournament Edition | arcadepc | user 100% (2026-11-15), 1 player | Lazer-Tron / LBE Systems' GLQuake cabinet (OpenGL 640x480, 32-bit, §6.3i, board `quakearcade`): its GCI board off (`-nogci`), the payload posts its arcade keys (`AUX1`..`AUX32` through the scan code table) and the mouse look, shows and fits the attract movies' window, `-basedir .` (a map path overflow), free play as the operator's free time, the mouse as the trackball (pedal axes) |

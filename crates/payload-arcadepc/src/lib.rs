@@ -338,6 +338,8 @@ mod radikalbikers;
 #[cfg(target_arch = "x86")]
 mod redgun;
 #[cfg(target_arch = "x86")]
+mod frostisland;
+#[cfg(target_arch = "x86")]
 mod rerave;
 #[cfg(target_arch = "x86")]
 mod sdc2;
@@ -686,6 +688,11 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
             _ if board.trim() == "dolphin" => {
                 pads::disconnect();
                 dolphin::init();
+            }
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "frostisland" => {
+                pads::disconnect();
+                frostisland::init();
             }
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "redgun" => {

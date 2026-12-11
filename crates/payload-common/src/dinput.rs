@@ -276,6 +276,7 @@ pub fn set_mouse_buttons(buttons: fn() -> u8) {
 unsafe extern "system" fn keyboard_state(this: P, size: u32, data: *mut u8) -> i32 {
     let mut keys = [0u8; 256];
     if std::ptr::eq(this.cast_const().cast(), &KEYBOARD_DEVICE)
+        && KEYS_BUFFERED.load(std::sync::atomic::Ordering::Relaxed)
         && let Some(fill) = KEYBOARD.get()
     {
         fill(&mut keys);
@@ -304,7 +305,7 @@ static MOUSE_SEQUENCE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU
 /// The system keyboard's or mouse's `GetDeviceData(cbObjectData, rgdod, pdwInOut, dwFlags)`:
 /// the mouse's button changes since the previous call (DIDEVICEOBJECTDATA: `DIMOFS_BUTTONn`,
 /// 0x80 pressed, time stamp, sequence; DIGDD_PEEK: kept), never any motion; the keyboard's
-/// nothing. Omatsuri Yasan reads its touch screen's touches only as buffered mouse events.
+/// nothing, or its key changes after [`buffered_keyboard`] ([`key_changes`]). Omatsuri Yasan reads its touch screen's touches only as buffered mouse events.
 unsafe extern "system" fn keyboard_data(this: P, obj_size: u32, data: *mut u8, count: *mut u32, flags: u32) -> i32 {
     use std::sync::atomic::Ordering;
     const DIGDD_PEEK: u32 = 1;
@@ -313,6 +314,14 @@ unsafe extern "system" fn keyboard_data(this: P, obj_size: u32, data: *mut u8, c
     }
     let capacity = unsafe { *count } as usize;
     unsafe { *count = 0 };
+    if std::ptr::eq(this.cast_const().cast(), &KEYBOARD_DEVICE)
+        && KEYS_BUFFERED.load(std::sync::atomic::Ordering::Relaxed)
+        && let Some(fill) = KEYBOARD.get()
+    {
+        let n = unsafe { key_changes(fill, obj_size, data, capacity, flags & DIGDD_PEEK != 0) };
+        unsafe { *count = n as u32 };
+        return DI_OK;
+    }
     let Some(buttons) = MOUSE_BUTTONS.get().filter(|_| std::ptr::eq(this.cast_const().cast(), &MOUSE_DEVICE)) else {
         return DI_OK;
     };
@@ -345,6 +354,54 @@ unsafe extern "system" fn keyboard_data(this: P, obj_size: u32, data: *mut u8, c
     }
     unsafe { *count = n as u32 };
     DI_OK
+}
+
+/// [`buffered_keyboard`] called.
+static KEYS_BUFFERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The fake system keyboard ([`set_keyboard`]) also reports its key changes as buffered data
+/// (`GetDeviceData`), for a game taking its key presses from there only; off by default, so
+/// a game reading both the states and the events does not see a press twice.
+pub fn buffered_keyboard() {
+    KEYS_BUFFERED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The system keyboard's keys last reported by its `GetDeviceData`.
+static KEYS_REPORTED: std::sync::Mutex<[u8; 256]> = std::sync::Mutex::new([0; 256]);
+
+/// The keyboard's buffered events: the key changes since the previous call (DIDEVICEOBJECTDATA:
+/// the DIK code, 0x80 pressed, time stamp, sequence; `peek`: kept). Virtools' input manager
+/// (`dx5inputmanager.dll`) takes its key presses from them (Frost Island's coins).
+unsafe fn key_changes(fill: &fn(&mut [u8; 256]), obj_size: u32, data: *mut u8, capacity: usize, peek: bool) -> usize {
+    use std::sync::atomic::Ordering;
+    let mut keys = [0u8; 256];
+    fill(&mut keys);
+    let mut reported = KEYS_REPORTED.lock().unwrap();
+    let mut sent = *reported;
+    let now = unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount() };
+    let size = (obj_size as usize).max(16);
+    let mut n = 0;
+    for k in (0..256).filter(|&k| (keys[k] ^ reported[k]) & 0x80 != 0) {
+        if n == capacity {
+            break;
+        }
+        if !data.is_null() {
+            let sequence = if peek { MOUSE_SEQUENCE.load(Ordering::Relaxed) } else { MOUSE_SEQUENCE.fetch_add(1, Ordering::Relaxed) };
+            unsafe {
+                let e = data.add(n * size);
+                std::ptr::write_bytes(e, 0, size);
+                for (i, v) in [k as u32, (keys[k] & 0x80) as u32, now, sequence].into_iter().enumerate() {
+                    (e.add(4 * i) as *mut u32).write_unaligned(v);
+                }
+            }
+        }
+        sent[k] = keys[k] & 0x80;
+        n += 1;
+    }
+    if !peek {
+        *reported = sent;
+    }
+    n
 }
 
 /// `WAL_DINPUT_LEGACY=1`: the DirectInput 5-7 device types.
