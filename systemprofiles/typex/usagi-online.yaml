@@ -16,6 +16,13 @@ files:
   # The relay asks NESYS (nesys.taito.co.jp, gone) for its world relay host: a local one
   # instead (nothing answers, as NESYS: the game goes on offline), no request to the Internet.
   etc/lmrd.conf: systemprofiles/typex/files/usagi-online/lmrd.conf
+  # The daemons read the cabinet settings at d:/config/gameconf.txt unless their folder's
+  # confpath.txt names another file: the game folder's copy (the one the game reads through
+  # its D: redirect), with no D: drive (they run without the payload: on native Windows D: was
+  # not there, the game's network check showed MASTER / LLB / NESYS errors forever). Their
+  # parser takes the text after the first word only when the file does NOT start with
+  # "CONFPATH" (a bug): another word first.
+  bin/confpath.txt: systemprofiles/typex/files/usagi-online/confpath.txt
 
 initial_files:
   # The game's default settings with FACTORYSETTING FALSE: a first boot otherwise starts with
