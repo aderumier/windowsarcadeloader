@@ -115,7 +115,8 @@ static ORIG_CREATE_PROCESS_A: AtomicUsize = AtomicUsize::new(0);
 
 /// The frontend's `CreateProcessA`: its picture settings for the cabinet's NVIDIA card
 /// (`rundll32.exe NvCpl.dll,dtcfg setgamma ...`, the old control panel no PC has: Windows showed
-/// "There was a problem starting NvCpl.dll" over the frontend) not started.
+/// "There was a problem starting NvCpl.dll" over the frontend) not started, answered as a program
+/// that ended at once.
 #[allow(clippy::too_many_arguments)]
 unsafe extern "system" fn create_process_a(
     app: *const u8,
@@ -136,8 +137,20 @@ unsafe extern "system" fn create_process_a(
         if line.to_ascii_lowercase().contains("nvcpl.dll") {
             static ONCE: std::sync::Once = std::sync::Once::new();
             ONCE.call_once(|| log!("ultrapin: the frontend's NVIDIA picture settings not run ({line})"));
-            unsafe { windows_sys::Win32::Foundation::SetLastError(2) }; // ERROR_FILE_NOT_FOUND
-            return 0;
+            // "started and already ended": the frontend waits for the process (its handle in a
+            // MsgWaitForMultipleObjects loop, endless on a failure's null handle) and closes
+            // nothing; a signalled event stands for the process and its thread
+            if pi != 0 {
+                use windows_sys::Win32::System::Threading::CreateEventW;
+                let done = || unsafe { CreateEventW(std::ptr::null(), 1, 1, std::ptr::null()) } as usize;
+                unsafe {
+                    let info = pi as *mut usize;
+                    *info = done();
+                    *info.add(1) = done();
+                    *(info.add(2) as *mut [u32; 2]) = [0, 0];
+                }
+            }
+            return 1;
         }
     }
     unsafe { orig(app, cmd, pa, ta, inherit, flags, env, dir, si, pi) }

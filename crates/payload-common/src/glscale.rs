@@ -316,6 +316,14 @@ unsafe fn blit_scaled(gl: &Gl, w: i32, h: i32, ww: i32, wh: i32, stretch: bool) 
 /// window's real size draws at the screen's resolution itself: left alone.
 static AUTO_SIZE: AtomicU32 = AtomicU32::new(0);
 static AUTO_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// [`scale_off`]: screenshots only.
+static SCALE_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A game laying its picture out in its window itself (UltraPin's frontend, turned upright):
+/// `WAL_GL_SCALE` leaves its swaps alone (the screenshots still taken).
+pub fn scale_off() {
+    SCALE_OFF.store(true, Ordering::Relaxed);
+}
 static ORIG_GDI_SWAP: AtomicUsize = AtomicUsize::new(0);
 static ORIG_WGL_SWAP: AtomicUsize = AtomicUsize::new(0);
 
@@ -397,7 +405,9 @@ unsafe fn generic_present(hdc: *mut c_void) {
     if !AUTO_ON.load(Ordering::Relaxed) || !has_context() {
         return;
     }
-    unsafe { generic_scale(hdc) };
+    if !SCALE_OFF.load(Ordering::Relaxed) {
+        unsafe { generic_scale(hdc) };
+    }
     unsafe { capture(hdc) };
 }
 

@@ -15,7 +15,7 @@ use windows_sys::Win32::Foundation::RECT;
 use windows_sys::Win32::Graphics::Gdi::{HDC, WindowFromDC};
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetClientRect, GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+    GA_ROOT, GetAncestor, GetClientRect, GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
 };
 
 /// The playfield monitor's and the backglass monitor's areas of the frontend's window.
@@ -27,6 +27,8 @@ static ORIG_SWAP: AtomicUsize = AtomicUsize::new(0);
 pub(crate) fn init() {
     if let Some(o) = unsafe { iat::hook("gdi32.dll", "SwapBuffers", swap_buffers as *const () as usize) } {
         ORIG_SWAP.store(o, Ordering::Relaxed);
+        // the window is laid out here (Windows' generic scaling would scale it again)
+        wal_payload_common::glscale::scale_off();
         log!("ultrapin: the frontend turned upright");
     }
 }
@@ -141,14 +143,18 @@ unsafe fn turn(hdc: HDC) {
         return;
     }
     let (w, h) = (client.right, client.bottom);
-    if w < (BACKGLASS.0 + BACKGLASS.2) as i32 || h < BACKGLASS.3 as i32 {
+    let cabinet = |(w, h): (i32, i32)| w >= (BACKGLASS.0 + BACKGLASS.2) as i32 && h >= BACKGLASS.3 as i32;
+    // (or a window the launcher made screen-sized on Windows: the size the frontend asked for)
+    let asked = wal_payload_common::window::requested(unsafe { GetAncestor(window, GA_ROOT) });
+    if !cabinet((w, h)) && !asked.is_some_and(|(w, h)| cabinet((w as i32, h as i32))) {
         // not the cabinet's three-screen window
         return;
     }
-    // the picture fills the screen: the window keeps the three screens' width, made the
-    // screen's height (the frontend stretches its screens' pictures to its height)
+    // the picture fills the screen: the window keeps the three screens' width (wider than the
+    // screen, the backglass beyond its right edge), made the screen's height (the frontend
+    // stretches its screens' pictures to its height); the upright picture drawn in the screen
     let screen = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-    let size = (w.max(screen.0), (BACKGLASS.3 as i32).max(screen.1));
+    let size = (w.max((BACKGLASS.0 + BACKGLASS.2) as i32).max(screen.0), (BACKGLASS.3 as i32).max(screen.1));
     if (w, h) != size {
         unsafe { SetWindowPos(window, std::ptr::null_mut(), 0, 0, size.0, size.1, SWP_NOZORDER | SWP_NOACTIVATE) };
         log!("ultrapin: the frontend's window made {}x{}", size.0, size.1);
