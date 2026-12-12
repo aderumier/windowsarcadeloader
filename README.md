@@ -226,7 +226,7 @@ RingEdge dumps so far).
 | `h2o-overdrive` | H2O Overdrive | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `guitar-hero-arcade` | Guitar Hero Arcade EDITION | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `virtua-tennis-4` | Virtua Tennis 4 | ringedge | works (user: 100%), test menu | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
-| `guilty-gear-xx-accent-core-plus-r` | Guilty Gear XX Accent Core Plus R | ringedge | works (user: 100%) | runs: attract mode, picture small in the top left corner |  | lamps (JVS) | not in the test |  |
+| `guilty-gear-xx-accent-core-plus-r` | Guilty Gear XX Accent Core Plus R | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `under-night-in-birth-exe-late` | Under Night In-Birth Exe:Late | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `under-night-in-birth-exe-late-st` | Under Night In-Birth Exe:Late[st] | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `under-night-in-birth-exe-late-cl-r` | Under Night In-Birth Exe:Late[cl-r] | apm3 | works (user: game fine, 2026-11-05); Aime cards + saves headless (2026-11-05); 1 player per cabinet; no network versus | not tested |  |  | not in the test |  |
