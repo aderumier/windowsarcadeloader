@@ -104,7 +104,8 @@ const FIND_FIRST: usize = 10;
 const ATTRIBUTES: usize = 11;
 const DELETE: usize = 12;
 const LIST_DETAIL: usize = 13;
-static ORIG: [AtomicUsize; 14] = [const { AtomicUsize::new(0) }; 14];
+const MAKE_DIRS: usize = 14;
+static ORIG: [AtomicUsize; 15] = [const { AtomicUsize::new(0) }; 15];
 
 fn orig<F: Copy>(idx: usize) -> F {
     let p = ORIG[idx].load(Ordering::Relaxed);
@@ -143,7 +144,7 @@ pub(crate) fn init() {
         }
         Err(e) => log!("devices: cannot open {eeprom}: {e}"),
     }
-    let hooks: [(&str, &str, usize); 14] = [
+    let hooks: [(&str, &str, usize); 15] = [
         ("kernel32.dll", "CreateFileA", create_file_a as *const () as usize),
         ("kernel32.dll", "CreateFileW", create_file_w as *const () as usize),
         ("kernel32.dll", "DeviceIoControl", device_io_control as *const () as usize),
@@ -158,6 +159,7 @@ pub(crate) fn init() {
         ("kernel32.dll", "GetFileAttributesA", get_file_attributes_a as *const () as usize),
         ("kernel32.dll", "DeleteFileA", delete_file_a as *const () as usize),
         ("setupapi.dll", "SetupDiGetDeviceInfoListDetailA", list_detail as *const () as usize),
+        ("imagehlp.dll", "MakeSureDirectoryPathExists", make_sure_directory_path_exists as *const () as usize),
     ];
     for (i, (dll, name, f)) in hooks.into_iter().enumerate() {
         // the device enumeration's hooks: for the sound chip or the USB devices only
@@ -166,6 +168,8 @@ pub(crate) fn init() {
         }
         match unsafe { iat::hook(dll, name, f) } {
             Some(o) => ORIG[i].store(o, Ordering::Relaxed),
+            // most games do not import it
+            None if i == MAKE_DIRS => {}
             None => log!("devices: {dll}!{name} not imported"),
         }
     }
@@ -305,6 +309,16 @@ unsafe extern "system" fn get_file_attributes_a(name: *const u8) -> u32 {
     let file = app_user_file_a(name);
     let name = file.as_ref().map_or(name, |f| f.as_ptr());
     unsafe { orig::<unsafe extern "system" fn(*const u8) -> u32>(ATTRIBUTES)(name) }
+}
+
+/// `MakeSureDirectoryPathExists` (imagehlp): Border Break's billing makes
+/// `C:\Documents and Settings\AppUser\temp\` for its `cacert.pem`. Native Windows 10/11's
+/// `C:\Documents and Settings` is a locked link to `C:\Users`: no `AppUser` made there, the
+/// billing never started ("Error 1000"; Wine makes it in the prefix). The save folder's instead.
+unsafe extern "system" fn make_sure_directory_path_exists(path: *const u8) -> i32 {
+    let dir = app_user_file_a(path);
+    let path = dir.as_ref().map_or(path, |d| d.as_ptr());
+    unsafe { orig::<unsafe extern "system" fn(*const u8) -> i32>(MAKE_DIRS)(path) }
 }
 
 unsafe extern "system" fn delete_file_a(name: *const u8) -> i32 {
