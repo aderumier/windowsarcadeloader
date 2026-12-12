@@ -42,8 +42,8 @@ BackForceFeeder...); every game with force feedback also sends it as a Sega driv
 frames (`RawDrive`); "not seen": wired, not seen working in a test. Windows: the game on native
 Windows (`tools/windows-status.json`), from the latest batch run of the Windows test PC (each
 game from a clean save, about a minute: attract mode or title screen, no play); "not tested":
-not run on Windows yet (only the Type X / X2, NESiCAxLive 1 / 2, Raw Thrills and RingWide dumps
-so far).
+not run on Windows yet (only the Type X / X2, NESiCAxLive 1 / 2, Raw Thrills, RingWide and
+RingEdge dumps so far).
 
 <!-- GAMELIST BEGIN (tools/gamelist.py) -->
 | Game id | Game | System | Status | Windows | Network play | Outputs | Regression test | Run |
@@ -225,10 +225,10 @@ so far).
 | `winter-x-games-snocross` | Winter X Games SnoCross | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `h2o-overdrive` | H2O Overdrive | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `guitar-hero-arcade` | Guitar Hero Arcade EDITION | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
-| `virtua-tennis-4` | Virtua Tennis 4 | ringedge | works (user: 100%), test menu | not tested |  | lamps (JVS) | not in the test |  |
-| `guilty-gear-xx-accent-core-plus-r` | Guilty Gear XX Accent Core Plus R | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `under-night-in-birth-exe-late` | Under Night In-Birth Exe:Late | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | not tested |  | lamps (JVS) | not in the test |  |
-| `under-night-in-birth-exe-late-st` | Under Night In-Birth Exe:Late[st] | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | not tested |  | lamps (JVS) | not in the test |  |
+| `virtua-tennis-4` | Virtua Tennis 4 | ringedge | works (user: 100%), test menu | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `guilty-gear-xx-accent-core-plus-r` | Guilty Gear XX Accent Core Plus R | ringedge | works (user: 100%) | runs: attract mode, picture small in the top left corner |  | lamps (JVS) | not in the test |  |
+| `under-night-in-birth-exe-late` | Under Night In-Birth Exe:Late | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `under-night-in-birth-exe-late-st` | Under Night In-Birth Exe:Late[st] | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `under-night-in-birth-exe-late-cl-r` | Under Night In-Birth Exe:Late[cl-r] | apm3 | works (user: game fine, 2026-11-05); Aime cards + saves headless (2026-11-05); 1 player per cabinet; no network versus | not tested |  |  | not in the test |  |
 | `blade-strangers-apm3` | Blade Strangers (APM3) | apm3 | user 100% (2026-11-05), network banner removed, test menu, 1 player per cabinet, Aime cards + player data (ABAAS game server, user 100%) | not tested |  |  | not in the test |  |
 | `senxin-aleste` | Senxin Aleste | apm3 | user 100% (2026-11-06); headless: attract, coins, Aime cards (records, settings, rankings saved and reloaded), story play, test mode | not tested |  |  | not in the test |  |
@@ -252,22 +252,22 @@ so far).
 | `guilty-gear-xrd-rev2-apm3` | Guilty Gear Xrd REV 2 (APM3) | apm3 | user 100% (2026-11-06): Aime cards, the player saved and reloaded, test menu, full screen | not tested |  |  | not in the test |  |
 | `guilty-gear-strive` | Guilty Gear -Strive- | apm3 | user 100% (2026-11-06): Aime cards, the player saved and reloaded, test menu, full screen; LOCAL plays alone against a still P2, no network versus | not tested |  |  | not in the test |  |
 | `blazblue-cross-tag-battle` | BlazBlue: Cross Tag Battle (APM3) | apm3 | user 100% (2026-11-07): Aime cards, points, practice rooms against the CPU (Lv.1), player saved and reloaded, test menu; no network versus | not tested |  |  | not in the test |  |
-| `koihime-enbu` | Koihime Enbu | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `blade-arcus-from-shining` | Blade Arcus from Shining (2.10.00) | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | not tested |  | lamps (JVS) | not in the test |  |
-| `blade-strangers` | Blade Strangers (1.02.00, 1.3.2) | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `caladrius-ac` | Caladrius AC | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `melty-blood-actress-again-current-code-re2` | Melty Blood Actress Again Current Code (RE2) | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `phantom-breaker-another-code` | Phantom Breaker: Another Code | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `ge-sen-love-plus-pengo` | Ge-Sen Love Plus Pengo! | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `transformers-human-alliance` | Transformers: Human Alliance | ringedge | works (user: 100%) | not tested |  | lamps, recoil, gun motors, damage, life | not in the test |  |
-| `guilty-gear-xrd-rev2` | Guilty Gear Xrd Rev 2 | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `guilty-gear-xrd-sign` | Guilty Gear Xrd -SIGN- | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `guilty-gear-xrd-revelator` | Guilty Gear Xrd -REVELATOR- | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `dengeki-bunko-fighting-climax` | Dengeki Bunko: Fighting Climax | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `dengeki-bunko-fighting-climax-ignition` | Dengeki Bunko: Fighting Climax Ignition | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `dead-or-alive-5-ultimate-arcade` | Dead or Alive 5 Ultimate Arcade | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `under-defeat-hd-plus` | Under Defeat HD+ | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `lets-go-island-3d` | Let's Go Island 3D: Lost on the Island of Tropics | ringedge | works (user: 100%) | not tested |  | lamps, recoil, gun motors, air blowers | not in the test |  |
+| `koihime-enbu` | Koihime Enbu | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `blade-arcus-from-shining` | Blade Arcus from Shining (2.10.00) | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `blade-strangers` | Blade Strangers (1.02.00, 1.3.2) | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `caladrius-ac` | Caladrius AC | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `melty-blood-actress-again-current-code-re2` | Melty Blood Actress Again Current Code (RE2) | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `phantom-breaker-another-code` | Phantom Breaker: Another Code | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `ge-sen-love-plus-pengo` | Ge-Sen Love Plus Pengo! | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `transformers-human-alliance` | Transformers: Human Alliance | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps, recoil, gun motors, damage, life | not in the test |  |
+| `guilty-gear-xrd-rev2` | Guilty Gear Xrd Rev 2 | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `guilty-gear-xrd-sign` | Guilty Gear Xrd -SIGN- | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `guilty-gear-xrd-revelator` | Guilty Gear Xrd -REVELATOR- | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `dengeki-bunko-fighting-climax` | Dengeki Bunko: Fighting Climax | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `dengeki-bunko-fighting-climax-ignition` | Dengeki Bunko: Fighting Climax Ignition | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `dead-or-alive-5-ultimate-arcade` | Dead or Alive 5 Ultimate Arcade | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `under-defeat-hd-plus` | Under Defeat HD+ | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `lets-go-island-3d` | Let's Go Island 3D: Lost on the Island of Tropics | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps, recoil, gun motors, air blowers | not in the test |  |
 | `lets-go-island-ringwide` | Let's Go Island: Lost on the Island of Tropics (RingWide) | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps, recoil, gun motors, damage, life | not in the test |  |
 | `sega-golden-gun` | SEGA Golden Gun | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps, recoil, damage, life, ammo | not in the test |  |
 | `dream-raiders` | Dream Raiders | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps, gun motors, blower, damage, life | not in the test |  |
@@ -304,21 +304,21 @@ so far).
 | `ongeki-bright-memory` | O.N.G.E.K.I. bright MEMORY | alls | headless tests (2026-11-16, dump 1.45): boot, title server (data 1.45.00, options A001-A028), new Aime player (name entry, login bonus, story, tutorial song) to the save | not tested |  | lamps (IO4) | not in the test |  |
 | `ongeki-re-fresh-152` | O.N.G.E.K.I. Re:Fresh 1.52 | alls | headless tests (2026-11-15): boot, title server (data 1.50.00, plain requests), new Aime player to the save | not tested |  | lamps (IO4) | not in the test |  |
 | `kemono-friends-3-planet-tours` | Kemono Friends 3 Planet Tours | alls | user (2026-11-16, desktop): "game 100% working"; headless: self test, attract, new Aime player (name, tutorial, card printed, saved), returning player, card scene, battle | not tested |  | lamps (IO4) | not in the test |  |
-| `teratoma` | Teratoma: The Last Rebellion | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
+| `teratoma` | Teratoma: The Last Rebellion | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `chaos-code-ringwide` | Chaos Code (RingWide) | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `ko-drive` | K.O. Drive | ringedge | works (user: 100%); cabinet link across PCs | runs: attract mode (drive board init about 1 min) | cabinet link | lamps (JVS), drive board | not in the test |  |
 | `sega-racing-classic` | SEGA Racing Classic | ringedge | works (user: 100%); cabinet link across PCs | runs: attract mode / title screen | cabinet link | lamps (JVS), drive board | not in the test |  |
 | `sonic-sega-all-stars-racing` | Sonic & Sega All-Stars Racing | ringedge | works (user: 100%); cabinet link across PCs | runs: attract mode / title screen | cabinet link | lamps (JVS), drive board | not in the test |  |
 | `melty-blood-actress-again-current-code-ringwide` | Melty Blood Actress Again Current Code (RingWide) | ringedge | works (user: 100%), 4:3 | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
-| `initial-d-arcade-stage-6` | Initial D Arcade Stage 6 AA | ringedge | works (user: full screen, inputs, cards, offline); force feedback not felt on a wheel | not tested |  | lamps (JVS), drive board | not in the test |  |
-| `initial-d-arcade-stage-7` | Initial D Arcade Stage 7 AAX | ringedge | works (full screen, cards, offline) | not tested |  | lamps (JVS), drive board | not in the test |  |
-| `initial-d-arcade-stage-8` | Initial D Arcade Stage 8 Infinity | ringedge | works (full screen, cards, offline) | not tested |  | lamps (JVS), drive board | not in the test |  |
+| `initial-d-arcade-stage-6` | Initial D Arcade Stage 6 AA | ringedge | works (user: full screen, inputs, cards, offline); force feedback not felt on a wheel | boots: still loading after 4 min |  | lamps (JVS), drive board | not in the test |  |
+| `initial-d-arcade-stage-7` | Initial D Arcade Stage 7 AAX | ringedge | works (full screen, cards, offline) | boots: still loading after 4 min |  | lamps (JVS), drive board | not in the test |  |
+| `initial-d-arcade-stage-8` | Initial D Arcade Stage 8 Infinity | ringedge | works (full screen, cards, offline) | boots: still loading after 4 min |  | lamps (JVS), drive board | not in the test |  |
 | `pleasant-goat-and-big-big-wolf-happy-happy-playground` | Pleasant Goat and Big Big Wolf Happy Happy Playground | ringedge | title, attract and coins verified; gameplay, sound, payout not verified | not tested |  | lamps (JVS) | not in the test |  |
-| `puyo-puyo-quest-arcade` | Puyo Puyo!! Quest Arcade | ringedge | user 100% (2026-11-13, desktop); headless: coins, login, map | not tested |  | lamps (JVS) | not in the test |  |
-| `transformers-shadows-rising` | Transformers: Shadows Rising | segashell | works (user: 100%), test menu (user) | not tested |  | lamps, recoil, damage | not in the test |  |
+| `puyo-puyo-quest-arcade` | Puyo Puyo!! Quest Arcade | ringedge | user 100% (2026-11-13, desktop); headless: coins, login, map | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `transformers-shadows-rising` | Transformers: Shadows Rising | segashell | works (user: 100%), test menu (user) | crashes at start (d3dx9_43) |  | lamps, recoil, damage | not in the test |  |
 | `revolt` | Re-Volt (Tsunami cabinet) | tsunami | works (user: 100%): the cabinet's shell `Tsunami\TVTSHELL.EXE` (dump `games/arcadepc/revolt`), its console then `ReVolt.exe -coinop`; coin then the gas pedal starts a race; wheel, pedals and cabinet buttons through the TsuInput object (GetJoyInfo) | not tested |  |  | not in the test |  |
-| `storm-racer-g` | Storm Racer G | wahlap | works (user: 100%) | not tested | cabinet link | lamps, PWM lights | not in the test |  |
-| `storm-rider` | Storm Rider | wahlap | works (user: 100%) | not tested | cabinet link | lamps, PWM lights | not in the test |  |
+| `storm-racer-g` | Storm Racer G | wahlap | works (user: 100%) | runs: attract mode / title screen | cabinet link | lamps, PWM lights | not in the test |  |
+| `storm-rider` | Storm Rider | wahlap | works (user: 100%) | runs: attract mode / title screen | cabinet link | lamps, PWM lights | not in the test |  |
 | `ford-racing-full-blown` | Ford Racing Full Blown | europar | works (user: 100%); cabinet link across PCs | not tested | cabinet link |  | not in the test |  |
 | `sega-rally-3` | SEGA Rally 3 | europar | works (user: 100%); cabinet link across PCs | not tested | cabinet link |  | not in the test |  |
 | `showdown` | Showdown | segashell | works (user: 100%); cabinet link across PCs | not tested | cabinet link |  | not in the test |  |
@@ -481,16 +481,16 @@ so far).
 | `go-go-drummer-babe` | Go Go Drummer Babe | arcadepc | user 100% (2026-11-13) | not tested |  |  | not in the test |  |
 | `radikal-bikers` | Radikal Bikers | arcadepc | user 100% (2026-11-14) | not tested |  |  | not in the test |  |
 | `red-gun` | Red Gun | arcadepc | user 100% (2026-11-22), 1 gun | not tested |  |  | not in the test |  |
-| `project-diva-arcade` | Hatsune Miku Project DIVA Arcade | ringedge | user 100% (2026-11-15, desktop) | not tested |  | lamps (JVS) | not in the test |  |
-| `border-break-scramble` | Border Break Scramble | ringedge2 | user (2026-11-15): "working 100% excluding online mode" | not tested |  | lamps (JVS) | not in the test |  |
-| `border-break-air-burst` | Border Break Air Burst | ringedge2 | headless tests (2026-12-10): boot checks (GeForce 9600 GS id faked), attract, free play, coins, touch, IC card (new pilot registered, loaded, saved at game over) or no card, GP, practice (個人演習) battle: moving, turning, firing | not tested |  | lamps (JVS) | not in the test |  |
-| `shining-force-cross-raid` | Shining Force Cross Raid | ringedge | works (user: 100%); headless tests (2026-11-19): IC card in files, free play tickets, a scenario quest to its end (card saved), input test; user: works on the desktop (2026-11-19) | not tested |  | lamps (JVS) | not in the test |  |
-| `shining-force-cross-elysion` | Shining Force Cross Elysion | ringedge | works (user: 100%); headless tests (2026-11-19): IC card in files, free play GP, a scenario quest to its end (card saved); user: works on the desktop (2026-11-19) | not tested |  | lamps (JVS) | not in the test |  |
-| `shining-force-cross-exlesia` | Shining Force Cross Exlesia | ringedge2 | user tested on the desktop (2026-12-06); headless tests: boot, card, character creation, scenario quest to its end, card saved; lit objects unlit (texture color) | not tested |  | lamps (JVS) | not in the test |  |
-| `shining-force-cross-exlesia-zenith` | Shining Force Cross Exlesia Zenith Ver. 2.0 | ringedge2 | headless tests (2026-12-08): boot, card, character creation, GP, scenario quest started; lit objects unlit (texture color) | not tested |  | lamps (JVS) | not in the test |  |
-| `shining-force-cross` | Shining Force Cross | ringedge | headless tests (2026-11-25): boot, free play, new IC card registered, card read and written at a game's start, scenario quest to its end; open: ERROR 8103 after a game's end (ALPB's end credit never finalized), no save at the end | not tested |  | lamps (JVS) | not in the test |  |
-| `maimai-green` | maimai GreeN | ringedge | headless tests (2026-11-20): offline, guest play, test menu; user test pending | not tested |  | lamps (JVS) | not in the test |  |
-| `maimai-finale` | maimai FiNALE | ringedge | user: perfect (2026-11-22, desktop); online (ARTEMiS), both players' Aime cards | not tested |  | lamps (JVS) | not in the test |  |
+| `project-diva-arcade` | Hatsune Miku Project DIVA Arcade | ringedge | user 100% (2026-11-15, desktop) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `border-break-scramble` | Border Break Scramble | ringedge2 | user (2026-11-15): "working 100% excluding online mode" | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `border-break-air-burst` | Border Break Air Burst | ringedge2 | headless tests (2026-12-10): boot checks (GeForce 9600 GS id faked), attract, free play, coins, touch, IC card (new pilot registered, loaded, saved at game over) or no card, GP, practice (個人演習) battle: moving, turning, firing | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `shining-force-cross-raid` | Shining Force Cross Raid | ringedge | works (user: 100%); headless tests (2026-11-19): IC card in files, free play tickets, a scenario quest to its end (card saved), input test; user: works on the desktop (2026-11-19) | stops at startup: ALL.Net N/A |  | lamps (JVS) | not in the test |  |
+| `shining-force-cross-elysion` | Shining Force Cross Elysion | ringedge | works (user: 100%); headless tests (2026-11-19): IC card in files, free play GP, a scenario quest to its end (card saved); user: works on the desktop (2026-11-19) | stops at startup: NETWORK(SYS) NG |  | lamps (JVS) | not in the test |  |
+| `shining-force-cross-exlesia` | Shining Force Cross Exlesia | ringedge2 | user tested on the desktop (2026-12-06); headless tests: boot, card, character creation, scenario quest to its end, card saved; lit objects unlit (texture color) | stops at startup: NETWORK(SYS) NG |  | lamps (JVS) | not in the test |  |
+| `shining-force-cross-exlesia-zenith` | Shining Force Cross Exlesia Zenith Ver. 2.0 | ringedge2 | headless tests (2026-12-08): boot, card, character creation, GP, scenario quest started; lit objects unlit (texture color) | stops at startup: NETWORK(SYS) NG |  | lamps (JVS) | not in the test |  |
+| `shining-force-cross` | Shining Force Cross | ringedge | headless tests (2026-11-25): boot, free play, new IC card registered, card read and written at a game's start, scenario quest to its end; open: ERROR 8103 after a game's end (ALPB's end credit never finalized), no save at the end | no picture after 3 min |  | lamps (JVS) | not in the test |  |
+| `maimai-green` | maimai GreeN | ringedge | headless tests (2026-11-20): offline, guest play, test menu; user test pending | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `maimai-finale` | maimai FiNALE | ringedge | user: perfect (2026-11-22, desktop); online (ARTEMiS), both players' Aime cards | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `kancolle-arcade` | KanColle Arcade | seganu | user 100% (2026-11-15): guest and Aime card play | not tested |  | lamps (JVS) | not in the test |  |
 | `crossbeats-rev` | crossbeats REV. | alls | user 100% (2026-11-16, desktop): mouse with the red dot, touchpad multi-touch | not tested |  | lamps (IO4) | not in the test |  |
 <!-- GAMELIST END -->
