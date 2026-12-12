@@ -671,7 +671,7 @@ fn init_mmio(base: Option<usize>) {
     }
 }
 
-static SHELL_ORIG: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
+static SHELL_ORIG: [AtomicUsize; 5] = [const { AtomicUsize::new(0) }; 5];
 
 /// `shell32!SHCreateDirectoryExA/W`, `SHCreateDirectory`: folders made with their parents
 /// (Initial D ARCADE STAGE Zero's amdaemon makes `Y:\SDDF\`: on Windows, no Y: drive, error 3,
@@ -694,15 +694,31 @@ unsafe extern "system" fn SHCreateDirectory(hwnd: P, path: *const u16) -> i32 {
     unsafe { original(hwnd, p.ptr()) }
 }
 
-/// The game's shell folder-making imports.
+/// `dbghelp!MakeSureDirectoryPathExists` (and imagehlp's): a file's folders made (ALLS
+/// amdaemon's billing: `C:\Documents and Settings\AppUser\temp\`, a `WAL_DIRS` folder).
+unsafe extern "system" fn MakeSureDirectoryPathExistsDbghelp(path: *const u8) -> i32 {
+    let original: unsafe extern "system" fn(*const u8) -> i32 = unsafe { std::mem::transmute(SHELL_ORIG[3].load(Ordering::Relaxed)) };
+    let p = ansi(path);
+    unsafe { original(p.ptr()) }
+}
+
+unsafe extern "system" fn MakeSureDirectoryPathExistsImagehlp(path: *const u8) -> i32 {
+    let original: unsafe extern "system" fn(*const u8) -> i32 = unsafe { std::mem::transmute(SHELL_ORIG[4].load(Ordering::Relaxed)) };
+    let p = ansi(path);
+    unsafe { original(p.ptr()) }
+}
+
+/// The game's folder-making imports (shell32, dbghelp, imagehlp).
 fn init_shell() {
     let hooks = [
-        ("SHCreateDirectoryExA", SHCreateDirectoryExA as *const () as usize),
-        ("SHCreateDirectoryExW", SHCreateDirectoryExW as *const () as usize),
-        ("SHCreateDirectory", SHCreateDirectory as *const () as usize),
+        ("shell32.dll", "SHCreateDirectoryExA", SHCreateDirectoryExA as *const () as usize),
+        ("shell32.dll", "SHCreateDirectoryExW", SHCreateDirectoryExW as *const () as usize),
+        ("shell32.dll", "SHCreateDirectory", SHCreateDirectory as *const () as usize),
+        ("dbghelp.dll", "MakeSureDirectoryPathExists", MakeSureDirectoryPathExistsDbghelp as *const () as usize),
+        ("imagehlp.dll", "MakeSureDirectoryPathExists", MakeSureDirectoryPathExistsImagehlp as *const () as usize),
     ];
-    for (i, (name, f)) in hooks.into_iter().enumerate() {
-        if let Some(o) = unsafe { iat::hook("shell32.dll", name, f) } {
+    for (i, (dll, name, f)) in hooks.into_iter().enumerate() {
+        if let Some(o) = unsafe { iat::hook(dll, name, f) } {
             let _ = SHELL_ORIG[i].compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
         }
     }
@@ -862,13 +878,31 @@ static ORIG: [AtomicUsize; COUNT] = [const { AtomicUsize::new(0) }; COUNT];
 /// find the file a game stops on (a dump missing a file, an unreadable one).
 fn file_trace() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("WAL_FILE_TRACE").is_ok_and(|v| v == "1" || v == "2"))
+    *ON.get_or_init(|| trace_level(&std::env::var("WAL_FILE_TRACE").unwrap_or_default()) >= 1)
 }
 
 /// `WAL_FILE_TRACE=2`: every redirected file call logged (its first path, result, error).
 fn file_trace_all() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("WAL_FILE_TRACE").is_ok_and(|v| v == "2"))
+    *ON.get_or_init(|| trace_level(&std::env::var("WAL_FILE_TRACE").unwrap_or_default()) >= 2)
+}
+
+/// `WAL_FILE_TRACE=3`: as 2, each call's path also logged before it (a call that never returns:
+/// KanColle Arcade's directory listing on native Windows).
+fn file_trace_before() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| trace_level(&std::env::var("WAL_FILE_TRACE").unwrap_or_default()) >= 3)
+}
+
+/// `WAL_FILE_TRACE`'s level: 1 the redirected paths, 2 every call, 3 also before each call
+/// (another value: off).
+fn trace_level(v: &str) -> u8 {
+    match v.trim() {
+        "1" => 1,
+        "2" => 2,
+        "3" => 3,
+        _ => 0,
+    }
 }
 
 fn trace_call(function: &str, path: usize, wide: bool, ret: isize, error: u32) {
@@ -911,6 +945,11 @@ macro_rules! hooks {
                 $(let $p = $conv($p);)+
                 let original: unsafe extern "system" fn($($pt,)+ $($t),*) -> $ret =
                     unsafe { std::mem::transmute(ORIG[$idx].load(Ordering::Relaxed)) };
+                if file_trace_before() {
+                    let error = unsafe { windows_sys::Win32::Foundation::GetLastError() };
+                    trace_call(concat!(stringify!($name), " start"), [$($p.ptr() as usize),+][0], stringify!($name).ends_with('W'), 0, 0);
+                    unsafe { windows_sys::Win32::Foundation::SetLastError(error) };
+                }
                 let ret = unsafe { original($($p.ptr(),)+ $($a),*) };
                 // The caller reads the original's last error: nothing here may change it (the
                 // trace switch's first read, an unset variable, left ERROR_ENVVAR_NOT_FOUND
@@ -1147,6 +1186,21 @@ fn profile_hooks() {
                 ORIG_PROFILE[i].store(real as usize, Ordering::Relaxed);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod trace_tests {
+    use super::trace_level;
+
+    #[test]
+    fn file_trace_levels() {
+        assert_eq!(trace_level(""), 0);
+        assert_eq!(trace_level("0"), 0);
+        assert_eq!(trace_level("1"), 1);
+        assert_eq!(trace_level(" 2"), 2);
+        assert_eq!(trace_level("3"), 3);
+        assert_eq!(trace_level("yes"), 0);
     }
 }
 

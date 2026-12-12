@@ -104,6 +104,13 @@ fn first_start() {
             return;
         }
     };
+    // its process and the amdaemon it starts in one job: ended together (the loader alone ended,
+    // its amdaemon kept the system's ports and the real start failed: crossbeats' exit code 1)
+    let job = unsafe { windows_sys::Win32::System::JobObjects::CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+    if !job.is_null() {
+        use std::os::windows::io::AsRawHandle;
+        unsafe { windows_sys::Win32::System::JobObjects::AssignProcessToJobObject(job, child.as_raw_handle() as _) };
+    }
     let start = std::time::Instant::now();
     loop {
         match child.try_wait() {
@@ -121,7 +128,12 @@ fn first_start() {
             Ok(None) if start.elapsed().as_secs() < 60 => std::thread::sleep(std::time::Duration::from_millis(250)),
             _ => {
                 log!("alls: amdaemon's first start still running after 60 s: ended");
-                let _ = child.kill();
+                if job.is_null() || unsafe { windows_sys::Win32::System::JobObjects::TerminateJobObject(job, 1) } == 0 {
+                    let _ = child.kill();
+                }
+                let _ = child.wait();
+                // its ports free before this amdaemon opens them
+                std::thread::sleep(std::time::Duration::from_secs(1));
                 return;
             }
         }

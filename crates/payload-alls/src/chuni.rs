@@ -514,9 +514,27 @@ pub(crate) fn init_daemon() {
     }
 }
 
+/// `Y:\<game id>\miniDump`, the cabinet's (its install made it): the game lists it at start (its
+/// old crash dumps) with boost::filesystem, which throws when the folder's path is not found.
+/// Native Windows says "path not found" for a missing folder (Wine "file not found", an empty
+/// listing for boost): CHUNITHM AIR... STAR PLUS ended at start on Windows.
+fn minidump_path(game_id: Option<&str>) -> String {
+    let game = game_id.map(str::trim).filter(|g| !g.is_empty()).unwrap_or("SDBT");
+    format!("Y:\\{game}\\miniDump")
+}
+
+fn minidump_folder() {
+    let path = wal_payload_common::drive::redirected(&minidump_path(std::env::var("WAL_ALLS_GAME_ID").ok().as_deref()));
+    match std::fs::create_dir_all(&path) {
+        Ok(()) => log!("chuni: {path} ready (the game's crash dumps)"),
+        Err(e) => log!("chuni: {path}: {e}"),
+    }
+}
+
 /// The game's devices, before the system's hooks (`daemon.rs`, which pass the serial calls on
 /// to these).
 pub(crate) fn init() {
+    minidump_folder();
     distribution_server();
     alib_debug();
     wal_payload_common::amex::set_eeprom_write_filter(eeprom_write);
@@ -525,4 +543,16 @@ pub(crate) fn init() {
     jvs_board::set_switches_hook(switches);
     server::init();
     log!("chuni: slider on COM1, LED boards on COM10 / COM11, air sensors on the JVS switches");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::minidump_path;
+
+    #[test]
+    fn minidump_folder_of_the_game_id() {
+        assert_eq!(minidump_path(None), "Y:\\SDBT\\miniDump");
+        assert_eq!(minidump_path(Some(" SDHD ")), "Y:\\SDHD\\miniDump");
+        assert_eq!(minidump_path(Some("")), "Y:\\SDBT\\miniDump");
+    }
 }

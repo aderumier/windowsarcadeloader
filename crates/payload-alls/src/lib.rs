@@ -68,6 +68,8 @@
 //! - `WAL_ALLS_AMLOG`, `WAL_ALLS_AMLOG_LEVELS`: the game's linked amLib's log (CHUNITHM;
 //!   payload-common's `amlog`)
 //! - `WAL_ALLS_DAEMON_PATCHES`: amdaemon's patches (`<rva>:<hex bytes>,...`)
+//! - `WAL_ALLS_DAEMON_ALWLOG` / `_AMLOG` / `_AMLOG_LEVELS`: amdaemon's ALL.Net library and amLib
+//!   log functions (payload-common `amlog.rs`, amdaemon's addresses)
 //! - `WAL_PATCHES`: game code patches (same format)
 //!
 //! Network (`netenv.rs`, `allnet.rs`): one adapter in the keychip's subnet, the store router's
@@ -141,6 +143,47 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
     1
 }
 
+/// Native Windows: the cabinet's user folder `C:\Documents and Settings\AppUser` (ALL.Net's
+/// billing library makes `temp\` there for its `cacert.pem` and `play_history.csv`) on the
+/// cabinet's Y: drive, `Y:\AppUser` (`WAL_DIRS`, read by the drive redirect at its start).
+/// Windows 10/11's `C:\Documents and Settings` is a locked link to `C:\Users`: no `AppUser`
+/// made there, the billing's initialization failed (`ALPB_EX_STATE_MANAGER::Initialize`,
+/// error 0800: Initial D ARCADE STAGE Zero, Mario & Sonic at Rio 2016); Wine makes it.
+fn app_user_folder() {
+    if wal_payload_common::registry::under_wine() {
+        return;
+    }
+    let Some(y) = app_user_target(&std::env::var(wal_protocol::env::DRIVES).unwrap_or_default()) else { return };
+    let _ = std::fs::create_dir_all(&y);
+    let entry = format!("C:\\Documents and Settings\\AppUser={y}");
+    let dirs = match std::env::var(wal_protocol::env::DIRS) {
+        Ok(d) if !d.is_empty() => format!("{d}|{entry}"),
+        _ => entry,
+    };
+    unsafe { std::env::set_var(wal_protocol::env::DIRS, dirs) };
+}
+
+/// `<Y: drive's folder>\AppUser` from the launcher's `WAL_DRIVES` (`Y=<folder>|...`).
+fn app_user_target(drives: &str) -> Option<String> {
+    drives.split('|').find_map(|entry| {
+        let (letter, path) = entry.split_once('=')?;
+        (letter.trim().eq_ignore_ascii_case("y") && !path.is_empty()).then(|| format!("{}\\AppUser", path.trim_end_matches('\\')))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::app_user_target;
+
+    #[test]
+    fn app_user_on_the_y_drive() {
+        assert_eq!(app_user_target("E=\\\\mount\\z\\AMFS|Y=\\\\mount\\z\\APPDATA").as_deref(), Some("\\\\mount\\z\\APPDATA\\AppUser"));
+        assert_eq!(app_user_target("y=C:\\saves\\g\\"), Some("C:\\saves\\g\\AppUser".into()));
+        assert_eq!(app_user_target("E=\\\\mount\\z\\AMFS"), None);
+        assert_eq!(app_user_target(""), None);
+    }
+}
+
 /// The payload's start: the system's hooks in amdaemon or the game.
 fn start() {
     {
@@ -156,6 +199,7 @@ fn start() {
                 unsafe { std::env::remove_var(var) };
             }
         }
+        app_user_folder();
         wal_payload_common::start("alls");
         if std::env::var("WAL_ALLS_CLOCK").map_or(true, |v| v.trim() != "0") { wal_payload_common::clock::init(); }
         stat::init();

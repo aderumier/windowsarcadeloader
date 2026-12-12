@@ -489,5 +489,8 @@ pub(crate) fn init() {
     if let Ok(spec) = std::env::var("WAL_ALLS_DAEMON_PATCHES") {
         wal_payload_common::patches::apply_list(&spec);
     }
+    // amdaemon's ALL.Net library log (`WAL_ALLS_DAEMON_ALWLOG=<rva>`, its level and mask from
+    // WAL_ALLS_DAEMON_PATCHES): its own, the game's options are another executable's addresses
+    wal_payload_common::amlog::init("ALLS_DAEMON");
     log!("alls: amdaemon devices emulated");
 }
