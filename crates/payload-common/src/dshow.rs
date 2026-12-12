@@ -19,6 +19,13 @@
 //!   `Render` / `Connect` tried again with LAV's decoders in the graph (its connections try the
 //!   filters already in it first).
 //!
+//! * `WAL_DSHOW_REJECT=<fourcc|VideoInfo2>,...`: the input pins of the filters the game adds
+//!   itself (`IFilterGraph::AddFilter`: its own renderers) refuse those video subtypes, or the
+//!   `VIDEOINFOHEADER2` format, so that the decoder offers its next type. Windows' WMVideo
+//!   Decoder DMO offers a `VIDEOINFOHEADER2` first: Shining Force Cross Exlesia's
+//!   `VideoTextureRenderer` reads it as a `VIDEOINFOHEADER` (its size wrong: white movies).
+//!   Native Windows only (under Wine its movies stayed white with it).
+//!
 //! All are installed by an IAT hook of `ole32!CoCreateInstance` in the game executable and its
 //! folder's DLLs (`late_hooks`): graphs
 //! (`CLSID_FilterGraph[NoThread]`) get the methods of their shared vtable wrapped.
@@ -73,6 +80,12 @@ static TRACE: AtomicBool = AtomicBool::new(false);
 static ORIG_CONNECT: AtomicUsize = AtomicUsize::new(0);
 static ORIG_RENDER: AtomicUsize = AtomicUsize::new(0);
 static LAV: AtomicBool = AtomicBool::new(false);
+/// `WAL_DSHOW_REJECT`: the refused subtypes' FOURCCs (their GUIDs' first field); [`VIDEOINFO2`]
+/// for the `VIDEOINFOHEADER2` format.
+static REJECT: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+const VIDEOINFO2: u32 = 0;
+/// `FORMAT_VideoInfo2`'s first field (`F72A76A0-EB0A-11D0-ACE4-0000C0CC16BA`).
+const FORMAT_VIDEOINFO2: u32 = 0xF72A76A0;
 const IID_ICLASS_FACTORY: GUID = GUID::from_u128(0x00000001_0000_0000_c000_000000000046);
 /// LAV Splitter Source, LAV Video Decoder, LAV Audio Decoder: (file, CLSID, graph name).
 const LAV_FILTERS: [(&str, GUID, &str); 3] = [
@@ -87,6 +100,11 @@ type RenderFileFn = unsafe extern "system" fn(P, *const u16, *const u16) -> HRES
 /// Address of method `slot` of COM object `obj`.
 unsafe fn method(obj: P, slot: usize) -> usize {
     unsafe { *(*(obj as *const *const usize)).add(slot) }
+}
+
+unsafe fn add_ref(obj: P) {
+    let f: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(method(obj, 1)) };
+    unsafe { f(obj) };
 }
 
 unsafe fn release(obj: P) {
@@ -115,9 +133,22 @@ pub fn init() {
     let on = |var: &str| std::env::var(var).is_ok_and(|v| v == "1");
     ASF_READER.store(on("WAL_DSHOW_ASF_READER"), Ordering::Relaxed);
     FIND_FILTER.store(on("WAL_DSHOW_FIND_FILTER"), Ordering::Relaxed);
+    // (native Windows' decoders: Wine's offer the plain types already, its playback broke)
+    *REJECT.lock().unwrap() = std::env::var("WAL_DSHOW_REJECT")
+        .ok()
+        .filter(|_| !crate::registry::under_wine())
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter_map(|f| match f {
+            _ if f.eq_ignore_ascii_case("VideoInfo2") => Some(VIDEOINFO2),
+            _ if f.len() == 4 => Some(u32::from_le_bytes(f.as_bytes().try_into().unwrap())),
+            _ => None,
+        })
+        .collect();
     TRACE.store(on("WAL_DSHOW_TRACE"), Ordering::Relaxed);
     LAV.store(std::env::var("WAL_LAVFILTERS").is_ok_and(|v| !v.trim().is_empty()) && !crate::registry::under_wine(), Ordering::Relaxed);
-    if !ASF_READER.load(Ordering::Relaxed) && !FIND_FILTER.load(Ordering::Relaxed) && !TRACE.load(Ordering::Relaxed) && !LAV.load(Ordering::Relaxed) {
+    if !ASF_READER.load(Ordering::Relaxed) && !FIND_FILTER.load(Ordering::Relaxed) && !TRACE.load(Ordering::Relaxed) && !LAV.load(Ordering::Relaxed) && REJECT.lock().unwrap().is_empty() {
         return;
     }
     // the game and its folder's DLLs (Senninha GP: the 3D GameStudio engine's acknex.dll plays
@@ -174,7 +205,200 @@ unsafe fn patch_graph(graph: P) {
     if TRACE.load(Ordering::Relaxed) || LAV.load(Ordering::Relaxed) {
         unsafe { patch_slot(vtable, GRAPH_CONNECT, connect as *const () as usize, &ORIG_CONNECT) };
     }
+    if TRACE.load(Ordering::Relaxed) || !REJECT.lock().unwrap().is_empty() {
+        unsafe { patch_slot(vtable, GRAPH_ADD_FILTER, add_filter as *const () as usize, &ORIG_T_ADD_FILTER) };
+    }
+    if TRACE.load(Ordering::Relaxed) {
+        unsafe {
+            patch_slot(vtable, 7, trace_connect_direct as *const () as usize, &ORIG_T_CONNECT_DIRECT);
+            patch_slot(vtable, 14, trace_add_source as *const () as usize, &ORIG_T_ADD_SOURCE);
+            if !LAV.load(Ordering::Relaxed) {
+                patch_slot(vtable, GRAPH_RENDER, render as *const () as usize, &ORIG_RENDER);
+            }
+        }
+    }
     unsafe { release(builder) };
+}
+
+static ORIG_T_ADD_FILTER: AtomicUsize = AtomicUsize::new(0);
+static ORIG_T_CONNECT_DIRECT: AtomicUsize = AtomicUsize::new(0);
+static ORIG_T_ADD_SOURCE: AtomicUsize = AtomicUsize::new(0);
+
+/// `IFilterGraph::AddFilter`: logged (`WAL_DSHOW_TRACE`), the filter's input pins refusing
+/// `WAL_DSHOW_REJECT`'s subtypes.
+unsafe extern "system" fn add_filter(graph: P, filter: P, name: *const u16) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, P, *const u16) -> HRESULT = unsafe { std::mem::transmute(ORIG_T_ADD_FILTER.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(graph, filter, name) };
+    if TRACE.load(Ordering::Relaxed) {
+        log!("dshow: AddFilter({}) -> {hr:#x}", if name.is_null() { String::new() } else { wide_to_string(name) });
+    }
+    if hr >= 0 && !filter.is_null() && !REJECT.lock().unwrap().is_empty() {
+        unsafe { reject_on_inputs(filter) };
+    }
+    hr
+}
+
+/// The wrapped input pin vtables: (vtable, its ReceiveConnection, its QueryAccept).
+static PIN_VTABLES: std::sync::Mutex<Vec<(usize, usize, usize)>> = std::sync::Mutex::new(Vec::new());
+
+/// The original (ReceiveConnection, QueryAccept) of `pin`'s vtable.
+unsafe fn pin_originals(pin: P) -> (usize, usize) {
+    let vtable = unsafe { *(pin as *const usize) };
+    PIN_VTABLES.lock().unwrap().iter().find(|e| e.0 == vtable).map_or((0, 0), |e| (e.1, e.2))
+}
+const VFW_E_TYPE_NOT_ACCEPTED: HRESULT = 0x8004022Au32 as HRESULT;
+
+/// A media type whose subtype `WAL_DSHOW_REJECT` refuses.
+unsafe fn rejected(mt: *const u8) -> bool {
+    if mt.is_null() {
+        return false;
+    }
+    // AM_MEDIA_TYPE: majortype, subtype at 16, formattype at 44
+    let field = |at: usize| u32::from_le_bytes(unsafe { std::slice::from_raw_parts(mt.add(at), 4) }.try_into().unwrap());
+    let reject = REJECT.lock().unwrap();
+    reject.contains(&field(16)) || (reject.contains(&VIDEOINFO2) && field(44) == FORMAT_VIDEOINFO2)
+}
+
+/// `filter`'s input pins: `IPin::ReceiveConnection` and `QueryAccept` wrapped (their vtable,
+/// once: the game's renderers share their pin class).
+unsafe fn reject_on_inputs(filter: P) {
+    let enum_pins: unsafe extern "system" fn(P, *mut P) -> HRESULT = unsafe { std::mem::transmute(method(filter, 10)) };
+    let mut pins: P = std::ptr::null_mut();
+    if unsafe { enum_pins(filter, &mut pins) } < 0 || pins.is_null() {
+        return;
+    }
+    let next: unsafe extern "system" fn(P, u32, *mut P, *mut u32) -> HRESULT = unsafe { std::mem::transmute(method(pins, 3)) };
+    loop {
+        let mut pin: P = std::ptr::null_mut();
+        let mut got = 0;
+        if unsafe { next(pins, 1, &mut pin, &mut got) } != 0 || got == 0 {
+            break;
+        }
+        let direction: unsafe extern "system" fn(P, *mut i32) -> HRESULT = unsafe { std::mem::transmute(method(pin, 9)) };
+        let mut dir = 1;
+        // PINDIR_INPUT
+        let vtable = unsafe { *(pin as *const *mut usize) };
+        let known = PIN_VTABLES.lock().unwrap().iter().any(|e| e.0 == vtable as usize);
+        if unsafe { direction(pin, &mut dir) } >= 0 && dir == 0 && !known {
+            let (receive, accept) = (AtomicUsize::new(0), AtomicUsize::new(0));
+            unsafe {
+                patch_slot(vtable, 4, receive_connection as *const () as usize, &receive);
+                patch_slot(vtable, 11, query_accept as *const () as usize, &accept);
+            }
+            PIN_VTABLES.lock().unwrap().push((vtable as usize, receive.into_inner(), accept.into_inner()));
+            log!("dshow: {} refuses the subtypes of WAL_DSHOW_REJECT", unsafe { pin_name(pin) });
+        }
+        unsafe { release(pin) };
+    }
+    unsafe { release(pins) };
+}
+
+unsafe extern "system" fn receive_connection(pin: P, connector: P, mt: *const u8) -> HRESULT {
+    if unsafe { rejected(mt) } {
+        return VFW_E_TYPE_NOT_ACCEPTED;
+    }
+    let orig: unsafe extern "system" fn(P, P, *const u8) -> HRESULT = unsafe { std::mem::transmute(pin_originals(pin).0) };
+    unsafe { orig(pin, connector, mt) }
+}
+
+unsafe extern "system" fn query_accept(pin: P, mt: *const u8) -> HRESULT {
+    if unsafe { rejected(mt) } {
+        // S_FALSE: not accepted
+        return 1;
+    }
+    let orig: unsafe extern "system" fn(P, *const u8) -> HRESULT = unsafe { std::mem::transmute(pin_originals(pin).1) };
+    unsafe { orig(pin, mt) }
+}
+
+/// `WAL_DSHOW_TRACE`: `IFilterGraph::ConnectDirect`.
+unsafe extern "system" fn trace_connect_direct(graph: P, out: P, input: P, mt: P) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, P, P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_T_CONNECT_DIRECT.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(graph, out, input, mt) };
+    log!("dshow: ConnectDirect({} -> {}) -> {hr:#x}", unsafe { pin_name(out) }, unsafe { pin_name(input) });
+    hr
+}
+
+/// `WAL_DSHOW_TRACE`: `IGraphBuilder::AddSourceFilter`.
+unsafe extern "system" fn trace_add_source(graph: P, file: *const u16, name: *const u16, out: *mut P) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, *const u16, *const u16, *mut P) -> HRESULT = unsafe { std::mem::transmute(ORIG_T_ADD_SOURCE.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(graph, file, name, out) };
+    log!("dshow: AddSourceFilter({}) -> {hr:#x} {}", wide_to_string(file), if hr >= 0 && !out.is_null() { unsafe { filter_name(*out) } } else { String::new() });
+    if hr >= 0 && !out.is_null() {
+        // its output pins' connections, once the game has made them
+        let source = unsafe { *out } as usize;
+        unsafe { add_ref(source as P) };
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            unsafe { trace_pins(source as P, 1) };
+            unsafe { release(source as P) };
+        });
+    }
+    hr
+}
+
+/// `WAL_DSHOW_TRACE`: a filter's pins, their connection and its media type.
+unsafe fn trace_pins(filter: P, depth: u32) {
+    let enum_pins: unsafe extern "system" fn(P, *mut P) -> HRESULT = unsafe { std::mem::transmute(method(filter, 10)) };
+    let mut pins: P = std::ptr::null_mut();
+    if unsafe { enum_pins(filter, &mut pins) } < 0 || pins.is_null() {
+        return;
+    }
+    let next: unsafe extern "system" fn(P, u32, *mut P, *mut u32) -> HRESULT = unsafe { std::mem::transmute(method(pins, 3)) };
+    loop {
+        let mut pin: P = std::ptr::null_mut();
+        let mut got = 0;
+        if unsafe { next(pins, 1, &mut pin, &mut got) } != 0 || got == 0 {
+            break;
+        }
+        let connected_to: unsafe extern "system" fn(P, *mut P) -> HRESULT = unsafe { std::mem::transmute(method(pin, 6)) };
+        let mut peer: P = std::ptr::null_mut();
+        let mut downstream: P = std::ptr::null_mut();
+        let peer_name = if unsafe { connected_to(pin, &mut peer) } >= 0 && !peer.is_null() {
+            let n = unsafe { pin_name(peer) };
+            let mut info = PinInfo { filter: std::ptr::null_mut(), dir: 0, name: [0; 128] };
+            let query: unsafe extern "system" fn(P, *mut PinInfo) -> HRESULT = unsafe { std::mem::transmute(method(peer, PIN_QUERY_PIN_INFO)) };
+            if depth > 0 && unsafe { query(peer, &mut info) } >= 0 {
+                downstream = info.filter;
+            }
+            unsafe { release(peer) };
+            n
+        } else {
+            "not connected".into()
+        };
+        let mut mt = [0u8; 72];
+        let media_type: unsafe extern "system" fn(P, *mut u8) -> HRESULT = unsafe { std::mem::transmute(method(pin, 7)) };
+        let mut desc = String::new();
+        if unsafe { media_type(pin, mt.as_mut_ptr()) } >= 0 {
+            let sub = u32::from_le_bytes(mt[16..20].try_into().unwrap());
+            let fourcc: String = mt[16..20].iter().map(|&c| if c.is_ascii_graphic() { c as char } else { '.' }).collect();
+            let cb = u32::from_le_bytes(mt[64..68].try_into().unwrap());
+            let pb = u32::from_le_bytes(mt[68..72].try_into().unwrap()) as *const u8;
+            desc = format!("subtype {sub:08x} ({fourcc}) format {} bytes", cb);
+            // VIDEOINFOHEADER: BITMAPINFOHEADER at 48 (width, height, bit count, compression)
+            if cb >= 88 && !pb.is_null() {
+                let b = unsafe { std::slice::from_raw_parts(pb, 88) };
+                let w = i32::from_le_bytes(b[52..56].try_into().unwrap());
+                let h = i32::from_le_bytes(b[56..60].try_into().unwrap());
+                let bits = u16::from_le_bytes(b[62..64].try_into().unwrap());
+                desc += &format!(" {w}x{h} {bits} bits");
+            }
+        }
+        log!("dshow: pin {} -> {peer_name}: {desc}", unsafe { pin_name(pin) });
+        unsafe { release(pin) };
+        if !downstream.is_null() {
+            unsafe { trace_pins(downstream, depth - 1) };
+            unsafe { release(downstream) };
+        }
+    }
+    unsafe { release(pins) };
+}
+
+// PIN_INFO { IBaseFilter *pFilter; PIN_DIRECTION dir; WCHAR achName[128]; }
+#[repr(C)]
+struct PinInfo {
+    filter: P,
+    dir: i32,
+    name: [u16; 128],
 }
 
 unsafe fn patch_slot(vtable: *mut usize, index: usize, replacement: usize, orig: &AtomicUsize) {
@@ -291,13 +515,6 @@ unsafe fn pin_name(pin: P) -> String {
     if pin.is_null() {
         return "(null)".into();
     }
-    // PIN_INFO { IBaseFilter *pFilter; PIN_DIRECTION dir; WCHAR achName[128]; }
-    #[repr(C)]
-    struct PinInfo {
-        filter: P,
-        dir: i32,
-        name: [u16; 128],
-    }
     let mut info = PinInfo { filter: std::ptr::null_mut(), dir: 0, name: [0; 128] };
     let query: unsafe extern "system" fn(P, *mut PinInfo) -> HRESULT = unsafe { std::mem::transmute(method(pin, PIN_QUERY_PIN_INFO)) };
     if unsafe { query(pin, &mut info) } < 0 {
@@ -330,6 +547,9 @@ unsafe extern "system" fn render(graph: P, pin: P) -> HRESULT {
         hr = unsafe { orig(graph, pin) };
         log!("dshow: Render({}) again with LAV's decoders -> {hr:#x}", unsafe { pin_name(pin) });
     }
+    if TRACE.load(Ordering::Relaxed) {
+        log!("dshow: Render({}) -> {hr:#x}", unsafe { pin_name(pin) });
+    }
     hr
 }
 
@@ -350,6 +570,9 @@ unsafe extern "system" fn render_file(graph: P, file: *const u16, playlist: *con
     let lower = name.to_ascii_lowercase();
     if LAV.load(Ordering::Relaxed) && !(ASF_READER.load(Ordering::Relaxed) && [".wmv", ".asf", ".wma"].iter().any(|e| lower.ends_with(e))) {
         let hr = unsafe { orig(graph, file, playlist) };
+        if TRACE.load(Ordering::Relaxed) {
+            log!("dshow: RenderFile({name}) -> {hr:#x}");
+        }
         if hr >= 0 {
             return hr;
         }

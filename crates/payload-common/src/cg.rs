@@ -58,8 +58,26 @@ type CreateFileW = unsafe extern "system" fn(*const u16, u32, u32, *mut c_void, 
 const ARBVP1: i32 = 6150;
 const ARBFP1: i32 = 7000;
 
-/// An NVIDIA GPU on the machine (PCI vendor 0x10de).
+/// An NVIDIA GPU on the machine (PCI vendor 0x10de): native Windows, a display adapter's
+/// device id (`PCI\VEN_10DE&...`; Z: is the game's image there, Exlesia's attract was white
+/// with its shaders "fixed" on an NVIDIA GPU); under Wine, Linux's DRM devices.
 fn nvidia() -> bool {
+    if !crate::registry::under_wine() {
+        use windows_sys::Win32::Graphics::Gdi::{DISPLAY_DEVICEW, EnumDisplayDevicesW};
+        let mut i = 0;
+        loop {
+            let mut device: DISPLAY_DEVICEW = unsafe { std::mem::zeroed() };
+            device.cb = size_of::<DISPLAY_DEVICEW>() as u32;
+            if unsafe { EnumDisplayDevicesW(std::ptr::null(), i, &mut device, 0) } == 0 {
+                return false;
+            }
+            let len = device.DeviceID.iter().position(|&c| c == 0).unwrap_or(device.DeviceID.len());
+            if String::from_utf16_lossy(&device.DeviceID[..len]).to_ascii_uppercase().contains("VEN_10DE") {
+                return true;
+            }
+            i += 1;
+        }
+    }
     let Ok(dir) = std::fs::read_dir("Z:\\sys\\class\\drm") else { return false };
     dir.flatten().any(|e| std::fs::read_to_string(e.path().join("device").join("vendor")).is_ok_and(|v| v.trim() == "0x10de"))
 }

@@ -61,6 +61,11 @@ env:
   # the Maxell IC card reader/writer on COM2 the boot checks (IC R/W), present without a card
   WAL_RINGEDGE_IC_CARD: COM2
 
+  # native Windows: its attract movies (WMV, its own VideoTextureRenderer) white: Windows' WMV
+  # decoder offers a VIDEOINFOHEADER2 first, read by the renderer as a VIDEOINFOHEADER (wrong
+  # size); refused, the decoder's VIDEOINFOHEADER taken (Wine's is one already)
+  WAL_DSHOW_REJECT: VideoInfo2
+
   # the JVS board (amJvs on COM4 too): 20 general purpose outputs and the analog stick on
   # channels 0 and 1 (else ERROR 6402, the board does not fulfill the game's spec)
   WAL_TYPEX_JVS_PORT: "mxjvs,COM4"
