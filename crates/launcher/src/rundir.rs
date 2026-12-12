@@ -539,10 +539,66 @@ pub fn readonly_sections(src: &Path, dst: &Path, names: &[String], copied: bool)
             changed.push(name);
         }
     }
+    let iat = add_iat_directory(&mut data, pe, table, count);
     let _ = fs::remove_file(dst);
     fs::write(dst, data).with_context(|| format!("writing {}", dst.display()))?;
     eprintln!("launcher: {} sections read-only: {}", dst.display(), changed.join(", "));
+    if let Some((rva, size)) = iat {
+        eprintln!("launcher: {} import address table directory {rva:#x} ({size:#x} bytes)", dst.display());
+    }
     Ok(())
+}
+
+/// Sets the import address table directory (data directory 12) of a PE whose header has none,
+/// from its import descriptors' thunk arrays. Windows' loader makes only that directory
+/// writable while it binds the imports (Wine any thunk array): without it, the thunks of a
+/// section made read-only ([`readonly_sections`]: the dumped Initial D / Transformers
+/// executables) cannot be written, an access violation in ntdll before the entry point.
+/// Returns the directory set.
+fn add_iat_directory(data: &mut [u8], pe: usize, table: usize, count: usize) -> Option<(u32, u32)> {
+    let u32_at = |data: &[u8], at: usize| data.get(at..at + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+    // data directories: PE32 optional header +96, PE32+ +112
+    let magic = u16::from_le_bytes(data.get(pe + 24..pe + 26)?.try_into().unwrap());
+    let (directories, thunk) = match magic {
+        0x10B => (pe + 24 + 96, 4),
+        0x20B => (pe + 24 + 112, 8),
+        _ => return None,
+    };
+    if u32_at(data, directories + 12 * 8)? != 0 {
+        return None;
+    }
+    let offset = |rva: u32| {
+        (0..count).find_map(|i| {
+            let at = table + 40 * i;
+            let (size, va, raw_size, raw) = (u32_at(data, at + 8)?, u32_at(data, at + 12)?, u32_at(data, at + 16)?, u32_at(data, at + 20)?);
+            (va <= rva && rva < va + size.max(raw_size)).then(|| (raw + rva - va) as usize)
+        })
+    };
+    let imports = u32_at(data, directories + 8)?;
+    let mut descriptor = offset(imports)?;
+    let (mut start, mut end) = (u32::MAX, 0u32);
+    // IMAGE_IMPORT_DESCRIPTOR: OriginalFirstThunk, TimeDateStamp, ForwarderChain, Name, FirstThunk
+    while let (Some(name), Some(first)) = (u32_at(data, descriptor + 12), u32_at(data, descriptor + 16)) {
+        if name == 0 && first == 0 {
+            break;
+        }
+        let mut at = offset(first)?;
+        let mut rva = first;
+        while data.get(at..at + thunk)?.iter().any(|&b| b != 0) {
+            at += thunk;
+            rva += thunk as u32;
+        }
+        start = start.min(first);
+        end = end.max(rva + thunk as u32);
+        descriptor += 20;
+    }
+    if start >= end {
+        return None;
+    }
+    let at = directories + 12 * 8;
+    data[at..at + 4].copy_from_slice(&start.to_le_bytes());
+    data[at + 4..at + 8].copy_from_slice(&(end - start).to_le_bytes());
+    Some((start, end - start))
 }
 
 /// Enables IMAGE_FILE_LARGE_ADDRESS_AWARE in a copy of a PE32 executable.
