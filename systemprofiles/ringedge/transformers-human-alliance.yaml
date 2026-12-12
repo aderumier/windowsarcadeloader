@@ -40,6 +40,10 @@ env:
   # platform id AAL2: amBackup's RingEdge 2 SRAM layout
   WAL_RINGEDGE_BOARD: ringedge2
   WAL_RINGEDGE_PCP: keychip.appboot.gameid=SBYR
+  # the language follows the main board's region (the EEPROM's static record, empty in the
+  # dump: the Japanese version, its JPN_ text banks and "THIS GAME IS TO BE USED ONLY IN
+  # JAPAN"); 02 (USA): English text, the US rating screen. The keychip's region is not asked.
+  WAL_RINGEDGE_REGION: "02"
   # the test button (application 3): its test menu program, its JVS board on COM4
   WAL_RINGEDGE_FOREGROUND: "3=exe=TestMode_dumped.exe -t"
   WAL_TYPEX_JVS_PORT: mxjvs,COM4
@@ -53,3 +57,14 @@ env:
   # WAL_RINGEDGE_AMLOG: "0x2a3150"
   # WAL_RINGEDGE_AMLOG_LEVELS: "0x964770,0x964a00,0x964e0c,0x965120,0x965128,0x971478,0x9748cc,0x9748d0,0x9748d8,0x9748e8,0x975208,0x975780,0x975cb8,0x975ed0,0x975ed8,0x976058,0x97a038,0x97e200"
   # WAL_RINGEDGE_GAMELOG: "0x413230"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_RINGEDGE_REGION
+        label: Region
+        kind: choice
+        choices: ["02", "00"]
+        description: >-
+          The main board's region, which sets the game's language. 02: USA, English text.
+          00: Japan, Japanese text and the Japan-only warning at boot.
