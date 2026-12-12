@@ -238,6 +238,7 @@ pub(crate) unsafe fn present(hdc: *mut c_void) {
             (ww, wh) = (rect.right - rect.left, rect.bottom - rect.top);
         }
     }
+    unsafe { off_full_screen(hdc) };
     if ww > 0 && wh > 0 && (ww != w || wh != h) {
         unsafe { blit_scaled(gl, w, h, ww, wh, false) };
     }
@@ -412,10 +413,43 @@ unsafe fn generic_present(hdc: *mut c_void) {
     if !AUTO_ON.load(Ordering::Relaxed) || !has_context() {
         return;
     }
+    unsafe { off_full_screen(hdc) };
     if !SCALE_OFF.load(Ordering::Relaxed) {
         unsafe { generic_scale(hdc) };
     }
     unsafe { capture(hdc) };
+}
+
+/// Native Windows: an OpenGL window covering exactly the screen goes full screen (its own
+/// presentation) and nothing of it is shown, the desktop seen through it: made one line taller
+/// (off the screen), checked at the swaps (the game may size its window itself: Project DIVA
+/// Arcade Future Tone, KanColle Arcade).
+/// A window rectangle (left, top, right, bottom) exactly the screen's.
+fn covers_screen(r: (i32, i32, i32, i32), sw: i32, sh: i32) -> bool {
+    r == (0, 0, sw, sh)
+}
+
+unsafe fn off_full_screen(hdc: *mut c_void) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GA_ROOT, GetAncestor, GetSystemMetrics, GetWindowRect, SM_CXSCREEN, SM_CYSCREEN, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos,
+    };
+    static UNDER_WINE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *UNDER_WINE.get_or_init(crate::registry::under_wine) {
+        return;
+    }
+    let window = unsafe { windows_sys::Win32::Graphics::Gdi::WindowFromDC(hdc as _) };
+    if window.is_null() {
+        return;
+    }
+    let top = unsafe { GetAncestor(window, GA_ROOT) };
+    let mut r = unsafe { std::mem::zeroed::<RECT>() };
+    let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    if unsafe { GetWindowRect(top, &mut r) } == 0 || !covers_screen((r.left, r.top, r.right, r.bottom), sw, sh) {
+        return;
+    }
+    unsafe { SetWindowPos(top, std::ptr::null_mut(), 0, 0, sw, sh + 1, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS) };
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| log!("glscale: the screen-sized OpenGL window one line taller (shown, not full screen)"));
 }
 
 /// `WAL_SCREENSHOT`: the back buffer about to be shown saved (the screen's own capture is black
@@ -515,4 +549,18 @@ unsafe fn generic_scale(hdc: *mut c_void) {
     }
     let stretch = std::env::var("WAL_KEEP_ASPECT_RATIO").is_ok_and(|v| v.trim() == "0") && w * 3 != h * 4;
     unsafe { blit_scaled(gl, w, h, ww, wh, stretch) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::covers_screen;
+
+    #[test]
+    fn only_a_window_exactly_the_screen() {
+        assert!(covers_screen((0, 0, 1920, 1080), 1920, 1080));
+        // already one line taller: left alone
+        assert!(!covers_screen((0, 0, 1920, 1081), 1920, 1080));
+        assert!(!covers_screen((0, 0, 1280, 720), 1920, 1080));
+        assert!(!covers_screen((1, 0, 1921, 1080), 1920, 1080));
+    }
 }
