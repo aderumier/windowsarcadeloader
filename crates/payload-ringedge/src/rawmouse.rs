@@ -6,7 +6,8 @@
 //! is only listed.
 //!
 //! The game executable's imports of `GetRawInputDeviceList` / `GetRawInputDeviceInfoA` hooked:
-//! the real devices, then this mouse (a fake handle), its name and mouse information.
+//! the real devices but their mice, then this mouse (a fake handle), its name and mouse
+//! information.
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -50,38 +51,57 @@ pub(crate) fn init() {
     }
 }
 
-/// The real devices, then the mouse.
+/// The real devices but their mice, then the mouse. The game also counts the 3-button mice
+/// and wants at most one (Border Break Air Burst: `0x59dc90`'s result, else "Error 0951 USB
+/// Device Not Found"): native Windows lists the PC's own mouse too (Wine lists none), and the
+/// game's input comes from the launcher only.
 unsafe extern "system" fn get_device_list(list: P, count: *mut u32, size: u32) -> u32 {
     let orig: GetDeviceList = unsafe { std::mem::transmute(GET_DEVICE_LIST.load(Ordering::Relaxed)) };
     if count.is_null() || size as usize != ENTRY {
         return unsafe { orig(list, count, size) };
     }
-    let mut real = 0;
-    if unsafe { orig(std::ptr::null_mut(), &mut real, size) } == u32::MAX {
-        return u32::MAX;
-    }
+    let devices = unsafe { real_devices(orig) };
+    let total = devices.len() as u32 + 1;
     if list.is_null() {
-        unsafe { *count = real + 1 };
+        unsafe { *count = total };
         return 0;
     }
-    if unsafe { *count } < real + 1 {
+    if unsafe { *count } < total {
         unsafe {
-            *count = real + 1;
+            *count = total;
             SetLastError(ERROR_INSUFFICIENT_BUFFER);
         }
         return u32::MAX;
     }
-    let mut room = unsafe { *count };
-    let n = if real == 0 { 0 } else { unsafe { orig(list, &mut room, size) } };
-    if n == u32::MAX {
-        return n;
+    let entries = devices.iter().copied().chain(Some((DEVICE, RIM_TYPEMOUSE)));
+    for (i, (handle, kind)) in entries.enumerate() {
+        unsafe {
+            let entry = (list as *mut u8).add(i * ENTRY);
+            (entry as *mut u32).write_unaligned(handle as u32);
+            (entry.add(4) as *mut u32).write_unaligned(kind);
+        }
     }
-    unsafe {
-        let entry = (list as *mut u8).add(n as usize * ENTRY);
-        (entry as *mut u32).write_unaligned(DEVICE as u32);
-        (entry.add(4) as *mut u32).write_unaligned(RIM_TYPEMOUSE);
+    total
+}
+
+/// The real raw input devices (handle, type) but the mice.
+unsafe fn real_devices(orig: GetDeviceList) -> Vec<(usize, u32)> {
+    let mut n = 0u32;
+    if unsafe { orig(std::ptr::null_mut(), &mut n, ENTRY as u32) } == u32::MAX || n == 0 {
+        return Vec::new();
     }
-    n + 1
+    // a device may come between the two calls
+    let mut buf = vec![0u8; (n as usize + 8) * ENTRY];
+    let mut room = n + 8;
+    let got = unsafe { orig(buf.as_mut_ptr() as P, &mut room, ENTRY as u32) };
+    if got == u32::MAX {
+        return Vec::new();
+    }
+    buf.chunks_exact(ENTRY)
+        .take(got as usize)
+        .map(|e| (u32::from_le_bytes(e[..4].try_into().unwrap()) as usize, u32::from_le_bytes(e[4..].try_into().unwrap())))
+        .filter(|&(_, kind)| kind != RIM_TYPEMOUSE)
+        .collect()
 }
 
 /// The mouse's name and mouse information (an id, 3 buttons).

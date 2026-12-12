@@ -233,10 +233,12 @@ pub(crate) unsafe fn present(hdc: *mut c_void) {
             (ww, wh) = (rect.right - rect.left, rect.bottom - rect.top);
         }
     }
-    if ww <= 0 || wh <= 0 || (ww == w && wh == h) {
-        return;
+    if ww > 0 && wh > 0 && (ww != w || wh != h) {
+        unsafe { blit_scaled(gl, w, h, ww, wh, false) };
     }
-    unsafe { blit_scaled(gl, w, h, ww, wh, false) };
+    // `WAL_SCREENSHOT` here too (RingEdge games' `WAL_RINGEDGE_GL_SCALE`): the screen's own
+    // capture of their full screen window is black on Windows
+    unsafe { capture(hdc) };
 }
 
 /// The `w`x`h` lower left corner of the bound window's back buffer drawn over all of it
