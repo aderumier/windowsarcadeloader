@@ -315,7 +315,7 @@ RingEdge dumps so far).
 | `initial-d-arcade-stage-8` | Initial D Arcade Stage 8 Infinity | ringedge | works (full screen, cards, offline) | boots: still loading after 4 min |  | lamps (JVS), drive board | not in the test |  |
 | `pleasant-goat-and-big-big-wolf-happy-happy-playground` | Pleasant Goat and Big Big Wolf Happy Happy Playground | ringedge | title, attract and coins verified; gameplay, sound, payout not verified | not tested |  | lamps (JVS) | not in the test |  |
 | `puyo-puyo-quest-arcade` | Puyo Puyo!! Quest Arcade | ringedge | user 100% (2026-11-13, desktop); headless: coins, login, map | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
-| `transformers-shadows-rising` | Transformers: Shadows Rising | segashell | works (user: 100%), test menu (user) | crashes at start (d3dx9_43) |  | lamps, recoil, damage | not in the test |  |
+| `transformers-shadows-rising` | Transformers: Shadows Rising | segashell | works (user: 100%), test menu (user) | runs: attract mode (loads ~2 min) |  | lamps, recoil, damage | not in the test |  |
 | `revolt` | Re-Volt (Tsunami cabinet) | tsunami | works (user: 100%): the cabinet's shell `Tsunami\TVTSHELL.EXE` (dump `games/arcadepc/revolt`), its console then `ReVolt.exe -coinop`; coin then the gas pedal starts a race; wheel, pedals and cabinet buttons through the TsuInput object (GetJoyInfo) | not tested |  |  | not in the test |  |
 | `storm-racer-g` | Storm Racer G | wahlap | works (user: 100%) | runs: attract mode / title screen | cabinet link | lamps, PWM lights | not in the test |  |
 | `storm-rider` | Storm Rider | wahlap | works (user: 100%) | runs: attract mode / title screen | cabinet link | lamps, PWM lights | not in the test |  |

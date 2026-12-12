@@ -5,12 +5,22 @@
 //! a shader instead ("#include" without a handler). SEGA Golden Gun compiles its blur shaders
 //! (`#include "../fs/shader/PostEffect.fx"`) this way: the effect stayed NULL, crash at boot.
 //! Calls with the game's own handler are left alone.
+//!
+//! `WAL_D3DX_LARGE_ADDRESS=1` (native Windows): the shader constant tables made large address
+//! aware (`D3DXCONSTTABLE_LARGEADDRESSAWARE`, `D3DXGetShaderConstantTableEx`) for a Large
+//! Address Aware game: its memory above 2 GB on 64-bit Windows, native d3dx9 otherwise takes
+//! such handles for name strings (Transformers: Shadows Rising: crash at boot reading one).
+//! Name strings are then no handles: only for a game taking them from `GetConstantByName`.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::{iat, log};
 
 static ORIG_COMPILE: AtomicUsize = AtomicUsize::new(0);
+/// `D3DXGetShaderConstantTableEx` of the game's d3dx9 (`WAL_D3DX_LARGE_ADDRESS`).
+static TABLE_EX: AtomicUsize = AtomicUsize::new(0);
+const D3DXCONSTTABLE_LARGEADDRESSAWARE: u32 = 0x20000;
+type TableEx = unsafe extern "system" fn(function: *const u32, flags: u32, table: *mut usize) -> i32;
 
 type CompileShader = unsafe extern "system" fn(
     src: *const u8, len: u32, defines: *const u8, include: *const Include, function: *const u8,
@@ -37,14 +47,39 @@ static FILE_INCLUDE: Include = Include { vtbl: &VTBL };
 const E_FAIL: i32 = 0x80004005u32 as i32;
 
 pub fn init() {
+    let large = std::env::var("WAL_D3DX_LARGE_ADDRESS").is_ok_and(|v| v.trim() == "1") && !crate::registry::under_wine();
     let f = compile_shader as *const () as usize;
     for v in 24..=43 {
-        if let Some(orig) = unsafe { iat::hook(&format!("d3dx9_{v}.dll"), "D3DXCompileShader", f) } {
+        let dll = format!("d3dx9_{v}.dll");
+        if large {
+            unsafe { large_address(&dll) };
+        }
+        if let Some(orig) = unsafe { iat::hook(&dll, "D3DXCompileShader", f) } {
             ORIG_COMPILE.store(orig, Ordering::Relaxed);
-            log!("d3dx: d3dx9_{v}.dll!D3DXCompileShader: includes from the current directory");
+            log!("d3dx: {dll}!D3DXCompileShader: includes from the current directory");
             return;
         }
     }
+}
+
+/// `WAL_D3DX_LARGE_ADDRESS`: `dll`'s `D3DXGetShaderConstantTableEx` taken (the game imports
+/// `dll`), `D3DXGetShaderConstantTable` hooked.
+unsafe fn large_address(dll: &str) {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+    let name = std::ffi::CString::new(dll).unwrap();
+    let module = unsafe { GetModuleHandleA(name.as_ptr().cast()) };
+    if module.is_null() || TABLE_EX.load(Ordering::Relaxed) != 0 {
+        return;
+    }
+    let Some(ex) = (unsafe { GetProcAddress(module, c"D3DXGetShaderConstantTableEx".as_ptr().cast()) }) else { return };
+    TABLE_EX.store(ex as usize, Ordering::Relaxed);
+    unsafe { iat::hook(dll, "D3DXGetShaderConstantTable", get_constant_table as *const () as usize) };
+    log!("d3dx: {dll}: shader constant tables large address aware");
+}
+
+unsafe extern "system" fn get_constant_table(function: *const u32, table: *mut usize) -> i32 {
+    let ex: TableEx = unsafe { std::mem::transmute(TABLE_EX.load(Ordering::Relaxed)) };
+    unsafe { ex(function, D3DXCONSTTABLE_LARGEADDRESSAWARE, table) }
 }
 
 unsafe extern "system" fn compile_shader(
@@ -53,7 +88,20 @@ unsafe extern "system" fn compile_shader(
 ) -> i32 {
     let orig: CompileShader = unsafe { std::mem::transmute(ORIG_COMPILE.load(Ordering::Relaxed)) };
     let include = if include.is_null() { &FILE_INCLUDE as *const Include } else { include };
-    unsafe { orig(src, len, defines, include, function, profile, flags, shader, errors, constants) }
+    let ex = TABLE_EX.load(Ordering::Relaxed);
+    if ex == 0 || constants.is_null() || shader.is_null() {
+        return unsafe { orig(src, len, defines, include, function, profile, flags, shader, errors, constants) };
+    }
+    // the constant table made from the compiled shader (`ID3DXBuffer::GetBufferPointer`)
+    unsafe { *constants = 0 };
+    let hr = unsafe { orig(src, len, defines, include, function, profile, flags, shader, errors, std::ptr::null_mut()) };
+    if hr < 0 || unsafe { *shader } == 0 {
+        return hr;
+    }
+    let buffer = unsafe { *shader };
+    let pointer: unsafe extern "system" fn(usize) -> *const u32 = unsafe { std::mem::transmute(*(*(buffer as *const *const usize)).add(3)) };
+    let ex: TableEx = unsafe { std::mem::transmute(ex) };
+    unsafe { ex(pointer(buffer), D3DXCONSTTABLE_LARGEADDRESSAWARE, constants) }
 }
 
 unsafe extern "system" fn open(

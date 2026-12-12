@@ -30,6 +30,11 @@ controls:
 env:
   # the network outputs' game name (DemulShooter's / U-Shoot's, their MAMEHooker .ini)
   WAL_OUTPUTS_NAME: "tsr"
+  # native Windows: the game is Large Address Aware (it needs it there: without it, out of
+  # memory at its audio's start), its memory above 2 GB: native d3dx9_43 took its shader
+  # constants' handles for name strings (crash at boot); the constant tables made large address
+  # aware (its handles all from GetConstantByName)
+  WAL_D3DX_LARGE_ADDRESS: "1"
   # the I/O board: CSAEBoard::Update replaced by the payload's
   WAL_SEGASHELL_BOARD: "0x17a5f0"
   # CSAEBoard::IsActive returns true (the lever buttons are only read on an active board);

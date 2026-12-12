@@ -172,7 +172,7 @@
  "theatrhythm-final-fantasy-all-star-carnival": "runs: attract mode / title screen",
  "tottemo-e-mahjong": "runs: attract mode / title screen",
  "transformers-human-alliance": "runs: attract mode / title screen",
- "transformers-shadows-rising": "crashes at start (d3dx9_43)",
+ "transformers-shadows-rising": "runs: attract mode (loads ~2 min)",
  "trouble-witches-ac": "runs: attract mode / title screen",
  "ultra-street-fighter-4": "runs: attract mode / title screen",
  "under-defeat-hd-plus": "runs: attract mode / title screen",
