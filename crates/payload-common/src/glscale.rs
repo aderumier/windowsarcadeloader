@@ -224,6 +224,11 @@ pub(crate) unsafe fn present(hdc: *mut c_void) {
         ENLARGED.store(true, Ordering::Relaxed);
         use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, GA_ROOT, GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SetWindowPos, SWP_ASYNCWINDOWPOS, SWP_NOZORDER, SWP_NOACTIVATE};
         let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+        // native Windows: one line taller than the screen. An OpenGL window of exactly the
+        // screen's size goes full screen (its own presentation): nothing of it was shown, the
+        // desktop seen through it (Initial D 6/7/8, Shining Force, Border Break); the extra line
+        // is off the screen
+        let sh = if crate::registry::under_wine() { sh } else { sh + 1 };
         let top = unsafe { GetAncestor(window, GA_ROOT) };
         // asynchronous: a game drawing from its own render thread (Border Break Scramble) has its
         // window thread waiting for that frame, a synchronous resize never returned
