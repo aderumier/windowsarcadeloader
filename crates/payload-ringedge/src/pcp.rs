@@ -115,6 +115,12 @@ fn values() -> &'static HashMap<String, String> {
             map.insert("keychip.appboot.networkaddr".into(), value);
             log!("pcp: keychip network {}.{}.{}.0", network >> 24, (network >> 16) & 0xFF, (network >> 8) & 0xFF);
         }
+        // the keychip's region: the main board's (`WAL_RINGEDGE_REGION`) when the profile sets
+        // one (the two kept equal: one option picks a game's region, Let's Go Island's
+        // language), else 01; `keychip.appboot.region` in WAL_RINGEDGE_PCP still wins
+        if let Some(region) = std::env::var("WAL_RINGEDGE_REGION").ok().and_then(|v| u8::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()) {
+            map.insert("keychip.appboot.region".into(), format!("{region:02X}"));
+        }
         if let Ok(spec) = std::env::var("WAL_RINGEDGE_PCP") {
             for item in spec.split(';').map(str::trim).filter(|s| !s.is_empty()) {
                 if let Some((k, v)) = item.split_once('=') {

@@ -33,9 +33,24 @@ env:
   # the keychip DS28CN01 MACs amDongle checks: its challenge file
   WAL_RINGEDGE_DS_FILE: MACtbl/SBWB_Table.dat
   WAL_RINGEDGE_PCP: keychip.appboot.gameid=SBWB
+  # the language follows the keychip's region (amDongleGetRegion, "Region is JPN/EXP/CHN"): 01
+  # Japan (_JP textures, a Japanese "air stopped, call staff" banner over the game), 02 USA:
+  # English text, the US rating screen; the keychip and main board regions both from it
+  WAL_RINGEDGE_REGION: "02"
   # the test button (application 3): the game with -TestMode (its gametest.bat)
   WAL_RINGEDGE_FOREGROUND: "3=-TestMode"
   # debugging: amLib's log function and its modules' log levels (only the `cmp level, 1`
   # variables: amLib's init flags, compared with 0 before a log call, must not be set)
   # WAL_RINGEDGE_AMLOG: "0x2ffbd0"
   # WAL_RINGEDGE_AMLOG_LEVELS: "0x82ee8c,0x82ee94,0x842a6c,0x842cac,0x84f8f8,0x84fd04,0x84fd08,0x84fd0c,0x84fd10,0x850024,0x850030,0x850034,0x853474,0x8541ec"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_RINGEDGE_REGION
+        label: Region
+        kind: choice
+        choices: ["02", "01"]
+        description: >-
+          The keychip's and main board's region, which sets the game's language. 02: USA,
+          English text. 01: Japan, Japanese text.

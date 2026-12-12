@@ -33,6 +33,10 @@ env:
   WAL_TYPEX_JVS_ANALOG_INPUTS: "-ly,-lx,p2:-ly,p2:-lx"
   WAL_RINGEDGE_DS_FILE: MACtbl/SBUH_Table.dat
   WAL_RINGEDGE_PCP: keychip.appboot.gameid=SBUH;keychip.appboot.platformid=AAM
+  # the language follows the keychip's region (amDongleGetRegion, "Region is JPN/EXP/CHN"): 01
+  # Japan (_JP textures), 02 USA: English text, the US rating screen; the keychip and main
+  # board regions both from it
+  WAL_RINGEDGE_REGION: "02"
   # its 1024x600 window (a windowed device, the settings' FullScreen 0) made a borderless
   # window over the whole screen, its 1024x600 picture stretched to it
   WAL_WINDOW_SIZE: screen
@@ -40,3 +44,14 @@ env:
   WAL_D3D9_WINDOWED_SIZE: 1024x600
   # the test button (application 3): the game with -TestMode (its gametest.bat)
   WAL_RINGEDGE_FOREGROUND: "3=-TestMode"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_RINGEDGE_REGION
+        label: Region
+        kind: choice
+        choices: ["02", "01"]
+        description: >-
+          The keychip's and main board's region, which sets the game's language. 02: USA,
+          English text. 01: Japan, Japanese text.

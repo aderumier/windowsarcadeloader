@@ -3214,7 +3214,9 @@ game's amLib (its own error strings name every function):
   `SRAM.bin` files (written by the payload when the profile asks; CRC-32 of bytes 4 on, then
   the data, a copy at +0x200 / +0x1000): the EEPROM's static record (record 0, 32 bytes, the
   main board's region at +12: `WAL_RINGEDGE_REGION=<hex>`; Dream Raiders wants 02, 04 or 08
-  matching the keychip's region, else error 0903 "wrong region") and the SRAM's credit
+  matching the keychip's region, else error 0903 "wrong region"; it is also the keychip's
+  `keychip.appboot.region` unless `WAL_RINGEDGE_PCP` sets one, default 01; the language of
+  Let's Go Island and Transformers: Human Alliance follows the region, 02 = English) and the SRAM's credit
   settings (record 7, 512 bytes: `WAL_RINGEDGE_CREDIT_RECORD=1`, all zero; Dream Raiders
   without it: error 0025 "main board malfunctioning", whose screen then spins on the
   uninitialized amCredit, a black "not responding" window). `\\.\columba` reads physical memory: amPlatform scans 0xF0000 for the
