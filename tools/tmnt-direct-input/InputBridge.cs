@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace WALDirect
@@ -51,6 +52,7 @@ namespace WALDirect
                 worker.Name = "WAL direct input client";
                 worker.Start();
                 PatchGame();
+                FullScreen();
             }
 
             if (inputDataField == null)
@@ -166,6 +168,41 @@ namespace WALDirect
         // Without that host each one returns its default: no wave ever completes (the level
         // never scrolls on after the first fight), players take no damage, enemies never
         // attack. Postfixes run after that prefix and give the game's results.
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetModuleHandle(string name);
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetProcAddress(IntPtr module, string name);
+
+        // Native Windows: the game full screen at the desktop's resolution. The bundled plugin
+        // takes its full screen setting from its host process; without that host it makes the
+        // game a captioned window of its own size (Linux: gamescope makes it the screen).
+        // Called once, from the game's main thread, after the plugin's own SetResolution.
+        private static void FullScreen()
+        {
+            try
+            {
+                if (Environment.OSVersion.Platform != PlatformID.Win32NT)
+                    return;
+                IntPtr ntdll = GetModuleHandle("ntdll.dll");
+                if (ntdll == IntPtr.Zero || GetProcAddress(ntdll, "wine_get_version") != IntPtr.Zero)
+                    return;
+                Type screen = null;
+                foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+                    screen = screen ?? assembly.GetType("UnityEngine.Screen", false);
+                if (screen == null)
+                    return;
+                object desktop = screen.GetProperty("currentResolution").GetValue(null, null);
+                int width = (int)desktop.GetType().GetProperty("width").GetValue(desktop, null);
+                int height = (int)desktop.GetType().GetProperty("height").GetValue(desktop, null);
+                MethodInfo set = screen.GetMethod("SetResolution", new[] { typeof(int), typeof(int), typeof(bool) });
+                if (width > 0 && height > 0 && set != null)
+                    set.Invoke(null, new object[] { width, height, true });
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         private static void PatchGame()
         {
             try
