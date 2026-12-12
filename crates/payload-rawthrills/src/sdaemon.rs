@@ -63,6 +63,13 @@
 //! pushing right). That function is replaced: the force goes to the launcher as
 //! [`output::FFB_CONSTANT`] (-force x 10000, on change and every second), no port I/O.
 //!
+//! Drift's automatic wheel calibration (`0x44ddf0`, first boot and the test menu) drives the
+//! motor left then right, 240 frames each, and keeps the smallest then the largest wheel
+//! reading (2..=254): it passes with a spread over 100, else "Calibration Error! (Check motor
+//! and pot.)" and the manual calibration. Its motor calls ([`DRIFT_CALIBRATION_MOTOR`]) go to
+//! [`calibration_force`]: the wheel reads the motor's stop while a force pushes it (the force
+//! still goes to the launcher), the player's wheel again at the calibration's final zero force.
+//!
 //! Player 2's coin is the second coin slot. The cabinet's keypad (12 keys: 1-9, *, 0, #) is
 //! the PC's numeric keypad (NumLock on): `.` or `*` for *, `+` or Enter for #
 //! (`WAL_RAWTHRILLS_KEYPAD=0`: none).
@@ -244,6 +251,38 @@ static NICKTOONS_DEVICE: OnceLock<usize> = OnceLock::new();
 /// manager. Emulate the successful cabinet check at the game boundary instead.
 const NICKTOONS_FEATURE_CHECK: Site = (0x44a8e0, &[0x51, 0xa1, 0x88, 0xef, 0x5b, 0x00]);
 
+/// Drift's automatic wheel calibration: its `call 0x48a830` (the motor force) sites, left
+/// start and ramp, zero, right start and ramp, zero.
+const DRIFT_CALIBRATION_MOTOR: [usize; 6] = [0x44de95, 0x44df08, 0x44dfbf, 0x44e020, 0x44e098, 0x44e0f3];
+const DRIFT_MOTOR: usize = 0x48a830;
+/// The wheel reading the motor holds during the calibration, 0: the player's wheel.
+static CALIBRATION_WHEEL: AtomicU8 = AtomicU8::new(0);
+/// Wheel readings at the motor's stops, the calibration's extremes: the virtual wheel's full
+/// travel stays the game's full lock.
+const WHEEL_LEFT_STOP: u8 = 2;
+const WHEEL_RIGHT_STOP: u8 = 254;
+
+/// `call rel32` at `site` to `target`.
+fn call(site: usize, target: usize) -> [u8; 5] {
+    let mut code = [0xE8, 0, 0, 0, 0];
+    code[1..].copy_from_slice(&(target.wrapping_sub(site + 5) as u32).to_le_bytes());
+    code
+}
+
+/// The motor force of Drift's calibration: the wheel turns to the stop the force pushes it to
+/// (positive: left).
+unsafe extern "C" fn calibration_force(force: f32) -> u8 {
+    let wheel = if force > 0.0 {
+        WHEEL_LEFT_STOP
+    } else if force < 0.0 {
+        WHEEL_RIGHT_STOP
+    } else {
+        0
+    };
+    CALIBRATION_WHEEL.store(wheel, Ordering::Relaxed);
+    unsafe { motor_force_byte(force) }
+}
+
 /// Gear switches of each gear, 4 position lever.
 const LEVER_4: [u8; 4] = [0x10, 0x20, 0x40, 0x80];
 /// Drift's 6 speed gate: column (0x10 left, 0x20 right) and row (0x40 up, 0x80 down).
@@ -376,6 +415,17 @@ pub(crate) fn init() {
         redirect(ffb.0, motor_force_byte as *const () as usize);
         log!("{}: force feedback from the wheel motor force", g.name);
     }
+    if g.name == DRIFT.name {
+        let sites = DRIFT_CALIBRATION_MOTOR.map(|site| (site, call(site, DRIFT_MOTOR)));
+        if sites.iter().all(|(site, code)| unsafe { std::slice::from_raw_parts(*site as *const u8, 5) } == code) {
+            for (site, _) in sites {
+                write(site, &call(site, calibration_force as *const () as usize));
+            }
+            log!("drift: automatic wheel calibration, the wheel follows the motor");
+        } else {
+            log!("drift: unexpected wheel calibration code, left alone");
+        }
+    }
     if let Some(brake_type) = g.brake_type {
         match std::env::var("WAL_RAWTHRILLS_BRAKE").map(|v| v.to_ascii_lowercase()).as_deref() {
             Ok("analog") => write(brake_type, &[0; 4]),
@@ -488,10 +538,14 @@ fn reports(g: &Game, stick: &StickState, p2: &StickState, key: u8, lever: &mut L
         switches |= 0x08;
     }
     let bike = (!bike & !GEAR_SWITCHES) | (bike & GEAR_SWITCHES);
+    let wheel = match CALIBRATION_WHEEL.load(Ordering::Relaxed) {
+        0 => stick.axis_u8(Axis::LeftX),
+        held => held,
+    };
     [
         [4, 0x80, !switches, !panel],
         [4, 0xA0, pedal(stick, Axis::Accel), pedal(stick, Axis::Brake)],
-        [4, 0xC0 | key, stick.axis_u8(Axis::LeftX), bike],
+        [4, 0xC0 | key, wheel, bike],
     ]
 }
 
