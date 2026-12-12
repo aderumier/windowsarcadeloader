@@ -280,7 +280,7 @@ unsafe fn period_frames(client: P, rate: u32) -> u32 {
 unsafe extern "system" fn get_buffer_size(this: P, frames: *mut u32) -> i32 {
     let original: unsafe extern "system" fn(P, *mut u32) -> i32 = unsafe { std::mem::transmute(orig(CLIENT + 4)) };
     let hr = unsafe { original(this, frames) };
-    if hr < 0 || frames.is_null() {
+    if hr < 0 || frames.is_null() || in_drain() {
         return hr;
     }
     let device = unsafe { *frames };
@@ -312,6 +312,10 @@ fn debug_count(name: &str, counter: &AtomicUsize, detail: impl FnOnce() -> Strin
 }
 
 unsafe extern "system" fn get_current_padding(this: P, padding: *mut u32) -> i32 {
+    if in_drain() {
+        let original: unsafe extern "system" fn(P, *mut u32) -> i32 = unsafe { std::mem::transmute(orig(CLIENT + 6)) };
+        return unsafe { original(this, padding) };
+    }
     static CALLS: AtomicUsize = AtomicUsize::new(0);
     debug_count("GetCurrentPadding", &CALLS, || format!("{:?}", with_stream(this as usize, |s| (s.fifo.len() / s.frame_bytes, s.reported))));
     // a game polling the padding (CHUNITHM's CRI ADX2, no event) writes only when it is below
@@ -354,8 +358,35 @@ unsafe extern "system" fn get_service(this: P, iid: *const Guid, out: *mut P) ->
     hr
 }
 
+thread_local! {
+    /// In `drain`, which holds the streams' lock: Windows' AudioSes calls back through the
+    /// (patched) vtables from its own `GetBuffer` / `ReleaseBuffer` (its `GetCurrentPadding`):
+    /// those calls go to the originals, else the lock is taken again on the same thread and the
+    /// game's audio thread waits forever (Project DIVA Arcade Future Tone, nothing drawn).
+    static IN_DRAIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn in_drain() -> bool {
+    IN_DRAIN.with(|d| d.get())
+}
+
 /// Gives the device what its shared buffer has room for, from the FIFO.
 unsafe fn drain(render: P, client: usize) {
+    drain_once(|| unsafe { drain_locked(render, client) });
+}
+
+/// Runs `f` unless this thread is already in it (a callback from the device): false then.
+fn drain_once(f: impl FnOnce()) -> bool {
+    if in_drain() {
+        return false;
+    }
+    IN_DRAIN.with(|d| d.set(true));
+    f();
+    IN_DRAIN.with(|d| d.set(false));
+    true
+}
+
+unsafe fn drain_locked(render: P, client: usize) {
     let padding_fn: unsafe extern "system" fn(P, *mut u32) -> i32 = unsafe { std::mem::transmute(orig(CLIENT + 6)) };
     let get: unsafe extern "system" fn(P, u32, *mut *mut u8) -> i32 = unsafe { std::mem::transmute(orig(GET_BUFFER)) };
     let release: unsafe extern "system" fn(P, u32, u32) -> i32 = unsafe { std::mem::transmute(orig(RELEASE_BUFFER)) };
@@ -398,7 +429,7 @@ unsafe fn drain(render: P, client: usize) {
 unsafe extern "system" fn get_buffer(this: P, frames: u32, data: *mut *mut u8) -> i32 {
     static CALLS: AtomicUsize = AtomicUsize::new(0);
     debug_count("GetBuffer", &CALLS, || format!("{frames} frames, ours {}", client_of(this as usize).is_some()));
-    let Some(client) = client_of(this as usize) else {
+    let Some(client) = client_of(this as usize).filter(|_| !in_drain()) else {
         let original: unsafe extern "system" fn(P, u32, *mut *mut u8) -> i32 = unsafe { std::mem::transmute(orig(GET_BUFFER)) };
         return unsafe { original(this, frames, data) };
     };
@@ -461,7 +492,7 @@ fn debug_release(frames: u32, flags: u32, data: &[u8]) {
 }
 
 unsafe extern "system" fn release_buffer(this: P, frames: u32, flags: u32) -> i32 {
-    let Some(client) = client_of(this as usize) else {
+    let Some(client) = client_of(this as usize).filter(|_| !in_drain()) else {
         let original: unsafe extern "system" fn(P, u32, u32) -> i32 = unsafe { std::mem::transmute(orig(RELEASE_BUFFER)) };
         return unsafe { original(this, frames, flags) };
     };
@@ -479,3 +510,21 @@ unsafe extern "system" fn release_buffer(this: P, frames: u32, flags: u32) -> i3
     0
 }
 
+#[cfg(test)]
+mod tests {
+    use super::{drain_once, in_drain};
+
+    #[test]
+    fn drain_not_entered_again_from_its_callbacks() {
+        assert!(!in_drain());
+        let mut inner = None;
+        assert!(drain_once(|| {
+            assert!(in_drain());
+            inner = Some(drain_once(|| panic!("entered twice")));
+        }));
+        assert_eq!(inner, Some(false));
+        assert!(!in_drain());
+        // another thread is not in it
+        assert!(drain_once(|| assert!(std::thread::spawn(in_drain).join().unwrap() == false)));
+    }
+}
