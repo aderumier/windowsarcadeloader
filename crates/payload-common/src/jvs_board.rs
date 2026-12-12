@@ -39,6 +39,12 @@
 //! `WAL_TYPEX_JVS_ROTARY=<n>`: rotary channels in the features, read as 0 (CHUNITHM checks the
 //! cabinet board's 4).
 //!
+//! `WAL_TYPEX_JVS_FREEPLAY=<coins>`: free play for a game without one (the common free play
+//! option, `WAL_TYPEX_FREEPLAY` then `WAL_FREEPLAY`): player 1's start puts coin slot 1 up to
+//! that many coins, one game's (not added up: pressing again does not stack games). Harikiri
+//! Professional Baseball: 2, its default coins a game; it has no start button, the coins of a
+//! game start one at once, so a slot kept full would skip the attract mode and loop games.
+//!
 //! `WAL_TYPEX_JVS_HELD=btn<n>,...`: player 1 switches always on (buttons 1-16): Usagi Online's
 //! touch panel line, without which the game never sees the touch released.
 //!
@@ -162,6 +168,10 @@ struct Board {
     coins: [u16; 4],
     coin_held: [bool; 4],
     coin_slots: usize,
+    /// `WAL_TYPEX_JVS_FREEPLAY` with free play on: slot 1's coins after player 1's start (0:
+    /// off), and whether start was held at the last read.
+    free_coins: u16,
+    free_start_held: bool,
     /// `WAL_TYPEX_JVS_LAYOUT=haunted-museum`: the gun cabinets' switch wiring (Haunted Museum
     /// 1/2) for `20 01 03` (1 player, 3 bytes): P1 start on up 0x20, P2 start on down 0x10;
     /// third byte: service 0x08, P2/P1 action 0x40/0x80 active low (coins: the coin counter). With the generic reply the actions read as held and up/down as
@@ -251,6 +261,14 @@ fn lever_direction(x: f32, y: f32) -> Option<usize> {
     }
     let turns = x.atan2(-y) / std::f32::consts::TAU;
     Some(((turns * 8.0).round() as i32).rem_euclid(8) as usize)
+}
+
+/// `WAL_TYPEX_JVS_FREEPLAY`: slot 1's coins after player 1's start when free play is on (0: off).
+fn free_coins() -> u16 {
+    let Some(coins) = std::env::var("WAL_TYPEX_JVS_FREEPLAY").ok().and_then(|v| v.trim().parse::<u16>().ok()) else { return 0 };
+    let on = crate::free_play("WAL_TYPEX_FREEPLAY") == Some(true);
+    log!("jvs: free play {} (start: {coins} coins in slot 1)", if on { "on" } else { "off" });
+    if on { coins } else { 0 }
 }
 
 /// The players' switch bytes (switch byte 1, byte 2, test held, coin held, byte 3).
@@ -493,6 +511,8 @@ pub fn init(default_port: &str) {
         coins: [0; 4],
         coin_held: [false; 4],
         coin_slots: 2,
+        free_coins: free_coins(),
+        free_start_held: false,
         haunted_museum,
         gaia_attack,
         block_king,
@@ -833,6 +853,14 @@ fn process(packet: &[u8]) -> Vec<u8> {
         }
         board.coin_held[n] = p.3;
     }
+    if board.free_coins > 0 {
+        let start = sticks[0].buttons & button::START != 0;
+        if start && !board.free_start_held && board.coins[0] < board.free_coins {
+            board.coins[0] = board.free_coins;
+            log!("jvs: free play: start, slot 1 at {} coins", board.free_coins);
+        }
+        board.free_start_held = start;
+    }
     players[0].0 |= board.held.0;
     players[0].1 |= board.held.1;
     players[0].4 |= board.held.2;
@@ -1047,6 +1075,7 @@ fn process(packet: &[u8]) -> Vec<u8> {
                 let count = u16::from_be_bytes([arg(2), arg(3)]);
                 if let Some(c) = board.coins.get_mut(slot) {
                     *c = if cmds[i] == 0x30 { c.saturating_sub(count) } else { c.saturating_add(count) };
+                    log!("jvs: slot {} coins {} {count} -> {c}", slot + 1, if cmds[i] == 0x30 { "taken" } else { "added" });
                 }
                 (4, vec![])
             }

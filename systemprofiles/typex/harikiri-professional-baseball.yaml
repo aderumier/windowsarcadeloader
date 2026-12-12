@@ -12,6 +12,9 @@ name: Harikiri Professional Baseball
 files:
   game.exe: "{dump}/launcher.exe"
 
+# -offline: the game's own offline mode (Taito's NESYS servers are gone): no server search
+args: [-offline]
+
 env:
   # Japanese text (the news ticker) and font names in Shift-JIS
   WAL_ANSI_CODEPAGE: "932"
@@ -32,6 +35,10 @@ env:
   WAL_PATCHES: "0x99E07:83C410"
   WAL_PATCHES_EXE: launcher.exe,game.exe
   WAL_TYPEX_SWITCHER: switch.exe
+  # Free play (the game has none; WAL_FREEPLAY, on by default): start puts the JVS coin slot
+  # at the 2 coins of a game (its default CoinRate). Its coins start a game at once (no start
+  # button on the cabinet): a slot always full would skip the attract mode and loop games.
+  WAL_TYPEX_JVS_FREEPLAY: "2"
   # Its DirectInput mouse (exclusive: Wine confines and warps the cursor in the fitted window,
   # endless mouse moves, the same freeze) and keyboard (a developer fallback without the JVS
   # board): fake DirectInput without devices.
@@ -79,6 +86,12 @@ input:
 options:
   - title: Game
     options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Start begins a game without coins (it puts in the 2 coins of a game). Off: insert
+          coins. Batocera: FREE PLAY in the game's advanced settings.
       - key: WAL_CROSSHAIR
         label: Touch pointer
         kind: bool
@@ -103,7 +116,7 @@ controls:
   b4: Touch the screen
   rx: Touch position (x)
   ry: Touch position (y)
-  start: none
+  start: Start a game (free play)
   coin: Coin
   service: Service
   test: Test

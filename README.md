@@ -207,7 +207,7 @@ RingEdge dumps so far).
 | `battle-gear-4` | Battle Gear 4 | typex | works (user: 100%); cabinet link across PCs | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
 | `battle-gear-4-tuned` | Battle Gear 4 Tuned | typex | works (user: wheel, pedals, buttons, intro, music, coins), test menu; cabinet link across PCs | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
 | `battle-gear-4-tuned-pro` | Battle Gear 4 Tuned (professional) | typex | works (user: H shifter, clutch, coins in the I/O test); cabinet link across PCs | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
-| `harikiri-professional-baseball` | Harikiri Professional Baseball | typex | works (user: 100%), offline mode, touch = mouse or gun with a pointer dot | fails: exits after its first frames |  | lamps (JVS) | not in the test |  |
+| `harikiri-professional-baseball` | Harikiri Professional Baseball | typex | works (user: 100%), offline mode, touch = mouse or gun with a pointer dot, free play (start) | fails: exits after its first frames |  | lamps (JVS) | not in the test |  |
 | `fast-and-furious` | The Fast and the Furious | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `fast-and-furious-drift` | The Fast and the Furious Drift | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `fast-and-furious-supercars` | The Fast and the Furious SuperCars | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
