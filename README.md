@@ -42,7 +42,8 @@ BackForceFeeder...); every game with force feedback also sends it as a Sega driv
 frames (`RawDrive`); "not seen": wired, not seen working in a test. Windows: the game on native
 Windows (`tools/windows-status.json`), from the latest batch run of the Windows test PC (each
 game from a clean save, about a minute: attract mode or title screen, no play); "not tested":
-not run on Windows yet (only the Type X / X2, NESiCAxLive 1 / 2 and Raw Thrills dumps so far).
+not run on Windows yet (only the Type X / X2, NESiCAxLive 1 / 2, Raw Thrills and RingWide dumps
+so far).
 
 <!-- GAMELIST BEGIN (tools/gamelist.py) -->
 | Game id | Game | System | Status | Windows | Network play | Outputs | Regression test | Run |
@@ -208,7 +209,7 @@ not run on Windows yet (only the Type X / X2, NESiCAxLive 1 / 2 and Raw Thrills 
 | `battle-gear-4-tuned-pro` | Battle Gear 4 Tuned (professional) | typex | works (user: H shifter, clutch, coins in the I/O test); cabinet link across PCs | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
 | `harikiri-professional-baseball` | Harikiri Professional Baseball | typex | works (user: 100%), offline mode, touch = mouse or gun with a pointer dot | fails: exits after its first frames |  | lamps (JVS) | not in the test |  |
 | `fast-and-furious` | The Fast and the Furious | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
-| `fast-and-furious-drift` | The Fast and the Furious Drift | rawthrills | works (user: 100%) | boot CRC check still running after 1 min |  |  | not in the test |  |
+| `fast-and-furious-drift` | The Fast and the Furious Drift | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `fast-and-furious-supercars` | The Fast and the Furious SuperCars | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `fast-and-furious-super-bikes` | The Fast and the Furious Super Bikes | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `fast-and-furious-super-bikes-2` | The Fast and the Furious Super Bikes 2 | rawthrills | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
@@ -267,15 +268,15 @@ not run on Windows yet (only the Type X / X2, NESiCAxLive 1 / 2 and Raw Thrills 
 | `dead-or-alive-5-ultimate-arcade` | Dead or Alive 5 Ultimate Arcade | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
 | `under-defeat-hd-plus` | Under Defeat HD+ | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
 | `lets-go-island-3d` | Let's Go Island 3D: Lost on the Island of Tropics | ringedge | works (user: 100%) | not tested |  | lamps, recoil, gun motors, air blowers | not in the test |  |
-| `lets-go-island-ringwide` | Let's Go Island: Lost on the Island of Tropics (RingWide) | ringedge | works (user: 100%) | not tested |  | lamps, recoil, gun motors, damage, life | not in the test |  |
-| `sega-golden-gun` | SEGA Golden Gun | ringedge | works (user: 100%) | not tested |  | lamps, recoil, damage, life, ammo | not in the test |  |
-| `dream-raiders` | Dream Raiders | ringedge | works (user: 100%) | not tested |  | lamps, gun motors, blower, damage, life | not in the test |  |
-| `operation-ghost` | Operation G.H.O.S.T. | ringedge | works (user: 100%) | not tested |  | lamps, recoil | not in the test |  |
-| `target-bravo-operation-ghost` | Target Bravo: Operation G.H.O.S.T. | ringedge | works (user: 100%) | not tested |  | lamps, recoil | not in the test |  |
-| `medal-no-gunman` | Medal no Gunman | ringedge | works (user: mouse) | not tested |  | lamps (JVS), recoil, ammo | not in the test |  |
-| `super-monkey-ball-ticket-blitz` | Super Monkey Ball Ticket Blitz | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `lets-go-safari` | Let's Go Safari | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `lady-luck` | Lady Luck | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
+| `lets-go-island-ringwide` | Let's Go Island: Lost on the Island of Tropics (RingWide) | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps, recoil, gun motors, damage, life | not in the test |  |
+| `sega-golden-gun` | SEGA Golden Gun | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps, recoil, damage, life, ammo | not in the test |  |
+| `dream-raiders` | Dream Raiders | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps, gun motors, blower, damage, life | not in the test |  |
+| `operation-ghost` | Operation G.H.O.S.T. | ringedge | works (user: 100%) | runs: attract mode (boot screens about 30 s) |  | lamps, recoil | not in the test |  |
+| `target-bravo-operation-ghost` | Target Bravo: Operation G.H.O.S.T. | ringedge | works (user: 100%) | runs: attract mode (boot screens about 30 s) |  | lamps, recoil | not in the test |  |
+| `medal-no-gunman` | Medal no Gunman | ringedge | works (user: mouse) | runs: attract mode / title screen |  | lamps (JVS), recoil, ammo | not in the test |  |
+| `super-monkey-ball-ticket-blitz` | Super Monkey Ball Ticket Blitz | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `lets-go-safari` | Let's Go Safari | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `lady-luck` | Lady Luck | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `sonic-dash-extreme` | Sonic Dash Extreme | seganu | works (user: 100%); headless tests (2026-11-08): attract, coins, start, character select, play, tickets dispensed during play and at the end, back to attract, test menu and back; not user-verified | not tested |  | lamps (JVS) | not in the test |  |
 | `luigis-mansion-arcade` | Luigi's Mansion Arcade | seganu | user (2026-11-08): "game is working perfect" (aim, start, play); headless tests: attract, coins, service, free play from a blank backup; user (2026-11-23): stage 3 plays (its stage select door, locked in this build, opened by a game patch) | not tested |  | lamps, recoil, gun motors | not in the test |  |
 | `project-diva-arcade-future-tone` | Hatsune Miku Project DIVA Arcade Future Tone | seganu | user (2026-11-16): "game working 100%" (picture, sound, play); headless tests: startup checks, attract (3D PVs), touch, new Aime card registration, a song played to its result (level up saved), next stage | not tested |  | lamps (JVS) | not in the test |  |
@@ -304,11 +305,11 @@ not run on Windows yet (only the Type X / X2, NESiCAxLive 1 / 2 and Raw Thrills 
 | `ongeki-re-fresh-152` | O.N.G.E.K.I. Re:Fresh 1.52 | alls | headless tests (2026-11-15): boot, title server (data 1.50.00, plain requests), new Aime player to the save | not tested |  | lamps (IO4) | not in the test |  |
 | `kemono-friends-3-planet-tours` | Kemono Friends 3 Planet Tours | alls | user (2026-11-16, desktop): "game 100% working"; headless: self test, attract, new Aime player (name, tutorial, card printed, saved), returning player, card scene, battle | not tested |  | lamps (IO4) | not in the test |  |
 | `teratoma` | Teratoma: The Last Rebellion | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `chaos-code-ringwide` | Chaos Code (RingWide) | ringedge | works (user: 100%) | not tested |  | lamps (JVS) | not in the test |  |
-| `ko-drive` | K.O. Drive | ringedge | works (user: 100%); cabinet link across PCs | not tested | cabinet link | lamps (JVS), drive board | not in the test |  |
-| `sega-racing-classic` | SEGA Racing Classic | ringedge | works (user: 100%); cabinet link across PCs | not tested | cabinet link | lamps (JVS), drive board | not in the test |  |
-| `sonic-sega-all-stars-racing` | Sonic & Sega All-Stars Racing | ringedge | works (user: 100%); cabinet link across PCs | not tested | cabinet link | lamps (JVS), drive board | not in the test |  |
-| `melty-blood-actress-again-current-code-ringwide` | Melty Blood Actress Again Current Code (RingWide) | ringedge | works (user: 100%), 4:3 | not tested |  | lamps (JVS) | not in the test |  |
+| `chaos-code-ringwide` | Chaos Code (RingWide) | ringedge | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
+| `ko-drive` | K.O. Drive | ringedge | works (user: 100%); cabinet link across PCs | runs: attract mode (drive board init about 1 min) | cabinet link | lamps (JVS), drive board | not in the test |  |
+| `sega-racing-classic` | SEGA Racing Classic | ringedge | works (user: 100%); cabinet link across PCs | runs: attract mode / title screen | cabinet link | lamps (JVS), drive board | not in the test |  |
+| `sonic-sega-all-stars-racing` | Sonic & Sega All-Stars Racing | ringedge | works (user: 100%); cabinet link across PCs | runs: attract mode / title screen | cabinet link | lamps (JVS), drive board | not in the test |  |
+| `melty-blood-actress-again-current-code-ringwide` | Melty Blood Actress Again Current Code (RingWide) | ringedge | works (user: 100%), 4:3 | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `initial-d-arcade-stage-6` | Initial D Arcade Stage 6 AA | ringedge | works (user: full screen, inputs, cards, offline); force feedback not felt on a wheel | not tested |  | lamps (JVS), drive board | not in the test |  |
 | `initial-d-arcade-stage-7` | Initial D Arcade Stage 7 AAX | ringedge | works (full screen, cards, offline) | not tested |  | lamps (JVS), drive board | not in the test |  |
 | `initial-d-arcade-stage-8` | Initial D Arcade Stage 8 Infinity | ringedge | works (full screen, cards, offline) | not tested |  | lamps (JVS), drive board | not in the test |  |
