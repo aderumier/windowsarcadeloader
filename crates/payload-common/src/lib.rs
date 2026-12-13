@@ -118,6 +118,11 @@ pub mod nvasm;
 // an OpenGL game drawn at its own size, scaled to the screen
 #[cfg(windows)]
 pub mod glscale;
+pub mod gl_exports;
+#[cfg(windows)]
+pub mod ds3d;
+#[cfg(windows)]
+pub mod pace;
 // Project DIVA Arcade's title server (DivaServlet) and touch panel (Elo 2701), RingEdge and Nu
 #[cfg(windows)]
 pub mod divaserver;
@@ -262,7 +267,11 @@ pub fn start_helper(name: &'static str) {
         log::init();
         log!("{name}: payload loaded in a helper process");
         #[cfg(windows)]
-        crash::init();
+        {
+            crash::init();
+            // a daemon emulating a board (amdaemon's IO4) without a window: not slowed down
+            pace::init();
+        }
     });
 }
 
@@ -277,6 +286,8 @@ pub fn start(name: &'static str) {
         #[cfg(windows)]
         {
             crash::init();
+            // native Windows: full speed when the game's window is not in front
+            pace::init();
             // native Windows: stdout / stderr usable before the game's first print
             stdio::init();
             // this program's own options, before any is read
@@ -296,6 +307,8 @@ pub fn start(name: &'static str) {
             // after dshow: its CoCreateInstance hook chained under this one
             com_local::init();
             dsound_speakers::init();
+            // `WAL_DS3D_HEAD_RELATIVE`: 3D sounds around the listener the game sets
+            ds3d::init();
             peek::init();
             peek::init_debug_strings();
             peek::init_sampler();

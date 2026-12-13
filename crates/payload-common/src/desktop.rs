@@ -216,10 +216,36 @@ fn created(style: u32, parent: P, x: i32, y: i32, w: i32, h: i32) -> (i32, i32, 
     to_screen(x, y, w, h)
 }
 
+/// A `CreateWindowEx` class argument's name (an atom's too: Unity passes its class's atom).
+unsafe fn class_name_a(class: *const u8) -> Option<String> {
+    if class as usize >> 16 == 0 {
+        return crate::window::atom_class_name(class as usize);
+    }
+    Some(unsafe { std::ffi::CStr::from_ptr(class.cast()) }.to_string_lossy().into_owned())
+}
+
+unsafe fn class_name_w(class: *const u16) -> Option<String> {
+    if class as usize >> 16 == 0 {
+        return crate::window::atom_class_name(class as usize);
+    }
+    Some(String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(class, (0..).take_while(|&i| *class.add(i) != 0).count()) }))
+}
+
 unsafe extern "system" fn create_a(
     ex: u32, class: *const u8, title: *const u8, style: u32, x: i32, y: i32, w: i32, h: i32, parent: P, menu: P, inst: P, param: P,
 ) -> P {
     let orig: CreateWindow<u8> = unsafe { std::mem::transmute(ORIG_CREATE_A.load(Ordering::Relaxed)) };
+    // Unity's first window left at its own size (`window.rs`): fitted (320x240 -> 180x135 on a
+    // portrait desktop) its window procedure took the other size before its screen manager
+    // existed (Plants vs Zombies The Last Stand: crash reading 0x1560)
+    if unsafe { class_name_a(class) }.is_some_and(|c| crate::window::unity_first_window(&c, w, h)) {
+        let hwnd = unsafe { orig(ex, class, title, style, x, y, w, h, parent, menu, inst, param) };
+        if !hwnd.is_null() {
+            subclass(hwnd);
+            managed_again();
+        }
+        return hwnd;
+    }
     let child = !top_level(parent, style) && desktop_child(parent, x, y, w, h).is_some();
     let (x, y, w, h) = created(style, parent, x, y, w, h);
     let hwnd = unsafe { orig(ex, class, title, style, x, y, w, h, parent, menu, inst, param) };
@@ -238,6 +264,17 @@ unsafe extern "system" fn create_w(
     ex: u32, class: *const u16, title: *const u16, style: u32, x: i32, y: i32, w: i32, h: i32, parent: P, menu: P, inst: P, param: P,
 ) -> P {
     let orig: CreateWindow<u16> = unsafe { std::mem::transmute(ORIG_CREATE_W.load(Ordering::Relaxed)) };
+    // Unity's first window left at its own size (`window.rs`): fitted (320x240 -> 180x135 on a
+    // portrait desktop) its window procedure took the other size before its screen manager
+    // existed (Plants vs Zombies The Last Stand: crash reading 0x1560)
+    if unsafe { class_name_w(class) }.is_some_and(|c| crate::window::unity_first_window(&c, w, h)) {
+        let hwnd = unsafe { orig(ex, class, title, style, x, y, w, h, parent, menu, inst, param) };
+        if !hwnd.is_null() {
+            subclass(hwnd);
+            managed_again();
+        }
+        return hwnd;
+    }
     let child = !top_level(parent, style) && desktop_child(parent, x, y, w, h).is_some();
     let (x, y, w, h) = created(style, parent, x, y, w, h);
     let hwnd = unsafe { orig(ex, class, title, style, x, y, w, h, parent, menu, inst, param) };
@@ -927,4 +964,25 @@ pub fn init() {
 pub fn from_screen(x: f64, y: f64) -> (f64, f64) {
     let (sx, sy, ox, oy) = fit();
     ((x - ox) / sx, (y - oy) / sy)
+}
+
+#[cfg(test)]
+mod unity_placeholder_tests {
+    #[test]
+    fn class_names_read_and_unity_window_kept() {
+        let a = c"UnityWndClass";
+        let w: Vec<u16> = "UnityWndClass\0".encode_utf16().collect();
+        let name_a = unsafe { super::class_name_a(a.as_ptr().cast()) }.unwrap();
+        let name_w = unsafe { super::class_name_w(w.as_ptr()) }.unwrap();
+        assert_eq!(name_a, "UnityWndClass");
+        assert_eq!(name_w, "UnityWndClass");
+        // a class registered and passed as its atom (Unity 5's player): its name
+        let atom = crate::window::register_test_class("WalAtomTestClass");
+        assert_eq!(unsafe { super::class_name_w(atom as *const u16) }.as_deref(), Some("WalAtomTestClass"));
+        // an atom of no class
+        assert!(unsafe { super::class_name_a(0 as *const u8) }.is_none());
+        // the test process has no UnityPlayer.dll: a monolithic player's first window
+        assert!(crate::window::unity_first_window(&name_a, 320, 240));
+        assert!(!crate::window::unity_first_window(&name_a, 180, 135));
+    }
 }

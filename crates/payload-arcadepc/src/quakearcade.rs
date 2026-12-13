@@ -374,6 +374,9 @@ pub fn init() {
     wal_payload_common::patches::apply_list("0x1e5d0:C390909090");
     // the real mouse's moves dropped; the cursor polls are ours
     own_mouse(0);
+    // its DirectSoundCreate pointer kept across sound restarts: dsound.dll never unloaded
+    // (native Windows: a call into the freed DLL after a few minutes of attract)
+    wal_payload_common::dsound_speakers::pin_dsound();
     unsafe {
         iat::hook("user32.dll", "GetCursorPos", get_cursor_pos as *const () as usize);
         iat::hook("user32.dll", "SetCursorPos", set_cursor_pos as *const () as usize);

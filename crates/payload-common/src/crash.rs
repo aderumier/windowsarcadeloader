@@ -165,6 +165,29 @@ unsafe extern "system" fn thread_name_handler(info: *mut EXCEPTION_POINTERS) -> 
     EXCEPTION_CONTINUE_SEARCH
 }
 
+static OTHER_REPORTS: AtomicUsize = AtomicUsize::new(0);
+
+/// An exception code worth logging: not a system status of its own report (access violation,
+/// ...), not the debugger notifications programs raise routinely (OutputDebugString, thread
+/// names, breakpoints, C++ / CLR / Delphi exceptions).
+fn unusual_exception(code: u32) -> bool {
+    !matches!(code, 0x4001_0006 | 0x4001_000A | MS_VC_THREAD_NAME | 0x8000_0003 | 0x8000_0004 | 0xE06D_7363 | 0xE043_4352 | 0xE043_4F4D | 0x0EED_FADE | 0x0EED_FACE | 0xC000_0005 | 0xC000_001D)
+        && code & 0xF000_0000 != 0xC000_0000
+}
+
+#[cfg(test)]
+mod unusual_exception_tests {
+    #[test]
+    fn program_codes_only() {
+        assert!(super::unusual_exception(3));
+        assert!(super::unusual_exception(0x2000_0001));
+        assert!(!super::unusual_exception(0x4001_0006));
+        assert!(!super::unusual_exception(0xE06D_7363));
+        assert!(!super::unusual_exception(0xC000_0094));
+        assert!(!super::unusual_exception(0x406D_1388));
+    }
+}
+
 fn continued_exception(code: u32) -> bool {
     code == MS_VC_THREAD_NAME
 }
@@ -216,6 +239,14 @@ unsafe extern "system" fn handler(info: *mut EXCEPTION_POINTERS) -> i32 {
     } else if code == EXCEPTION_MSVC_CPP {
         &CPP_REPORTS
     } else {
+        // a program's own exception code (RaiseException): Arctic Thunder ended by an unhandled
+        // exception 0x3 on native Windows, nothing in the log
+        if unusual_exception(code as u32) && OTHER_REPORTS.fetch_add(1, Ordering::Relaxed) < 4 {
+            let addr = record.ExceptionAddress as usize;
+            let params: Vec<String> = record.ExceptionInformation[..(record.NumberParameters as usize).min(4)].iter().map(|p| format!("{p:#x}")).collect();
+            log!("crash: [tid {:x}] exception {:#x} at {addr:#x} ({}), flags {:#x}, parameters [{}]", unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() }, code as u32, symbolize(addr).unwrap_or_default(), record.ExceptionFlags, params.join(", "));
+            log_context(info, false);
+        }
         return EXCEPTION_CONTINUE_SEARCH;
     };
     if reports.fetch_add(1, Ordering::Relaxed) >= max_reports() {

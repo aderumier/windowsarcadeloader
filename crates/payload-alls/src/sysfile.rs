@@ -35,6 +35,16 @@ fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
+/// A backup amdaemon has written: its full size, the credit block and its copy summed (not the
+/// zeros of a file only made yet).
+fn filled(file: &[u8]) -> bool {
+    file.len() == SIZE
+        && [0x0000, 0x3000].iter().all(|&at| {
+            let block = &file[at..at + BLOCK];
+            block[..4] != [0; 4] && u32::from_le_bytes(block[..4].try_into().unwrap()) == crc32(&block[4..])
+        })
+}
+
 /// Sets the byte at `offset` of the block at `at` and its copy at `copy`, their sums updated.
 fn set(file: &mut [u8], at: usize, copy: usize, offset: usize, value: u8) {
     let block = &mut file[at..at + BLOCK];
@@ -76,24 +86,46 @@ pub(crate) fn prerun() -> bool {
     }
     log!("alls: amdaemon's first start: it ends once {PATH} is written");
     std::thread::spawn(|| {
-        while std::fs::metadata(PATH).map_or(true, |m| m.len() as usize != SIZE) {
-            std::thread::sleep(std::time::Duration::from_millis(250));
+        // its blocks filled and the file unchanged for 2 s (amdaemon makes the file at its full
+        // size first: ended then, native Windows' slower amdaemon left zeros, ERROR 0032)
+        let mut last: Option<Vec<u8>> = None;
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            let now = std::fs::read(PATH).ok().filter(|f| filled(f));
+            if now.is_some() && now == last {
+                break;
+            }
+            last = now;
         }
-        std::thread::sleep(std::time::Duration::from_secs(2));
         log!("alls: {PATH} written, amdaemon's first start ends");
         unsafe { windows_sys::Win32::System::Threading::ExitProcess(0) };
     });
     true
 }
 
+/// The loaders that can start amdaemon again, most likely first: the launcher installs them
+/// beside the game and its payload, not always amdaemon's folder (Initial D THE ARCADE: amdaemon
+/// in AMDaemon, the game in WindowsNoEditor\...\Win64: the first start never ran, error 0032).
+/// In each folder this architecture's loader under its own name first (wal-loader64.exe beside a
+/// 32-bit game: CHUNITHM NEW!!).
+fn loader_candidates(exe: &std::path::Path, payload: &std::path::Path, is64: bool) -> Vec<std::path::PathBuf> {
+    let own = if is64 { "wal-loader64.exe" } else { "wal-loader32.exe" };
+    let mut dirs = Vec::new();
+    for dir in [payload.parent(), exe.parent()].into_iter().flatten() {
+        if !dirs.iter().any(|d: &&std::path::Path| d.as_os_str().eq_ignore_ascii_case(dir.as_os_str())) {
+            dirs.push(dir);
+        }
+    }
+    dirs.iter().flat_map(|d| [d.join(own), d.join("wal-loader.exe")]).collect()
+}
+
 /// A new install: amdaemon run once before (the same command line, through `wal-loader` with
 /// this payload), until it wrote its backup (60 s at most).
 fn first_start() {
     let exe = std::env::current_exe().unwrap_or_default();
-    // this architecture's loader: wal-loader64.exe beside a 32-bit game (CHUNITHM NEW!!)
-    let other = exe.with_file_name(if cfg!(target_pointer_width = "64") { "wal-loader64.exe" } else { "wal-loader32.exe" });
-    let loader = if other.exists() { other } else { exe.with_file_name("wal-loader.exe") };
     let payload = crate::daemon::module_path();
+    let candidates = loader_candidates(&exe, std::path::Path::new(&payload), cfg!(target_pointer_width = "64"));
+    let loader = candidates.iter().find(|p| p.exists()).unwrap_or(&candidates[candidates.len() - 1]).clone();
     log!("alls: no {PATH} (a new install): amdaemon's first start run before");
     let child = std::process::Command::new(&loader).arg(&payload).arg(&exe).args(std::env::args().skip(1)).env("WAL_ALLS_PRERUN", "1").stderr(std::process::Stdio::piped()).spawn();
     log!("alls: {} {payload} {} {:?}", loader.display(), exe.display(), std::env::args().skip(1).collect::<Vec<_>>());
@@ -167,4 +199,37 @@ pub(crate) fn apply() {
         }
     }
     log!("alls: system DIP switches {dipsw:02x}, free play {free_play}");
+}
+
+#[cfg(test)]
+mod loader_tests {
+    use super::loader_candidates;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn payload_folder_first() {
+        let exe = Path::new(r"Z:\App\DAC\AMDaemon\amdaemon.exe");
+        let payload = Path::new(r"Z:\App\DAC\WindowsNoEditor\GameProject\Binaries\Win64\wal_alls.dll");
+        let c = loader_candidates(exe, payload, true);
+        assert_eq!(c[0], PathBuf::from(r"Z:\App\DAC\WindowsNoEditor\GameProject\Binaries\Win64\wal-loader64.exe"));
+        assert_eq!(c[1], PathBuf::from(r"Z:\App\DAC\WindowsNoEditor\GameProject\Binaries\Win64\wal-loader.exe"));
+        assert_eq!(c[3], PathBuf::from(r"Z:\App\DAC\AMDaemon\wal-loader.exe"));
+    }
+
+    #[test]
+    fn made_file_not_filled() {
+        let mut file = vec![0u8; super::SIZE];
+        assert!(!super::filled(&file));
+        super::set(&mut file, 0x0000, 0x3000, 10, 1);
+        assert!(super::filled(&file));
+        file[0x3000 + 20] ^= 1;
+        assert!(!super::filled(&file));
+        assert!(!super::filled(&file[..0x100]));
+    }
+
+    #[test]
+    fn one_folder_once() {
+        let c = loader_candidates(Path::new(r"X:\App\amdaemon.exe"), Path::new(r"x:\app\wal_payload64.dll"), true);
+        assert_eq!(c.len(), 2);
+    }
 }

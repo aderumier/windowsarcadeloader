@@ -1058,8 +1058,8 @@ unsafe extern "system" fn create_window_a(
 ) -> HWND {
     let orig: CreateWindow<u8> = unsafe { std::mem::transmute(ORIG_CREATE_WINDOW_A.load(Ordering::Relaxed)) };
     let (ex2, style2, x2, y2, w2, h2) = created(ex, style, x, y, w, h, parent);
-    let named = class as usize >> 16 != 0;
-    let (ex2, style2, x2, y2, w2, h2) = if named && unity_placeholder(&unsafe { std::ffi::CStr::from_ptr(class.cast()) }.to_string_lossy().into_owned(), w, h) { (ex, style, x, y, w, h) } else { (ex2, style2, x2, y2, w2, h2) };
+    let name = if class as usize >> 16 != 0 { Some(unsafe { std::ffi::CStr::from_ptr(class.cast()) }.to_string_lossy().into_owned()) } else { atom_class_name(class as usize) };
+    let (ex2, style2, x2, y2, w2, h2) = if name.is_some_and(|n| unity_placeholder(&n, w, h)) { (ex, style, x, y, w, h) } else { (ex2, style2, x2, y2, w2, h2) };
     let hwnd = unsafe { orig(ex2, class, title, style2, x2, y2, w2, h2, parent, menu, inst, param) };
     created_window(hwnd, parent, style, w, h, (w2, h2))
 }
@@ -1069,8 +1069,8 @@ unsafe extern "system" fn create_window_w(
 ) -> HWND {
     let orig: CreateWindow<u16> = unsafe { std::mem::transmute(ORIG_CREATE_WINDOW_W.load(Ordering::Relaxed)) };
     let (ex2, style2, x2, y2, w2, h2) = created(ex, style, x, y, w, h, parent);
-    let named = class as usize >> 16 != 0;
-    let (ex2, style2, x2, y2, w2, h2) = if named && unity_placeholder(&String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(class, (0..).take_while(|&i| *class.add(i) != 0).count()) }), w, h) { (ex, style, x, y, w, h) } else { (ex2, style2, x2, y2, w2, h2) };
+    let name = if class as usize >> 16 != 0 { Some(String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(class, (0..).take_while(|&i| *class.add(i) != 0).count()) })) } else { atom_class_name(class as usize) };
+    let (ex2, style2, x2, y2, w2, h2) = if name.is_some_and(|n| unity_placeholder(&n, w, h)) { (ex, style, x, y, w, h) } else { (ex2, style2, x2, y2, w2, h2) };
     let hwnd = unsafe { orig(ex2, class, title, style2, x2, y2, w2, h2, parent, menu, inst, param) };
     created_window(hwnd, parent, style, w, h, (w2, h2))
 }
@@ -1088,6 +1088,44 @@ fn unity_placeholder(class: &str, w: i32, h: i32) -> bool {
         log!("window: Unity's first {w}x{h} window left as created");
     }
     keep
+}
+
+/// A window class's name from its atom (`RegisterClass`'s answer, passed to `CreateWindowEx`
+/// in place of the name: Unity 5's player). Class atoms share the user atom table that
+/// `GetClipboardFormatNameW` reads.
+pub(crate) fn atom_class_name(atom: usize) -> Option<String> {
+    use windows_sys::Win32::System::DataExchange::GetClipboardFormatNameW;
+    if atom == 0 || atom >> 16 != 0 {
+        return None;
+    }
+    let mut buf = [0u16; 256];
+    let n = unsafe { GetClipboardFormatNameW(atom as u32, buf.as_mut_ptr(), buf.len() as i32) };
+    (n > 0).then(|| String::from_utf16_lossy(&buf[..n as usize]))
+}
+
+/// Tests: a window class registered, its atom.
+#[cfg(test)]
+pub(crate) fn register_test_class(name: &str) -> u16 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, RegisterClassW, WNDCLASSW};
+    let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+    let class = WNDCLASSW {
+        style: 0,
+        lpfnWndProc: Some(DefWindowProcW),
+        cbClsExtra: 0,
+        cbWndExtra: 0,
+        hInstance: unsafe { GetModuleHandleW(std::ptr::null()) },
+        hIcon: std::ptr::null_mut(),
+        hCursor: std::ptr::null_mut(),
+        hbrBackground: std::ptr::null_mut(),
+        lpszMenuName: std::ptr::null(),
+        lpszClassName: wide.as_ptr(),
+    };
+    unsafe { RegisterClassW(&class) }
+}
+
+/// Unity's first window in a monolithic player (no logging): [`unity_placeholder`]'s test.
+pub(crate) fn unity_first_window(class: &str, w: i32, h: i32) -> bool {
+    placeholder_window(class, w, h) && unsafe { GetModuleHandleW(windows_sys::w!("UnityPlayer.dll")) }.is_null()
 }
 
 fn placeholder_window(class: &str, w: i32, h: i32) -> bool {

@@ -861,6 +861,8 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, reserved: *mut c
             _ if board.trim() == "cuttherope" => {
                 pads::disconnect();
                 cuttherope::init();
+                // its OpenTK's glActiveTexture imported from opengl32.dll (native Windows)
+                wal_payload_common::gl_exports::init();
             }
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "dinoking" => {

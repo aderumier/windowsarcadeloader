@@ -153,7 +153,15 @@ const D3DFMT_A1R5G5B5: u32 = 25;
 
 /// Back buffer formats the capture converts.
 fn supported(format: u32) -> bool {
-    matches!(format, D3DFMT_X8R8G8B8 | D3DFMT_A8R8G8B8 | D3DFMT_R5G6B5 | D3DFMT_X1R5G5B5 | D3DFMT_A1R5G5B5)
+    matches!(format, D3DFMT_X8R8G8B8 | D3DFMT_A8R8G8B8 | D3DFMT_R5G6B5 | D3DFMT_X1R5G5B5 | D3DFMT_A1R5G5B5 | D3DFMT_A2R10G10B10)
+}
+
+/// 10 bits a channel (Chase H.Q. 2's back buffer).
+const D3DFMT_A2R10G10B10: u32 = 35;
+
+/// An `A2R10G10B10` pixel as BGRX (8 bits a channel).
+fn bgrx_from_10bit(v: u32) -> [u8; 4] {
+    [(v >> 2 & 0xff) as u8, (v >> 12 & 0xff) as u8, (v >> 22 & 0xff) as u8, 0]
 }
 const D3DLOCK_READONLY: u32 = 0x10;
 
@@ -571,7 +579,12 @@ unsafe fn fix_caps(caps: *mut u32) {
 unsafe extern "system" fn d3d_caps(d3d: P, adapter: u32, kind: u32, caps: *mut u32) -> HRESULT {
     let orig: unsafe extern "system" fn(P, u32, u32, *mut u32) -> HRESULT = unsafe { std::mem::transmute(ORIG_D3D_CAPS.load(Ordering::Relaxed)) };
     let hr = unsafe { orig(d3d, adapter, kind, caps) };
-    if hr >= 0 {
+    if hr < 0 {
+        static LOGGED: AtomicUsize = AtomicUsize::new(0);
+        if LOGGED.fetch_add(1, Ordering::Relaxed) < 4 {
+            log!("d3d9: GetDeviceCaps adapter {adapter} type {kind} failed {hr:#x}");
+        }
+    } else if TRACE.load(Ordering::Relaxed) || POW2.load(Ordering::Relaxed) {
         unsafe { fix_caps(caps) };
     }
     hr
@@ -981,6 +994,44 @@ fn covers_device(w: u32, h: u32) -> bool {
 }
 
 #[cfg(test)]
+mod window_thread_tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    #[test]
+    fn own_window_now_other_later() {
+        use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow};
+        let atom = crate::window::register_test_class("WalWindowThreadTest");
+        let hwnd = unsafe { CreateWindowExW(0, atom as usize as *const u16, std::ptr::null(), 0, 0, 0, 10, 10, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null()) };
+        assert!(!hwnd.is_null());
+        static RAN_ON: AtomicU32 = AtomicU32::new(0);
+        super::on_window_thread(hwnd as _, |_| RAN_ON.store(unsafe { GetCurrentThreadId() }, Ordering::SeqCst));
+        assert_eq!(RAN_ON.load(Ordering::SeqCst), unsafe { GetCurrentThreadId() });
+        // from another thread: not run there (it would wait for this thread's messages)
+        let window = hwnd as usize;
+        let other = std::thread::spawn(move || {
+            assert!(super::other_threads_window(window as _));
+            unsafe { GetCurrentThreadId() }
+        })
+        .join()
+        .unwrap();
+        assert_ne!(other, unsafe { GetCurrentThreadId() });
+        unsafe { DestroyWindow(hwnd) };
+    }
+}
+
+#[cfg(test)]
+mod ten_bit_tests {
+    #[test]
+    fn channels_kept_high_bits() {
+        // red full, green half, blue none, alpha set
+        let v = 0b11 << 30 | 0x3ff << 20 | 0x200 << 10;
+        assert_eq!(super::bgrx_from_10bit(v), [0, 0x80, 0xff, 0]);
+        assert!(super::supported(35));
+    }
+}
+
+#[cfg(test)]
 mod cover_tests {
     use super::covers_device;
 
@@ -1138,17 +1189,40 @@ pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
         None => [0, 0, sw, sh],
     };
     crate::window::retarget(l, t, r - l, b - t);
-    unsafe {
+    let full = (r - l, b - t) == (sw, sh);
+    on_window_thread(hwnd, move |hwnd| unsafe {
         let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         SetWindowLongW(hwnd, GWL_STYLE, ((style & !(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP) as i32);
         SetWindowPos(hwnd, HWND_TOP, l, t, r - l, b - t, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
-    }
-    if (r - l, b - t) != (sw, sh) {
-        crate::bezel::black_strips();
-        // Windows keeps its taskbar over an active window smaller than the screen
-        crate::window::mark_fullscreen(hwnd);
-    }
+        if !full {
+            crate::bezel::black_strips();
+            // Windows keeps its taskbar over an active window smaller than the screen
+            crate::window::mark_fullscreen(hwnd);
+        }
+    });
     log!("d3d: window {hwnd:?} at {l},{t} {}x{} for its {w}x{h} picture", r - l, b - t);
+}
+
+/// Whether a window is another thread's (its style and position changes wait for that thread's
+/// messages).
+fn other_threads_window(hwnd: P) -> bool {
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let owner = unsafe { GetWindowThreadProcessId(hwnd, std::ptr::null_mut()) };
+    owner != 0 && owner != unsafe { GetCurrentThreadId() }
+}
+
+/// `change` run now on the window's own thread, else on a thread of its own: a style or
+/// position change of another thread's window waits for that thread's messages (Arctic
+/// Thunder's drawing thread presents first while its main thread sleeps until that thread is
+/// set up, no message read: both stuck, its watchdog ended the game, exit code 3).
+fn on_window_thread(hwnd: P, change: impl FnOnce(P) + Send + 'static) {
+    if !other_threads_window(hwnd) {
+        change(hwnd);
+        return;
+    }
+    let window = hwnd as usize;
+    std::thread::spawn(move || change(window as P));
 }
 
 /// `hwnd` as a borderless window covering the primary screen.
@@ -1161,11 +1235,11 @@ pub(crate) unsafe fn cover_screen(hwnd: P) {
         return;
     }
     let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-    unsafe {
+    on_window_thread(hwnd, move |hwnd| unsafe {
         let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         SetWindowLongW(hwnd, GWL_STYLE, ((style & !(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP) as i32);
         SetWindowPos(hwnd, HWND_TOP, 0, 0, w, h, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
-    }
+    });
 }
 
 unsafe extern "system" fn reset(dev: P, params: P) -> HRESULT {
@@ -1350,9 +1424,9 @@ unsafe extern "system" fn create9(sdk: u32) -> P {
     if !d3d.is_null() {
         unsafe { patch(d3d, D3D_CREATE_DEVICE, create_device as *const () as usize, &ORIG_CREATE_DEVICE) };
         unsafe { patch_modes(d3d) };
-        if TRACE.load(Ordering::Relaxed) || POW2.load(Ordering::Relaxed) {
-            unsafe { patch(d3d, D3D_GET_DEVICE_CAPS, d3d_caps as *const () as usize, &ORIG_D3D_CAPS) };
-        }
+        // its failures logged (Fruit Ninja FX on native Windows: "Required shader model isn't
+        // supported", its GetDeviceCaps failed); the caps changed with the trace / POW2 only
+        unsafe { patch(d3d, D3D_GET_DEVICE_CAPS, d3d_caps as *const () as usize, &ORIG_D3D_CAPS) };
     }
     d3d
 }
@@ -2123,10 +2197,16 @@ unsafe fn capture_surface(dev: P, back: P, path: &str) -> Result<(), String> {
 /// Copies a locked surface as BGRX (16-bit formats expanded).
 unsafe fn read_pixels(bits: *const u8, pitch: i32, w: u32, h: u32, format: u32) -> Vec<u8> {
     let (w, h) = (w as usize, h as usize);
-    let bpp = if format == D3DFMT_X8R8G8B8 || format == D3DFMT_A8R8G8B8 { 4 } else { 2 };
+    let bpp = if matches!(format, D3DFMT_X8R8G8B8 | D3DFMT_A8R8G8B8 | D3DFMT_A2R10G10B10) { 4 } else { 2 };
     let mut pixels = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         let row = unsafe { std::slice::from_raw_parts(bits.offset(y as isize * pitch as isize), w * bpp) };
+        if format == D3DFMT_A2R10G10B10 {
+            for px in row.chunks_exact(4) {
+                pixels.extend_from_slice(&bgrx_from_10bit(u32::from_le_bytes([px[0], px[1], px[2], px[3]])));
+            }
+            continue;
+        }
         if bpp == 4 {
             pixels.extend_from_slice(row);
             continue;

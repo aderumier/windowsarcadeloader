@@ -67,6 +67,35 @@ pub fn init_debug_strings() {
     if let Some(o) = unsafe { crate::iat::hook("kernel32.dll", "OutputDebugStringA", debug_string_a as *const () as usize) } {
         ORIG_DEBUG_A.store(o, std::sync::atomic::Ordering::Relaxed);
     }
+    // the wide one too (amdaemon's messages)
+    if let Some(o) = unsafe { crate::iat::hook("kernel32.dll", "OutputDebugStringW", debug_string_w as *const () as usize) } {
+        ORIG_DEBUG_W.store(o, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+static ORIG_DEBUG_W: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A NUL-terminated UTF-16 string's text.
+fn wide_text(text: *const u16) -> String {
+    let len = (0..).take_while(|&i| unsafe { *text.add(i) } != 0).count();
+    String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(text, len) })
+}
+
+unsafe extern "system" fn debug_string_w(text: *const u16) {
+    if !text.is_null() {
+        log!("debug: {}", wide_text(text).trim_end());
+    }
+    let orig: unsafe extern "system" fn(*const u16) = unsafe { std::mem::transmute(ORIG_DEBUG_W.load(std::sync::atomic::Ordering::Relaxed)) };
+    unsafe { orig(text) };
+}
+
+#[cfg(test)]
+mod debug_string_tests {
+    #[test]
+    fn wide_text_read() {
+        let w: Vec<u16> = "amdaemon: error\n\0".encode_utf16().collect();
+        assert_eq!(super::wide_text(w.as_ptr()), "amdaemon: error\n");
+    }
 }
 
 unsafe extern "system" fn debug_string_a(text: *const u8) {

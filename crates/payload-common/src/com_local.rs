@@ -88,6 +88,120 @@ pub fn init() {
     if directplay_dir().is_some() {
         unsafe { hook_load_library(crate::iat::game_module()) };
         log!("com: DirectPlay from {}", directplay_dir().unwrap_or_default());
+        preload_imported_directplay();
+    }
+}
+
+/// The DirectPlay DLLs the game's folder DLLs import (their import tables: Sega Rally 2's
+/// MUSASHI\MGNetWk.dll imports DPLAYX.dll) loaded from the DirectPlay folder before them: the
+/// loader binds those imports to the module already loaded, not to Windows' stub of the system
+/// folder (its "install an optional feature" window, native Windows).
+fn preload_imported_directplay() {
+    let Some(dir) = game_dir() else { return };
+    let mut wanted: Vec<&str> = Vec::new();
+    for file in dlls_in(&dir, 1) {
+        let Ok(data) = std::fs::read(&file) else { continue };
+        for stem in directplay_imports(&pe_imports(&data)) {
+            if !wanted.contains(&stem) {
+                log!("com: {} imports {stem}.dll", file.display());
+                wanted.push(stem);
+            }
+        }
+    }
+    for stem in wanted {
+        if let Some(path) = directplay_path(stem) {
+            let module = unsafe { load_ex_w(&path) };
+            log!("com: {stem}.dll preloaded ({})", if module.is_null() { "failed" } else { "ok" });
+        }
+    }
+}
+
+fn game_dir() -> Option<std::path::PathBuf> {
+    let mut buf = [0u16; 1024];
+    let n = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW(std::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
+    let exe = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n]));
+    exe.parent().map(|p| p.to_path_buf())
+}
+
+/// The `.dll` files of `dir` and of its subfolders down to `depth` levels.
+fn dlls_in(dir: &std::path::Path, depth: u32) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else { return out };
+    for e in entries.flatten() {
+        let path = e.path();
+        let Ok(kind) = e.file_type() else { continue };
+        if kind.is_dir() {
+            if depth > 0 {
+                out.extend(dlls_in(&path, depth - 1));
+            }
+        } else if path.extension().is_some_and(|x| x.eq_ignore_ascii_case("dll")) {
+            out.push(path);
+        }
+    }
+    out
+}
+
+/// The DirectPlay DLL stems among imported DLL names (`DPLAYX.dll` -> `dplayx`); the
+/// DirectPlay DLLs themselves import each other and are not the game's.
+fn directplay_imports(imports: &[String]) -> Vec<&'static str> {
+    DIRECTPLAY_DLLS
+        .iter()
+        .copied()
+        .filter(|stem| imports.iter().any(|i| i.to_ascii_lowercase().strip_suffix(".dll") == Some(stem)))
+        .collect()
+}
+
+/// The DLL names a PE file's import table lists (its file bytes); empty when it is not one.
+fn pe_imports(data: &[u8]) -> Vec<String> {
+    let u16_at = |at: usize| data.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize);
+    let u32_at = |at: usize| data.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    let mut out = Vec::new();
+    let Some(pe) = u32_at(0x3C) else { return out };
+    if data.get(pe..pe + 4) != Some(b"PE\0\0") {
+        return out;
+    }
+    let (Some(sections), Some(opt_size)) = (u16_at(pe + 6), u16_at(pe + 20)) else { return out };
+    let opt = pe + 24;
+    let dirs = match u16_at(opt) {
+        Some(0x10b) => opt + 96,
+        Some(0x20b) => opt + 112,
+        _ => return out,
+    };
+    let table: Vec<(usize, usize, usize, usize)> = (0..sections)
+        .filter_map(|i| {
+            let at = opt + opt_size + i * 40;
+            Some((u32_at(at + 12)?, u32_at(at + 8)?, u32_at(at + 16)?, u32_at(at + 20)?))
+        })
+        .collect();
+    let offset = |rva: usize| table.iter().find(|(va, vs, rs, _)| rva >= *va && rva < va + (*vs).max(*rs)).map(|(va, _, _, raw)| rva - va + raw);
+    let Some(mut at) = u32_at(dirs + 8).filter(|r| *r != 0).and_then(offset) else { return out };
+    for _ in 0..512 {
+        let Some(rva) = u32_at(at + 12).filter(|r| *r != 0) else { break };
+        if let Some(start) = offset(rva) {
+            if let Some(len) = data.get(start..).and_then(|d| d.iter().take(260).position(|b| *b == 0)) {
+                out.push(String::from_utf8_lossy(&data[start..start + len]).into_owned());
+            }
+        }
+        at += 20;
+    }
+    out
+}
+
+#[cfg(test)]
+mod preload_tests {
+    #[test]
+    fn directplay_imports_found() {
+        let imports = ["KERNEL32.dll".to_string(), "DPLAYX.dll".to_string(), "WSOCK32.dll".to_string()];
+        assert_eq!(super::directplay_imports(&imports), vec!["dplayx"]);
+        assert!(super::directplay_imports(&["user32.dll".to_string()]).is_empty());
+    }
+
+    #[test]
+    fn own_executable_imports_read() {
+        let data = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+        let imports = super::pe_imports(&data);
+        assert!(imports.iter().any(|i| i.eq_ignore_ascii_case("kernel32.dll")), "{imports:?}");
+        assert!(super::pe_imports(b"not a PE file").is_empty());
     }
 }
 

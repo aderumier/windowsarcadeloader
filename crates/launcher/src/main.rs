@@ -27,6 +27,9 @@ mod keys;
 #[path = "win/defender.rs"]
 mod defender;
 #[cfg(windows)]
+#[path = "win/awake.rs"]
+mod awake;
+#[cfg(windows)]
 #[path = "win/gamebar.rs"]
 mod gamebar;
 #[cfg(windows)]
@@ -1019,6 +1022,9 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     // no "ms-gamingoverlay" window over the game (restored when the run ends)
     #[cfg(windows)]
     let _gamebar = gamebar::GameBarOff::new();
+    // the display not blanked by its idle timeout during the game
+    #[cfg(windows)]
+    let _awake = awake::Awake::new();
     let mut child = cmd.spawn().context("starting the game")?;
     wine.adopt(&child);
     // its window to the front (a frontend keeping the focus hid it)

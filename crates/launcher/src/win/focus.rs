@@ -21,7 +21,7 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindow, GetWindowRect,
-    GetWindowLongW, GetWindowThreadProcessId, GW_OWNER, GWL_EXSTYLE, IsWindowVisible, PostMessageW, SetForegroundWindow, WM_CLOSE,
+    GetWindowLongW, GetWindowThreadProcessId, GW_OWNER, GWL_EXSTYLE, IsWindowVisible, PostMessageW, SetForegroundWindow, SwitchToThisWindow, WM_CLOSE,
     WS_EX_NOACTIVATE,
 };
 
@@ -215,9 +215,15 @@ impl Focus {
             let me = GetCurrentThreadId();
             let attached = fg_thread != 0 && fg_thread != me && AttachThreadInput(me, fg_thread, 1) != 0;
             BringWindowToTop(window);
-            let ok = SetForegroundWindow(window) != 0;
+            let mut ok = SetForegroundWindow(window) != 0;
             if attached {
                 AttachThreadInput(me, fg_thread, 0);
+            }
+            // last, the way Alt+Tab switches: the launcher started from afar (a scheduled
+            // task) had the two above refused while another program's window kept the front
+            if !ok {
+                SwitchToThisWindow(window, 1);
+                ok = GetForegroundWindow() == window;
             }
             // each window logged once
             if ok && self.brought.insert(window as usize) {

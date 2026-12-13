@@ -54,6 +54,10 @@ env:
   WAL_TYPEX_JVS_ANALOG_INPUTS: ",,lx,accel,brake"
   # Force feedback: the wheel motor command of its I/O output word (payload ffb.rs).
   WAL_TYPEX_FFB: chase-hq-2
+  # its 3D sounds placed around the listener it sets (payload ds3d.rs): on native Windows its
+  # deferred listener commits are slow and then skipped, the listener left at the origin and
+  # every 3D sound past its largest distance (barely heard)
+  WAL_DS3D_HEAD_RELATIVE: "1"
   # cabinets on other PCs (the GUI's Common options): off, alone
   WAL_LINK: "0"
   # Chase H.Q. 2 patch (CRC 0x1f2f9497): skip pedal calibration.

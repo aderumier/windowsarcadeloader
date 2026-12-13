@@ -163,3 +163,34 @@ unsafe extern "system" fn get_speaker_config(this: P, config: *mut u32) -> i32 {
     unsafe { *config = STEREO_WIDE };
     0
 }
+
+/// `dsound.dll` loaded and pinned: never unloaded, whatever the game's `FreeLibrary` calls. A
+/// game keeping its `DirectSoundCreate` pointer across a sound restart (Quake Arcade Tournament
+/// Edition after its movies) called into the freed DLL on native Windows (Wine keeps its builtin
+/// mapped). True when pinned.
+pub fn pin_dsound() -> bool {
+    pin_module("dsound.dll")
+}
+
+fn pin_module(name: &str) -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{GET_MODULE_HANDLE_EX_FLAG_PIN, GetModuleHandleExW, LoadLibraryW};
+    let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+    if unsafe { LoadLibraryW(wide.as_ptr()) }.is_null() {
+        return false;
+    }
+    let mut module = std::ptr::null_mut();
+    let ok = unsafe { GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, wide.as_ptr(), &mut module) } != 0;
+    if ok {
+        crate::log!("dsound: {name} pinned (never unloaded)");
+    }
+    ok
+}
+
+#[cfg(test)]
+mod pin_tests {
+    #[test]
+    fn loaded_module_pinned() {
+        assert!(super::pin_module("version.dll"));
+        assert!(!super::pin_module("no-such-module-wal.dll"));
+    }
+}
