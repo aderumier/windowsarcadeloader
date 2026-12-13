@@ -77,12 +77,14 @@ pub fn init() {
     if dir.trim().is_empty() || crate::registry::under_wine() {
         return;
     }
-    if let Some(orig) = unsafe { iat::hook("ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize) } {
-        ORIG_CO_CREATE.store(orig, Ordering::Relaxed);
-        log!("com: classes of the runtime DLLs in {dir} served to the game (XACT, XAudio2)");
-        let path = std::env::var("PATH").unwrap_or_default();
-        log!("com: PATH starts with {}", path.split(';').take(3).collect::<Vec<_>>().join(";"));
-    }
+    // the game and its folder's DLLs, chained with the other CoCreateInstance hooks (the
+    // DirectShow shims': an IAT hook of the executable alone was replaced by theirs, whose
+    // original was the real function: HyperSports 2011 Remake's XAudio2 2.4 never served,
+    // "[AMSPORTS] error")
+    crate::late_hooks::hook("ole32.dll", "CoCreateInstance", co_create_instance as *const () as usize, &ORIG_CO_CREATE);
+    log!("com: classes of the runtime DLLs in {dir} served to the game (XACT, XAudio2)");
+    let path = std::env::var("PATH").unwrap_or_default();
+    log!("com: PATH starts with {}", path.split(';').take(3).collect::<Vec<_>>().join(";"));
     if directplay_dir().is_some() {
         unsafe { hook_load_library(crate::iat::game_module()) };
         log!("com: DirectPlay from {}", directplay_dir().unwrap_or_default());

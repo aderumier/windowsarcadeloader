@@ -302,6 +302,49 @@ pub fn init() {
     });
 }
 
+/// Native Windows: an emulated serial port (`COM20`) listed in the redirect's
+/// `HKLM\HARDWARE\DEVICEMAP\SERIALCOMM`, which the game reads before the real one: the ports a
+/// game finds by that list (Sega World Drivers Championship's dashboard board, "the first of
+/// COM20-COM29 that answers": a PC has no such ports, error 3003; Wine lists 32). The PC's own
+/// ports stay hidden (its input comes from the launcher).
+pub fn list_serial_port(port: &str) {
+    if !serial_listed(port) || under_wine() || std::env::var("WAL_REGISTRY_REDIRECT").is_ok_and(|v| v.trim() == "0") {
+        return;
+    }
+    let Some(root) = root() else { return };
+    let mut key: HKEY = std::ptr::null_mut();
+    let path = wide("HARDWARE\\DEVICEMAP\\SERIALCOMM");
+    let st = unsafe { create_ex_w()(root, path.as_ptr(), 0, std::ptr::null(), 0, KEY_READ | 0x20006, std::ptr::null(), &mut key, std::ptr::null_mut()) };
+    if st != 0 {
+        return;
+    }
+    let name = wide(&format!("\\Device\\WalSerial_{port}"));
+    let value = wide(port);
+    let bytes = (value.len() * 2) as u32;
+    unsafe { windows_sys::Win32::System::Registry::RegSetValueExW(key, name.as_ptr(), 0, windows_sys::Win32::System::Registry::REG_SZ, value.as_ptr().cast(), bytes) };
+    close(key);
+    log!("registry: {port} listed in HARDWARE\\DEVICEMAP\\SERIALCOMM");
+}
+
+/// A COM port name (`COM1`..), the ones Windows lists.
+fn serial_listed(port: &str) -> bool {
+    port.len() > 3 && port[..3].eq_ignore_ascii_case("COM") && port[3..].bytes().all(|b| b.is_ascii_digit())
+}
+
+#[cfg(test)]
+mod serial_list_tests {
+    use super::serial_listed;
+
+    #[test]
+    fn com_ports_only() {
+        assert!(serial_listed("COM20"));
+        assert!(serial_listed("com3"));
+        assert!(!serial_listed("COM"));
+        assert!(!serial_listed("amex_jvs"));
+        assert!(!serial_listed("COM1x"));
+    }
+}
+
 /// The payload DLL's own module (its Rust code's registry calls).
 fn own_module() -> usize {
     use windows_sys::Win32::System::LibraryLoader::{

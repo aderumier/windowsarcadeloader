@@ -2,7 +2,7 @@
 //! a symbolized stack scan (`module+offset` of every stack value pointing into a module).
 //! Wine's own traces only give the faulting address; this shows which game code led there.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use windows_sys::Win32::Foundation::HMODULE;
 use windows_sys::Win32::System::Diagnostics::Debug::{AddVectoredExceptionHandler, EXCEPTION_POINTERS};
@@ -83,6 +83,76 @@ fn dump_image() {
 
 pub fn init() {
     unsafe { AddVectoredExceptionHandler(1, Some(handler)) };
+    if !crate::registry::under_wine() {
+        unsafe { AddVectoredExceptionHandler(1, Some(thread_name_handler)) };
+        // who ends the game, with which code (an old C runtime's abort() is a silent
+        // ExitProcess(3): Arctic Thunder, Ultimate Arctic Thunder on native Windows)
+        // (a second later: the game module and its folder set by the system payload first)
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            crate::late_hooks::hook("kernel32.dll", "ExitProcess", exit_process as *const () as usize, &ORIG_EXIT_PROCESS);
+        });
+    }
+}
+
+static ORIG_EXIT_PROCESS: AtomicUsize = AtomicUsize::new(0);
+
+unsafe extern "system" fn exit_process(code: u32) {
+    if logged_exit(code) {
+        let mut frames = [std::ptr::null_mut::<std::ffi::c_void>(); 12];
+        let n = unsafe { windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(1, frames.len() as u32, frames.as_mut_ptr(), std::ptr::null_mut()) } as usize;
+        let callers: Vec<String> = frames[..n].iter().map(|&f| symbolize(f as usize).unwrap_or_else(|| format!("{f:?}"))).collect();
+        log!("exit: ExitProcess({code:#x}) from {}", callers.join(" < "));
+    }
+    let orig: unsafe extern "system" fn(u32) = unsafe { std::mem::transmute(ORIG_EXIT_PROCESS.load(Ordering::Relaxed)) };
+    unsafe { orig(code) }
+}
+
+/// An exit worth its callers in the log: not a clean one (0).
+fn logged_exit(code: u32) -> bool {
+    code != 0
+}
+
+#[cfg(test)]
+mod exit_tests {
+    #[test]
+    fn failures_logged() {
+        assert!(super::logged_exit(3));
+        assert!(super::logged_exit(0xC000_0005));
+        assert!(!super::logged_exit(0));
+    }
+}
+
+/// The Visual C++ "set thread name" exception (`RaiseException(0x406D1388)`, for a debugger).
+const MS_VC_THREAD_NAME: u32 = 0x406D_1388;
+
+/// Native Windows: the thread name exception continued (its `RaiseException` returns), as
+/// Wine does without a debugger. Arctic Thunder raises it with no handler of its own: Windows
+/// ended the process at once (exit code 0x406D1388).
+unsafe extern "system" fn thread_name_handler(info: *mut EXCEPTION_POINTERS) -> i32 {
+    let code = unsafe { (*(*info).ExceptionRecord).ExceptionCode } as u32;
+    if continued_exception(code) {
+        static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !LOGGED.swap(true, Ordering::Relaxed) {
+            log!("crash: thread name exception (0x406D1388) continued");
+        }
+        return -1; // EXCEPTION_CONTINUE_EXECUTION
+    }
+    EXCEPTION_CONTINUE_SEARCH
+}
+
+fn continued_exception(code: u32) -> bool {
+    code == MS_VC_THREAD_NAME
+}
+
+#[cfg(test)]
+mod thread_name_tests {
+    #[test]
+    fn only_the_thread_name_exception() {
+        assert!(super::continued_exception(0x406D_1388));
+        assert!(!super::continued_exception(0xC000_0005));
+        assert!(!super::continued_exception(0xE06D_7363));
+    }
 }
 
 /// `module+offset` for an address inside a loaded module.

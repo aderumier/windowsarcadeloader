@@ -94,6 +94,10 @@ pub mod joystick;
 #[cfg(windows)]
 pub mod font;
 #[cfg(windows)]
+pub mod jpfont;
+#[cfg(windows)]
+pub mod stdio;
+#[cfg(windows)]
 pub mod com_local;
 pub mod dsound_speakers;
 pub mod peek;
@@ -273,6 +277,8 @@ pub fn start(name: &'static str) {
         #[cfg(windows)]
         {
             crash::init();
+            // native Windows: stdout / stderr usable before the game's first print
+            stdio::init();
             // this program's own options, before any is read
             exe_env::apply();
             // native Windows: HKLM writes without rights redirected, before any is made
@@ -312,6 +318,7 @@ pub fn start(name: &'static str) {
             dxgi_size::init();
             bezel::init();
             font::init();
+            jpfont::init();
             sdl::init();
             codepage::init();
             d3dx::init();

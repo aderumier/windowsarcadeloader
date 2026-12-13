@@ -342,6 +342,20 @@ fn handler(_packet: &[u8]) -> Vec<u8> {
     Vec::new()
 }
 
+/// The DirectDraw hooks made from a thread of their own: native Windows only (Wine's ddraw is
+/// made under the loader lock).
+fn hooks_in_thread(under_wine: bool) -> bool {
+    !under_wine
+}
+
+/// The Sinden frame and the crosshair's DirectDraw hooks.
+fn ddraw_hooks() {
+    // the Sinden frame (its Blt hook before the crosshair's, which calls it)
+    wal_payload_common::border_ddraw::init();
+    // the common crosshair option: the gun's crosshair drawn into the picture (the game has none)
+    OWN_CROSSHAIR.store(wal_payload_common::crosshair::init_ddraw(in_picture, 1), Ordering::Relaxed);
+}
+
 pub fn init() {
     let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
     SCREEN.store((sw as u32) << 16 | (sh as u32 & 0xFFFF), Ordering::Relaxed);
@@ -354,16 +368,25 @@ pub fn init() {
     // the real mouse's moves dropped: the game's reticle is the gun's (`reticle`)
     input_filter::own_mouse(0);
     serial::install_streaming(PORT, handler, idle);
-    // the Sinden frame (its Blt hook before the crosshair's, which calls it)
-    wal_payload_common::border_ddraw::init();
-    // the common crosshair option: the gun's crosshair drawn into the picture (the game has none)
-    OWN_CROSSHAIR.store(wal_payload_common::crosshair::init_ddraw(in_picture, 1), Ordering::Relaxed);
+    if hooks_in_thread(wal_payload_common::registry::under_wine()) {
+        // native Windows: DirectDrawCreate in DllMain (the loader lock held) never returns,
+        // the game never started: the hooks made once the payload is loaded
+        std::thread::spawn(ddraw_hooks);
+    } else {
+        ddraw_hooks();
+    }
     log!("dreamhunting: the gun board on {PORT} ({sw}x{sh} screen), free play {}", if free { "on" } else { "off" });
 }
 
 #[cfg(test)]
 mod tests {
     use super::direction;
+
+    #[test]
+    fn hooks_threaded_natively() {
+        assert!(super::hooks_in_thread(false));
+        assert!(!super::hooks_in_thread(true));
+    }
 
     #[test]
     fn directions() {

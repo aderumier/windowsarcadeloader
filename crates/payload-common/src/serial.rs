@@ -141,6 +141,7 @@ pub fn install_none() {
 }
 
 fn install_device(device: Device, modules: &[usize]) {
+    crate::registry::list_serial_port(&device.port);
     let device = Box::leak(Box::new(device));
     DEVICES.lock().unwrap().push(device);
     HOOKED.store(true, Ordering::Relaxed);
@@ -298,6 +299,28 @@ fn is_absent(name: &str) -> bool {
     SINK.get().is_some_and(|s| s.iter().any(|p| p.strip_prefix('!').is_some_and(|p| strip_device(name).eq_ignore_ascii_case(p))))
 }
 
+/// A HID device path of the PC (`\\?\HID#VID_054C&PID_0CE6...`), not one a payload emulates
+/// (theirs hold `#wal`: `\\?\hid#vid_0ca3&pid_0021#wal-io4#{...}`).
+fn is_real_hid(path: &str) -> bool {
+    let upper = path.to_ascii_uppercase();
+    upper.trim_start_matches("\\\\?\\").trim_start_matches("\\\\.\\").starts_with("HID#") && !upper.contains("#WAL")
+}
+
+#[cfg(test)]
+mod hid_tests {
+    use super::is_real_hid;
+
+    #[test]
+    fn hid_device_paths() {
+        assert!(is_real_hid("\\\\?\\HID#VID_054C&PID_0CE6&MI_03#8&2a2b11b0&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+        // the payloads' own
+        assert!(!is_real_hid("\\\\?\\hid#vid_0ca3&pid_0021#wal-io4#{4d1e55b2-f16f-11cf-88cb-001111000030}"));
+        assert!(!is_real_hid("\\\\?\\HID#WAL_GUN_1#1#{378de44c-56ef-11d1-bc8c-00a0c91405dd}"));
+        assert!(!is_real_hid("\\\\.\\COM3"));
+        assert!(!is_real_hid("C:\\HID#notes.txt"));
+    }
+}
+
 /// `INVALID_HANDLE_VALUE` with `ERROR_FILE_NOT_FOUND`, for an absent port.
 fn absent() -> P {
     unsafe { windows_sys::Win32::Foundation::SetLastError(2) };
@@ -318,12 +341,33 @@ fn trace(port: &str, request: &[u8], reply: &[u8]) {
     }
 }
 
+/// The port of a file name the game opens: `\\.\COM1`, `COM1:` (Happy Water Sprite II's
+/// Mono SerialPort on native Windows: its board reported absent) are COM1.
+fn port_name(name: &str) -> &str {
+    let name = name.strip_prefix("\\\\.\\").unwrap_or(name);
+    match name.strip_suffix(':') {
+        Some(port) if port.len() > 3 && port[..3].eq_ignore_ascii_case("COM") => port,
+        _ => name,
+    }
+}
+
+#[cfg(test)]
+mod port_name_tests {
+    #[test]
+    fn device_and_colon_forms() {
+        assert_eq!(super::port_name("\\\\.\\COM3"), "COM3");
+        assert_eq!(super::port_name("COM1:"), "COM1");
+        assert_eq!(super::port_name("COM1"), "COM1");
+        assert_eq!(super::port_name("C:"), "C:");
+    }
+}
+
 /// Fake handle of the device on port `name`.
 fn port_handle(name: &str) -> Option<P> {
     // the log written with the lock released: its WriteFile may be our hook (packed
     // executables: the system's WriteFile hot patched), which takes the lock
     let ports: Vec<String> = DEVICES.lock().unwrap().iter().map(|d| d.port.clone()).collect();
-    let name = name.strip_prefix("\\\\.\\").unwrap_or(name);
+    let name = port_name(name);
     // `COM*`: any COM port the game opens (a game trying the ports Windows lists, in their order)
     let any_com = |p: &str| p.eq_ignore_ascii_case("COM*") && name.len() > 3 && name[..3].eq_ignore_ascii_case("COM") && name[3..].bytes().all(|b| b.is_ascii_digit());
     if let Some(i) = ports.iter().position(|p| name.eq_ignore_ascii_case(p) || any_com(p)) {
@@ -462,6 +506,13 @@ unsafe extern "system" fn create_file_w(name: *const u16, a: u32, s: u32, sa: P,
             len += 1;
         }
         let wide = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name, len) });
+        // native Windows: the PC's own HID devices (its pads) never reach the game, its input
+        // comes from the launcher (the emulated ones answered above); Wine lists none
+        if is_real_hid(&wide) && !crate::registry::under_wine() {
+            static HIDDEN: std::sync::Once = std::sync::Once::new();
+            HIDDEN.call_once(|| log!("serial: the PC's HID devices hidden from the game ({wide})"));
+            return absent();
+        }
         let upper = wide.to_ascii_uppercase();
         let bare = upper.trim_start_matches("\\\\.\\").trim_start_matches("\\\\?\\");
         let every = std::env::var("WAL_FILE_TRACE").is_ok_and(|v| matches!(v.trim(), "3" | "4" | "5"));

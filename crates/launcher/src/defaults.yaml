@@ -99,6 +99,10 @@ exe_fixed_base: false
 # Copies the executable and enables the PE Large Address Aware flag (32-bit games that need
 # a 4 GB patch): the original dump remains untouched.
 large_address_aware: false
+# Native Windows: a copy of the executable without the PE NX_COMPAT flag, the game run without
+# Data Execution Prevention (Veggie Blast: its .NET 4 host is marked, the Virtools engine runs
+# code from its data). Wine never enforces it for 32-bit games: nothing done there.
+dep_off: false
 # <executable, from the dump root>: [PE sections]: the run directory gets a copy of that
 # executable with these sections read-only (their writable flag cleared). Unpacked ("dumped")
 # executables leave .rdata writable, and the C runtime then refuses its floating point setup

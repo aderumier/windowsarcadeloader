@@ -492,5 +492,7 @@ pub(crate) fn init() {
     // amdaemon's ALL.Net library log (`WAL_ALLS_DAEMON_ALWLOG=<rva>`, its level and mask from
     // WAL_ALLS_DAEMON_PATCHES): its own, the game's options are another executable's addresses
     wal_payload_common::amlog::init("ALLS_DAEMON");
+    // `WAL_DUMP_THREADS_AT`: amdaemon's threads too (where it waits)
+    wal_payload_common::crash::dump_threads_at();
     log!("alls: amdaemon devices emulated");
 }

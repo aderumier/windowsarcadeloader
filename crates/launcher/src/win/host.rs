@@ -60,6 +60,8 @@ pub struct Wine {
     tricks: std::cell::RefCell<Vec<String>>,
     /// The executable's imported DLLs ([`Self::scan_imports`]).
     exe_imports: std::cell::RefCell<Vec<String>>,
+    /// The executable's embedded manifest (its side-by-side dependencies).
+    exe_manifest: std::cell::RefCell<String>,
     /// The `c_folders` (`BH2000_Shell`) and their run directory folders, for registry values
     /// ([`Self::import_registry`]).
     c_folders: std::cell::RefCell<Vec<(String, String)>>,
@@ -70,6 +72,24 @@ pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 fn rundir_imports(path: &Path) -> Vec<String> {
     crate::rundir::pe_imports(path)
+}
+
+/// `dir` first in `path` (`;`-separated), once.
+fn program_path_value(dir: &str, path: &str) -> String {
+    let rest: Vec<&str> = path.split(';').filter(|p| !p.is_empty() && !p.eq_ignore_ascii_case(dir)).collect();
+    if rest.is_empty() { dir.to_string() } else { format!("{dir};{}", rest.join(";")) }
+}
+
+#[cfg(test)]
+mod program_path_tests {
+    use super::program_path_value;
+
+    #[test]
+    fn own_runtimes_first_once() {
+        assert_eq!(program_path_value("C:\\l\\runtimes\\x64", "C:\\l\\runtimes\\x86;C:\\Windows"), "C:\\l\\runtimes\\x64;C:\\l\\runtimes\\x86;C:\\Windows");
+        assert_eq!(program_path_value("C:\\l\\runtimes\\x86", "C:\\l\\runtimes\\x86;C:\\Windows"), "C:\\l\\runtimes\\x86;C:\\Windows");
+        assert_eq!(program_path_value("C:\\r", ""), "C:\\r");
+    }
 }
 
 fn wide(s: &OsStr) -> Vec<u16> {
@@ -106,6 +126,7 @@ impl Wine {
             runtimes: runtimes::Runtimes::new(config.path(Path::new("runtimes"))),
             tricks: Default::default(),
             exe_imports: Default::default(),
+            exe_manifest: Default::default(),
             c_folders: Default::default(),
         };
         host.set_env("DXVK_LOG_LEVEL", "none");
@@ -234,6 +255,14 @@ impl Wine {
         Ok(())
     }
 
+    /// The Linux run directory's path (`C:\wal\<system>\<game>`, what the profiles' registry
+    /// files name: Sega Rally 2's MUSASHI COM servers) given as the real run directory in the
+    /// registry values imported ([`Self::import_registry`]).
+    pub fn alias_linux_run_dir(&self, id: &str, run_dir: &Path) {
+        let real = run_dir.canonicalize().map(|t| self.windows_path(&t)).unwrap_or_else(|_| run_dir.display().to_string());
+        self.c_folders.borrow_mut().push((linux_run_dir_name(id), real.trim_end_matches('\\').to_string()));
+    }
+
     /// `WAL_DIRS`: the folders of drive C: and their run directory folders.
     pub fn dir_redirects(&self, folders: &std::collections::BTreeMap<String, PathBuf>, run_dir: &Path) -> String {
         folders
@@ -358,6 +387,7 @@ impl Wine {
     pub fn scan_imports(&self, exe: &Path) {
         let mut dlls = rundir_imports(exe);
         *self.exe_imports.borrow_mut() = dlls.clone();
+        *self.exe_manifest.borrow_mut() = runtimes::embedded_manifest(exe);
         if let Some(dir) = exe.parent()
             && let Ok(entries) = fs::read_dir(dir)
         {
@@ -375,6 +405,27 @@ impl Wine {
             eprintln!("runtimes: imported by the game: {}", new.join(" "));
             tricks.extend(new);
         }
+    }
+
+    /// A background program's `PATH`: the runtimes it imports itself, for its own architecture
+    /// (`pe64`), before the game's `PATH`. Kemono Friends 3's 64-bit amdaemon of a 32-bit game
+    /// imports the 64-bit `msvcr110.dll`, which the game's dump does not ship and Windows lacks:
+    /// it never started (Wine has it built in). None: nothing of the loader's for it.
+    pub fn program_path(&self, exe: &Path, pe64: bool) -> Option<String> {
+        if self.dry_run {
+            return None;
+        }
+        let verbs = runtimes::verbs_for_imports(&rundir_imports(exe));
+        let dir = match self.runtimes.prepare(&verbs, pe64) {
+            Ok(Some(dir)) => dir,
+            Ok(None) => return None,
+            Err(e) => {
+                eprintln!("runtimes: not prepared for {}: {e:#}", exe.display());
+                return None;
+            }
+        };
+        let game_path = self.env.iter().find(|(k, _)| k == "PATH").map(|(_, v)| v.clone()).unwrap_or_else(|| std::env::var("PATH").unwrap_or_default());
+        Some(program_path_value(&dir.display().to_string(), &game_path))
     }
 
     /// Winetricks verbs: the runtimes the game needs, their DLLs in the loader's `runtimes`
@@ -400,6 +451,10 @@ impl Wine {
     /// The graphics DLLs installed next to the executable (`pe64`: a 64-bit game): (source,
     /// name).
     pub fn local_dlls(&mut self, pe64: bool) -> Vec<(PathBuf, &'static str)> {
+        // a program the game starts from the mounted image (Top Gun's BackgroundWin.exe) opened
+        // without the "Open File - Security Warning" of files from a network place
+        let (key, value) = NO_ZONE_CHECKS;
+        self.set_env(key, value);
         // the verbs' runtime DLLs: the loader's folder first in the game's PATH
         // XInput and XACT / XAudio2 2.x: built into Wine, used by many games no profile lists
         let mut verbs = self.tricks.borrow().clone();
@@ -491,6 +546,9 @@ impl Wine {
         if windows_ddraw && !other_api && !pe64 && !self.dry_run {
             self.set_env("WAL_DDRAW_SCALE", "1");
         }
+        if !self.dry_run {
+            out.extend(self.runtimes.private_assemblies(&self.exe_manifest.borrow(), pe64));
+        }
         out
     }
 
@@ -522,6 +580,35 @@ impl Wine {
             return format!(r"\\{rest}");
         }
         s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s)
+    }
+}
+
+/// The run directory's folder of drive C: under Wine for game `id` (`arcadepc/sega-rally-2`).
+fn linux_run_dir_name(id: &str) -> String {
+    format!("wal\\{}", id.replace('/', "\\"))
+}
+
+#[cfg(test)]
+mod linux_run_dir_tests {
+    #[test]
+    fn registry_paths_to_the_run_directory() {
+        let name = super::linux_run_dir_name("arcadepc/sega-rally-2");
+        assert_eq!(name, "wal\\arcadepc\\sega-rally-2");
+        let line = "@=\"C:\\\\wal\\\\arcadepc\\\\sega-rally-2\\\\MUSASHI\\\\MStream.dll\"\n";
+        let out = super::folder_values(line, &[(name, "Z:\\".trim_end_matches('\\').to_string())]);
+        assert_eq!(out, "@=\"Z:\\\\MUSASHI\\\\MStream.dll\"\n");
+    }
+}
+
+/// The shell's switch for its zone checks of the files it opens (ShellExecute's
+/// `SEE_MASK_NOZONECHECKS` for every call of the process).
+const NO_ZONE_CHECKS: (&str, &str) = ("SEE_MASK_NOZONECHECKS", "1");
+
+#[cfg(test)]
+mod zone_tests {
+    #[test]
+    fn zone_checks_off() {
+        assert_eq!(super::NO_ZONE_CHECKS, ("SEE_MASK_NOZONECHECKS", "1"));
     }
 }
 

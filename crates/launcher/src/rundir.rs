@@ -603,6 +603,12 @@ fn add_iat_directory(data: &mut [u8], pe: usize, table: usize, count: usize) -> 
 
 /// Enables IMAGE_FILE_LARGE_ADDRESS_AWARE in a copy of a PE32 executable.
 pub fn copy_large_address_aware(src: &Path, dst: &Path) -> Result<()> {
+    copy_with_pe_flags(src, dst, true, false)
+}
+
+/// A copy of the executable `src` at `dst`: Large Address Aware (`laa`) and/or without the
+/// NX_COMPAT flag (`dep_off`: no Data Execution Prevention, native Windows).
+pub fn copy_with_pe_flags(src: &Path, dst: &Path, laa: bool, dep_off: bool) -> Result<()> {
     // read first: `dst` may be `src` itself (a game run in its mounted image)
     let mut exe = fs::read(src).with_context(|| format!("reading {}", src.display()))?;
     let _ = fs::remove_file(dst);
@@ -615,8 +621,40 @@ pub fn copy_large_address_aware(src: &Path, dst: &Path) -> Result<()> {
     }
     let magic = u16::from_le_bytes(exe[pe + 24..pe + 26].try_into().unwrap());
     if magic != 0x10b { bail!("{} is not a 32-bit PE executable", src.display()); }
-    let flags_at = pe + 22;
-    let flags = u16::from_le_bytes(exe[flags_at..flags_at + 2].try_into().unwrap()) | 0x20;
-    exe[flags_at..flags_at + 2].copy_from_slice(&flags.to_le_bytes());
-    fs::write(dst, exe).with_context(|| format!("patching Large Address Aware flag in {}", dst.display()))
+    set_pe_flags(&mut exe, pe, laa, dep_off);
+    fs::write(dst, exe).with_context(|| format!("patching the PE flags of {}", dst.display()))
+}
+
+/// The PE header at `pe`: Large Address Aware (Characteristics 0x20) set with `laa`,
+/// NX_COMPAT (DllCharacteristics 0x100, optional header + 70) cleared with `dep_off`.
+fn set_pe_flags(exe: &mut [u8], pe: usize, laa: bool, dep_off: bool) {
+    if laa {
+        let at = pe + 22;
+        let flags = u16::from_le_bytes(exe[at..at + 2].try_into().unwrap()) | 0x20;
+        exe[at..at + 2].copy_from_slice(&flags.to_le_bytes());
+    }
+    if dep_off && pe + 24 + 72 <= exe.len() {
+        let at = pe + 24 + 70;
+        let flags = u16::from_le_bytes(exe[at..at + 2].try_into().unwrap()) & !0x100;
+        exe[at..at + 2].copy_from_slice(&flags.to_le_bytes());
+    }
+}
+
+#[cfg(test)]
+mod pe_flag_tests {
+    #[test]
+    fn nx_compat_cleared_large_address_set() {
+        let pe = 0x40;
+        let mut exe = vec![0u8; pe + 24 + 96];
+        exe[pe + 24 + 70..pe + 24 + 72].copy_from_slice(&0x8140u16.to_le_bytes());
+        super::set_pe_flags(&mut exe, pe, true, true);
+        assert_eq!(u16::from_le_bytes([exe[pe + 22], exe[pe + 23]]), 0x20);
+        assert_eq!(u16::from_le_bytes([exe[pe + 24 + 70], exe[pe + 24 + 71]]), 0x8040);
+        let mut kept = vec![0u8; pe + 24 + 96];
+        kept[pe + 24 + 70] = 0x40;
+        kept[pe + 24 + 71] = 0x01;
+        super::set_pe_flags(&mut kept, pe, false, false);
+        assert_eq!(u16::from_le_bytes([kept[pe + 22], kept[pe + 23]]), 0);
+        assert_eq!(u16::from_le_bytes([kept[pe + 24 + 70], kept[pe + 24 + 71]]), 0x140);
+    }
 }

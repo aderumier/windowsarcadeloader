@@ -81,9 +81,17 @@ pub fn key_held(vk: i32) -> bool {
 
 fn input_thread() {
     let mut was = [0u64; 4];
+    let native = !wal_payload_common::registry::under_wine();
+    let mut tick = 0u32;
     loop {
         std::thread::sleep(Duration::from_millis(8));
         let hwnd = gun::find_window();
+        // native Windows: the packed hge.dll sizes its window past the window hooks (640x480 in
+        // the corner); checked every half second
+        tick = tick.wrapping_add(1);
+        if native && tick % 64 == 0 && !hwnd.is_null() {
+            wal_payload_common::window::keep_forced_size(hwnd as _);
+        }
         let stick = input(0);
         let mut keys = [0u64; 4];
         map().for_each_pressed(&stick, |vk| keys[vk as usize / 64] |= 1 << (vk % 64));

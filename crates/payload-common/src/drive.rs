@@ -9,7 +9,7 @@
 //! Done with IAT hooks on the game executable and on the
 //! C runtime DLLs it has loaded: games doing `fopen("D:/...")` go through the CRT's own
 //! kernel32 imports (Chaos Code crashed on `fseek` of a NULL `FILE` otherwise).
-//! `WAL_DRIVE_LATE_DLLS=1`: the DLLs of the game's directory it loads later too
+//! `WAL_DRIVE_LATE_DLLS=1` (the default on native Windows, [`late_dlls`]): the DLLs of the game's directory it loads later too
 //! (`late_hooks`): Half-Life 2: Survivor's `bin\launcher.dll` reads `D:\config.bin` with its
 //! own C runtime.
 
@@ -284,6 +284,39 @@ fn dirs() -> &'static [MappedDir] {
             })
             .collect()
     })
+}
+
+/// Native Windows: the Sega cabinets' user folder on their Y: drive, `Y:\AppUser`, as `WAL_DIRS`
+/// folders (called before the payload's start, which reads them). ALL.Net's billing library
+/// makes `C:\Documents and Settings\AppUser\temp\` for its `cacert.pem` and
+/// `play_history.csv`, some amLib builds use `C:/Users/AppUser/`. Windows 10/11's
+/// `C:\Documents and Settings` is a locked link to `C:\Users`, where a user makes no folder: the
+/// billing's initialization failed (`ALPB_EX_STATE_MANAGER::Initialize`, error 0800: Initial D
+/// ARCADE STAGE Zero, Mario & Sonic at Rio 2016). Wine makes them in its prefix.
+pub fn app_user_on_y() {
+    if crate::registry::under_wine() {
+        return;
+    }
+    let Some((target, entries)) = app_user_dirs(&std::env::var(wal_protocol::env::DRIVES).unwrap_or_default()) else { return };
+    let _ = std::fs::create_dir_all(&target);
+    let dirs = match std::env::var(wal_protocol::env::DIRS) {
+        Ok(d) if !d.is_empty() => format!("{d}|{entries}"),
+        _ => entries,
+    };
+    // SAFETY: the payload's start, before the game's threads
+    unsafe { std::env::set_var(wal_protocol::env::DIRS, dirs) };
+}
+
+/// `<Y: drive's folder>\AppUser` from the launcher's `WAL_DRIVES` (`Y=<folder>|...`) and the
+/// `WAL_DIRS` entries of the cabinet's user folders on it.
+fn app_user_dirs(drives: &str) -> Option<(String, String)> {
+    let y = drives.split('|').find_map(|entry| {
+        let (letter, path) = entry.split_once('=')?;
+        (letter.trim().eq_ignore_ascii_case("y") && !path.is_empty()).then(|| path.trim_end_matches('\\').to_string())
+    })?;
+    let target = format!("{y}\\AppUser");
+    let entries = ["C:\\Documents and Settings\\AppUser", "C:\\Users\\AppUser"].map(|f| format!("{f}={target}")).join("|");
+    Some((target, entries))
 }
 
 /// A file of the launcher's `WAL_RUN_FALLBACK`: the run directory's path (full, lower case,
@@ -1010,7 +1043,7 @@ macro_rules! hooks {
                     redirect_self();
                 }
                 profile_hooks();
-                if std::env::var("WAL_DRIVE_LATE_DLLS").is_ok_and(|v| v == "1") {
+                if late_dlls() {
                     $(
                         crate::late_hooks::hook("kernel32.dll", stringify!($name), $name as *const () as usize, &ORIG[$idx]);
                     )*
@@ -1156,6 +1189,35 @@ unsafe extern "system" fn GetPrivateProfileSectionNamesW(out: *mut u16, size: u3
     unsafe { f(out, size, file.ptr()) }
 }
 
+/// `WAL_DRIVE_LATE_DLLS`: the redirect in the DLLs the game loads later too. On by default on
+/// native Windows, where the cabinet drives exist only through the redirect (O.N.G.E.K.I.: Unity
+/// loads `mono.dll` after the start, its `Directory.CreateDirectory` found no `Y:\`, a black
+/// screen); `0` turns it off. Under Wine its drives are real: only with `1`.
+fn late_dlls() -> bool {
+    late_dlls_for(std::env::var("WAL_DRIVE_LATE_DLLS").ok().as_deref(), crate::registry::under_wine())
+}
+
+fn late_dlls_for(var: Option<&str>, wine: bool) -> bool {
+    match var.map(str::trim) {
+        Some("1") => true,
+        Some("0") => false,
+        _ => !wine,
+    }
+}
+
+#[cfg(test)]
+mod late_dll_tests {
+    use super::late_dlls_for;
+
+    #[test]
+    fn late_dlls_default_on_native_windows_only() {
+        assert!(late_dlls_for(None, false));
+        assert!(!late_dlls_for(None, true));
+        assert!(late_dlls_for(Some("1"), true));
+        assert!(!late_dlls_for(Some("0"), false));
+    }
+}
+
 /// The INI profile functions redirected too (Super Dragon Ball Heroes' network library reads
 /// its settings profiles on X:), in the game and, with `WAL_DRIVE_LATE_DLLS=1`, its DLLs.
 fn profile_hooks() {
@@ -1171,7 +1233,7 @@ fn profile_hooks() {
         ("GetPrivateProfileSectionNamesA", GetPrivateProfileSectionNamesA as *const () as usize),
         ("GetPrivateProfileSectionNamesW", GetPrivateProfileSectionNamesW as *const () as usize),
     ];
-    let late = std::env::var("WAL_DRIVE_LATE_DLLS").is_ok_and(|v| v == "1");
+    let late = late_dlls();
     for (i, (name, f)) in hooks.into_iter().enumerate() {
         if late {
             crate::late_hooks::hook("kernel32.dll", name, f, &ORIG_PROFILE[i]);
@@ -1186,6 +1248,24 @@ fn profile_hooks() {
                 ORIG_PROFILE[i].store(real as usize, Ordering::Relaxed);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod app_user_tests {
+    use super::app_user_dirs;
+
+    #[test]
+    fn app_user_on_the_y_drive() {
+        let (target, entries) = app_user_dirs("E=\\\\mount\\z\\AMFS|Y=\\\\mount\\z\\APPDATA").unwrap();
+        assert_eq!(target, "\\\\mount\\z\\APPDATA\\AppUser");
+        assert_eq!(
+            entries,
+            "C:\\Documents and Settings\\AppUser=\\\\mount\\z\\APPDATA\\AppUser|C:\\Users\\AppUser=\\\\mount\\z\\APPDATA\\AppUser"
+        );
+        assert_eq!(app_user_dirs("y=C:\\saves\\g\\").unwrap().0, "C:\\saves\\g\\AppUser");
+        assert!(app_user_dirs("E=\\\\mount\\z\\AMFS").is_none());
+        assert!(app_user_dirs("").is_none());
     }
 }
 

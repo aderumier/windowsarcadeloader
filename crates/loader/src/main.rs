@@ -28,7 +28,7 @@ use wal_inject::inject;
 
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError};
 use windows_sys::Win32::System::Threading::{
-    CREATE_SUSPENDED, CreateProcessW, GetExitCodeProcess, INFINITE, PROCESS_INFORMATION, ResumeThread, STARTF_USESHOWWINDOW, STARTUPINFOW,
+    CREATE_SUSPENDED, CreateProcessW, GetExitCodeProcess, INFINITE, PROCESS_INFORMATION, ResumeThread, STARTF_USESHOWWINDOW, STARTF_USESTDHANDLES, STARTUPINFOW,
     TerminateProcess, WaitForSingleObject,
 };
 
@@ -57,6 +57,33 @@ fn unmanaged(exe: &str) {
 }
 
 /// Windows command line quoting.
+/// Native Windows: an inheritable `NUL` handle, the game's standard handles. A GUI game started
+/// without them has no C runtime stdout: Unity's player (its own static CRT) prints its first
+/// lines there before it opens its `-logFile`, the CRT's invalid parameter handler then ends it
+/// (`0xc0000409`, Chrono Regalia). Not the loader's own handles (a pipe nobody reads would block
+/// the game); none under Wine, which gives every process its handles.
+fn nul_handle() -> Option<windows_sys::Win32::Foundation::HANDLE> {
+    use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+    unsafe {
+        let ntdll = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());
+        if !ntdll.is_null() && GetProcAddress(ntdll, c"wine_get_version".as_ptr().cast()).is_some() {
+            return None;
+        }
+        let sa = SECURITY_ATTRIBUTES { nLength: size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: std::ptr::null_mut(), bInheritHandle: 1 };
+        let name = wide("NUL");
+        // GENERIC_READ | GENERIC_WRITE
+        let h = CreateFileW(name.as_ptr(), 0x8000_0000 | 0x4000_0000, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, std::ptr::null_mut());
+        (h != windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE && !h.is_null()).then_some(h)
+    }
+}
+
+/// The game's `STARTUPINFO` flags: its show command, and its standard handles when given.
+fn startup_flags(std_handles: bool) -> u32 {
+    STARTF_USESHOWWINDOW | if std_handles { STARTF_USESTDHANDLES } else { 0 }
+}
+
 fn quote(arg: &str) -> String {
     if !arg.is_empty() && !arg.contains([' ', '\t', '"']) {
         return arg.to_string();
@@ -97,15 +124,21 @@ fn main() {
     unsafe {
         let mut si: STARTUPINFOW = std::mem::zeroed();
         si.cb = size_of::<STARTUPINFOW>() as u32;
-        si.dwFlags = STARTF_USESHOWWINDOW;
         si.wShowWindow = 1; // SW_SHOWNORMAL
+        let nul = nul_handle();
+        si.dwFlags = startup_flags(nul.is_some());
+        if let Some(h) = nul {
+            si.hStdInput = h;
+            si.hStdOutput = h;
+            si.hStdError = h;
+        }
         let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
         let ok = CreateProcessW(
             std::ptr::null(),
             cmdline.as_mut_ptr(),
             std::ptr::null(),
             std::ptr::null(),
-            0,
+            nul.is_some() as i32,
             CREATE_SUSPENDED,
             std::ptr::null(),
             std::ptr::null(),
@@ -136,5 +169,16 @@ fn main() {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
         std::process::exit(code as i32);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standard_handles_flag_only_when_given() {
+        assert_eq!(startup_flags(false), STARTF_USESHOWWINDOW);
+        assert_eq!(startup_flags(true), STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES);
     }
 }

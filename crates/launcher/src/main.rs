@@ -640,6 +640,10 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     }
     // profile files are installed like the payloads: copied in place of the game's file
     for (name, src) in &profile.files {
+        if native_windows_skips(&src.to_string_lossy().replace('\\', "/"), game_root.join(name).is_file(), cfg!(windows)) {
+            eprintln!("launcher: {name} from the runner not installed: the dump's or Windows' own");
+            continue;
+        }
         let src = match (src.strip_prefix("{dump}"), src.strip_prefix("{payloads}"), src.strip_prefix("{runner}")) {
             (Ok(rel), _, _) => game_root.join(rel),
             // a program built with the payloads (a dongle-wrapped executable's replacement)
@@ -715,11 +719,15 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         Some(_) => game_root.to_path_buf(),
         None => wine.prefix.join("drive_c/wal").join(system.name()).join(profile.slug() + &split::suffix(opts.instance)),
     };
-    // payload names: next to the executable, or a path from the game root ("dir/file.dll")
+    // payload names: next to the executable, a path under its folder ("./dir/file.dll"), or a
+    // path from the game root ("dir/file.dll")
     let payload_refs: Vec<(&Path, PathBuf)> = payloads
         .iter()
         .map(|(p, n)| {
-            let at = if n.contains(['/', '\\']) {
+            let at = if let Some(sub) = n.strip_prefix("./") {
+                // a folder next to the executable (Windows: private side-by-side assemblies)
+                exe_subdir.join(sub)
+            } else if n.contains(['/', '\\']) {
                 n.split(['/', '\\']).filter(|c| !c.is_empty()).collect()
             } else {
                 exe_subdir.join(n)
@@ -769,13 +777,17 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         if profile.exe_fixed_base {
             rundir::copy_fixed_base(&exe, &run_dir.join(exe_subdir).join(exe_name))?;
             patched(&exe_subdir.join(exe_name))?;
-        } else if profile.large_address_aware {
-            rundir::copy_large_address_aware(&exe, &run_dir.join(exe_subdir).join(exe_name))?;
+        } else if profile.large_address_aware || (profile.dep_off && cfg!(windows)) {
+            let dep_off = profile.dep_off && cfg!(windows);
+            rundir::copy_with_pe_flags(&exe, &run_dir.join(exe_subdir).join(exe_name), profile.large_address_aware, dep_off)?;
+            if dep_off {
+                eprintln!("launcher: {} without NX_COMPAT (no Data Execution Prevention)", exe_name.to_string_lossy());
+            }
             patched(&exe_subdir.join(exe_name))?;
         }
         for (file, sections) in &profile.readonly_sections {
             let src = game_root.join(file);
-            let copied = (profile.exe_fixed_base || profile.large_address_aware) && src == exe;
+            let copied = (profile.exe_fixed_base || profile.large_address_aware || (profile.dep_off && cfg!(windows))) && src == exe;
             rundir::readonly_sections(&src, &run_dir.join(file), sections, copied)?;
             patched(Path::new(file))?;
         }
@@ -783,6 +795,8 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     wine.map_c_folders(&profile.c_folders, &run_dir, game_root)?;
     wine.map_run_drives(&profile.run_drives, &run_dir)?;
     wine.link_game_fonts(&profile.fonts, game_root)?;
+    #[cfg(windows)]
+    wine.alias_linux_run_dir(&profile.id, &run_dir);
     wine.import_registry(&profile.registry.iter().map(|f| profile.path(f)).collect::<Vec<_>>())?;
     let run_exe_dir = run_dir.join(exe_subdir);
 
@@ -880,6 +894,11 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         // from the game's folder, as the cabinets' start scripts: the profiles' relative paths
         // (amdaemon's configuration files) are from there
         cmd.args(args).current_dir(&run_exe_dir);
+        // the runtimes it imports itself, of its architecture (Windows)
+        let program = run_exe_dir.join(exe);
+        if let Some(path) = wine.program_path(&program, rundir::is_pe64(&program)) {
+            cmd.env("PATH", path);
+        }
         Some(cmd)
     };
     // the game command with these arguments; `relaunched`: started again at the payload's
@@ -1127,4 +1146,26 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     let _ = wine.wineserver("-k");
     kill_game(&wine, &child);
     Ok(())
+}
+
+/// A profile file not installed on native Windows: the runner's vkd3d-proton (Hydro Thunder's
+/// d3d12.dll), Windows has its own Direct3D 12; another runner component the dump has a file of
+/// that name for (Xtom 3D's dgVoodoo Glide2x.dll, not gxvk's): the dump's DLLs win there.
+fn native_windows_skips(src: &str, in_dump: bool, windows: bool) -> bool {
+    windows && src.strip_prefix("{runner}").is_some_and(|rel| rel.contains("/vkd3d-proton/") || in_dump)
+}
+
+#[cfg(test)]
+mod native_windows_file_tests {
+    #[test]
+    fn vkd3d_skipped_on_windows_only() {
+        let d3d12 = "{runner}/lib/wine/vkd3d-proton/i386-windows/d3d12.dll";
+        assert!(super::native_windows_skips(d3d12, false, true));
+        assert!(!super::native_windows_skips(d3d12, false, false));
+        let glide = "{runner}/lib/wine/gxvk/i386-windows/glide2x.dll";
+        assert!(!super::native_windows_skips(glide, false, true));
+        assert!(super::native_windows_skips(glide, true, true));
+        assert!(!super::native_windows_skips(glide, true, false));
+        assert!(!super::native_windows_skips("files/vcthunder/vcthunder.ini", true, true));
+    }
 }

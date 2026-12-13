@@ -47,6 +47,7 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
         wal_payload_common::crash::hw_break_thread();
     }
     if reason == DLL_PROCESS_ATTACH {
+        wal_payload_common::drive::app_user_on_y();
         wal_payload_common::start("seganu");
         // the game's working directory, relative to its own (game.bat runs it from the dump
         // root, its data in fs\)

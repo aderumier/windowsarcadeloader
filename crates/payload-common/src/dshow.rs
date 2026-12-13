@@ -573,8 +573,13 @@ unsafe extern "system" fn render_file(graph: P, file: *const u16, playlist: *con
         if TRACE.load(Ordering::Relaxed) {
             log!("dshow: RenderFile({name}) -> {hr:#x}");
         }
-        if hr >= 0 {
+        if hr >= 0 && !video_missing(hr) {
             return hr;
+        }
+        if hr >= 0 {
+            // Windows' own filters played the sound only (Come On Baby! 2's MPEG-2 movie: no
+            // decoder, "pVW->put_Owner ERROR" without a video renderer): built again with LAV
+            unsafe { remove_all_filters(graph) };
         }
         let lav = unsafe { render_lav(graph, file) };
         log!("dshow: RenderFile({name}) failed ({hr:#x}), through LAV Filters -> {lav:#x}");
@@ -588,6 +593,51 @@ unsafe extern "system" fn render_file(graph: P, file: *const u16, playlist: *con
         }
     }
     unsafe { orig(graph, file, playlist) }
+}
+
+const VFW_S_VIDEO_NOT_RENDERED: HRESULT = 0x0004_0257;
+
+/// A RenderFile success without its video (the graph rebuilt with LAV Filters).
+fn video_missing(hr: HRESULT) -> bool {
+    hr == VFW_S_PARTIAL_RENDER || hr == VFW_S_VIDEO_NOT_RENDERED
+}
+
+/// Every filter of `graph` taken out of it.
+unsafe fn remove_all_filters(graph: P) {
+    unsafe {
+        let enum_filters: unsafe extern "system" fn(P, *mut P) -> HRESULT = std::mem::transmute(method(graph, GRAPH_ENUM_FILTERS));
+        let remove_filter: unsafe extern "system" fn(P, P) -> HRESULT = std::mem::transmute(method(graph, GRAPH_REMOVE_FILTER));
+        let mut all = Vec::new();
+        let mut filters: P = std::ptr::null_mut();
+        if enum_filters(graph, &mut filters) >= 0 && !filters.is_null() {
+            let next: unsafe extern "system" fn(P, u32, *mut P, *mut u32) -> HRESULT = std::mem::transmute(method(filters, ENUM_NEXT));
+            loop {
+                let mut filter: P = std::ptr::null_mut();
+                let mut fetched = 0u32;
+                if next(filters, 1, &mut filter, &mut fetched) != S_OK || fetched == 0 {
+                    break;
+                }
+                all.push(filter);
+            }
+            release(filters);
+        }
+        // removed after the enumeration (removing invalidates the enumerator)
+        for filter in all {
+            remove_filter(graph, filter);
+            release(filter);
+        }
+    }
+}
+
+#[cfg(test)]
+mod video_missing_tests {
+    #[test]
+    fn partial_renders_rebuilt() {
+        assert!(super::video_missing(0x0004_0242));
+        assert!(super::video_missing(0x0004_0257));
+        assert!(!super::video_missing(0));
+        assert!(!super::video_missing(0x0004_0258)); // VFW_S_AUDIO_NOT_RENDERED: video is there
+    }
 }
 
 /// Windows topology: WM ASF Reader named "Reader", every output pin rendered.

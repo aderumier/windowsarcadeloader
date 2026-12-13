@@ -941,8 +941,10 @@ unsafe fn override_size_at(params: P, windowed_index: usize) {
             }
         }
         let (w, h) = unsafe { (*p, *p.add(1)) };
-        // (a helper's tiny device left alone: a video renderer's 8x8)
-        if w >= 128 && h >= 128 {
+        // a helper's tiny device left alone (a video renderer's 8x8), and a placeholder
+        // window's (Unity's first 320x240 window, 180x135 in a portrait game desktop: Crossy
+        // Road's window procedure crashed when the cover resized it during `CreateDevice`)
+        if covers_device(w, h) {
             if unsafe { *p.add(windowed_index) } == 0 {
                 unsafe { make_windowed(params, windowed_index) };
                 log!("d3d: fullscreen {w}x{h} device made windowed, borderless over the screen");
@@ -973,6 +975,33 @@ pub fn d3d8_software_dynamic_textures() {
     d3d8::SOFTWARE_DYNAMIC.store(true, Ordering::Relaxed);
 }
 
+/// A device the borderless cover takes: at least 320x240.
+fn covers_device(w: u32, h: u32) -> bool {
+    w >= 320 && h >= 240
+}
+
+#[cfg(test)]
+mod cover_tests {
+    use super::covers_device;
+
+    #[test]
+    fn pending_cover_placed_once() {
+        use std::sync::atomic::Ordering;
+        // no picture yet: nothing placed, the slot emptied all the same
+        super::PENDING_COVER.store(0x1234, Ordering::Relaxed);
+        super::cover_pending();
+        assert_eq!(super::PENDING_COVER.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn tiny_and_placeholder_devices_left_alone() {
+        assert!(!covers_device(8, 8));
+        assert!(!covers_device(180, 135));
+        assert!(covers_device(320, 240));
+        assert!(covers_device(1080, 1920));
+    }
+}
+
 /// `WAL_D3D_BORDERLESS=1`.
 pub fn borderless() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -1000,12 +1029,34 @@ fn borderless_aspect(w: u32, h: u32) {
 
 /// `WAL_D3D_BORDERLESS`: the device's top-level window made a borderless popup over its
 /// picture's rectangle of the screen ([`cover_aspect`]).
+///
+/// Native Windows: placed at the device's first `Present`, not in `CreateDevice`: the game's
+/// window procedure gets the move and size messages at once, before the game has its device
+/// (Otomedius, Silent Hill The Arcade: null reads in their `WM_MOVE` / `WM_SIZE`).
 pub(crate) fn cover_borderless(hwnd: P) {
     if !BORDERLESS_COVER.load(Ordering::Relaxed) || hwnd.is_null() || !unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetParent(hwnd as _) }.is_null() {
         return;
     }
+    if !crate::registry::under_wine() {
+        PENDING_COVER.store(hwnd as usize, Ordering::Relaxed);
+        return;
+    }
+    cover_now(hwnd);
+}
+
+fn cover_now(hwnd: P) {
     if let Some((w, h)) = *BORDERLESS_PICTURE.lock().unwrap() {
         unsafe { cover_aspect(hwnd, w, h) };
+    }
+}
+
+/// The window [`cover_borderless`] places at the next `Present` (native Windows).
+static PENDING_COVER: AtomicUsize = AtomicUsize::new(0);
+
+fn cover_pending() {
+    let hwnd = PENDING_COVER.swap(0, Ordering::Relaxed);
+    if hwnd != 0 {
+        cover_now(hwnd as P);
     }
 }
 
@@ -1413,6 +1464,7 @@ fn pace_present() {
 
 /// `WAL_D3D9_TRACE`: presents per second, logged every 5 s.
 fn count_present() {
+    cover_pending();
     static STATS: Mutex<Option<(Instant, u32)>> = Mutex::new(None);
     if !TRACE.load(Ordering::Relaxed) {
         return;
@@ -1641,7 +1693,50 @@ unsafe fn aspect_rect(dst: P, window: P, rect: &mut [i32; 4]) -> P {
     if !LOGGED.swap(true, Ordering::Relaxed) {
         log!("d3d9: Present to {w}x{h} at {x},{y} of the {cw}x{ch} window ({aw}:{ah})");
     }
+    // native Windows: the bars, never drawn, showed what was under the window (Photo Finish
+    // Racing: the desktop's icons each side of its picture): painted black now and then
+    static PRESENTS: AtomicUsize = AtomicUsize::new(0);
+    if PRESENTS.fetch_add(1, Ordering::Relaxed) % 120 == 0 && !crate::registry::under_wine() {
+        unsafe { paint_bars(hwnd, (cw, ch), *rect) };
+    }
     rect.as_mut_ptr().cast()
+}
+
+/// The parts of a `client`-sized window around `picture` (left, top, right, bottom).
+fn bars(client: (i32, i32), picture: [i32; 4]) -> Vec<[i32; 4]> {
+    let (cw, ch) = client;
+    let [l, t, r, b] = picture;
+    [[0, 0, l, ch], [r, 0, cw, ch], [l, 0, r, t], [l, b, r, ch]].into_iter().filter(|q| q[2] > q[0] && q[3] > q[1]).collect()
+}
+
+unsafe fn paint_bars(hwnd: P, client: (i32, i32), picture: [i32; 4]) {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::Graphics::Gdi::{FillRect, GetDC, GetStockObject, ReleaseDC, BLACK_BRUSH};
+    let parts = bars(client, picture);
+    if parts.is_empty() {
+        return;
+    }
+    unsafe {
+        let dc = GetDC(hwnd as _);
+        if dc.is_null() {
+            return;
+        }
+        let brush = GetStockObject(BLACK_BRUSH);
+        for [left, top, right, bottom] in parts {
+            FillRect(dc, &RECT { left, top, right, bottom }, brush as _);
+        }
+        ReleaseDC(hwnd as _, dc);
+    }
+}
+
+#[cfg(test)]
+mod bar_tests {
+    #[test]
+    fn side_and_top_bars() {
+        assert_eq!(super::bars((1920, 1080), [240, 0, 1680, 1080]), vec![[0, 0, 240, 1080], [1680, 0, 1920, 1080]]);
+        assert_eq!(super::bars((1280, 1024), [0, 32, 1280, 992]), vec![[0, 0, 1280, 32], [0, 992, 1280, 1024]]);
+        assert!(super::bars((800, 600), [0, 0, 800, 600]).is_empty());
+    }
 }
 
 /// The largest centered rectangle of aspect `aw`:`ah` in `cw`x`ch` (left, top, right, bottom).

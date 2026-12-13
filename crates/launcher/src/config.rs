@@ -84,6 +84,7 @@ pub struct Profile {
     pub reshade_files: Vec<String>,
     pub exe_fixed_base: bool,
     pub large_address_aware: bool,
+    pub dep_off: bool,
     pub readonly_sections: BTreeMap<String, Vec<String>>,
     pub gamescope: GamescopeConfig,
     pub files: BTreeMap<String, PathBuf>,

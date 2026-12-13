@@ -200,6 +200,11 @@ impl Wine {
     /// Windows only (the runtimes a game imports): Wine has them built in.
     pub fn scan_imports(&self, _exe: &Path) {}
 
+    /// A background program's own runtimes in its `PATH`: Windows only (Wine has them built in).
+    pub fn program_path(&self, _exe: &Path, _pe64: bool) -> Option<String> {
+        None
+    }
+
     pub fn local_dlls(&self, _pe64: bool) -> Vec<(PathBuf, &'static str)> {
         Vec::new()
     }

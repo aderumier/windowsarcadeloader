@@ -61,7 +61,7 @@ const ARBFP1: i32 = 7000;
 /// An NVIDIA GPU on the machine (PCI vendor 0x10de): native Windows, a display adapter's
 /// device id (`PCI\VEN_10DE&...`; Z: is the game's image there, Exlesia's attract was white
 /// with its shaders "fixed" on an NVIDIA GPU); under Wine, Linux's DRM devices.
-fn nvidia() -> bool {
+pub(crate) fn nvidia() -> bool {
     if !crate::registry::under_wine() {
         use windows_sys::Win32::Graphics::Gdi::{DISPLAY_DEVICEW, EnumDisplayDevicesW};
         let mut i = 0;

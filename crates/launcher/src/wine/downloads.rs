@@ -84,6 +84,21 @@ pub const VCRUN2012: [Download; 2] = [
         "681be3e5ba9fd3da02c09d7e565adfa078640ed66a0d58583efad2c1e3cc4064",
     ),
 ];
+/// Visual C++ 2008 SP1 (ATL update, 9.0.30729.6161): its `vc_red.cab` holds the side-by-side
+/// assemblies' files (`<file>.30729.6161.Microsoft_VC90_<CRT|MFC>_<x86|x64>.QFE`).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const VCRUN2008: [Download; 2] = [
+    dl(
+        "vcrun2008",
+        "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe",
+        "8742bcbf24ef328a72d2a27b693cc7071e38d3bb4b9b44dec42aa3d2c8d61d92",
+    ),
+    dl(
+        "vcrun2008",
+        "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe",
+        "c5e273a4a16ab4d5471e91c7477719a2f45ddadb76c7f98a38fa5074a6838654",
+    ),
+];
 pub const VCRUN2013: [Download; 2] = [
     dl(
         "vcrun2013",

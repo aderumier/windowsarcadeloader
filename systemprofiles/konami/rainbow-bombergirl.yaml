@@ -20,6 +20,9 @@ dll_overrides:
 
 env:
   WAL_WINDOW_SIZE: screen
+  # native Windows: the payload composes the two monitors in the screen-sized window itself; the
+  # borderless cover sized it to the 2160x1920 picture against it (resize loop, stack overflow)
+  WAL_D3D_BORDERLESS: "0"
   WAL_WINDOW_POPUP: "1"
   # the game reads its data tables (CSV) with the user's number format: a "." decimal point
   # needed (a French locale stops the game at its start)

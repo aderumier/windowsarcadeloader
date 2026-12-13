@@ -340,6 +340,17 @@ unsafe extern "system" fn change_display_settings_ex(_name: *const c_void, mode:
         };
         log!("window: display mode change{size} (flags {flags:#x}) not done");
     }
+    if !mode.is_null() && flags & 2 == 0 {
+        // CDS_TEST left out: the size the game believes the screen has
+        let m = mode as *const u8;
+        let at = |o: usize| unsafe { (m.add(o) as *const u32).read_unaligned() };
+        let ansi = matches!(unsafe { (m.add(36) as *const u16).read_unaligned() }, 124 | 148 | 156);
+        let o = if ansi { 108 } else { 172 };
+        let (w, h) = (at(o), at(o + 4));
+        if (1..=0x7fff).contains(&w) && (1..=0x7fff).contains(&h) {
+            REFUSED_MODE.store(w << 16 | h, Ordering::Relaxed);
+        }
+    }
     0 // DISP_CHANGE_SUCCESSFUL
 }
 
@@ -484,6 +495,42 @@ fn hook_create() {
 
 /// The forced place and size (x, y, w, h) when `hwnd` is a top-level window, logging the
 /// replaced geometry.
+/// A top-level window put back at the forced size (`WAL_WINDOW_SIZE`) when it is not: for an
+/// engine whose window functions the IAT hooks miss (Go Go Drummer Babe's packed hge.dll
+/// resolves user32 itself: its 640x480 window in the corner on native Windows). True when moved.
+pub fn keep_forced_size(hwnd: HWND) -> bool {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
+    if hwnd.is_null() || !unsafe { GetParent(hwnd) }.is_null() {
+        return false;
+    }
+    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    if unsafe { GetWindowRect(hwnd, &mut r) } == 0 {
+        return false;
+    }
+    let now = (r.left, r.top, r.right - r.left, r.bottom - r.top);
+    let Some(want) = forced(hwnd, now.0, now.1, now.2, now.3) else { return false };
+    if !needs_move(now, want) {
+        return false;
+    }
+    log!("window: {hwnd:?} at {},{} {}x{}: put back at {},{} {}x{}", now.0, now.1, now.2, now.3, want.0, want.1, want.2, want.3);
+    unsafe { SetWindowPos(hwnd, std::ptr::null_mut(), want.0, want.1, want.2, want.3, SWP_NOZORDER | SWP_NOACTIVATE) != 0 }
+}
+
+fn needs_move(now: (i32, i32, i32, i32), want: (i32, i32, i32, i32)) -> bool {
+    now != want && now.2 > 0 && now.3 > 0
+}
+
+#[cfg(test)]
+mod keep_size_tests {
+    #[test]
+    fn moved_only_when_different() {
+        assert!(super::needs_move((0, 0, 640, 480), (240, 0, 1440, 1080)));
+        assert!(!super::needs_move((240, 0, 1440, 1080), (240, 0, 1440, 1080)));
+        assert!(!super::needs_move((0, 0, 0, 0), (240, 0, 1440, 1080))); // collapsed on purpose
+    }
+}
+
 pub(crate) fn forced(hwnd: HWND, x: i32, y: i32, cx: i32, cy: i32) -> Option<(i32, i32, i32, i32)> {
     let parent = unsafe { GetParent(hwnd) };
     // native Windows: a child sized to fill its enlarged parent's original client area fills
@@ -572,6 +619,10 @@ const SW_FORCEMINIMIZE: i32 = 11;
 /// d7vk's `ddraw.dll` when loaded (statically imported by the game): a native DLL, not Wine's
 /// builtin one (whose DOS stub says "Wine builtin DLL"; its window work is wined3d's).
 fn d7vk() -> Option<usize> {
+    // native Windows: never d7vk (Windows' own ddraw.dll has no Wine marker either)
+    if !crate::registry::under_wine() {
+        return None;
+    }
     let base = unsafe { GetModuleHandleW(windows_sys::w!("ddraw.dll")) } as usize;
     if base == 0 {
         return None;
@@ -811,6 +862,30 @@ fn remember(hwnd: HWND, w: i32, h: i32) {
 /// one is the screen's).
 /// The profile's `WAL_WINDOW_SIZE` (`WxH`) first: the size the game draws at (Gundam Spirits of
 /// Zeon asks for a screen-sized window, its 640x480 picture then in a corner of the back buffer).
+/// The last display mode the game asked for (not done), `w << 16 | h`.
+static REFUSED_MODE: AtomicU32 = AtomicU32::new(0);
+
+/// [`requested`], or on native Windows the display mode the game asked for when its window was
+/// not resized by the payload (Frenzy Express: a screen-sized window after a 640x480 mode change,
+/// its OpenGL picture in the corner).
+pub fn requested_or_mode(hwnd: HWND) -> Option<(u32, u32)> {
+    requested(hwnd).or_else(|| mode_fallback(REFUSED_MODE.load(Ordering::Relaxed), crate::registry::under_wine()))
+}
+
+fn mode_fallback(mode: u32, wine: bool) -> Option<(u32, u32)> {
+    (!wine && mode != 0).then_some((mode >> 16, mode & 0xFFFF))
+}
+
+#[cfg(test)]
+mod mode_fallback_tests {
+    #[test]
+    fn native_windows_only() {
+        assert_eq!(super::mode_fallback(640 << 16 | 480, false), Some((640, 480)));
+        assert_eq!(super::mode_fallback(640 << 16 | 480, true), None);
+        assert_eq!(super::mode_fallback(0, false), None);
+    }
+}
+
 pub fn requested(hwnd: HWND) -> Option<(u32, u32)> {
     let profile = std::env::var("WAL_WINDOW_SIZE").ok().and_then(|v| {
         let (w, h) = v.trim().split_once('x')?;
@@ -893,6 +968,8 @@ unsafe extern "system" fn create_window_a(
 ) -> HWND {
     let orig: CreateWindow<u8> = unsafe { std::mem::transmute(ORIG_CREATE_WINDOW_A.load(Ordering::Relaxed)) };
     let (ex2, style2, x2, y2, w2, h2) = created(ex, style, x, y, w, h, parent);
+    let named = class as usize >> 16 != 0;
+    let (ex2, style2, x2, y2, w2, h2) = if named && unity_placeholder(&unsafe { std::ffi::CStr::from_ptr(class.cast()) }.to_string_lossy().into_owned(), w, h) { (ex, style, x, y, w, h) } else { (ex2, style2, x2, y2, w2, h2) };
     let hwnd = unsafe { orig(ex2, class, title, style2, x2, y2, w2, h2, parent, menu, inst, param) };
     created_window(hwnd, parent, style, w, h, (w2, h2))
 }
@@ -902,8 +979,41 @@ unsafe extern "system" fn create_window_w(
 ) -> HWND {
     let orig: CreateWindow<u16> = unsafe { std::mem::transmute(ORIG_CREATE_WINDOW_W.load(Ordering::Relaxed)) };
     let (ex2, style2, x2, y2, w2, h2) = created(ex, style, x, y, w, h, parent);
+    let named = class as usize >> 16 != 0;
+    let (ex2, style2, x2, y2, w2, h2) = if named && unity_placeholder(&String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(class, (0..).take_while(|&i| *class.add(i) != 0).count()) }), w, h) { (ex, style, x, y, w, h) } else { (ex2, style2, x2, y2, w2, h2) };
     let hwnd = unsafe { orig(ex2, class, title, style2, x2, y2, w2, h2, parent, menu, inst, param) };
     created_window(hwnd, parent, style, w, h, (w2, h2))
+}
+
+/// Unity's first window (`UnityWndClass`, 320x240) in a player without `UnityPlayer.dll`
+/// (Unity 5.3 and older, the game's executable): left as created, its size and its style (made
+/// a popup, Skylanders still crashed at its 320x240 `WM_SIZE` on native Windows), until Unity
+/// sizes it (its `SetWindowPos`, sized then). Its window procedure handles a `WM_SIZE` of another size before
+/// its screen manager exists: Crossy Road and Skylanders Cloud Patrol crashed (reading 0x1850 /
+/// 0x1520) at their screen-sized window.
+fn unity_placeholder(class: &str, w: i32, h: i32) -> bool {
+    let monolithic = || unsafe { GetModuleHandleW(windows_sys::w!("UnityPlayer.dll")) }.is_null();
+    let keep = placeholder_window(class, w, h) && monolithic();
+    if keep {
+        log!("window: Unity's first {w}x{h} window left as created");
+    }
+    keep
+}
+
+fn placeholder_window(class: &str, w: i32, h: i32) -> bool {
+    class == "UnityWndClass" && (w, h) == (320, 240)
+}
+
+#[cfg(test)]
+mod placeholder_tests {
+    use super::placeholder_window;
+
+    #[test]
+    fn unity_first_window_only() {
+        assert!(placeholder_window("UnityWndClass", 320, 240));
+        assert!(!placeholder_window("UnityWndClass", 1920, 1080));
+        assert!(!placeholder_window("OtherClass", 320, 240));
+    }
 }
 
 /// Natively, the taskbar told `hwnd` is a full-screen window (`ITaskbarList2::MarkFullscreenWindow`):

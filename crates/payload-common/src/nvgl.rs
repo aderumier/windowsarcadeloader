@@ -37,8 +37,9 @@ static LOG: AtomicBool = AtomicBool::new(false);
 
 /// An NVIDIA GPU on the machine (PCI vendor 0x10de).
 fn nvidia() -> bool {
-    let Ok(dir) = std::fs::read_dir("Z:\\sys\\class\\drm") else { return false };
-    dir.flatten().any(|e| std::fs::read_to_string(e.path().join("device").join("vendor")).is_ok_and(|v| v.trim() == "0x10de"))
+    // native Windows too (its display adapters; Z: is the game's image there: KanColle Arcade's
+    // movies went through the emulated DX interop on the box's NVIDIA GPU, a white screen)
+    crate::cg::nvidia()
 }
 
 /// Installs the translation when `WAL_NVGL` asks for it.
@@ -1851,4 +1852,13 @@ unsafe extern "system" fn dx_lock_objects(_device: usize, count: i32, handles: *
 
 unsafe extern "system" fn dx_unlock_objects(_device: usize, _count: i32, _handles: *const usize) -> i32 {
     1
+}
+
+#[cfg(test)]
+mod gpu_tests {
+    #[test]
+    fn same_gpu_check_as_cg() {
+        // one detection for native Windows and Wine
+        assert_eq!(super::nvidia(), crate::cg::nvidia());
+    }
 }

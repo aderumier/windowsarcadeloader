@@ -89,7 +89,34 @@ unsafe extern "system" fn dns_query_ex(request: *const u8, result: *mut u8, _can
             put(result, 16, if found { record(router()) } else { 0 });
         }
     }
-    status
+    if request.is_null() || result.is_null() {
+        return status;
+    }
+    // an asynchronous query (its completion routine given): answered from another thread, the
+    // query pending (as segatools: amdaemon accepts only DNS_REQUEST_PENDING there)
+    let (callback, context) = unsafe { completion(request) };
+    if callback == 0 {
+        return status;
+    }
+    let (context, result) = (context, result as usize);
+    let spawned = std::thread::Builder::new().name("wal-dns-complete".into()).spawn(move || {
+        let routine: unsafe extern "system" fn(usize, usize) = unsafe { std::mem::transmute(callback) };
+        unsafe { routine(context, result) };
+    });
+    if spawned.is_ok() { DNS_REQUEST_PENDING } else { status }
+}
+
+const DNS_REQUEST_PENDING: u32 = 9506;
+
+/// `DNS_QUERY_REQUEST`'s completion routine and its context: version, name, type, options
+/// (8-aligned), server list, interface index, routine, context.
+unsafe fn completion(request: *const u8) -> (usize, usize) {
+    let (routine, context) = completion_offsets();
+    unsafe { ((request.add(routine) as *const usize).read_unaligned(), (request.add(context) as *const usize).read_unaligned()) }
+}
+
+const fn completion_offsets() -> (usize, usize) {
+    (w(32, 48), w(36, 56))
 }
 
 static GETADDRINFO: AtomicUsize = AtomicUsize::new(0);
@@ -167,5 +194,30 @@ pub fn init() {
         if let Some(orig) = iat::hook("dnsapi.dll", "DnsFree", dns_free as *const () as usize) {
             DNS_FREE.store(orig, Ordering::Relaxed);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{completion, completion_offsets};
+
+    /// `DNS_QUERY_REQUEST` as windows.h lays it out.
+    #[repr(C)]
+    struct Request {
+        version: u32,
+        name: *const u16,
+        kind: u16,
+        options: u64,
+        servers: usize,
+        interface: u32,
+        routine: usize,
+        context: usize,
+    }
+
+    #[test]
+    fn completion_routine_and_context_read_from_the_request() {
+        let r = Request { version: 1, name: std::ptr::null(), kind: 1, options: 0, servers: 0, interface: 0, routine: 0x1234, context: 0x5678 };
+        assert_eq!(completion_offsets(), (std::mem::offset_of!(Request, routine), std::mem::offset_of!(Request, context)));
+        assert_eq!(unsafe { completion(&r as *const Request as *const u8) }, (0x1234, 0x5678));
     }
 }

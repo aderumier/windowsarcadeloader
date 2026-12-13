@@ -22,7 +22,7 @@
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crate::{iat, log};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -225,7 +225,12 @@ pub fn own_process_input() {
         ("NtUserGetMessage", nt_get_message as *const () as usize, Some(&NT_GET_MESSAGE)),
         ("NtUserGetCursorPos", get_cursor_pos as *const () as usize, None),
     ];
-    for (name, hook, orig) in hooks {
+    // native Windows: win32u's NtUserGetCursorPos is not Wine's one-argument function (Veggie
+    // Blast: an access violation in WinForms' GetCursorPos, the stack unbalanced): the real
+    // cursor is kept at the payload's instead ([`set_cursor`])
+    let native = !crate::registry::under_wine();
+    MOVE_REAL_CURSOR.store(native, Ordering::Relaxed);
+    for (name, hook, orig) in hooks.into_iter().filter(|(name, _, _)| !skipped_on_native(name, native)) {
         match unsafe { iat::hook_module(user32, "win32u.dll", name, hook) } {
             Some(o) => {
                 if let Some(slot) = orig {
@@ -241,6 +246,27 @@ pub fn own_process_input() {
 /// [`own_process_input`]).
 pub fn set_cursor(x: i32, y: i32) {
     CURSOR.store((x as u32 as u64) << 32 | y as u32 as u64, Ordering::Relaxed);
+    if MOVE_REAL_CURSOR.load(Ordering::Relaxed) {
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetCursorPos(x, y) };
+    }
+}
+
+/// [`own_process_input`] on native Windows: the real cursor follows the payload's.
+static MOVE_REAL_CURSOR: AtomicBool = AtomicBool::new(false);
+
+/// win32u imports of user32 not hooked on native Windows (their signature differs from Wine's).
+fn skipped_on_native(name: &str, native: bool) -> bool {
+    native && name == "NtUserGetCursorPos"
+}
+
+#[cfg(test)]
+mod native_hook_tests {
+    #[test]
+    fn cursor_poll_hook_wine_only() {
+        assert!(super::skipped_on_native("NtUserGetCursorPos", true));
+        assert!(!super::skipped_on_native("NtUserGetCursorPos", false));
+        assert!(!super::skipped_on_native("NtUserPeekMessage", true));
+    }
 }
 
 /// Posts a mouse message (`WM_MOUSEMOVE`, `WM_LBUTTONDOWN`...) at client point (`x`, `y`) of the

@@ -302,3 +302,28 @@ unsafe extern "system" fn load_ex_w(name: *const u16, file: usize, flags: u32) -
     }
     m
 }
+
+#[cfg(test)]
+mod chain_tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static FIRST: AtomicUsize = AtomicUsize::new(0);
+    static SECOND: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "system" fn first() -> u32 {
+        7
+    }
+    unsafe extern "system" fn second() -> u32 {
+        8
+    }
+
+    /// Two hooks of one function (the DirectShow shims' and com_local's CoCreateInstance): the
+    /// later one's original is the earlier hook, never the real function.
+    #[test]
+    fn later_hook_calls_the_earlier() {
+        super::hook("kernel32.dll", "GetCurrentProcessorNumber", first as *const () as usize, &FIRST);
+        super::hook("kernel32.dll", "GetCurrentProcessorNumber", second as *const () as usize, &SECOND);
+        assert_eq!(FIRST.load(Ordering::Relaxed), super::export("kernel32.dll", "GetCurrentProcessorNumber"));
+        assert_eq!(SECOND.load(Ordering::Relaxed), first as *const () as usize);
+    }
+}

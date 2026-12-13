@@ -185,9 +185,12 @@ impl Mono {
         if code.is_null() || size == 0 {
             return None;
         }
-        use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
+        use windows_sys::Win32::System::Memory::VirtualProtect;
         let mut old = 0;
-        if unsafe { VirtualProtect(code.cast(), size as usize, PAGE_EXECUTE_READWRITE, &mut old) } == 0 {
+        // native Windows: Mono maps the assemblies read-only, copy-on-write (`MapViewOfFile`):
+        // no execute right there, read-write or write-copy only (Hot Wheels Kings of the Road's
+        // camera check left on); Wine takes the first
+        if !IL_PROTECTIONS.iter().any(|&p| unsafe { VirtualProtect(code.cast(), size as usize, p, &mut old) } != 0) {
             return None;
         }
         Some(unsafe { std::slice::from_raw_parts_mut(code, size as usize) })
@@ -519,3 +522,20 @@ pub unsafe fn write<T: Copy>(base: *mut u8, offset: usize, value: T) {
     unsafe { (base.add(offset) as *mut T).write_unaligned(value) }
 }
 
+
+/// The protections tried to write a method's IL, in order: `PAGE_EXECUTE_READWRITE`,
+/// `PAGE_READWRITE`, `PAGE_WRITECOPY`.
+const IL_PROTECTIONS: [u32; 3] = [0x40, 0x04, 0x08];
+
+#[cfg(test)]
+mod il_protection_tests {
+    use super::IL_PROTECTIONS;
+
+    #[test]
+    fn writable_without_execute_tried() {
+        // a read-only file view takes read-write or write-copy, never execute
+        assert_eq!(IL_PROTECTIONS[0], windows_sys::Win32::System::Memory::PAGE_EXECUTE_READWRITE);
+        assert!(IL_PROTECTIONS.contains(&windows_sys::Win32::System::Memory::PAGE_READWRITE));
+        assert!(IL_PROTECTIONS.contains(&windows_sys::Win32::System::Memory::PAGE_WRITECOPY));
+    }
+}

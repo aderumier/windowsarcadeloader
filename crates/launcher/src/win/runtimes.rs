@@ -21,7 +21,7 @@ use std::rc::Rc;
 use anyhow::{Context, Result, bail};
 
 use super::cabinet;
-use super::downloads::{self, DIRECTX_APR2006, DIRECTX_FEB2010, DIRECTX_JUN2010, Download, VCRUN2003, VCRUN2010, VCRUN2012, VCRUN2013};
+use super::downloads::{self, DIRECTX_APR2006, DIRECTX_FEB2010, DIRECTX_JUN2010, Download, VCRUN2003, VCRUN2008, VCRUN2010, VCRUN2012, VCRUN2013};
 
 pub const ARCHES: [&str; 2] = ["x86", "x64"];
 const RECORD: &str = "verbs.txt";
@@ -46,6 +46,19 @@ const LAVFILTERS_ZIP: [Download; 2] = [
         "0126982f47157bb86a6dbb43c4f332f7f98beba9ad552c19b65f9db2e7d4f186",
     ),
 ];
+
+/// OpenAL Soft (LGPL), its DLL as `OpenAL32.dll` in the runtimes folder: no oalinst.exe
+/// installed in Windows (Mad Bullets: 0xc0000135 without it).
+const OPENAL_SOFT_ZIP: Download = downloads::dl(
+    "openal",
+    "https://github.com/kcat/openal-soft/releases/download/1.24.3/openal-soft-1.24.3-bin.zip",
+    "03c8c0c0bcdba9d3fb54b0d3c2f9a565f81b3e2a19a538dd394f9b8cb6caaa22",
+);
+
+/// OpenAL Soft's zip entry for `arch`.
+fn openal_entry(x64: bool) -> &'static str {
+    if x64 { "openal-soft-1.24.3-bin/bin/Win64/soft_oal.dll" } else { "openal-soft-1.24.3-bin/bin/Win32/soft_oal.dll" }
+}
 
 /// What Windows needs for a verb.
 #[derive(Debug, PartialEq, Eq)]
@@ -98,7 +111,7 @@ pub fn local(verb: &str) -> bool {
 }
 
 fn kind(verb: &str) -> Kind {
-    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "directplay" | "vcrun2003" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
+    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "openal" | "directplay" | "vcrun2003" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
         return Kind::Local;
     }
     match verb {
@@ -110,7 +123,6 @@ fn kind(verb: &str) -> Kind {
         "vcrun6" => Kind::Installer("the Visual C++ 6 runtime"),
         "vcrun2015" | "vcrun2017" | "vcrun2019" | "vcrun2022" => Kind::Installer("the Visual C++ 2015-2022 redistributable"),
         "physx" => Kind::Installer("NVIDIA PhysX System Software"),
-        "openal" => Kind::Installer("OpenAL (oalinst.exe)"),
         "dotnet11" | "dotnet20" | "dotnet20sp2" | "dotnet35" => Kind::Installer(".NET Framework 3.5 (Windows feature, includes 2.0)"),
         _ => Kind::Installer("its runtime (no Windows rule for this verb)"),
     }
@@ -238,6 +250,14 @@ impl Runtimes {
                 }
                 out
             }
+            "openal" => {
+                let zip = self.read(&OPENAL_SOFT_ZIP)?;
+                let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&zip[..])).context("reading the OpenAL Soft zip")?;
+                let mut entry = archive.by_name(openal_entry(x64)).context("OpenAL Soft's soft_oal.dll")?;
+                let mut data = Vec::new();
+                std::io::Read::read_to_end(&mut entry, &mut data)?;
+                vec![("OpenAL32.dll".into(), data)]
+            }
             "vcrun2003" => {
                 // 32-bit only; BZEdit's NSIS installer read, never run (super::nsis)
                 if x64 {
@@ -294,6 +314,140 @@ impl Runtimes {
         }
         // file names only (the cabinets' paths dropped)
         Ok(files.into_iter().map(|(path, data)| (path.rsplit('/').next().unwrap_or(&path).to_string(), data)).collect())
+    }
+}
+
+/// The Visual C++ 2008 side-by-side assemblies the loader can supply privately, and their files.
+const VC90_ASSEMBLIES: [(&str, &str, &[&str]); 2] = [
+    ("Microsoft.VC90.CRT", "CRT", &["msvcr90.dll", "msvcp90.dll", "msvcm90.dll"]),
+    ("Microsoft.VC90.MFC", "MFC", &["mfc90.dll", "mfc90u.dll", "mfcm90.dll", "mfcm90u.dll"]),
+];
+
+impl Runtimes {
+    /// The Visual C++ 2008 assemblies the game's manifest (`manifest`) depends on and Windows
+    /// lacks (After Dark's `GamePlayer.exe`: Microsoft.VC90.MFC, error 14001 at its start; the
+    /// redistributable installs it, the loader never does): private assemblies next to the
+    /// executable (`./<name>/<file>`, see `main.rs`), their files from the redistributable's
+    /// cabinet in `runtimes/<arch>/sxs/<name>-<version>`, the manifest at the version asked.
+    pub fn private_assemblies(&self, manifest: &str, pe64: bool) -> Vec<(PathBuf, &'static str)> {
+        let arch = if pe64 { "x64" } else { "x86" };
+        let mut out = Vec::new();
+        for (name, version, _) in manifest_dependencies(manifest) {
+            let Some((name, tag, files)) = VC90_ASSEMBLIES.iter().find(|(n, _, _)| n.eq_ignore_ascii_case(&name)) else { continue };
+            if sxs_installed(&name.to_ascii_lowercase(), pe64) {
+                continue;
+            }
+            let dir = self.dir.join(arch).join("sxs").join(format!("{name}-{version}"));
+            let manifest_file = format!("{name}.manifest");
+            if !dir.join(&manifest_file).is_file() {
+                eprintln!("runtimes: {name} {version} ({arch}) into {}", dir.display());
+                if let Err(e) = self.extract_vc90(&dir, tag, files, arch) {
+                    eprintln!("runtimes: no {name}: {e:#}");
+                    continue;
+                }
+                if let Err(e) = fs::write(dir.join(&manifest_file), assembly_manifest(name, &version, pe64, files)) {
+                    eprintln!("runtimes: no {name} manifest: {e}");
+                    continue;
+                }
+            }
+            eprintln!("runtimes: {name} {version} next to the game (private assembly)");
+            for file in files.iter().copied().chain([manifest_file.as_str()]) {
+                let at: &'static str = Box::leak(format!("./{name}/{file}").into_boxed_str());
+                out.push((dir.join(file), at));
+            }
+        }
+        out
+    }
+
+    fn extract_vc90(&self, dir: &std::path::Path, tag: &str, files: &[&str], arch: &str) -> Result<()> {
+        let redist = self.read(&VCRUN2008[(arch == "x64") as usize])?;
+        let cab = downloads::one(&redist, "vc_red.cab", "vcredist (2008)")?;
+        fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+        for file in files {
+            let data = downloads::one(&cab, &format!("{file}.30729.6161.Microsoft_VC90_{tag}_{arch}.QFE"), "vc_red.cab")?;
+            fs::write(dir.join(file), data).with_context(|| format!("writing {file}"))?;
+        }
+        Ok(())
+    }
+}
+
+/// A side-by-side assembly in Windows' store (its own manifest or its publisher policy).
+fn sxs_installed(name: &str, pe64: bool) -> bool {
+    let windir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()));
+    let arch = if pe64 { "amd64" } else { "x86" };
+    let policy = name.strip_prefix("microsoft.vc90.").map(|n| format!("{arch}_policy.9.0.microsoft.vc90.{n}_"));
+    let own = format!("{arch}_{name}_");
+    fs::read_dir(windir.join("WinSxS").join("Manifests"))
+        .map(|d| {
+            d.flatten().any(|e| {
+                let f = e.file_name().to_string_lossy().to_ascii_lowercase();
+                f.starts_with(&own) || policy.as_ref().is_some_and(|p| f.starts_with(p))
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// A manifest's dependencies: (name, version, processor architecture).
+pub fn manifest_dependencies(manifest: &str) -> Vec<(String, String, String)> {
+    let attr = |tag: &str, key: &str| -> Option<String> {
+        let start = tag.find(&format!("{key}=\""))? + key.len() + 2;
+        Some(tag[start..].split('"').next()?.to_string())
+    };
+    manifest
+        .split("<dependentAssembly")
+        .skip(1)
+        .filter_map(|part| {
+            let tag = part.split("<assemblyIdentity").nth(1)?.split('>').next()?;
+            Some((attr(tag, "name")?, attr(tag, "version")?, attr(tag, "processorArchitecture").unwrap_or_default()))
+        })
+        .collect()
+}
+
+/// A private assembly's manifest (no file hashes: the redistributable's newer files serve the
+/// version the game asks).
+fn assembly_manifest(name: &str, version: &str, pe64: bool, files: &[&str]) -> String {
+    let arch = if pe64 { "amd64" } else { "x86" };
+    let files: String = files.iter().map(|f| format!("  <file name=\"{f}\"/>\r\n")).collect();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n<assembly xmlns=\"urn:schemas-microsoft-com:asm.v1\" manifestVersion=\"1.0\">\r\n  <assemblyIdentity type=\"win32\" name=\"{name}\" version=\"{version}\" processorArchitecture=\"{arch}\" publicKeyToken=\"1fc8b3b9a1e18e3b\"/>\r\n{files}</assembly>\r\n"
+    )
+}
+
+/// The manifest embedded in an executable (`RT_MANIFEST`, plain UTF-8 text in the file).
+pub fn embedded_manifest(exe: &std::path::Path) -> String {
+    let Ok(data) = fs::read(exe) else { return String::new() };
+    let find = |hay: &[u8], needle: &[u8], from: usize| hay.get(from..).and_then(|h| h.windows(needle.len()).position(|w| w == needle)).map(|p| p + from);
+    let mut from = 0;
+    while let Some(start) = find(&data, b"<assembly", from) {
+        if let Some(end) = find(&data, b"</assembly>", start) {
+            let text = String::from_utf8_lossy(&data[start..end + 11]).into_owned();
+            if text.contains("assemblyIdentity") {
+                return text;
+            }
+        }
+        from = start + 9;
+    }
+    String::new()
+}
+
+#[cfg(test)]
+mod assembly_tests {
+    use super::*;
+
+    const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><assemblyIdentity version="1.0.0.0" processorArchitecture="X86" name="Microsoft.Windows.VTPlayer" type="win32"></assemblyIdentity><dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="X86" publicKeyToken="6595b64144ccf1df" language="*"></assemblyIdentity></dependentAssembly></dependency><dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.VC90.MFC" version="9.0.21022.8" processorArchitecture="x86" publicKeyToken="1fc8b3b9a1e18e3b"></assemblyIdentity></dependentAssembly></dependency></assembly>"#;
+
+    #[test]
+    fn dependencies_read() {
+        let deps = manifest_dependencies(MANIFEST);
+        assert_eq!(deps.len(), 2);
+        assert_eq!(deps[1], ("Microsoft.VC90.MFC".into(), "9.0.21022.8".into(), "x86".into()));
+    }
+
+    #[test]
+    fn private_manifest_at_the_asked_version() {
+        let m = assembly_manifest("Microsoft.VC90.MFC", "9.0.21022.8", false, &["mfc90.dll"]);
+        assert!(m.contains(r#"name="Microsoft.VC90.MFC" version="9.0.21022.8" processorArchitecture="x86""#));
+        assert!(m.contains(r#"<file name="mfc90.dll"/>"#));
     }
 }
 
@@ -359,6 +513,8 @@ mod tests {
         assert_eq!(kind("dmusic"), Kind::Windows);
         assert!(matches!(kind("physx"), Kind::Installer(_)));
         assert_eq!(kind("xinput"), Kind::Local);
+        assert_eq!(kind("openal"), Kind::Local);
+        assert!(openal_entry(false).ends_with("/Win32/soft_oal.dll") && openal_entry(true).ends_with("/Win64/soft_oal.dll"));
         let dlls: Vec<String> = ["xinput1_3.dll", "d3dx9_43.dll", "msvcr90.dll", "kernel32.dll", "xinput1_4.dll", "xaudio2_9.dll"].map(String::from).to_vec();
         assert_eq!(verbs_for_imports(&dlls), ["d3dx9_43", "vcrun2008", "xinput"]);
     }

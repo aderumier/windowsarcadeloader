@@ -330,6 +330,68 @@ pub fn resolve_kernel32(name: &str) -> Option<usize> {
 /// The list's key handle, never a real one.
 pub const PORTS_KEY: usize = 0x5e71a1;
 
+/// The emulated port list's key: the payload's own handle, or the real
+/// `HKLM\HARDWARE\DEVICEMAP\SERIALCOMM` key opened by a `RegOpenKeyExW` Mono resolved before
+/// the payload's hook (native Windows, Need for Speed Heat Takedown: the box's real list read,
+/// "STEERING INITIALIZATION FAILED").
+fn is_ports_key(key: P) -> bool {
+    key as usize == PORTS_KEY || key_name(key).is_some_and(|name| is_serialcomm_path(&name))
+}
+
+/// A registry key's full name (`\REGISTRY\MACHINE\...`), from `NtQueryKey`.
+fn key_name(key: P) -> Option<String> {
+    type F = unsafe extern "system" fn(P, u32, *mut u8, u32, *mut u32) -> i32;
+    static QUERY: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let f = *QUERY.get_or_init(|| unsafe {
+        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+        GetProcAddress(GetModuleHandleW(windows_sys::w!("ntdll.dll")), c"NtQueryKey".as_ptr().cast()).map_or(0, |f| f as usize)
+    });
+    // the predefined keys (HKEY_LOCAL_MACHINE...: 0x80000000.., sign-extended on 64-bit)
+    let v = key as isize;
+    let predefined = (v as i32) as isize == v && (0x8000_0000..=0x8000_0010).contains(&(v as i32 as u32));
+    if f == 0 || key.is_null() || predefined {
+        return None;
+    }
+    // KEY_NAME_INFORMATION: u32 byte length, then the UTF-16 name
+    let mut buf = [0u8; 600];
+    let mut len = 0u32;
+    if unsafe { std::mem::transmute::<usize, F>(f)(key, 3, buf.as_mut_ptr(), buf.len() as u32, &mut len) } != 0 {
+        return None;
+    }
+    let bytes = (u32::from_le_bytes(buf[..4].try_into().unwrap()) as usize).min(buf.len() - 4);
+    let wide: Vec<u16> = buf[4..4 + bytes].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    Some(String::from_utf16_lossy(&wide))
+}
+
+fn is_serialcomm_path(name: &str) -> bool {
+    name.to_ascii_uppercase().trim_end_matches('\\').ends_with("\\HARDWARE\\DEVICEMAP\\SERIALCOMM")
+}
+
+#[cfg(test)]
+mod ports_key_tests {
+    use super::is_serialcomm_path;
+
+    #[test]
+    fn serialcomm_key_names() {
+        assert!(is_serialcomm_path("\\REGISTRY\\MACHINE\\HARDWARE\\DEVICEMAP\\SERIALCOMM"));
+        assert!(is_serialcomm_path("\\REGISTRY\\MACHINE\\hardware\\devicemap\\SerialComm"));
+        assert!(!is_serialcomm_path("\\REGISTRY\\MACHINE\\HARDWARE\\DEVICEMAP\\VIDEO"));
+        assert!(!is_serialcomm_path("\\REGISTRY\\USER\\S-1\\Software\\SERIALCOMMX"));
+    }
+
+    #[test]
+    fn handle_names_read() {
+        // a real key's name comes back, the predefined ones are not queried
+        use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegOpenKeyExW};
+        let mut key = std::ptr::null_mut();
+        assert_eq!(unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, windows_sys::w!("HARDWARE"), 0, KEY_READ, &mut key) }, 0);
+        let name = super::key_name(key.cast()).unwrap();
+        unsafe { RegCloseKey(key) };
+        assert!(name.to_ascii_uppercase().ends_with("\\MACHINE\\HARDWARE"), "{name}");
+        assert!(super::key_name(HKEY_LOCAL_MACHINE.cast()).is_none());
+    }
+}
+
 /// The ports listed: [`PORT`] for the steering board; COM3 to COM5 for Hot Wheels: Kings of the
 /// Road (`KaboomManager` gives each of its boards the next port, COM1 skipped: its library is
 /// the payload's, no port opened).
@@ -349,7 +411,7 @@ fn wide(s: &str) -> Vec<u16> {
 /// `RegQueryInfoKeyW`: a value a port, no sub key.
 unsafe extern "system" fn reg_query_info_key_w(key: P, class: *mut u16, class_len: *mut u32, reserved: *mut u32, sub_keys: *mut u32, max_sub_key: *mut u32, max_class: *mut u32, values: *mut u32, max_value_name: *mut u32, max_value: *mut u32, security: *mut u32, last_write: *mut u64) -> i32 {
     type F = unsafe extern "system" fn(P, *mut u16, *mut u32, *mut u32, *mut u32, *mut u32, *mut u32, *mut u32, *mut u32, *mut u32, *mut u32, *mut u64) -> i32;
-    if key as usize != PORTS_KEY {
+    if !is_ports_key(key) {
         return unsafe { advapi32::<F>(c"RegQueryInfoKeyW")(key, class, class_len, reserved, sub_keys, max_sub_key, max_class, values, max_value_name, max_value, security, last_write) };
     }
     let set = |p: *mut u32, v: u32| {
@@ -357,6 +419,10 @@ unsafe extern "system" fn reg_query_info_key_w(key: P, class: *mut u16, class_le
             unsafe { *p = v };
         }
     };
+    static LOGGED: AtomicBool = AtomicBool::new(false);
+    if !LOGGED.swap(true, Ordering::Relaxed) {
+        log!("steering: serial port list read ({:?}, key {key:?})", listed());
+    }
     set(class_len, 0);
     set(sub_keys, 0);
     set(max_sub_key, 0);
@@ -375,12 +441,16 @@ unsafe extern "system" fn reg_query_info_key_w(key: P, class: *mut u16, class_le
 /// `RegEnumValueW`: a port's value.
 unsafe extern "system" fn reg_enum_value_w(key: P, index: u32, name: *mut u16, name_len: *mut u32, reserved: *mut u32, kind: *mut u32, data: *mut u8, data_len: *mut u32) -> i32 {
     type F = unsafe extern "system" fn(P, u32, *mut u16, *mut u32, *mut u32, *mut u32, *mut u8, *mut u32) -> i32;
-    if key as usize != PORTS_KEY {
+    if !is_ports_key(key) {
         return unsafe { advapi32::<F>(c"RegEnumValueW")(key, index, name, name_len, reserved, kind, data, data_len) };
     }
     let Some(port) = listed().get(index as usize) else {
         return 259; // ERROR_NO_MORE_ITEMS
     };
+    static LOGGED: AtomicBool = AtomicBool::new(false);
+    if !LOGGED.swap(true, Ordering::Relaxed) {
+        log!("steering: serial port {port} listed");
+    }
     let value = wide(&value_name(index as usize));
     if name_len.is_null() || (unsafe { *name_len } as usize) < value.len() {
         return 234; // ERROR_MORE_DATA
@@ -393,7 +463,7 @@ unsafe extern "system" fn reg_enum_value_w(key: P, index: u32, name: *mut u16, n
 /// `RegQueryValueExW`: a port's name (REG_SZ), by its value name.
 unsafe extern "system" fn reg_query_value_ex_w(key: P, name: *const u16, reserved: *mut u32, kind: *mut u32, data: *mut u8, data_len: *mut u32) -> i32 {
     type F = unsafe extern "system" fn(P, *const u16, *mut u32, *mut u32, *mut u8, *mut u32) -> i32;
-    if key as usize != PORTS_KEY {
+    if !is_ports_key(key) {
         return unsafe { advapi32::<F>(c"RegQueryValueExW")(key, name, reserved, kind, data, data_len) };
     }
     let name = if name.is_null() { String::new() } else { String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name, (0..).take_while(|&i| *name.add(i) != 0).count()) }) };

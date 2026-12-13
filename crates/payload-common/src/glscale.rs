@@ -524,7 +524,7 @@ unsafe fn generic_scale(hdc: *mut c_void) {
         ((fixed >> 16) as i32, (fixed & 0xFFFF) as i32)
     } else {
         let top = unsafe { GetAncestor(window, GA_ROOT) };
-        match crate::window::requested(top as _) {
+        match crate::window::requested_or_mode(top as _) {
             Some((w, h)) => (w as i32, h as i32),
             None => return,
         }

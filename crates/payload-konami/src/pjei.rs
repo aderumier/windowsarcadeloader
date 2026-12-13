@@ -313,3 +313,43 @@ pub extern "C" fn ac_io_pjei_control_parallel_on(_bits: u8) -> bool {
 pub extern "C" fn ac_io_pjei_control_parallel_off(_bits: u8) -> bool {
     true
 }
+
+// Imported, never called on this board's games' paths (Thrill Drive 4's td4.exe, fibacio.dll,
+// libtd4io.dll link them; under Wine missing imports are stubs, Windows refuses to start the
+// process: 0xc0000139). cdecl: the arguments, if any, stay the caller's.
+#[unsafe(no_mangle)]
+pub extern "C" fn ac_io_pjei_control_reset() -> bool {
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ac_io_pjei_req_get_control_status() -> bool {
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ac_io_pjei_req_secplug_check_softwareplug() -> bool {
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ac_io_pjei_req_secplug_check_systemplug() -> bool {
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ac_io_pjei_set_watchdog_time() -> bool {
+    true
+}
+
+#[cfg(test)]
+mod import_tests {
+    #[test]
+    fn thrill_drive_4_imports_answered() {
+        assert!(super::ac_io_pjei_control_reset());
+        assert!(super::ac_io_pjei_req_get_control_status());
+        assert!(super::ac_io_pjei_req_secplug_check_softwareplug());
+        assert!(super::ac_io_pjei_req_secplug_check_systemplug());
+        assert!(super::ac_io_pjei_set_watchdog_time());
+    }
+}
