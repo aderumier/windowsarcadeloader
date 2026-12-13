@@ -458,27 +458,28 @@ impl Resources {
         // a context state of our own (its own pipeline state)
         let mut device1: P = std::ptr::null_mut();
         if com!(device, 0, fn(*const GUID, *mut P) -> HRESULT, &IID_DEVICE1, &mut device1) < 0 {
-            return None;
+            return failed("no ID3D11Device1");
         }
         let level = com!(device, 37, fn() -> u32);
-        let hr = com!(device1, 47, fn(u32, *const u32, u32, u32, *const GUID, *mut u32, *mut P) -> HRESULT, 0, &level, 1, 7, &IID_DEVICE, std::ptr::null_mut(), &mut r.state);
+        let flags = wal_payload_common::d3d11_state::device_context_state_flags(device);
+        let hr = com!(device1, 47, fn(u32, *const u32, u32, u32, *const GUID, *mut u32, *mut P) -> HRESULT, flags, &level, 1, 7, &IID_DEVICE, std::ptr::null_mut(), &mut r.state);
         release(device1);
         if hr < 0 || com!(context, 0, fn(*const GUID, *mut P) -> HRESULT, &IID_CONTEXT1, &mut r.context1) < 0 {
-            return None;
+            return failed(&format!("context state {hr:#x}"));
         }
         // the picture's copy, sampled
         let copy_desc = Texture2DDesc { mip_levels: 1, array_size: 1, sample_count: 1, sample_quality: 0, usage: 0, bind_flags: 8, cpu_access: 0, misc: 0, ..desc };
         if com!(device, 5, fn(*const Texture2DDesc, P, *mut P) -> HRESULT, &copy_desc, std::ptr::null_mut(), &mut r.copy) < 0
             || com!(device, 7, fn(P, P, *mut P) -> HRESULT, r.copy, std::ptr::null_mut(), &mut r.view) < 0
         {
-            return None;
+            return failed(&format!("copy texture (format {})", desc.format));
         }
-        let vs = compile(c"vs_main", c"vs_4_0")?;
-        let ps = compile(c"ps_main", c"ps_4_0")?;
+        let Some(vs) = compile(c"vs_main", c"vs_4_0") else { return failed("vertex shader not compiled") };
+        let Some(ps) = compile(c"ps_main", c"ps_4_0") else { return failed("pixel shader not compiled") };
         if com!(device, 12, fn(*const u8, usize, P, *mut P) -> HRESULT, vs.as_ptr(), vs.len(), std::ptr::null_mut(), &mut r.vs) < 0
             || com!(device, 15, fn(*const u8, usize, P, *mut P) -> HRESULT, ps.as_ptr(), ps.len(), std::ptr::null_mut(), &mut r.ps) < 0
         {
-            return None;
+            return failed("shaders not created");
         }
         // linear, clamped
         let sampler: [u32; 13] = [0x15, 3, 3, 3, 0, 1, 1, 0, 0, 0, 0, 0, f32::MAX.to_bits()];
@@ -487,7 +488,7 @@ impl Resources {
         if com!(device, 23, fn(*const u32, *mut P) -> HRESULT, sampler.as_ptr(), &mut r.sampler) < 0
             || com!(device, 3, fn(*const u32, P, *mut P) -> HRESULT, buffer.as_ptr(), std::ptr::null_mut(), &mut r.constants) < 0
         {
-            return None;
+            return failed("sampler / constants not created");
         }
         if let Some((w, h, rgba)) = bezel() {
             let tex_desc = Texture2DDesc { width: w, height: h, mip_levels: 1, array_size: 1, format: 28, sample_count: 1, sample_quality: 0, usage: 0, bind_flags: 8, cpu_access: 0, misc: 0 };
@@ -514,6 +515,12 @@ impl Drop for Resources {
             release(p);
         }
     }
+}
+
+/// Logs why the composition's resources were not made.
+fn failed(why: &str) -> Option<Resources> {
+    log!("bbg: composition: {why}");
+    None
 }
 
 fn compose(swap: P) {
@@ -642,3 +649,4 @@ pub fn unity_screenshot() {
     let mut args = [m.string(&path)];
     m.invoke(s.capture as P, std::ptr::null_mut(), &mut args);
 }
+

@@ -351,7 +351,7 @@ RingEdge dumps so far).
 | `lethal-enforcers-3` | Lethal Enforcers 3 | konami | works (user: 100%), 1 gun, player 1's screen (rival's screen option), test menu | runs: attract mode / title screen |  | lamps, recoil, damage, life, ammo | not in the test |  |
 | `lethal-enforcers-3-2p` | Lethal Enforcers 3 (2 players) | konami | works (user: 100%), 2 guns, 2 screens side by side, test menu | runs: attract mode / title screen |  | lamps, recoil, damage, life, ammo | not in the test |  |
 | `coopers-9` | Cooper's 9 | konami | works (user: 100%), 2 guns, test menu | runs: attract mode / title screen |  | lamps, recoil, damage, life, ammo | not in the test |  |
-| `rainbow-bombergirl` | Rainbow Bomber Girl | konami | works (user: 100%) | runs, black picture |  |  | not in the test |  |
+| `rainbow-bombergirl` | Rainbow Bomber Girl | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `castlevania-the-arcade` | Castlevania: The Arcade | konami | works (user: 100%), Little Witch unlocked; attract movie black | runs: attract mode / title screen |  | lamps, damage, life, ammo | not in the test |  |
 | `silent-hill-the-arcade` | Silent Hill: The Arcade | konami | works (user: 100%) | runs, black picture |  | lamps, recoil | not in the test |  |
 | `action-deka` | Action Deka | konami | works (user: 100%) | runs: attract mode / title screen |  | lamps, hand controllers' RGB LEDs and vibration | not in the test |  |

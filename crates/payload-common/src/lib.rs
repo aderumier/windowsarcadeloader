@@ -193,6 +193,7 @@ pub mod icf;
 // images (elevator doors, a bezel) over Direct3D 11 pictures
 #[cfg(windows)]
 pub mod canvas_d3d11;
+pub mod d3d11_state;
 pub mod images_d3d11;
 // a touch screen's pointer over Direct3D 11 pictures
 #[cfg(windows)]
