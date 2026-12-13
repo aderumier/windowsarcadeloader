@@ -55,6 +55,8 @@ pub fn init() {
 static ORIG_GET_ADAPTERS_INFO: AtomicUsize = AtomicUsize::new(0);
 /// The most adapters reported (0: as many as fit).
 static CAP: AtomicUsize = AtomicUsize::new(0);
+/// Home network addresses (192.168.x.y) reported as 10.168.x.y ([`no_home_network`]).
+static NO_HOME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 type GetAdaptersInfo = unsafe extern "system" fn(*mut IP_ADAPTER_INFO, *mut u32) -> u32;
 
@@ -110,12 +112,55 @@ unsafe extern "system" fn get_adapters_info(out: *mut IP_ADAPTER_INFO, size: *mu
         a.GatewayList.Next = rebase(a.GatewayList.Next, from, to);
         a.DhcpServer.Next = rebase(a.DhcpServer.Next, from, to);
         a.CurrentIpAddress = rebase(a.CurrentIpAddress, from, to);
+        if NO_HOME.load(Ordering::Relaxed) {
+            let field = &mut a.IpAddressList.IpAddress.String;
+            let text: Vec<u8> = field.iter().take_while(|&&c| c != 0).map(|&c| c as u8).collect();
+            if let Some(new) = cabinet_address(&String::from_utf8_lossy(&text)) {
+                field.iter_mut().for_each(|c| *c = 0);
+                for (c, b) in field.iter_mut().zip(new.bytes()) {
+                    *c = b as _;
+                }
+            }
+        }
         unsafe { to.write(a) };
     }
     if fit < list.len() {
         log!("net: {} of {} network adapters reported", fit, list.len());
     }
     0
+}
+
+/// A home network address (192.168.x.y) as a cabinet's LAN would not have it: 10.168.x.y.
+fn cabinet_address(address: &str) -> Option<String> {
+    address.strip_prefix("192.168.").map(|rest| format!("10.168.{rest}"))
+}
+
+/// Hello! Pop'n Music refuses a 192.168.x.y address (popn.dll rva 0x75db0: 5-2000-0001 "unable
+/// to connect to the router"; 0.0.0.0 is 0002): the PC's home network one, read through AVS
+/// (`libavs-win32.dll`'s `GetAdaptersInfo`), reported as 10.168.x.y.
+pub fn no_home_network() {
+    NO_HOME.store(true, Ordering::Relaxed);
+    let name: Vec<u16> = "libavs-win32.dll".encode_utf16().chain(std::iter::once(0)).collect();
+    let module = unsafe { GetModuleHandleW(name.as_ptr()) } as usize;
+    let ours = get_adapters_info as *const () as usize;
+    match (module != 0).then(|| unsafe { iat::hook_module(module, "iphlpapi.dll", "GetAdaptersInfo", ours) }).flatten() {
+        Some(o) if o != ours => {
+            ORIG_GET_ADAPTERS_INFO.store(o, Ordering::Relaxed);
+            log!("net: AVS's 192.168.x.y addresses reported as 10.168.x.y");
+        }
+        Some(_) => {}
+        None => log!("net: libavs-win32.dll's GetAdaptersInfo not found"),
+    }
+}
+
+#[cfg(test)]
+mod cabinet_address_tests {
+    #[test]
+    fn home_network_moved() {
+        assert_eq!(super::cabinet_address("192.168.178.30").as_deref(), Some("10.168.178.30"));
+        assert_eq!(super::cabinet_address("10.0.0.5"), None);
+        assert_eq!(super::cabinet_address("0.0.0.0"), None);
+    }
 }
 
 /// Fits `GetAdaptersInfo` into the executable's buffer (Winning Eleven 2008).

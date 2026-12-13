@@ -14,6 +14,7 @@ pub mod abaas_gs;
 // AimeDB, the Aime card database (the card's Aime id)
 #[cfg(windows)]
 pub mod aimedb;
+pub mod icmp;
 // ALL.Net's server (PowerOn), the connections to it
 #[cfg(windows)]
 pub mod allnet;
@@ -307,6 +308,8 @@ pub fn start(name: &'static str) {
             // after dshow: its CoCreateInstance hook chained under this one
             com_local::init();
             dsound_speakers::init();
+            // native Windows: raw ICMP sockets (AVS's router ping) without administrator rights
+            icmp::install_avs();
             // `WAL_DS3D_HEAD_RELATIVE`: 3D sounds around the listener the game sets
             ds3d::init();
             peek::init();

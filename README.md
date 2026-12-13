@@ -341,7 +341,7 @@ RingEdge dumps so far).
 | `mocap-sports` | Mocap Sports | konami | headless (2026-12-06): boot to attract, coins, free play, test menu, menus, baseball and tennis (serve and return); 2 motion controllers (stick, buttons, swings) | runs: attract mode / title screen |  |  | not in the test |  |
 | `dance-dance-revolution-2013` | Dance Dance Revolution 2013 | konami | works (user: 100%), e-Amusement cards (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
 | `yugioh-duel-terminal-6` | Yu-Gi-Oh! 5D's Duel Terminal 6 | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
-| `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) | stops at error 5-2000-0001 (network check) |  |  | not in the test |  |
+| `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
 | `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | stops at a PCB error |  |  | not in the test |  |
 | `steel-chronicle-victroopers` | Steel Chronicle Victroopers | konami | works (user: 100%), two flight sticks, touch screen (mouse or gun), e-Amusement cards (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
 | `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | fails: exits at start |  |  | not in the test |  |

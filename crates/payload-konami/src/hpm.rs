@@ -134,6 +134,7 @@ pub fn init(module: *mut std::ffi::c_void) {
         None => log!("hpm: mixerSetControlDetails import not found"),
     }
     crate::net::adapters_fit();
+    crate::net::no_home_network();
     crate::icca::set_pin_on_poll();
     eamusement_setting(module);
 }
