@@ -31,6 +31,10 @@ args: [
 env:
   # free play (the test menu's COIN OPTIONS, set at each start; "0": coins)
   WAL_KONAMI_FREEPLAY: "1"
+  # native Windows: the game's windows left as the WS-Edition places them (its picture in its
+  # own window, the auxiliary one parked off the screen); fitted, the game's first window
+  # covered the picture, black
+  WAL_D3D_BORDERLESS: "0"
 
 options:
   - title: Game
