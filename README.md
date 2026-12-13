@@ -344,7 +344,7 @@ RingEdge dumps so far).
 | `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
 | `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | stops at a PCB error |  |  | not in the test |  |
 | `steel-chronicle-victroopers` | Steel Chronicle Victroopers | konami | works (user: 100%), two flight sticks, touch screen (mouse or gun), e-Amusement cards (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
-| `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | fails: exits at start |  |  | not in the test |  |
+| `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | runs: attract mode / title screen |  |  | not in the test |  |
 | `road-fighters-3d` | Road Fighters 3D | konami | works (headless tests: attract, race, test menu) | runs: attract mode / title screen |  |  | not in the test |  |
 | `contra-evolution` | Contra: Evolution | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `wartran-troopers` | Wartran Troopers | konami | works (user: 100%) | runs: attract mode / title screen |  | lamps, recoil, damage, life, ammo | not in the test |  |

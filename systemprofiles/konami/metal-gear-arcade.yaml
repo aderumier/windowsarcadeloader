@@ -14,7 +14,9 @@ name: Metal Gear Arcade
 
 # MGA.exe: a third-party online launcher; spice.exe / spicecfg.exe: another loader; D3D9.dll,
 # DDraw.dll, D3DImm.dll: dgVoodoo
-hide: [MGA.exe, spice.exe, spicecfg.exe, D3D9.dll, DDraw.dll, D3DImm.dll, dgVoodoo.conf]
+hide: [MGA.exe, spice.exe, spicecfg.exe]
+# the dump's dgVoodoo (D3D9 / DirectDraw to Direct3D 11) on native Windows; DXVK under Wine
+wine_hide: [D3D9.dll, DDraw.dll, D3DImm.dll, dgVoodoo.conf]
 
 env:
   WAL_ANSI_CODEPAGE: "932"
