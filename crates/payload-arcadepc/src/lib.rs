@@ -814,6 +814,10 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, reserved: *mut c
                 pads::disconnect();
                 let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
                 wal_payload_common::input_filter::init(exe, |_| false);
+                // MUSASHI\'s DLLs (loaded by SR2.dll, not through a hooked LoadLibrary) hooked as
+                // they load: MGNetWk.dll's DirectPlay classes from the loader's DirectPlay
+                // (Windows' own: its "install DirectPlay" window, native Windows)
+                wal_payload_common::late_hooks::watch_all_loads();
                 segarally2::init();
             }
             #[cfg(target_arch = "x86")]

@@ -25,7 +25,31 @@ static ORIG_LOAD: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
 fn path(base: usize) -> String {
     let mut buf = [0u16; 520];
     let n = unsafe { GetModuleFileNameW(base as _, buf.as_mut_ptr(), buf.len() as u32) } as usize;
-    String::from_utf16_lossy(&buf[..n]).to_lowercase()
+    drive_form(&String::from_utf16_lossy(&buf[..n]).to_lowercase())
+}
+
+/// A lowercase path of the launcher's mounted image (native Windows) in its drive's form: the
+/// image's network drive `\\mount\<letter>` names `\\mount\z\musashi\mgnetwk.dll` what the game
+/// loads from `z:\musashi\` (Sega Rally 2's subfolder DLLs: not hooked, its DirectPlay classes
+/// asked of Windows, which offered to install DirectPlay).
+fn drive_form(path: &str) -> String {
+    let Some(rest) = path.strip_prefix("\\\\mount\\") else { return path.to_string() };
+    let mut chars = rest.chars();
+    match (chars.next(), chars.next()) {
+        (Some(letter), Some('\\')) if letter.is_ascii_alphabetic() => format!("{letter}:\\{}", chars.as_str()),
+        _ => path.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod drive_form_tests {
+    #[test]
+    fn mount_share_as_its_drive() {
+        assert_eq!(super::drive_form("\\\\mount\\z\\musashi\\mgnetwk.dll"), "z:\\musashi\\mgnetwk.dll");
+        assert_eq!(super::drive_form("z:\\game.dll"), "z:\\game.dll");
+        assert_eq!(super::drive_form("\\\\server\\z\\game.dll"), "\\\\server\\z\\game.dll");
+        assert_eq!(super::drive_form("\\\\mount\\zz\\game.dll"), "\\\\mount\\zz\\game.dll");
+    }
 }
 
 /// The real `dll!name` (its export).

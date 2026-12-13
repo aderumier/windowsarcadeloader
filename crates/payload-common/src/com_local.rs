@@ -89,8 +89,57 @@ pub fn init() {
     if directplay_dir().is_some() {
         unsafe { hook_load_library(crate::iat::game_module()) };
         log!("com: DirectPlay from {}", directplay_dir().unwrap_or_default());
+        watch_stub_loads();
         preload_imported_directplay();
     }
+}
+
+/// Windows' DirectPlay stubs (system folder: their load opens the "install an optional feature"
+/// window) logged as they load, with their loader's return addresses.
+fn watch_stub_loads() {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+    #[repr(C)]
+    struct Loaded {
+        flags: u32,
+        full_name: *const UnicodeString,
+        base_name: *const UnicodeString,
+        base: usize,
+    }
+    #[repr(C)]
+    struct UnicodeString {
+        length: u16,
+        maximum: u16,
+        buffer: *const u16,
+    }
+    type Callback = unsafe extern "system" fn(u32, *const Loaded, *mut c_void);
+    type Register = unsafe extern "system" fn(u32, Callback, *mut c_void, *mut *mut c_void) -> i32;
+
+    unsafe extern "system" fn notified(reason: u32, data: *const Loaded, _context: *mut c_void) {
+        let Some(data) = (unsafe { data.as_ref() }).filter(|_| reason == 1) else { return };
+        let Some(name) = (unsafe { data.full_name.as_ref() }) else { return };
+        let path = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name.buffer, name.length as usize / 2) });
+        if !is_system_directplay_stub(&path) {
+            return;
+        }
+        let mut frames = [std::ptr::null_mut::<c_void>(); 24];
+        let n = unsafe { windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(0, frames.len() as u32, frames.as_mut_ptr(), std::ptr::null_mut()) } as usize;
+        let callers: Vec<String> = frames[..n].iter().filter_map(|f| crate::crash::symbolize(*f as usize)).filter(|s| !s.to_ascii_lowercase().starts_with("ntdll")).take(8).collect();
+        log!("com: Windows' DirectPlay stub {path} loaded, by {}", callers.join(" < "));
+    }
+
+    let ntdll = unsafe { GetModuleHandleA(c"ntdll.dll".as_ptr().cast()) };
+    let Some(register) = (unsafe { GetProcAddress(ntdll, c"LdrRegisterDllNotification".as_ptr().cast()) }) else { return };
+    let register: Register = unsafe { std::mem::transmute(register) };
+    let mut cookie = std::ptr::null_mut();
+    unsafe { register(0, notified, std::ptr::null_mut(), &mut cookie) };
+}
+
+/// A DirectPlay DLL of Windows' system folders (`System32`, `SysWOW64`): its stub.
+fn is_system_directplay_stub(path: &str) -> bool {
+    let l = path.to_ascii_lowercase().replace('/', "\\");
+    let (dir, file) = l.rsplit_once('\\').unwrap_or(("", &l));
+    let stem = file.strip_suffix(".dll").unwrap_or(file);
+    (dir.ends_with("\\system32") || dir.ends_with("\\syswow64")) && DIRECTPLAY_DLLS.contains(&stem)
 }
 
 /// The DirectPlay DLLs the game's folder DLLs import (their import tables: Sega Rally 2's
@@ -243,9 +292,10 @@ unsafe fn hook_create_process(module: usize) {
     }
 }
 
-/// The folder's `dpnsvr.exe` when `app` / `command` start it (by name or from the system folder:
-/// Windows' stub).
-fn dpnsvr_path(app: &str, command: &str) -> Option<String> {
+/// The DirectPlay server a command line starts (`dpnsvr.exe`, DirectPlay 8's; `dplaysvr.exe`,
+/// DirectPlay 4's lobby server), by name or from the system folder (Windows' stubs: their
+/// "install an optional feature" window), as its lowercase file name.
+fn directplay_server(app: &str, command: &str) -> Option<&'static str> {
     let first = |t: &str| -> String {
         let t = t.trim();
         let token = match t.strip_prefix('"') {
@@ -255,12 +305,43 @@ fn dpnsvr_path(app: &str, command: &str) -> Option<String> {
         token.to_ascii_lowercase()
     };
     let target = if app.is_empty() { first(command) } else { first(app) };
-    if !(target == "dpnsvr.exe" || target.ends_with("\\dpnsvr.exe") || target.ends_with("/dpnsvr.exe")) {
-        return None;
-    }
-    let path = format!("{}\\dpnsvr.exe", directplay_dir()?);
-    log!("com: {target} started as {path}");
+    let file = target.rsplit(['\\', '/']).next().unwrap_or_default();
+    ["dpnsvr.exe", "dplaysvr.exe"].into_iter().find(|s| *s == file)
+}
+
+/// The folder's DirectPlay server when `app` / `command` start one ([`directplay_server`]):
+/// Chase H.Q. 2's `dpnsvr.exe` (NETWORK SYSTEM ERROR with Windows' stub), Sega Rally 2's
+/// `dplaysvr.exe`.
+fn dpnsvr_path(app: &str, command: &str) -> Option<String> {
+    let server = directplay_server(app, command)?;
+    let path = format!("{}\\{server}", directplay_dir()?);
+    log!("com: {server} started as {path}");
     Some(path)
+}
+
+#[cfg(test)]
+mod stub_tests {
+    #[test]
+    fn system_folder_directplay_only() {
+        assert!(super::is_system_directplay_stub("C:\\WINDOWS\\SysWOW64\\DPLAYX.dll"));
+        assert!(super::is_system_directplay_stub("C:\\Windows\\System32\\dpwsockx.dll"));
+        assert!(!super::is_system_directplay_stub("C:\\windowslauncher\\runtimes\\x86\\directplay\\dplayx.dll"));
+        assert!(!super::is_system_directplay_stub("C:\\Windows\\SysWOW64\\dsound.dll"));
+    }
+}
+
+#[cfg(test)]
+mod directplay_server_tests {
+    use super::directplay_server;
+
+    #[test]
+    fn both_servers_by_name_or_path() {
+        assert_eq!(directplay_server("", "dpnsvr.exe"), Some("dpnsvr.exe"));
+        assert_eq!(directplay_server("C:\\Windows\\SysWOW64\\DPLAYSVR.EXE", ""), Some("dplaysvr.exe"));
+        assert_eq!(directplay_server("", "\"C:\\Windows\\system32\\dplaysvr.exe\" /x"), Some("dplaysvr.exe"));
+        assert_eq!(directplay_server("", "notdpnsvr.exe"), None);
+        assert_eq!(directplay_server("", "game.exe dpnsvr.exe"), None);
+    }
 }
 
 unsafe extern "system" fn create_process_a(app: *const u8, command: *mut u8, pa: P, ta: P, inherit: i32, flags: u32, env: P, dir: *const u8, si: P, pi: P) -> i32 {

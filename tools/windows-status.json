@@ -275,7 +275,7 @@
  "savage-quest": "runs: attract mode / title screen",
  "sega-golden-gun": "runs: attract mode / title screen",
  "sega-racing-classic": "runs: attract mode / title screen",
- "sega-rally-2": "runs, Windows' optional feature window (DirectPlay) over it",
+ "sega-rally-2": "runs, no DirectPlay window; the screen capture stays black (exclusive full screen?)",
  "sega-world-drivers-championship": "runs: network test all good, waits for the main cabinet",
  "senko-no-ronde-duo": "runs: attract mode / title screen",
  "senko-no-ronde-duo-typex2": "runs: attract mode / title screen",
