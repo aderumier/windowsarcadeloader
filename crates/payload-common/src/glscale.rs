@@ -156,6 +156,8 @@ struct Gl {
     clear: unsafe extern "system" fn(u32),
     color_mask: unsafe extern "system" fn(u8, u8, u8, u8),
     get_booleanv: unsafe extern "system" fn(u32, *mut u8),
+    read_buffer: unsafe extern "system" fn(u32),
+    draw_buffer: unsafe extern "system" fn(u32),
 }
 
 fn gl() -> Option<&'static Gl> {
@@ -183,6 +185,8 @@ fn gl() -> Option<&'static Gl> {
             clear: std::mem::transmute(core(c"glClear")?),
             color_mask: std::mem::transmute(core(c"glColorMask")?),
             get_booleanv: std::mem::transmute(core(c"glGetBooleanv")?),
+            read_buffer: std::mem::transmute(core(c"glReadBuffer")?),
+            draw_buffer: std::mem::transmute(core(c"glDrawBuffer")?),
         })
     })
     .as_ref()
@@ -196,6 +200,8 @@ const COLOR_BUFFER_BIT: u32 = 0x4000;
 const SCISSOR_TEST: u32 = 0x0C11;
 const LINEAR: u32 = 0x2601;
 const NEAREST: u32 = 0x2600;
+/// GL_BACK: the window's back buffer.
+const BACK: u32 = 0x0405;
 
 /// Before a swap: the game's `<w>x<h>` corner scaled over the window's back buffer.
 pub(crate) unsafe fn present(hdc: *mut c_void) {
@@ -247,12 +253,16 @@ pub(crate) unsafe fn present(hdc: *mut c_void) {
     unsafe { capture(hdc) };
 }
 
+/// The copy's framebuffer (the game's last picture, unscaled), made again for another size.
+static FBO: AtomicU32 = AtomicU32::new(0);
+static FBO_SIZE: AtomicU32 = AtomicU32::new(0);
+/// The game's pictures scaled ([`blit_scaled`] ran): its copies of the shown picture read from
+/// [`FBO`].
+static SCALED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// The `w`x`h` lower left corner of the bound window's back buffer drawn over all of it
 /// (`ww`x`wh`), centered, aspect kept (black bars) unless `stretch`; the game's GL state kept.
 unsafe fn blit_scaled(gl: &Gl, w: i32, h: i32, ww: i32, wh: i32, stretch: bool) {
-    // the copy's framebuffer, made again for another size
-    static FBO: AtomicU32 = AtomicU32::new(0);
-    static FBO_SIZE: AtomicU32 = AtomicU32::new(0);
     unsafe {
         // the game's state, restored after
         let (mut read, mut draw) = (0, 0);
@@ -281,12 +291,21 @@ unsafe fn blit_scaled(gl: &Gl, w: i32, h: i32, ww: i32, wh: i32, stretch: bool) 
             log!("glscale: {w}x{h} scaled to {ww}x{wh}{}", if stretch { " (stretched)" } else { "" });
         }
         (gl.disable)(SCISSOR_TEST);
-        // the corner into the framebuffer
+        // the corner into the framebuffer, read from the back buffer about to be shown (the
+        // window's read buffer may be the front one: Exception's screen copies, the last shown
+        // picture copied, black)
         (gl.bind_framebuffer)(READ_FRAMEBUFFER, 0);
+        (gl.bind_framebuffer)(DRAW_FRAMEBUFFER, 0);
+        let (mut read_buffer, mut draw_buffer) = (0, 0);
+        (gl.get_integerv)(0x0C02, &mut read_buffer); // GL_READ_BUFFER (the window's)
+        (gl.get_integerv)(0x0C01, &mut draw_buffer); // GL_DRAW_BUFFER
+        (gl.read_buffer)(BACK);
         (gl.bind_framebuffer)(DRAW_FRAMEBUFFER, fbo);
         (gl.blit_framebuffer)(0, 0, w, h, 0, 0, w, h, COLOR_BUFFER_BIT, NEAREST);
+        SCALED.store(true, Ordering::Relaxed);
         // the back buffer black, the picture over it, aspect kept, centered
         (gl.bind_framebuffer)(DRAW_FRAMEBUFFER, 0);
+        (gl.draw_buffer)(BACK);
         (gl.color_mask)(1, 1, 1, 1);
         (gl.clear_color)(0.0, 0.0, 0.0, 1.0);
         (gl.clear)(COLOR_BUFFER_BIT);
@@ -301,6 +320,10 @@ unsafe fn blit_scaled(gl: &Gl, w: i32, h: i32, ww: i32, wh: i32, stretch: bool) 
         (gl.bind_framebuffer)(READ_FRAMEBUFFER, fbo);
         (gl.blit_framebuffer)(0, 0, w, h, x, y, x + sw, y + sh, COLOR_BUFFER_BIT, LINEAR);
 
+        // the window's buffers as the game left them, then its framebuffers
+        (gl.bind_framebuffer)(READ_FRAMEBUFFER, 0);
+        (gl.read_buffer)(read_buffer as u32);
+        (gl.draw_buffer)(draw_buffer as u32);
         (gl.bind_framebuffer)(READ_FRAMEBUFFER, read as u32);
         (gl.bind_framebuffer)(DRAW_FRAMEBUFFER, draw as u32);
         if scissor != 0 {
@@ -354,6 +377,10 @@ pub fn init_generic() {
         AUTO_SIZE.store(w << 16 | h, Ordering::Relaxed);
     }
     AUTO_ON.store(true, Ordering::Relaxed);
+    // the game's copies of the shown picture (its front buffer) from its last unscaled picture
+    crate::late_hooks::hook("opengl32.dll", "glCopyTexImage2D", copy_tex_image as *const () as usize, &ORIG_COPY_TEX_IMAGE);
+    crate::late_hooks::hook("opengl32.dll", "glCopyTexSubImage2D", copy_tex_sub_image as *const () as usize, &ORIG_COPY_TEX_SUB_IMAGE);
+    crate::late_hooks::hook("opengl32.dll", "glReadPixels", read_pixels as *const () as usize, &ORIG_READ_PIXELS);
     crate::late_hooks::hook("gdi32.dll", "SwapBuffers", gdi_swap as *const () as usize, &ORIG_GDI_SWAP);
     crate::late_hooks::hook("opengl32.dll", "wglSwapBuffers", wgl_swap as *const () as usize, &ORIG_WGL_SWAP);
     // a renderer taking wglSwapBuffers from GetProcAddress (Wine's wined3d.dll a dump ships:
@@ -418,6 +445,66 @@ unsafe fn generic_present(hdc: *mut c_void) {
         unsafe { generic_scale(hdc) };
     }
     unsafe { capture(hdc) };
+}
+
+static ORIG_COPY_TEX_IMAGE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_COPY_TEX_SUB_IMAGE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_READ_PIXELS: AtomicUsize = AtomicUsize::new(0);
+
+/// A read of the window's front buffer (the picture shown) to take from the game's last picture:
+/// scaled pictures, the window's framebuffer read (`read_binding` 0), its front buffer
+/// (`GL_FRONT`, `GL_FRONT_LEFT`). Exception copies the shown picture for its blur: the scaled
+/// one, a second smaller picture over its own.
+fn reads_last_picture(scaled: bool, fbo: u32, read_binding: i32, read_buffer: i32) -> bool {
+    scaled && fbo != 0 && read_binding == 0 && matches!(read_buffer, 0x0404 | 0x0400)
+}
+
+/// `call` reading from the game's last unscaled picture when it reads the shown one.
+unsafe fn from_last_picture<R>(call: impl FnOnce() -> R) -> R {
+    let Some(gl) = gl() else { return call() };
+    let fbo = FBO.load(Ordering::Relaxed);
+    let (mut binding, mut buffer) = (0, 0);
+    unsafe {
+        (gl.get_integerv)(0x8CAA, &mut binding); // GL_READ_FRAMEBUFFER_BINDING
+        (gl.get_integerv)(0x0C02, &mut buffer); // GL_READ_BUFFER
+    }
+    if !reads_last_picture(SCALED.load(Ordering::Relaxed), fbo, binding, buffer) {
+        return call();
+    }
+    unsafe { (gl.bind_framebuffer)(READ_FRAMEBUFFER, fbo) };
+    let r = call();
+    unsafe { (gl.bind_framebuffer)(READ_FRAMEBUFFER, 0) };
+    r
+}
+
+unsafe extern "system" fn copy_tex_image(target: u32, level: i32, format: u32, x: i32, y: i32, w: i32, h: i32, border: i32) {
+    let orig: unsafe extern "system" fn(u32, i32, u32, i32, i32, i32, i32, i32) = unsafe { std::mem::transmute(ORIG_COPY_TEX_IMAGE.load(Ordering::Relaxed)) };
+    unsafe { from_last_picture(|| orig(target, level, format, x, y, w, h, border)) }
+}
+
+unsafe extern "system" fn copy_tex_sub_image(target: u32, level: i32, xoff: i32, yoff: i32, x: i32, y: i32, w: i32, h: i32) {
+    let orig: unsafe extern "system" fn(u32, i32, i32, i32, i32, i32, i32, i32) = unsafe { std::mem::transmute(ORIG_COPY_TEX_SUB_IMAGE.load(Ordering::Relaxed)) };
+    unsafe { from_last_picture(|| orig(target, level, xoff, yoff, x, y, w, h)) }
+}
+
+unsafe extern "system" fn read_pixels(x: i32, y: i32, w: i32, h: i32, format: u32, kind: u32, data: *mut c_void) {
+    let orig: unsafe extern "system" fn(i32, i32, i32, i32, u32, u32, *mut c_void) = unsafe { std::mem::transmute(ORIG_READ_PIXELS.load(Ordering::Relaxed)) };
+    unsafe { from_last_picture(|| orig(x, y, w, h, format, kind, data)) }
+}
+
+#[cfg(test)]
+mod last_picture_tests {
+    #[test]
+    fn front_buffer_reads_only() {
+        // Exception's copy of the shown picture once scaled
+        assert!(super::reads_last_picture(true, 3, 0, 0x0404));
+        assert!(super::reads_last_picture(true, 3, 0, 0x0400));
+        // its own framebuffer, the back buffer, nothing scaled yet
+        assert!(!super::reads_last_picture(true, 3, 5, 0x0404));
+        assert!(!super::reads_last_picture(true, 3, 0, 0x0405));
+        assert!(!super::reads_last_picture(false, 3, 0, 0x0404));
+        assert!(!super::reads_last_picture(true, 0, 0, 0x0404));
+    }
 }
 
 /// Native Windows: an OpenGL window covering exactly the screen goes full screen (its own

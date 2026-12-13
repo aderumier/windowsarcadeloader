@@ -4,7 +4,8 @@
 //! Heart 2's XACT 3.5 engine stayed null, the game crashed at its first sound category). A
 //! `CoCreateInstance` answering "class not registered" asks those DLLs' `DllGetClassObject` for
 //! the class and makes the object from its factory (Wine: the prefix's `xact` verb registers
-//! them; nothing to do).
+//! them; nothing to do). The game's own folder is asked first: the dump's DLLs (Exception's
+//! `XAudio2_3.dll`) before the runtimes' copies.
 //!
 //! DirectPlay: Windows 10/11 registers its classes to stub DLLs that ask to install the DirectPlay
 //! feature (Battle Gear 4's "Play"). Its classes come from the real DLLs of
@@ -368,26 +369,48 @@ fn servers(directplay: bool) -> &'static Mutex<Option<Vec<(String, usize)>>> {
     if directplay { &DIRECTPLAY } else { &RUNTIMES }
 }
 
+/// The COM server DLLs of `dirs`, as full paths: the folders in order (the game's own folder
+/// before the loader's runtimes: the dump's DLLs first), in each the newest version first (a class
+/// of several versions comes from the last one); a DLL name found in an earlier folder is skipped.
+fn server_files(dirs: &[String], directplay: bool) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for dir in dirs {
+        let Ok(entries) = std::fs::read_dir(dir) else { continue };
+        let mut names: Vec<String> = entries
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| {
+                let l = n.to_ascii_lowercase();
+                l.ends_with(".dll") && (directplay || SERVERS.iter().any(|s| l.starts_with(s)))
+            })
+            .filter(|n| !seen.contains(&n.to_ascii_lowercase()))
+            .collect();
+        names.sort_by_key(|n| n.to_ascii_lowercase());
+        names.reverse();
+        for name in names {
+            seen.push(name.to_ascii_lowercase());
+            out.push(format!("{}\\{name}", dir.trim_end_matches(['\\', '/'])));
+        }
+    }
+    out
+}
+
 fn load_servers(directplay: bool) -> Vec<(String, usize)> {
     use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
     let runtimes = std::env::var("WAL_RUNTIMES").unwrap_or_default();
-    let dir = if directplay { format!("{}\\directplay", runtimes.trim_end_matches(['\\', '/'])) } else { runtimes };
+    let dirs = if directplay {
+        vec![format!("{}\\directplay", runtimes.trim_end_matches(['\\', '/']))]
+    } else {
+        // the dump's own XAudio2 / XACT DLLs (Exception's XAudio2_3.dll) before the runtimes'
+        let game = game_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+        vec![game, runtimes]
+    };
+    let files = server_files(&dirs, directplay);
+    log!("com: {} COM server DLL(s) in {}", files.len(), dirs.join(", "));
     let mut out = Vec::new();
-    let Ok(entries) = std::fs::read_dir(&dir) else { return out };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|n| {
-            let l = n.to_ascii_lowercase();
-            l.ends_with(".dll") && (directplay || SERVERS.iter().any(|s| l.starts_with(s)))
-        })
-        .collect();
-    // newest first: a class of several versions comes from the last one
-    names.sort();
-    names.reverse();
-    log!("com: {} COM server DLL(s) in {dir}", names.len());
-    for name in names {
-        let path: Vec<u16> = format!("{}\\{name}", dir.trim_end_matches(['\\', '/'])).encode_utf16().chain([0]).collect();
+    for file in files {
+        let path: Vec<u16> = file.encode_utf16().chain([0]).collect();
         let module = unsafe { LoadLibraryExW(path.as_ptr(), std::ptr::null_mut(), LOAD_WITH_ALTERED_SEARCH_PATH) };
         if module.is_null() {
             continue;
@@ -399,10 +422,33 @@ fn load_servers(directplay: bool) -> Vec<(String, usize)> {
             unsafe { hook_create_process(module as usize) };
         }
         if let Some(get) = unsafe { GetProcAddress(module, c"DllGetClassObject".as_ptr().cast()) } {
-            out.push((name, get as usize));
+            out.push((file, get as usize));
         }
     }
     out
+}
+
+#[cfg(test)]
+mod server_files_tests {
+    #[test]
+    fn dump_folder_first() {
+        let base = std::env::temp_dir().join(format!("wal-com-servers-{}", std::process::id()));
+        let (game, runtimes) = (base.join("game"), base.join("runtimes"));
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::create_dir_all(&runtimes).unwrap();
+        for f in ["XAudio2_3.dll", "SDL.dll", "game.exe"] {
+            std::fs::write(game.join(f), b"").unwrap();
+        }
+        for f in ["xaudio2_3.dll", "xaudio2_7.dll", "xactengine3_3.dll", "d3dx9_43.dll"] {
+            std::fs::write(runtimes.join(f), b"").unwrap();
+        }
+        let dirs = [game.to_string_lossy().into_owned(), runtimes.to_string_lossy().into_owned()];
+        let names: Vec<String> = super::server_files(&dirs, false).iter().map(|f| f.rsplit('\\').next().unwrap().to_string()).collect();
+        // the dump's XAudio2_3 first, the runtimes' copy of it skipped, newest first in a folder
+        assert_eq!(names, ["XAudio2_3.dll", "xaudio2_7.dll", "xactengine3_3.dll"]);
+        assert!(super::server_files(&[base.join("none").to_string_lossy().into_owned()], false).is_empty());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }
 
 /// The object of class `clsid` from the runtime DLLs, when one of them serves it.

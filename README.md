@@ -120,7 +120,7 @@ RingEdge dumps so far).
 | `dragon-dance` | Dragon Dance | nesica | works (user), smoke and sparkle effects correct with d7vk; crash on applying saved display settings fixed by a code patch | runs: attract mode / title screen |  |  | not in the test |  |
 | `elevator-action` | Elevator Action Death Parade | nesica | works (user: 100%), 4:3 | runs: attract mode / title screen |  |  | not in the test |  |
 | `en-eins-perfektewelt` | EN-Eins Perfektewelt | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
-| `exception` | Exception | nesica | works fullscreen (user) | runs, black picture |  |  | not in the test |  |
+| `exception` | Exception | nesica | works fullscreen (user) | runs: attract mode / title screen |  |  | not in the test |  |
 | `gouketsuji-ichizoku` | Gouketsuji Ichizoku: Matsuri Senzo Kuyou | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
 | `homura` | Homura | nesica | works (user), sound effects and music in game; attract demo silent, as under Windows (original or dump, not the loader) | runs: attract mode / title screen |  |  | not in the test |  |
 | `hyper-street-fighter-2` | Hyper Street Fighter II: The Anniversary Edition | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
