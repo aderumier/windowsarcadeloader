@@ -111,7 +111,7 @@ RingEdge dumps so far).
 | `chaos-breaker` | Chaos Breaker | nesica | in fight, music | runs: attract mode / title screen |  |  | not in the test |  |
 | `chaos-code-103` | Chaos Code: New Sign of Catastrophe 1.03 | nesica | in fight (user) | runs: attract mode / title screen |  |  | not in the test |  |
 | `chaos-code-211` | Chaos Code: New Sign of Catastrophe 2.11 | nesica | in fight (user) | runs: attract mode / title screen |  |  | not in the test |  |
-| `crimzon-clover` | Crimzon Clover | nesica | works fullscreen (user: 100%; 1280x800: pillarboxed on a 16:9 screen) | stops at a text screen |  |  | not in the test |  |
+| `crimzon-clover` | Crimzon Clover | nesica | works fullscreen (user: 100%; 1280x800: pillarboxed on a 16:9 screen) | runs: attract mode / title screen |  |  | not in the test |  |
 | `daemon-bride` | Daemon Bride: Additional Gain | nesica | in fight | runs: attract mode / title screen |  |  | not in the test |  |
 | `dariusburst-another-chronicle` | Dariusburst Another Chronicle (1.05) | nesica | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `dariusburst-another-chronicle-ex` | Dariusburst Another Chronicle EX | nesica | works (user: 100%), 4 players, sound, test menu in Japanese | runs: attract mode / title screen |  |  | not in the test |  |
@@ -121,12 +121,12 @@ RingEdge dumps so far).
 | `elevator-action` | Elevator Action Death Parade | nesica | works (user: 100%), 4:3 | runs: attract mode / title screen |  |  | not in the test |  |
 | `en-eins-perfektewelt` | EN-Eins Perfektewelt | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
 | `exception` | Exception | nesica | works fullscreen (user) | runs, black picture |  |  | not in the test |  |
-| `gouketsuji-ichizoku` | Gouketsuji Ichizoku: Matsuri Senzo Kuyou | nesica | works (user) | runs, black picture |  |  | not in the test |  |
+| `gouketsuji-ichizoku` | Gouketsuji Ichizoku: Matsuri Senzo Kuyou | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
 | `homura` | Homura | nesica | works (user), sound effects and music in game; attract demo silent, as under Windows (original or dump, not the loader) | runs: attract mode / title screen |  |  | not in the test |  |
 | `hyper-street-fighter-2` | Hyper Street Fighter II: The Anniversary Edition | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
 | `ikaruga` | Ikaruga | nesica | in game (user) | runs: attract mode / title screen |  |  | not in the test |  |
-| `kof-2002-um` | The King of Fighters 2002 Unlimited Match | nesica | works (user) | stops at a NESYS text screen (garbled) |  |  | not in the test |  |
-| `kof-98-umfe` | The King of Fighters '98 Ultimate Match Final Edition | nesica | works (user) | stops at a NESYS text screen (garbled) |  |  | not in the test |  |
+| `kof-2002-um` | The King of Fighters 2002 Unlimited Match | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
+| `kof-98-umfe` | The King of Fighters '98 Ultimate Match Final Edition | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
 | `kof-xiii-climax` | The King of Fighters XIII Climax | nesica | in game, movies | runs: attract mode / title screen |  |  | not in the test |  |
 | `magical-beat` | Magical Beat | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
 | `nitroplus-blasterz` | Nitroplus Blasterz: Heroines Infinite Duel | nesica | works (user) | runs: attract mode / title screen |  |  | not in the test |  |
@@ -468,7 +468,7 @@ RingEdge dumps so far).
 | `puzzle-and-dragons-battle-tournament` | Puzzle & Dragons Battle Tournament | nesica | works (user: 100%); headless (2026-11-23): NESiCA play (registration, saves, returning card), story battles, gacha, free play, test menu; user: free play, red dot | runs: attract mode / title screen |  |  | not in the test |  |
 | `gunslinger-stratos-2` | Gunslinger Stratos 2 | nesica | user 100% (2026-11-17), G devices, two lightguns, free play, intro and attract movies; NESiCA play unavailable (no game server) | runs: first boot's G device setup screen (set once, as on the cabinet) |  |  | not in the test |  |
 | `gunslinger-stratos-3` | Gunslinger Stratos 3 | nesica | works (headless tests: first boot G device setup, test menu, attract with its movies, free play, guest play into a mission); NESiCA play and voice chat unavailable (no game servers) | runs: first boot's G device setup screen (set once, as on the cabinet) |  |  | not in the test |  |
-| `love-live-school-idol-festival-after-school-activity-next-stage` | Love Live! School Idol Festival ~after school ACTIVITY~ Next Stage | nesica | works (headless tests: test menu and I/O tests, free play, guest play, NESiCA play with the payload's title server: registration, a credit of two songs saved, returning card) | stops at an offline authentication error |  |  | not in the test |  |
+| `love-live-school-idol-festival-after-school-activity-next-stage` | Love Live! School Idol Festival ~after school ACTIVITY~ Next Stage | nesica | works (headless tests: test menu and I/O tests, free play, guest play, NESiCA play with the payload's title server: registration, a credit of two songs saved, returning card) | runs: attract mode / title screen |  |  | not in the test |  |
 | `mario-and-sonic-at-tokyo-2020-olympic-games` | Mario & Sonic at the Tokyo 2020 Olympic Games | alls | user 100% (2026-11-08) | runs: attract mode / title screen |  | lamps (IO4) | not in the test |  |
 | `house-of-the-dead-scarlet-dawn` | The House of the Dead: Scarlet Dawn | alls | user 100% (2026-11-08), 2 guns | runs: attract mode / title screen |  | lamps | not in the test |  |
 | `sega-world-drivers-championship` | Sega World Drivers Championship | alls | user-tested (2026-11-08): power-on test all GOOD, card registration with name entry, a race, the save, the returning player's licence | runs: network test all good, waits for the main cabinet |  | lamps (IO4) | not in the test |  |
