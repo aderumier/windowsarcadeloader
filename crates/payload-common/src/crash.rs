@@ -87,6 +87,7 @@ pub fn init() {
         unsafe { AddVectoredExceptionHandler(1, Some(thread_name_handler)) };
         // who ends the game, with which code (an old C runtime's abort() is a silent
         // ExitProcess(3): Arctic Thunder, Ultimate Arctic Thunder on native Windows)
+        STARTED.get_or_init(std::time::Instant::now);
         // (a second later: the game module and its folder set by the system payload first)
         std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_secs(1));
@@ -98,7 +99,7 @@ pub fn init() {
 static ORIG_EXIT_PROCESS: AtomicUsize = AtomicUsize::new(0);
 
 unsafe extern "system" fn exit_process(code: u32) {
-    if logged_exit(code) {
+    if logged_exit(code, STARTED.get().map_or(0, |t| t.elapsed().as_secs())) {
         let mut frames = [std::ptr::null_mut::<std::ffi::c_void>(); 12];
         let n = unsafe { windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(1, frames.len() as u32, frames.as_mut_ptr(), std::ptr::null_mut()) } as usize;
         let callers: Vec<String> = frames[..n].iter().map(|&f| symbolize(f as usize).unwrap_or_else(|| format!("{f:?}"))).collect();
@@ -108,18 +109,41 @@ unsafe extern "system" fn exit_process(code: u32) {
     unsafe { orig(code) }
 }
 
-/// An exit worth its callers in the log: not a clean one (0).
-fn logged_exit(code: u32) -> bool {
-    code != 0
+/// The payload unloaded at the process' end (its `DLL_PROCESS_DETACH`, `reserved` set): in the
+/// first minute, who ended it (any way but TerminateProcess: the C runtime DLL's exit, which
+/// the executable's ExitProcess import hook misses: ReVolt on native Windows).
+pub fn at_process_exit() {
+    let secs = STARTED.get().map_or(u64::MAX, |t| t.elapsed().as_secs());
+    // ExitProcess sets the status before the DLLs are detached (STILL_ACTIVE: not known)
+    let mut code = 0u32;
+    unsafe { windows_sys::Win32::System::Threading::GetExitCodeProcess(windows_sys::Win32::System::Threading::GetCurrentProcess(), &mut code) };
+    let code = if code == 259 { 0 } else { code };
+    if !logged_exit(code, secs) {
+        return;
+    }
+    let mut frames = [std::ptr::null_mut::<std::ffi::c_void>(); 24];
+    let n = unsafe { windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(0, frames.len() as u32, frames.as_mut_ptr(), std::ptr::null_mut()) } as usize;
+    let callers: Vec<String> = frames[..n].iter().map(|&f| symbolize(f as usize).unwrap_or_else(|| format!("{f:?}"))).collect();
+    log!("exit: process ending with code {code:#x} after {secs} s, from {}", callers.join(" < "));
+}
+
+/// When the payload started (early clean exits are failures to start: ReVolt's exit 0 after
+/// its display mode change, native Windows).
+static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// An exit worth its callers in the log: a failure (not 0), or a clean one in the first minute.
+fn logged_exit(code: u32, secs: u64) -> bool {
+    code != 0 || secs < 60
 }
 
 #[cfg(test)]
 mod exit_tests {
     #[test]
     fn failures_logged() {
-        assert!(super::logged_exit(3));
-        assert!(super::logged_exit(0xC000_0005));
-        assert!(!super::logged_exit(0));
+        assert!(super::logged_exit(3, 600));
+        assert!(super::logged_exit(0xC000_0005, 600));
+        assert!(super::logged_exit(0, 5));
+        assert!(!super::logged_exit(0, 600));
     }
 }
 

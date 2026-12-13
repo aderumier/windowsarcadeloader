@@ -8,8 +8,9 @@
 //!   (Mono's `SerialPort`, 115200 bauds: `kernel32`'s serial functions through `DllImport`,
 //!   `payload-common`'s `serial`) until a board answers `GET_TARGET_INFO` with product 1, firmware
 //!   5.35 (else it flashes the firmware). The LED strips and spotlight boards' managers then try
-//!   the same port: refused while the steering board has it open, as a real port's exclusive
-//!   access (else their probes would read its stream).
+//!   every port: the steering board's refused while it is open, as a real port's exclusive
+//!   access (else their probes would read its stream); their boards are on COM4 and COM5
+//!   (`nfsboards.rs`).
 //! - **Frames.** `FE src cmd len(u16) payload.. sum`: `sum` makes the xor of `FE` and every
 //!   byte after it 0; the board escapes a `FE` byte as `FE FE` (the PC escapes only its sum).
 //! - **Board to PC.** Every poll (15 ms) `EVENT_STEERING_POSITION` (14: wheel -1..=1, positive
@@ -253,23 +254,30 @@ pub fn init() {
     log!("steering: Need for Speed steering board on {PORT}, force feedback {}%", ffb_strength());
 }
 
-// The port, exclusive: refused while open.
+// The ports, exclusive: refused while open.
 
 type P = *mut c_void;
-static OPEN: AtomicBool = AtomicBool::new(false);
+/// Which of the emulated ports are open: the steering board's, then the other boards'
+/// (`nfsboards.rs`).
+static OPEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-fn is_board(h: P) -> bool {
-    serial::port_of(h).is_some_and(|p| p.eq_ignore_ascii_case(PORT))
+/// One of the emulated ports: the steering board's, the LED strips' or the spotlight's.
+fn emulated_port(name: &str) -> Option<&'static str> {
+    let name = name.strip_prefix("\\\\.\\").unwrap_or(name);
+    [PORT].into_iter().chain(crate::nfsboards::PORTS).find(|p| p.eq_ignore_ascii_case(name))
 }
 
-/// A second open of the board's port refused (the LED strips and spotlight managers try it
-/// again every few seconds: logged once).
+/// A second open of an emulated port refused, as a real port's exclusive access (the
+/// managers probe every listed port, again every few seconds: logged once per port).
 fn refused(name: &str) -> bool {
-    static LOGGED: AtomicBool = AtomicBool::new(false);
-    let refuse = OPEN.load(Ordering::Relaxed) && name.strip_prefix("\\\\.\\").unwrap_or(name).eq_ignore_ascii_case(PORT);
+    static LOGGED: Mutex<Vec<&str>> = Mutex::new(Vec::new());
+    let Some(port) = emulated_port(name) else { return false };
+    let refuse = OPEN.lock().unwrap().iter().any(|p| p == port);
     if refuse {
-        if !LOGGED.swap(true, Ordering::Relaxed) {
-            log!("steering: {PORT} already open: access denied");
+        let mut logged = LOGGED.lock().unwrap();
+        if !logged.contains(&port) {
+            logged.push(port);
+            log!("steering: {port} already open: access denied");
         }
         unsafe { windows_sys::Win32::Foundation::SetLastError(5) }; // ERROR_ACCESS_DENIED
     }
@@ -277,8 +285,8 @@ fn refused(name: &str) -> bool {
 }
 
 fn opened(h: P) -> P {
-    if is_board(h) {
-        OPEN.store(true, Ordering::Relaxed);
+    if let Some(port) = serial::port_of(h).and_then(|p| emulated_port(&p)) {
+        OPEN.lock().unwrap().push(port.to_string());
     }
     h
 }
@@ -307,8 +315,8 @@ unsafe extern "system" fn create_file_w(name: *const u16, a: u32, s: u32, sa: P,
 
 unsafe extern "system" fn close_handle(h: P) -> i32 {
     type F = unsafe extern "system" fn(P) -> i32;
-    if is_board(h) {
-        OPEN.store(false, Ordering::Relaxed);
+    if let Some(port) = serial::port_of(h).and_then(|p| emulated_port(&p)) {
+        OPEN.lock().unwrap().retain(|p| p != port);
     }
     let close: F = unsafe { std::mem::transmute(serial::replacement("CloseHandle").unwrap()) };
     unsafe { close(h) }
@@ -324,8 +332,8 @@ pub fn resolve_kernel32(name: &str) -> Option<usize> {
     }
 }
 
-// The serial port list (`HARDWARE\DEVICEMAP\SERIALCOMM`): the board's port only, or Hot
-// Wheels' three boards' ports.
+// The serial port list (`HARDWARE\DEVICEMAP\SERIALCOMM`): the three boards' ports (Need for
+// Speed's steering, LED strips and spotlight; Hot Wheels' three boards).
 
 /// The list's key handle, never a real one.
 pub const PORTS_KEY: usize = 0x5e71a1;
@@ -396,7 +404,8 @@ mod ports_key_tests {
 /// Road (`KaboomManager` gives each of its boards the next port, COM1 skipped: its library is
 /// the payload's, no port opened).
 fn listed() -> &'static [&'static str] {
-    if enabled() { &[PORT] } else { &["COM3", "COM4", "COM5"] }
+    // Need for Speed: the steering board's, the LED strips' and the spotlight's (`nfsboards.rs`)
+    &["COM3", "COM4", "COM5"]
 }
 
 /// A port's value name.
@@ -518,5 +527,16 @@ pub fn resolve_advapi32(name: &str) -> Option<usize> {
         "RegQueryValueEx" => Some(reg_query_value_ex_w as *const () as usize),
         "RegCloseKey" => Some(reg_close_key as *const () as usize),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod port_tests {
+    #[test]
+    fn emulated_ports() {
+        assert_eq!(super::emulated_port("\\\\.\\COM3"), Some("COM3"));
+        assert_eq!(super::emulated_port("com4"), Some("COM4"));
+        assert_eq!(super::emulated_port("COM5"), Some("COM5"));
+        assert_eq!(super::emulated_port("COM6"), None);
     }
 }

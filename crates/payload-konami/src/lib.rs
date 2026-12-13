@@ -363,6 +363,10 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         }
         if gti_club::detected() {
             gti_club::init(module);
+            // its CONF/NVRAM backup data survives a SquashFS image (whole seconds), else every
+            // boot from the image is "ERROR 5-2514-0000 ... BACKUP DATA IS INITIALIZED" (f24.rs:
+            // backup data)
+            f24::backup_times();
             // its cabinets on other PCs (WAL_LINK): its own CABINET ID
             gti_club::link();
             log!("konami: HBHI board, HGTH wheel board and card reader emulated (GTI Club)");

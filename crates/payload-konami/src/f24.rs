@@ -536,3 +536,19 @@ pub fn init() {
     crate::f24_screen::init();
     log!("f24: I/O board and camera board emulated (Gashaaaan)");
 }
+
+#[cfg(test)]
+mod backup_time_tests {
+    #[test]
+    fn times_rounded_down_to_the_second() {
+        // BY_HANDLE_FILE_INFORMATION: attributes, then creation / access / write FILETIMEs
+        let mut info = [0u8; 52];
+        for (i, offset) in [4, 12, 20].into_iter().enumerate() {
+            info[offset..offset + 8].copy_from_slice(&(133_000_000_012_345_678u64 + i as u64).to_le_bytes());
+        }
+        unsafe { super::whole_seconds(info.as_mut_ptr()) };
+        for offset in [4, 12, 20] {
+            assert_eq!(u64::from_le_bytes(info[offset..offset + 8].try_into().unwrap()), 133_000_000_010_000_000);
+        }
+    }
+}

@@ -374,6 +374,96 @@ fn no_mode_change() {
     }
     NO_MODE.store(true, Ordering::Relaxed);
     log!("window: display mode changes not done{}", if wined3d != 0 { " (wined3d's too)" } else { "" });
+    // native Windows lists only 32-bit modes, Wine also 16-bit ones: a game looking for its
+    // 16-bit mode finds one (the change itself is not done anyway). `WAL_DISPLAY_MODES_16BIT=1`
+    // only: the list twice as long overflows the mode tables of other games (Arctic Thunder,
+    // Ultimate Arctic Thunder: gone without an exit call after their device was made)
+    if sixteen_bit_modes(crate::registry::under_wine(), std::env::var("WAL_DESKTOP_SIZE").is_ok(), std::env::var("WAL_DISPLAY_MODES_16BIT").ok().as_deref()) {
+        hook_game("EnumDisplaySettingsA", enum_display_settings_a as *const () as usize, &ORIG_ENUM_A);
+        hook_game("EnumDisplaySettingsW", enum_display_settings_w as *const () as usize, &ORIG_ENUM_W);
+        log!("window: 16-bit copies of the display modes listed");
+    }
+}
+
+/// The 16-bit copies of the display modes: native Windows, no desktop size, the profile's
+/// `WAL_DISPLAY_MODES_16BIT=1`.
+fn sixteen_bit_modes(wine: bool, desktop_size: bool, setting: Option<&str>) -> bool {
+    !wine && !desktop_size && setting.is_some_and(|v| v.trim() == "1")
+}
+
+#[cfg(test)]
+mod sixteen_bit_mode_tests {
+    #[test]
+    fn opt_in_on_native_windows_only() {
+        assert!(super::sixteen_bit_modes(false, false, Some("1")));
+        assert!(!super::sixteen_bit_modes(false, false, None));
+        assert!(!super::sixteen_bit_modes(true, false, Some("1")));
+        assert!(!super::sixteen_bit_modes(false, true, Some("1")));
+    }
+}
+
+static ORIG_ENUM_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_ENUM_W: AtomicUsize = AtomicUsize::new(0);
+/// The system's mode count (its last index + 1), counted at the first listing past it.
+static REAL_MODES: AtomicU32 = AtomicU32::new(0);
+
+/// Mode `index` of the list the game sees: the system's modes, then a 16-bit copy of each (Burning
+/// Striker: "800x600x16 not supported" on native Windows). `(system index, as 16-bit)`.
+fn listed_mode(index: u32, real: u32) -> (u32, bool) {
+    if real == 0 || index < real { (index, false) } else { (index - real, true) }
+}
+
+#[cfg(test)]
+mod listed_mode_tests {
+    #[test]
+    fn copies_after_the_real_modes() {
+        assert_eq!(super::listed_mode(3, 10), (3, false));
+        assert_eq!(super::listed_mode(10, 10), (0, true));
+        assert_eq!(super::listed_mode(14, 10), (4, true));
+        assert_eq!(super::listed_mode(5, 0), (5, false));
+    }
+}
+
+/// `EnumDisplaySettings*` through `real` (the original: device, index, DEVMODE, its
+/// `dmBitsPerPel` at `bpp_offset`) with the 16-bit copies.
+unsafe fn enum_listed(index: u32, dm: *mut u8, bpp_offset: usize, real: &dyn Fn(u32) -> i32) -> i32 {
+    // ENUM_CURRENT_SETTINGS, ENUM_REGISTRY_SETTINGS
+    if index >= 0xFFFF_FFFE || dm.is_null() {
+        return real(index);
+    }
+    let mut count = REAL_MODES.load(Ordering::Relaxed);
+    if count == 0 {
+        let r = real(index);
+        if r != 0 {
+            return r;
+        }
+        // past the system's list: its length
+        count = (0..index).rev().find(|&i| real(i) != 0).map_or(0, |i| i + 1);
+        REAL_MODES.store(count, Ordering::Relaxed);
+    }
+    let (at, sixteen) = listed_mode(index, count);
+    let r = real(at);
+    if r != 0 && sixteen {
+        let bpp = unsafe { dm.add(bpp_offset) } as *mut u32;
+        if unsafe { bpp.read_unaligned() } != 32 {
+            // only the 32-bit modes copied: the others listed again as themselves (harmless)
+            return r;
+        }
+        unsafe { bpp.write_unaligned(16) };
+    }
+    r
+}
+
+unsafe extern "system" fn enum_display_settings_a(device: *const u8, index: u32, dm: *mut u8) -> i32 {
+    let orig: unsafe extern "system" fn(*const u8, u32, *mut u8) -> i32 = unsafe { std::mem::transmute(ORIG_ENUM_A.load(Ordering::Relaxed)) };
+    // DEVMODEA: dmBitsPerPel after dmDeviceName (32) .. dmLogPixels: offset 104
+    unsafe { enum_listed(index, dm, 104, &|i| orig(device, i, dm)) }
+}
+
+unsafe extern "system" fn enum_display_settings_w(device: *const u16, index: u32, dm: *mut u8) -> i32 {
+    let orig: unsafe extern "system" fn(*const u16, u32, *mut u8) -> i32 = unsafe { std::mem::transmute(ORIG_ENUM_W.load(Ordering::Relaxed)) };
+    // DEVMODEW: the device name is 64 bytes: offset 168
+    unsafe { enum_listed(index, dm, 168, &|i| orig(device, i, dm)) }
 }
 
 /// `user32!name` of the game module and the DLLs of its directory (also those it loads later)

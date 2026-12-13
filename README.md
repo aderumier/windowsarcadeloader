@@ -316,7 +316,7 @@ RingEdge dumps so far).
 | `pleasant-goat-and-big-big-wolf-happy-happy-playground` | Pleasant Goat and Big Big Wolf Happy Happy Playground | ringedge | title, attract and coins verified; gameplay, sound, payout not verified | not tested |  | lamps (JVS) | not in the test |  |
 | `puyo-puyo-quest-arcade` | Puyo Puyo!! Quest Arcade | ringedge | user 100% (2026-11-13, desktop); headless: coins, login, map | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `transformers-shadows-rising` | Transformers: Shadows Rising | segashell | works (user: 100%), test menu (user) | runs: attract mode (loads ~2 min) |  | lamps, recoil, damage | not in the test |  |
-| `revolt` | Re-Volt (Tsunami cabinet) | tsunami | works (user: 100%): the cabinet's shell `Tsunami\TVTSHELL.EXE` (dump `games/arcadepc/revolt`), its console then `ReVolt.exe -coinop`; coin then the gas pedal starts a race; wheel, pedals and cabinet buttons through the TsuInput object (GetJoyInfo) | fails: exits at start (code 0) |  |  | not in the test |  |
+| `revolt` | Re-Volt (Tsunami cabinet) | tsunami | works (user: 100%): the cabinet's shell `Tsunami\TVTSHELL.EXE` (dump `games/arcadepc/revolt`), its console then `ReVolt.exe -coinop`; coin then the gas pedal starts a race; wheel, pedals and cabinet buttons through the TsuInput object (GetJoyInfo) | runs, the screen switched to a 4:3 mode, nothing drawn |  |  | not in the test |  |
 | `storm-racer-g` | Storm Racer G | wahlap | works (user: 100%) | runs: attract mode / title screen | cabinet link | lamps, PWM lights | not in the test |  |
 | `storm-rider` | Storm Rider | wahlap | works (user: 100%) | runs: attract mode / title screen | cabinet link | lamps, PWM lights | not in the test |  |
 | `ford-racing-full-blown` | Ford Racing Full Blown | europar | works (user: 100%); cabinet link across PCs | not tested | cabinet link |  | not in the test |  |
@@ -332,14 +332,14 @@ RingEdge dumps so far).
 | `gashaaaan-refill` | Gashaaaan Refill! | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `otomedius` | Otomedius | konami | works (user: 100%) | runs: attract mode / title screen |  | lamps (not seen) | not in the test |  |
 | `winning-eleven-2008` | Winning Eleven 2008 | konami | works (user: 100%), e-Amusement cards (loader's server) | runs: attract mode / title screen |  | lamps (not seen) | not in the test |  |
-| `gti-club-supermini-festa` | GTI Club: Supermini Festa! | konami | works (user: 100%) | stops at error 5-2514 (backup data initialized) | cabinet link | lamps, brightness (not seen) | not in the test |  |
+| `gti-club-supermini-festa` | GTI Club: Supermini Festa! | konami | works (user: 100%) | runs: attract mode / title screen | cabinet link | lamps, brightness (not seen) | not in the test |  |
 | `winning-eleven-2012` | Winning Eleven 2012 | konami | works (user: 100%); e-Amusement cards (login, new player, match; save at a game's end not verified yet) | runs: attract mode / title screen |  |  | not in the test |  |
 | `bishi-bashi-channel` | Bishi Bashi Channel | konami | works (user: 100%; headless: attract, a 1P game) | runs: attract mode / title screen |  | start lamps | not in the test |  |
 | `the-bishi-bashi` | The Bishi Bashi | konami | works (user: 100%; the 2010 build `BISHIBASHI.exe`: headless, attract, coin, name, character and mode select) | runs: attract mode / title screen |  |  | not in the test |  |
 | `bishi-bashi-champ-online` | Bishi Bashi Champ Online | konami | works (headless: attract, coins, start, a game against the computer), 3 players | runs: attract mode / title screen |  | lamps | not in the test |  |
 | `horse-riders-2` | Horse Riders 2 | konami | works (headless: boot checks, the shop's center station started hidden and linked, coins, free play, mode select, in-shop battle race entry and training, test menu; play: ACTION, then in-shop battle (single play / national need e-Amusement or horse cards on the camera readers, not emulated)); touch screen = mouse, gun or pad pointer; Japanese text; e-Amusement off | runs: attract mode / title screen |  |  | not in the test |  |
 | `mocap-sports` | Mocap Sports | konami | headless (2026-12-06): boot to attract, coins, free play, test menu, menus, baseball and tennis (serve and return); 2 motion controllers (stick, buttons, swings) | runs: attract mode / title screen |  |  | not in the test |  |
-| `dance-dance-revolution-2013` | Dance Dance Revolution 2013 | konami | works (user: 100%), e-Amusement cards (loader's server) | fails: AVS cannot read /dev/nvram/coin.xml at boot |  |  | not in the test |  |
+| `dance-dance-revolution-2013` | Dance Dance Revolution 2013 | konami | works (user: 100%), e-Amusement cards (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
 | `yugioh-duel-terminal-6` | Yu-Gi-Oh! 5D's Duel Terminal 6 | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) | stops at error 5-2000-0001 (network check) |  |  | not in the test |  |
 | `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | stops at a PCB error |  |  | not in the test |  |
@@ -355,12 +355,12 @@ RingEdge dumps so far).
 | `castlevania-the-arcade` | Castlevania: The Arcade | konami | works (user: 100%), Little Witch unlocked; attract movie black | runs: attract mode / title screen |  | lamps, damage, life, ammo | not in the test |  |
 | `silent-hill-the-arcade` | Silent Hill: The Arcade | konami | works (user: 100%) | runs, black picture |  | lamps, recoil | not in the test |  |
 | `action-deka` | Action Deka | konami | works (user: 100%) | runs: attract mode / title screen |  | lamps, hand controllers' RGB LEDs and vibration | not in the test |  |
-| `hyper-sports-2011-remake` | Hyper Sports 2011 Remake | konami | works (user: 100%) | fails: Direct3D 9 CreateDevice refused (D3DERR_INVALIDCALL), error 0x405 |  |  | not in the test |  |
+| `hyper-sports-2011-remake` | Hyper Sports 2011 Remake | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `thrill-drive-4` | Thrill Drive 4: Crazy Streets | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `chase-chase-jokers` | Chase Chase Jokers | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `galaxy-rangers` | Galaxy Rangers | arcadepc | works (headless tests: coins, start, level select, aim and shots, settings menu), 4 guns | runs: attract mode / title screen |  | recoil, damage, life | not in the test |  |
 | `quick-shot-arcade` | Quick Shot Arcade | arcadepc | user 100% (2026-10-26: display, crosshair, logo, bezel), 1 gun | not tested |  | lamps, recoil, ammo, prize doors, tickets | not in the test |  |
-| `top-gun-arcade` | Top Gun Arcade | arcadepc | user 100% (2026-10-26: display, crosshair, settings menu, bezel), 1 gun | fails: Windows asks for an optional feature (Fondue) |  | lamps, recoil, prize doors, tickets | not in the test |  |
+| `top-gun-arcade` | Top Gun Arcade | arcadepc | user 100% (2026-10-26: display, crosshair, settings menu, bezel), 1 gun | runs: attract mode / title screen |  | lamps, recoil, prize doors, tickets | not in the test |  |
 | `happy-water-sprite-2` | Happy Water Sprite II | arcadepc | user 100% (2026-10-26), 2 water guns | fails: crash in the NVIDIA OpenGL driver at start |  | lamps, water guns, big guns, pump, tickets | not in the test |  |
 | `mech-tornado` | Mech Tornado | arcadepc | user 100% (2026-10-26: laser mode, 4 players), 4 guns | runs: attract mode / title screen |  | lamps, water guns, motors, shaker, pump | not in the test |  |
 | `fire-hero` | Fire Hero | arcadepc | user 100% (2026-10-26), 2 water cannons | runs: attract mode / title screen |  | lamps, water guns, gun motors, chair shaker, pump | not in the test |  |
@@ -373,7 +373,7 @@ RingEdge dumps so far).
 | `pigs-might-fly` | Pigs Might Fly | arcadepc | user 100% (2026-11-06) | runs: attract mode / title screen |  |  | not in the test |  |
 | `wasteland-racers-2071` | Wasteland Racers 2071 | arcadepc | user 100% (2026-11-05) | runs: attract mode / title screen | cabinet link | lamps | not in the test |  |
 | `polar-wars` | Polar Wars | arcadepc | works (user: 100%, 2026-11-22 again), 2 guns, last stage unlocked | runs: attract mode / title screen |  | lamps, recoil, gun motors, water | not in the test |  |
-| `skull-of-shadow` | Skull of Shadow | arcadepc | user 100% (2026-10-26), 4 guns | runs, picture not checked (box display off during the test) |  | gun motors (recoil) | not in the test |  |
+| `skull-of-shadow` | Skull of Shadow | arcadepc | user 100% (2026-10-26), 4 guns | runs, stops on its loading screen (Loading Game 100%) |  | gun motors (recoil) | not in the test |  |
 | `dinosaur-era` | Dinosaur Era | arcadepc | headless tests (2026-12-11): free play attract, start, stage select, player 1 aims, shoots and scores; the dump's PC mod removed (its calls taken out of the IL by the payload) | runs: attract mode / title screen |  | start and gun lamps, gun motors, water guns | not in the test |  |
 | `dinosaur-era-x-treme` | Dinosaur Era X-Treme | arcadepc | headless tests (2026-12-11): free play attract, operator menu, start, stage select, player 1 aims, shoots and scores, 1920x1080 and 1280x1024 (16:9 letterboxed); the dump's PC mod removed (the game's own Assembly-CSharp restored) | runs, operator menu at start |  | start and gun lamps, water guns, seat motors, fog | not in the test |  |
 | `frost-island` | Frost Island | arcadepc | headless tests (2026-12-11): free play attract, both players start, aim and score, coins, operator menu; played by the loader's Virtools player (the dump has no player), the PC repack removed | runs: attract mode / title screen |  | start lamps, water guns, shakers | not in the test |  |
@@ -392,13 +392,13 @@ RingEdge dumps so far).
 | `mighty-moto` | Mighty Moto | unis | user 100% (2026-11-05) | runs: attract mode / title screen |  |  | not in the test |  |
 | `big-foot-crush` | Big Foot Crush | unis | user 100% (2026-11-06) | runs: attract mode / title screen |  |  | not in the test |  |
 | `veggie-blast` | Veggie Blast | unis | headless (2026-11-18) | fails: jumps into data at start (0xc0000096 / DEP) |  |  | not in the test |  |
-| `skylanders-cloud-patrol` | Skylanders Cloud Patrol | adrenaline | user 100% (2026-11-02), guns as touches | runs, intro movie not rendered (no crash now) |  |  | not in the test |  |
+| `skylanders-cloud-patrol` | Skylanders Cloud Patrol | adrenaline | user 100% (2026-11-02), guns as touches | runs: attract mode / title screen |  |  | not in the test |  |
 | `rabbids-hollywood` | Rabbids Hollywood | adrenaline | user 100% (2026-11-02), 4 guns (Sixense trackers emulated) | runs: attract mode / title screen |  | start lamps, recoil motors | not in the test |  |
 | `tomb-raider` | Tomb Raider | adrenaline | user 100% (2026-11-03), 4 guns (Sixense trackers emulated), operator settings saved | runs: attract mode / title screen |  | start lamps, recoil motors | not in the test |  |
 | `drakon-realm-keepers` | Drakon: Realm Keepers | adrenaline | user 100% (2026-11-03), 2 turrets | runs: attract mode / title screen |  | recoil, gun motors, damage | not in the test |  |
 | `rampage` | Rampage | adrenaline | user 100% (2026-11-02), 3 players | runs: attract mode / title screen |  |  | not in the test |  |
-| `hot-wheels-kings-of-the-road` | Hot Wheels: Kings of the Road | adrenaline | works (user: 100%; headless 2026-11-02), 4 of 6 seats | runs, 'no pedal input' malfunction screen |  |  | not in the test |  |
-| `need-for-speed-heat-takedown` | Need for Speed Heat Takedown | adrenaline | user 100% (2026-11-03), 1 wheel, force feedback, render scale | fails: steering board COM3 listed but never opened |  |  | not in the test |  |
+| `hot-wheels-kings-of-the-road` | Hot Wheels: Kings of the Road | adrenaline | works (user: 100%; headless 2026-11-02), 4 of 6 seats | runs: attract mode / title screen |  |  | not in the test |  |
+| `need-for-speed-heat-takedown` | Need for Speed Heat Takedown | adrenaline | user 100% (2026-11-03), 1 wheel, force feedback, render scale | runs: attract mode / title screen |  |  | not in the test |  |
 | `hot-wheels-victory-lap` | Hot Wheels: Victory Lap | adrenaline | user 100% (2026-11-04), 1 wheel, force feedback | runs: attract mode / title screen |  |  | not in the test |  |
 | `infinity-blade-fx` | Infinity Blade FX | adrenaline | works (user: 100%; headless 2026-11-03: coins, start, fight, gun swipes, shield, dodges), 1 player | fails: needs NVIDIA PhysX legacy runtime (0xc0000142) |  |  | not in the test |  |
 | `fruit-ninja-fx` | Fruit Ninja FX | adrenaline | user 100% (2026-11-05), gun slices, decrypted executable | runs, black picture |  |  | not in the test |  |
@@ -416,7 +416,7 @@ RingEdge dumps so far).
 | `galaxian-3` | Galaxian 3 | arcadepc | user 100% (2026-11-09), 4 guns (of the cabinet's 6) | runs: attract mode / title screen |  |  | not in the test |  |
 | `michael-jackson-scramble-training` | Michael Jackson's Scramble Training | arcadepc | headless OK (2026-12-06), 4 seats (of the ride's 8) | runs: attract mode / title screen |  |  | not in the test |  |
 | `ps-attack` | P's Attack | arcadepc | headless tests (2026-12-11): free play (first boot and saved settings), both players start, aim (the operator menu's gun check), shoot, off-screen reload, coins, operator menu, 2 guns | fails: black screen (MAME C++ exceptions) |  |  | not in the test |  |
-| `burning-striker` | Burning Striker | arcadepc | user 100% (2026-11-09), 2 players (stick, 3 buttons) | fails: 'video card does not support 800x600x16' dialog |  |  | not in the test |  |
+| `burning-striker` | Burning Striker | arcadepc | user 100% (2026-11-09), 2 players (stick, 3 buttons) | runs: attract mode / title screen |  |  | not in the test |  |
 | `come-on-baby` | Come on Baby! | arcadepc | user 100% (2026-11-14), 2 players (stick, 2 buttons, start) | runs: attract mode / title screen |  |  | not in the test |  |
 | `come-on-baby-2` | Come On Baby! 2 Winter Championship | arcadepc | user 100% (2026-11-09), 2 players (stick, 2 buttons, start) | runs: attract mode / title screen |  |  | not in the test |  |
 | `robin-hood` | Robin Hood | arcadepc | user 100% (2026-11-09), 1 gun | runs: attract mode / title screen |  | recoil | not in the test |  |
@@ -431,8 +431,8 @@ RingEdge dumps so far).
 | `dcop` | DCOP | arcadepc | user 100% (2026-11-09), 1 gun | runs: attract mode / title screen |  | lamps, recoil, gun light, life, ammo | not in the test |  |
 | `ballistics` | Ballistics | arcadepc | user 100% (2026-11-09), 1 player (steering, throttle, buttons) | runs: attract mode / title screen |  |  | not in the test |  |
 | `bug-busters` | Bug Busters | arcadepc | user 100% (2026-11-09), 2 guns | runs: attract mode / title screen |  | lamps, air blowers, recoil, damage, life, ammo | not in the test |  |
-| `arctic-thunder` | Arctic Thunder | arcadepc | user 100% (2026-11-09), 1 player (handlebar, throttle, attack) | runs, starts (exited with code 3 once) |  |  | not in the test |  |
-| `ultimate-arctic-thunder` | Ultimate Arctic Thunder | arcadepc | user 100% (2026-11-10), 1 player (handlebar, throttle, attack) | runs, picture not checked (box display off during the test) |  |  | not in the test |  |
+| `arctic-thunder` | Arctic Thunder | arcadepc | user 100% (2026-11-09), 1 player (handlebar, throttle, attack) | fails: exits with code 3 after its Direct3D device is made |  |  | not in the test |  |
+| `ultimate-arctic-thunder` | Ultimate Arctic Thunder | arcadepc | user 100% (2026-11-10), 1 player (handlebar, throttle, attack) | fails: exits with code 3 after its Direct3D device is made |  |  | not in the test |  |
 | `hydro-thunder` | Hydro Thunder | arcadepc | user 100% with VCThunder 0.5 (2026-11-10), 1 player (wheel, throttle, boost, 3 views) | runs: attract mode / title screen |  |  | not in the test |  |
 | `offroad-thunder` | Offroad Thunder | arcadepc | user 100% with VCThunder 0.5 (2026-11-10), 1 player (wheel, pedals, nitro, 3 cameras, shifter) | runs: attract mode / title screen |  |  | not in the test |  |
 | `wild-west-shoot-out` | Wild West Shoot Out | arcadepc | user 100% (2026-11-10), 2 guns | runs: attract mode / title screen |  | recoil, damage, life | not in the test |  |
@@ -444,7 +444,7 @@ RingEdge dumps so far).
 | `mad-bullets` | Mad Bullets | arcadepc | user 100% (2026-11-10), 1 gun | runs: attract mode / title screen |  | recoil, damage, life, ammo | not in the test |  |
 | `pull-the-trigger` | Pull The Trigger | arcadepc | user 100% (2026-11-10), 1 gun | runs: attract mode / title screen |  |  | not in the test |  |
 | `the-house-of-the-dead-3` | The House of the Dead 3 | arcadepc | user 100% (2026-11-10), 2 guns | runs: attract mode / title screen |  | start lamps, recoil, damage, life, ammo | not in the test |  |
-| `the-house-of-the-dead-remake` | The House of the Dead: Remake | arcadepc | user 100% (2026-11-10), 2 guns | runs, picture not checked (box display off during the test) |  |  | not in the test |  |
+| `the-house-of-the-dead-remake` | The House of the Dead: Remake | arcadepc | user 100% (2026-11-10), 2 guns | runs: attract mode / title screen |  |  | not in the test |  |
 | `plants-vs-zombies-the-last-stand` | Plants vs. Zombies: The Last Stand | arcadepc | user 100% (2026-11-10), 1 gun | runs, portrait window larger than the screen |  | lamps, recoil, ticket motor | not in the test |  |
 | `savage-quest` | Savage Quest | arcadepc | user 100% (2026-11-10), 1 player | fails: no game window (dgVoodoo Glide over DXGI) |  |  | not in the test |  |
 | `pop-moto` | Pop Moto | arcadepc | user 100% (2026-11-10), 1 player (handlebar, throttle, item) | fails: 'Can't open video device' (Direct3D 7) |  |  | not in the test |  |
@@ -475,7 +475,7 @@ RingEdge dumps so far).
 | `initial-d-the-arcade-season-3` | Initial D THE ARCADE Season 3 | alls | user 100% (2026-11-09), online: Aime cards, saves, story and time trial | stops at Error 0032 |  | lamps (IO4) | not in the test |  |
 | `initial-d-the-arcade-season-5` | Initial D THE ARCADE Season 5 | alls | headless tests (2026-11-11): attract, story and time trial races to the finish; user: races slow on an integrated GPU (the game runs one physics step per frame), box test pending | stops at Error 0032 |  | lamps (IO4) | not in the test |  |
 | `chrono-regalia` | Chrono Regalia | alls | user 100% (2026-11-10): guest and Aime card play | fails: exits at start (0xc0000409) |  | lamps (IO4) | not in the test |  |
-| `xtom-3d` | Xtom 3D | arcadepc | user 100% (2026-11-09) | runs, picture not checked (box display off during the test) |  |  | not in the test |  |
+| `xtom-3d` | Xtom 3D | arcadepc | user 100% (2026-11-09) | runs: attract mode / title screen |  |  | not in the test |  |
 | `sega-rally-2` | Sega Rally 2 | arcadepc | user 100% (2026-11-12), wheel | runs, picture not checked (box display off during the test) |  |  | not in the test |  |
 | `cut-the-rope` | Cut The Rope | arcadepc | user 100% (2026-11-13) | fails: OpenGL glActiveTexture missing (OpenTK) |  |  | not in the test |  |
 | `go-go-drummer-babe` | Go Go Drummer Babe | arcadepc | user 100% (2026-11-13) | runs: attract mode / title screen |  |  | not in the test |  |

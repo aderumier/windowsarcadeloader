@@ -1302,6 +1302,13 @@ mod run_fallback_tests {
     }
 
     #[test]
+    fn payload_file_redirect_resolved() {
+        EXTRA_FILES.lock().unwrap().push(RunFile { run: normalized(&"C:\\Boys".encode_utf16().collect::<Vec<_>>()), ansi: ansi_path("Z:\\Boys"), wide: "Z:\\Boys".encode_utf16().collect() });
+        let r = wide(wide_z("C:\\Boys").as_ptr());
+        assert_eq!(out_wide(&r), "Z:\\Boys");
+    }
+
+    #[test]
     fn skipped_files_opened_in_the_dump() {
         unsafe { std::env::set_var(wal_protocol::env::RUN_FALLBACK, "C:\\run\\game\\SYSTEM.rez=Z:\\SYSTEM.rez|C:\\run\\game\\a=b.dat=Z:\\a=b.dat") };
         let r = run_fallback_wide(wide_z("c:/RUN/Game/system.REZ").as_ptr()).expect("redirected");

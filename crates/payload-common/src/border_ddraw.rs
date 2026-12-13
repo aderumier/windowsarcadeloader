@@ -451,10 +451,107 @@ unsafe extern "system" fn blt_fast<const V: usize>(dst: P, _x: u32, _y: u32, src
     unsafe { original(dst, _x, _y, src, src_rect, flags) }
 }
 
+/// `IDirectDraw*::EnumDisplayModes`.
+const DD_ENUM_DISPLAY_MODES: usize = 8;
+static ORIG_ENUM_MODES: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
+type EnumModesCallback = unsafe extern "system" fn(*mut u8, P) -> i32;
+
+/// A display mode of an enumeration: width, height, bits per pixel (DDSURFACEDESC(2): height 8,
+/// width 12, the pixel format's bit count 84).
+fn mode_of(desc: &[u8]) -> (u32, u32, u32) {
+    let at = |o: usize| u32::from_le_bytes(desc[o..o + 4].try_into().unwrap());
+    (at(12), at(8), at(84))
+}
+
+/// The 16-bit (RGB 565) copies to add after `modes`: one per 32-bit mode without a 16-bit one
+/// (native Windows' DirectDraw lists none: Burning Striker's "800x600x16 not supported").
+fn sixteen_bit_copies(modes: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let listed: Vec<(u32, u32, u32)> = modes.iter().map(|d| mode_of(d)).collect();
+    let mut out: Vec<Vec<u8>> = Vec::new();
+    for d in modes {
+        let (w, h, bpp) = mode_of(d);
+        if bpp != 32 || listed.contains(&(w, h, 16)) || out.iter().any(|c| mode_of(c) == (w, h, 16)) {
+            continue;
+        }
+        let mut c = d.clone();
+        let put = |c: &mut Vec<u8>, o: usize, v: u32| c[o..o + 4].copy_from_slice(&v.to_le_bytes());
+        put(&mut c, 16, w * 2); // lPitch
+        put(&mut c, 84, 16);
+        put(&mut c, 88, 0xF800);
+        put(&mut c, 92, 0x07E0);
+        put(&mut c, 96, 0x001F);
+        put(&mut c, 100, 0);
+        out.push(c);
+    }
+    out
+}
+
+#[cfg(test)]
+mod sixteen_bit_tests {
+    fn mode(w: u32, h: u32, bpp: u32) -> Vec<u8> {
+        let mut d = vec![0u8; 124];
+        d[8..12].copy_from_slice(&h.to_le_bytes());
+        d[12..16].copy_from_slice(&w.to_le_bytes());
+        d[84..88].copy_from_slice(&bpp.to_le_bytes());
+        d
+    }
+
+    #[test]
+    fn copies_of_32_bit_modes_only() {
+        let modes = vec![mode(800, 600, 32), mode(640, 480, 32), mode(640, 480, 16), mode(1024, 768, 8)];
+        let copies = super::sixteen_bit_copies(&modes);
+        assert_eq!(copies.len(), 1);
+        assert_eq!(super::mode_of(&copies[0]), (800, 600, 16));
+        assert_eq!(u32::from_le_bytes(copies[0][16..20].try_into().unwrap()), 1600);
+    }
+}
+
+struct Collected {
+    size: usize,
+    modes: Vec<Vec<u8>>,
+}
+
+unsafe extern "system" fn collect_mode(desc: *mut u8, ctx: P) -> i32 {
+    let c = unsafe { &mut *(ctx as *mut Collected) };
+    if !desc.is_null() {
+        c.modes.push(unsafe { std::slice::from_raw_parts(desc, c.size) }.to_vec());
+    }
+    1 // DDENUMRET_OK
+}
+
+/// The system's modes, then the 16-bit copies, given to the game's callback.
+unsafe extern "system" fn enum_modes<const V: usize>(dd: P, flags: u32, filter: *mut u8, ctx: P, callback: Option<EnumModesCallback>) -> i32 {
+    let original: unsafe extern "system" fn(P, u32, *mut u8, P, Option<EnumModesCallback>) -> i32 =
+        unsafe { std::mem::transmute(ORIG_ENUM_MODES[V].load(Ordering::Relaxed)) };
+    let Some(callback) = callback else {
+        return unsafe { original(dd, flags, filter, ctx, None) };
+    };
+    // DDSURFACEDESC (IDirectDraw, 2) or DDSURFACEDESC2 (4, 7)
+    let mut collected = Collected { size: if V >= 2 { 124 } else { 108 }, modes: Vec::new() };
+    let hr = unsafe { original(dd, flags, filter, &mut collected as *mut Collected as P, Some(collect_mode)) };
+    if hr < 0 {
+        return hr;
+    }
+    let copies = sixteen_bit_copies(&collected.modes);
+    if !copies.is_empty() {
+        static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !LOGGED.swap(true, Ordering::Relaxed) {
+            log!("ddraw: {} 16-bit copies of the display modes listed", copies.len());
+        }
+    }
+    for mut d in collected.modes.into_iter().chain(copies) {
+        if unsafe { callback(d.as_mut_ptr(), ctx) } == 0 {
+            break; // DDENUMRET_CANCEL
+        }
+    }
+    hr
+}
+
 /// The mode emulation's methods hooked in the vtables of `dd` (IDirectDraw) and `surface`.
 #[allow(unused_unsafe)]
 unsafe fn emulate_mode(dd: P, surface: P) {
     unsafe {
+        patch_slot(dd, DD_ENUM_DISPLAY_MODES, enum_modes::<0> as *const () as usize, &ORIG_ENUM_MODES[0]);
         patch_slot(dd, DD_SET_DISPLAY_MODE, set_mode1 as *const () as usize, &ORIG_SET_MODE[0]);
         patch_slot(dd, DD_GET_DISPLAY_MODE, get_mode::<0> as *const () as usize, &ORIG_GET_MODE[0]);
         patch_slot(dd, DD_CREATE_SURFACE, create_surface::<0> as *const () as usize, &ORIG_CREATE_SURFACE[0]);
@@ -463,6 +560,8 @@ unsafe fn emulate_mode(dd: P, surface: P) {
         for (i, iid) in DD_IIDS.iter().enumerate() {
             let mut other: P = std::ptr::null_mut();
             if com!(dd, 0, fn(*const [u8; 16], *mut P) -> i32, iid, &mut other) >= 0 && !other.is_null() {
+                let enums = [enum_modes::<1> as *const () as usize, enum_modes::<2> as *const () as usize, enum_modes::<3> as *const () as usize];
+                patch_slot(other, DD_ENUM_DISPLAY_MODES, enums[i], &ORIG_ENUM_MODES[i + 1]);
                 patch_slot(other, DD_SET_DISPLAY_MODE, set_mode as *const () as usize, &ORIG_SET_MODE[i + 1]);
                 patch_slot(other, DD_GET_DISPLAY_MODE, gets[i], &ORIG_GET_MODE[i + 1]);
                 patch_slot(other, DD_CREATE_SURFACE, creates[i], &ORIG_CREATE_SURFACE[i + 1]);

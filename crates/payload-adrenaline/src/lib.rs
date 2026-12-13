@@ -66,6 +66,7 @@ mod drakon;
 mod hdrp;
 #[cfg(target_pointer_width = "64")]
 mod nfsaudio;
+mod nfsboards;
 mod hotwheels;
 #[cfg(target_pointer_width = "32")]
 mod fruitninja;
@@ -325,6 +326,7 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
         }
         if steering::enabled() {
             steering::init();
+            nfsboards::init();
         }
         // Skylanders Cloud Patrol: the common crosshair option (Direct3D 9; Rabbids Hollywood
         // draws its own), the board's and the touch frame's threads

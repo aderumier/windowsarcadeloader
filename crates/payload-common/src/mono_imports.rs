@@ -106,6 +106,25 @@ unsafe extern "system" fn load_library_a(path: *const c_char) -> usize {
     stand_in_for(&unsafe { CStr::from_ptr(path) }.to_string_lossy())
 }
 
+/// WAL_MONO_IMPORT_TRACE=1: every name the runtime looks up logged (the first 4000), read once
+/// at the hook (an environment read in the hook would set the thread's last error).
+static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static TRACED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Whether one more lookup is logged (4000 at most).
+fn traced(count: &std::sync::atomic::AtomicU32) -> bool {
+    count.fetch_add(1, Ordering::Relaxed) < 4000
+}
+
+#[cfg(test)]
+mod trace_tests {
+    #[test]
+    fn at_most_4000() {
+        let count = std::sync::atomic::AtomicU32::new(0);
+        assert_eq!((0..5000).filter(|_| super::traced(&count)).count(), 4000);
+    }
+}
+
 unsafe extern "system" fn get_proc_address(module: *mut c_void, name: *const c_char) -> usize {
     let orig: unsafe extern "system" fn(*mut c_void, *const c_char) -> usize = unsafe { std::mem::transmute(ORIG.load(Ordering::Relaxed)) };
     // an ordinal
@@ -115,6 +134,9 @@ unsafe extern "system" fn get_proc_address(module: *mut c_void, name: *const c_c
     let wanted = unsafe { CStr::from_ptr(name) }.to_str().unwrap_or("");
     let stand_in = stand_in_name(module);
     let module_name = stand_in.map_or_else(|| module_name(module), str::to_string);
+    if TRACE.load(Ordering::Relaxed) && traced(&TRACED) {
+        log!("mono: lookup {module_name}!{wanted}");
+    }
     match RESOLVER.get().and_then(|resolve| resolve(wanted, &module_name)) {
         Some(f) => {
             log!("mono: {wanted} resolved to the payload's");
@@ -135,6 +157,7 @@ unsafe extern "system" fn get_proc_address(module: *mut c_void, name: *const c_c
 
 /// Points the game's `DllImport`s at `resolve`'s functions.
 pub fn hook(resolve: Resolver) {
+    TRACE.store(std::env::var("WAL_MONO_IMPORT_TRACE").is_ok_and(|v| v.trim() == "1"), Ordering::Relaxed);
     if RESOLVER.set(resolve).is_err() {
         return;
     }

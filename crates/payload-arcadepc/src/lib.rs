@@ -392,7 +392,12 @@ pub use pads::*;
 pub use zombiecrisis::GetInstance;
 
 #[unsafe(no_mangle)]
-pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> i32 {
+pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, reserved: *mut c_void) -> i32 {
+    // the process ending (not FreeLibrary): who ended it, when early or failing (Arctic Thunder's
+    // exit code 3)
+    if reason == windows_sys::Win32::System::SystemServices::DLL_PROCESS_DETACH && !reserved.is_null() {
+        wal_payload_common::crash::at_process_exit();
+    }
     // a program of the game folder the game started (payload-common helper.rs): only the
     // cabinet's drives
     if reason == DLL_PROCESS_ATTACH && wal_payload_common::helper::attach("arcadepc helper") {

@@ -455,6 +455,10 @@ impl Wine {
         // without the "Open File - Security Warning" of files from a network place
         let (key, value) = NO_ZONE_CHECKS;
         self.set_env(key, value);
+        // .NET 2.0 / 3.5 programs on the system's .NET 4 (Windows 11 has no 3.5: Top Gun's
+        // helpers opened its "install an optional feature" window), nothing installed
+        let (key, value) = LATEST_CLR;
+        self.set_env(key, value);
         // the verbs' runtime DLLs: the loader's folder first in the game's PATH
         // XInput and XACT / XAudio2 2.x: built into Wine, used by many games no profile lists
         let mut verbs = self.tricks.borrow().clone();
@@ -604,11 +608,20 @@ mod linux_run_dir_tests {
 /// `SEE_MASK_NOZONECHECKS` for every call of the process).
 const NO_ZONE_CHECKS: (&str, &str) = ("SEE_MASK_NOZONECHECKS", "1");
 
+/// The .NET runtime's switch running every managed program on its latest CLR (a 2.0 one
+/// without its configuration file's `supportedRuntime` too).
+const LATEST_CLR: (&str, &str) = ("COMPLUS_OnlyUseLatestCLR", "1");
+
 #[cfg(test)]
 mod zone_tests {
     #[test]
     fn zone_checks_off() {
         assert_eq!(super::NO_ZONE_CHECKS, ("SEE_MASK_NOZONECHECKS", "1"));
+    }
+
+    #[test]
+    fn latest_clr() {
+        assert_eq!(super::LATEST_CLR, ("COMPLUS_OnlyUseLatestCLR", "1"));
     }
 }
 

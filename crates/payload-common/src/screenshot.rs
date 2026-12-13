@@ -1366,8 +1366,16 @@ unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window:
     let asked = unsafe { Asked::save(params, D3D9_WINDOWED) };
     unsafe { override_size(params) };
     unsafe { crate::rotate_d3d9::prepare(params, window) };
+    if !params.is_null() {
+        let p = params as *mut u32;
+        if let Some(fixed) = sane_quality(unsafe { *p.add(4) }, unsafe { *p.add(5) }) {
+            log!("d3d9: multisample quality {} without multisampling made 0", unsafe { *p.add(5) });
+            unsafe { *p.add(5) = fixed };
+        }
+    }
     let mut hr = unsafe { orig(d3d, adapter, kind, window, flags, params, out) };
     if hr < 0 {
+        log!("d3d9: CreateDevice adapter {adapter} type {kind} focus window {window:?} refused {hr:#x}");
         unsafe { log_failure(hr, params, flags) };
         if unsafe { fullscreen_fallback(hr, params, D3D9_WINDOWED, D3D9_HWND, window) } {
             hr = unsafe { orig(d3d, adapter, kind, window, flags, params, out) };
@@ -1412,6 +1420,23 @@ unsafe extern "system" fn swap_present(chain: P, src: P, dst: P, window: P, dirt
     unsafe { orig(chain, src, dst, window, dirty, flags) }
 }
 
+/// The `MultiSampleQuality` a device is made with: 0 without multisampling (type 0), as the
+/// system's Direct3D 9 requires (D3DERR_INVALIDCALL: HyperSports 2011 Remake's leftover
+/// quality on native Windows; Wine's ignores it). `None`: kept.
+fn sane_quality(kind: u32, quality: u32) -> Option<u32> {
+    (kind == 0 && quality != 0).then_some(0)
+}
+
+#[cfg(test)]
+mod quality_tests {
+    #[test]
+    fn quality_cleared_without_multisampling() {
+        assert_eq!(super::sane_quality(0, 3), Some(0));
+        assert_eq!(super::sane_quality(0, 0), None);
+        assert_eq!(super::sane_quality(4, 2), None);
+    }
+}
+
 unsafe fn log_failure(hr: HRESULT, params: P, flags: u32) {
     unsafe { log_call_failure("CreateDevice", hr, params, flags) }
 }
@@ -1423,9 +1448,23 @@ unsafe fn log_call_failure(call: &str, hr: HRESULT, params: P, flags: u32) {
     let p = params as *const u32;
     unsafe {
         log!(
-            "d3d9: {call} failed {hr:#x}: {}x{} format {} buffers {} multisample {} swap {} windowed {} depth {}/{} flags {:#x} refresh {} interval {:#x}, behavior {flags:#x}",
-            *p, *p.add(1), *p.add(2), *p.add(3), *p.add(4), *p.add(6), *p.add(8), *p.add(9), *p.add(10), *p.add(11), *p.add(12), *p.add(13)
+            "d3d9: {call} failed {hr:#x}: {}x{} format {} buffers {} multisample {}/{} swap {} windowed {} depth {}/{} flags {:#x} refresh {} interval {:#x}, behavior {flags:#x}",
+            *p, *p.add(1), *p.add(2), *p.add(3), *p.add(4), *p.add(5), *p.add(6), *p.add(8), *p.add(9), *p.add(10), *p.add(11), *p.add(12), *p.add(13)
         );
+    }
+    // its device window (32-bit layout: the handle after the swap effect), for refusals of a
+    // windowed device on native Windows (HyperSports 2011 Remake: D3DERR_INVALIDCALL)
+    #[cfg(target_arch = "x86")]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GetWindowRect, GWL_STYLE, IsWindow};
+        let hwnd = unsafe { *p.add(7) } as usize as windows_sys::Win32::Foundation::HWND;
+        let mut r = windows_sys::Win32::Foundation::RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        let valid = !hwnd.is_null() && unsafe { IsWindow(hwnd) } != 0;
+        if valid {
+            unsafe { GetWindowRect(hwnd, &mut r) };
+        }
+        let style = if valid { (unsafe { GetWindowLongW(hwnd, GWL_STYLE) }) as u32 } else { 0 };
+        log!("d3d9: {call} device window {hwnd:?} (valid {valid}, style {style:#x}, {},{} {}x{})", r.left, r.top, r.right - r.left, r.bottom - r.top);
     }
 }
 

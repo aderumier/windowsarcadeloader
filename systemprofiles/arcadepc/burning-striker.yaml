@@ -14,6 +14,8 @@ dll_overrides:
 graphics: d7vk
 
 env:
+  # native Windows: 16-bit copies of the display modes (it looks for its 16-bit mode)
+  WAL_DISPLAY_MODES_16BIT: "1"
   WAL_ARCADEPC_BOARD: eolith
   # The protection check (0x40a5a0: runs vault.exe and waits for its key) returns 1 at once
   # (mov eax, 1; ret); the payload hands the game the key.
