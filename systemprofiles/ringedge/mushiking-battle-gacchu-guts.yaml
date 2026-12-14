@@ -106,7 +106,11 @@ env:
   WAL_D3D9_SCREENS_LAYOUT: stacked
   # the cabinet art around the stacked screens (the dump's, transparent where they show)
   WAL_BEZEL: bezel.png
-  # the touch pointer, on the screen under it
+  # the touch pointer, on the screen under it: a small red dot, always shown
   WAL_CROSSHAIR: "1"
+  WAL_CROSSHAIR_STYLE: disc
+  WAL_CROSSHAIR_SIZE: "2"
+  WAL_CROSSHAIR_COLOR: FF2020
+  WAL_CROSSHAIR_HIDE: "0"
   # no desktop mouse cursor over the game (the crosshair is the pointer)
   WAL_HIDE_CURSOR: "1"

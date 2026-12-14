@@ -72,8 +72,12 @@ env:
   # (touch) screen, drawn upside down as its monitor is mounted; shown upright, stacked
   WAL_D3D9_SCREENS: "1024x1536;0,0,1024,768;0,768,1024,768,180"
   WAL_D3D9_SCREENS_LAYOUT: stacked
-  # the touch pointer, on the screen under it
+  # the touch pointer, on the screen under it: a small red dot, always shown
   WAL_CROSSHAIR: "1"
+  WAL_CROSSHAIR_STYLE: disc
+  WAL_CROSSHAIR_SIZE: "2"
+  WAL_CROSSHAIR_COLOR: FF2020
+  WAL_CROSSHAIR_HIDE: "0"
   # no desktop mouse cursor over the game (the crosshair is the pointer)
   WAL_HIDE_CURSOR: "1"
   # This executable uses an XP-only absolute path for the counter backup.
