@@ -245,7 +245,7 @@
  "pop-moto": "fails: 'Can't open video device' (Direct3D 7)",
  "powerboat-gt": "fails: DirectorAVI.dll access violation",
  "project-diva-arcade": "runs: attract mode / title screen",
- "project-diva-arcade-future-tone": "starts, black screen after its network start",
+ "project-diva-arcade-future-tone": "runs: attract mode / title screen",
  "ps-attack": "fails: black screen (MAME C++ exceptions)",
  "psychic-force-2012": "runs: attract mode / title screen",
  "pull-the-trigger": "runs: attract mode / title screen",
