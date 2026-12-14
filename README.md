@@ -70,9 +70,9 @@ RingEdge dumps so far).
 | `star-wars-battle-pod` | Star Wars Battle Pod - The Force Awakens | namcoes3 | boots (2026-10-06), not user-verified | fails: blank grey screen |  | lamps (JVS) | not in the test |  |
 | `wangan-midnight-maximum-tune-5` | Wangan Midnight Maximum Tune 5 | namcoes3 | works (user: game works; headless: cards, new player, car, race, save) | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
 | `wangan-midnight-maximum-tune-5dx` | Wangan Midnight Maximum Tune 5DX | namcoes3 | works (user), full screen; cards and game server | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
-| `wangan-midnight-maximum-tune-5dxp` | Wangan Midnight Maximum Tune 5DX+ | namcoes3 | works (user), English; cards and game server | fails: exits at start | cabinet link | lamps (JVS) | not in the test |  |
-| `wangan-midnight-maximum-tune-6` | Wangan Midnight Maximum Tune 6 | namcoes3 | works (user: 100%), cards and game server | fails: exits at start | cabinet link | lamps (JVS) | not in the test |  |
-| `wangan-midnight-maximum-tune-6r` | Wangan Midnight Maximum Tune 6R | namcoes3 | works (user: 100%) | fails: exits at start | cabinet link | lamps (JVS) | not in the test |  |
+| `wangan-midnight-maximum-tune-5dxp` | Wangan Midnight Maximum Tune 5DX+ | namcoes3 | works (user), English; cards and game server | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
+| `wangan-midnight-maximum-tune-6` | Wangan Midnight Maximum Tune 6 | namcoes3 | works (user: 100%), cards and game server | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
+| `wangan-midnight-maximum-tune-6r` | Wangan Midnight Maximum Tune 6R | namcoes3 | works (user: 100%) | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
 | `wangan-midnight-maximum-tune-6rr` | Wangan Midnight Maximum Tune 6RR | namcoes3 | works (user: 100%) | runs: attract mode / title screen | cabinet link | lamps (JVS) | not in the test |  |
 | `farcry-paradise-lost` | Far Cry Paradise Lost | globalvr | works (user: 100%) | not tested |  | lamps, recoil, gun motors, kill LEDs, damage, life | not in the test |  |
 | `aliens-extermination` | Aliens Extermination | globalvr | works (user: 100%), 2 guns (trigger also starts), movies | not tested |  | lamps, recoil, ammo LEDs, damage, ammo, life, credits | not in the test |  |

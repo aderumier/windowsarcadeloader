@@ -652,7 +652,8 @@ unsafe extern "system" fn read_file(h: P, buf: *mut u8, n: u32, read: *mut u32, 
         // (`on_mount` keeps the read's ERROR_IO_PENDING: its first call reads the environment,
         // its file checks set the last error; Initial D ARCADE STAGE Zero's amdaemon took its
         // pending reads for failures, its hardware monitor not initialized, error 4105)
-        if r == 0 && !ov.is_null() && call_error == windows_sys::Win32::Foundation::ERROR_IO_PENDING && keep_last_error(|| crate::drive::on_mount(h)) {
+        // (a file bound to a completion port left pending: see `iocp::bound`)
+        if r == 0 && !ov.is_null() && call_error == windows_sys::Win32::Foundation::ERROR_IO_PENDING && !crate::iocp::bound(h as usize) && keep_last_error(|| crate::drive::on_mount(h)) {
             // waited until the read's status is no longer STATUS_PENDING: with no event in the
             // OVERLAPPED, GetOverlappedResult waits on the file handle, which another I/O left
             // signaled, and returned TRUE with 0 bytes, the read still pending (the game took

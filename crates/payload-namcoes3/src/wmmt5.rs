@@ -345,6 +345,7 @@ pub(crate) fn attach(exe: &str, base: usize, version: &'static Version) {
     crate::wmmt5_net::init(base);
     crate::wmmt5_terminal::start(base);
     patches(base, version);
+    backup_log_format(base);
     for (dll, name, f) in [
         ("msvcr100.dll", "_wassert", wassert as *const () as usize),
         ("kernel32.dll", "DebugBreak", debug_break as *const () as usize),
@@ -570,6 +571,37 @@ fn patches(base: usize, version: &Version) {
     }
 }
 
+/// The save files' backup log line (`FilePack::Manager::OnReadBackup`, `OnWriteBackup`): its
+/// format has three `%s`, the game passes two (the function, the backup's name). A save file
+/// that fails its check is read from the backup drive and its third `%s` is the stack's
+/// garbage: the dump's empty `error_log_*.bin.gz` (both drives) crashed WMMT 5DX+, 6 and 6R
+/// in `vsnprintf` on some runs. The format gets the two it is passed.
+const BACKUP_FORMAT: &[u8] = b" %s(): %s backup_name=\"%s\"\n\0";
+const BACKUP_FORMAT_FIXED: &[u8] = b" %s(): backup_name=\"%s\"\n\0\0\0\0";
+
+/// The offsets of `needle` in `hay`.
+fn find_all(hay: &[u8], needle: &[u8]) -> Vec<usize> {
+    if needle.is_empty() || hay.len() < needle.len() {
+        return Vec::new();
+    }
+    (0..=hay.len() - needle.len()).filter(|&i| hay[i..].starts_with(needle)).collect()
+}
+
+/// [`BACKUP_FORMAT`] fixed in the game's image (every version, wherever it is).
+fn backup_log_format(base: usize) {
+    // SizeOfImage: the optional header's field at 56 (PE header at e_lfanew + 24)
+    let size = unsafe {
+        let nt = base + *((base + 0x3c) as *const u32) as usize;
+        *((nt + 24 + 56) as *const u32) as usize
+    };
+    let image = unsafe { std::slice::from_raw_parts(base as *const u8, size) };
+    let found = find_all(image, BACKUP_FORMAT);
+    for &at in &found {
+        crate::patches::write(base + at, BACKUP_FORMAT_FIXED);
+    }
+    log!("wmmt5: save backup log format fixed ({} found)", found.len());
+}
+
 /// The USB memory key's serial, NUL-terminated (`nbamUsbFinderGetSerialNumber`).
 static USB_SERIAL: std::sync::OnceLock<[u8; 13]> = std::sync::OnceLock::new();
 
@@ -700,5 +732,29 @@ fn ffb(forces: usize) {
         if changed && FFB_LOG.load(Ordering::Relaxed) {
             log!("wmmt5 ffb: slip {slip:.3} spring {spring:.3} collision {collision:.3}");
         }
+    }
+}
+
+#[cfg(test)]
+mod backup_format_tests {
+    use super::*;
+
+    #[test]
+    fn fixed_format_takes_two_strings() {
+        assert_eq!(BACKUP_FORMAT.len(), BACKUP_FORMAT_FIXED.len());
+        let count = |f: &[u8]| find_all(f, b"%s").len();
+        assert_eq!(count(BACKUP_FORMAT), 3);
+        assert_eq!(count(BACKUP_FORMAT_FIXED), 2);
+        assert!(BACKUP_FORMAT_FIXED.starts_with(b" %s(): backup_name="));
+    }
+
+    #[test]
+    fn every_copy_found() {
+        let mut image = b"OnReadBackup\0\0\0".to_vec();
+        image.extend_from_slice(BACKUP_FORMAT);
+        image.extend_from_slice(b"OnWriteBackup\0\0");
+        image.extend_from_slice(BACKUP_FORMAT);
+        assert_eq!(find_all(&image, BACKUP_FORMAT), vec![15, 15 + BACKUP_FORMAT.len() + 15]);
+        assert!(find_all(b"short", BACKUP_FORMAT).is_empty());
     }
 }

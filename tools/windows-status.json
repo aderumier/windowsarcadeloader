@@ -392,8 +392,8 @@
  "time-crisis-5": "fails: black screen",
  "wangan-midnight-maximum-tune-5": "runs: attract mode / title screen",
  "wangan-midnight-maximum-tune-5dx": "runs: attract mode / title screen",
- "wangan-midnight-maximum-tune-5dxp": "fails: exits at start",
- "wangan-midnight-maximum-tune-6": "fails: exits at start",
- "wangan-midnight-maximum-tune-6r": "fails: exits at start",
+ "wangan-midnight-maximum-tune-5dxp": "runs: attract mode / title screen",
+ "wangan-midnight-maximum-tune-6": "runs: attract mode / title screen",
+ "wangan-midnight-maximum-tune-6r": "runs: attract mode / title screen",
  "wangan-midnight-maximum-tune-6rr": "runs: attract mode / title screen"
 }

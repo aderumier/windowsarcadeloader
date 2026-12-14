@@ -316,7 +316,7 @@ pub fn start(name: &'static str) {
             dsound_speakers::init();
             // native Windows: raw ICMP sockets (AVS's router ping) without administrator rights
             icmp::install_avs();
-            // `WAL_TRACE_IOCP=1`: the game's completion ports traced
+            // the files bound to completion ports (`WAL_TRACE_IOCP=1`: the ports traced)
             iocp::init();
             // `WAL_MAX_CPUS`: before the game counts the processors
             cpus::init();

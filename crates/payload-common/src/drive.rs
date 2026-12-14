@@ -981,11 +981,12 @@ fn file_trace_before() -> bool {
 }
 
 /// `WAL_FILE_TRACE`'s level: 1 the redirected paths, 2 every call, 3 also before each call
-/// (another value: off).
+/// (another value: off). The read traces' levels 4 and 5 keep every call logged, a read's
+/// handle then matched with its file (WMMT 6 rejected its save file on some runs only).
 fn trace_level(v: &str) -> u8 {
     match v.trim() {
         "1" => 1,
-        "2" => 2,
+        "2" | "4" | "5" => 2,
         "3" => 3,
         _ => 0,
     }
@@ -1334,6 +1335,8 @@ mod trace_tests {
         assert_eq!(trace_level("1"), 1);
         assert_eq!(trace_level(" 2"), 2);
         assert_eq!(trace_level("3"), 3);
+        assert_eq!(trace_level("4"), 2);
+        assert_eq!(trace_level("5"), 2);
         assert_eq!(trace_level("yes"), 0);
     }
 }
