@@ -335,26 +335,31 @@ fn run_files() -> &'static [RunFile] {
     static FILES: OnceLock<Vec<RunFile>> = OnceLock::new();
     FILES.get_or_init(|| {
         let Ok(spec) = std::env::var(wal_protocol::env::RUN_FALLBACK) else { return Vec::new() };
-        let files: Vec<RunFile> = spec
-            .split('|')
-            .filter_map(|entry| {
-                // the = starting the dump's absolute path (X:\ or \\server): a name may hold one
-                let b = entry.as_bytes();
-                let at = (2..b.len()).find(|&i| {
-                    b[i] == b'=' && (b.get(i + 1..i + 3) == Some(b"\\\\") || (b.get(i + 1).is_some_and(u8::is_ascii_alphabetic) && b.get(i + 2) == Some(&b':')))
-                })?;
-                let (run, dump) = (&entry[..at], &entry[at + 1..]);
-                if run.len() < 3 || dump.is_empty() {
-                    return None;
-                }
-                Some(RunFile { run: normalized(&run.encode_utf16().collect::<Vec<_>>()), ansi: ansi_path(dump), wide: dump.encode_utf16().collect() })
-            })
-            .collect();
+        let files = parse_run_files(&spec);
         if !files.is_empty() {
             log!("drive: {} run directory file(s) opened in the dump (not linked)", files.len());
         }
         files
     })
+}
+
+/// [`run_files`]' `WAL_RUN_FALLBACK` value parsed.
+fn parse_run_files(spec: &str) -> Vec<RunFile> {
+    spec
+        .split('|')
+        .filter_map(|entry| {
+            // the = starting the dump's absolute path (X:\ or \\server): a name may hold one
+            let b = entry.as_bytes();
+            let at = (2..b.len()).find(|&i| {
+                b[i] == b'=' && (b.get(i + 1..i + 3) == Some(b"\\\\") || (b.get(i + 1).is_some_and(u8::is_ascii_alphabetic) && b.get(i + 2) == Some(&b':')))
+            })?;
+            let (run, dump) = (&entry[..at], &entry[at + 1..]);
+            if run.len() < 3 || dump.is_empty() {
+                return None;
+            }
+            Some(RunFile { run: normalized(&run.encode_utf16().collect::<Vec<_>>()), ansi: ansi_path(dump), wide: dump.encode_utf16().collect() })
+        })
+        .collect()
 }
 
 /// A path lower case (ASCII), `/` as `\\`.
@@ -1367,7 +1372,11 @@ mod run_fallback_tests {
 
     #[test]
     fn skipped_files_opened_in_the_dump() {
-        unsafe { std::env::set_var(wal_protocol::env::RUN_FALLBACK, "C:\\run\\game\\SYSTEM.rez=Z:\\SYSTEM.rez|C:\\run\\game\\a=b.dat=Z:\\a=b.dat") };
+        // parsed here, not through the environment: `run_files` keeps the first list it reads
+        // (another test's lookup first: an empty one)
+        let files = parse_run_files("C:\\run\\game\\SYSTEM.rez=Z:\\SYSTEM.rez|C:\\run\\game\\a=b.dat=Z:\\a=b.dat");
+        assert_eq!(files.len(), 2);
+        EXTRA_FILES.lock().unwrap().extend(files);
         let r = run_fallback_wide(wide_z("c:/RUN/Game/system.REZ").as_ptr()).expect("redirected");
         assert_eq!(out_wide(&r), "Z:\\SYSTEM.rez");
         let r = run_fallback_wide(wide_z("C:\\run\\game\\a=b.dat").as_ptr()).expect("name with '='");

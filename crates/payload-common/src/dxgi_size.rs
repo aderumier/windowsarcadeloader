@@ -194,7 +194,31 @@ fn borderless_window(hwnd: P, size: (u32, u32)) {
     }
     let (w, h) = picture_size(hwnd, size);
     if w >= 128 && h >= 128 {
-        unsafe { crate::screenshot::cover_aspect(hwnd, w, h) };
+        if crate::registry::under_wine() {
+            unsafe { crate::screenshot::cover_aspect(hwnd, w, h) };
+        } else {
+            set_pending(hwnd as usize, w, h);
+        }
+    }
+}
+
+/// Native Windows: the window [`borderless_window`] places at the swap chain's next `Present`,
+/// not in `CreateSwapChain`: the game's window procedure gets the size message at once,
+/// before the game has its device (Mobile Suit Gundam Extreme Vs. 2: a null read in its
+/// `WM_SIZE`, its graphics system not made yet; Direct3D 9 alike, `screenshot::cover_borderless`).
+static PENDING_COVER: std::sync::Mutex<Option<(usize, u32, u32)>> = std::sync::Mutex::new(None);
+
+fn set_pending(hwnd: usize, w: u32, h: u32) {
+    *PENDING_COVER.lock().unwrap_or_else(|e| e.into_inner()) = Some((hwnd, w, h));
+}
+
+fn take_pending() -> Option<(usize, u32, u32)> {
+    PENDING_COVER.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+fn cover_pending() {
+    if let Some((hwnd, w, h)) = take_pending() {
+        unsafe { crate::screenshot::cover_aspect(hwnd as P, w, h) };
     }
 }
 
@@ -214,7 +238,9 @@ fn hook_swap_chain(swap: P) {
     if crate::screenshot::borderless() {
         hook_slot(swap, 14, resize_target as *const () as usize, &RESIZE_TARGET);
     }
-    if frame_period().is_some() || trace() {
+    // native Windows' borderless window placed at the first present ([`PENDING_COVER`])
+    let cover = crate::screenshot::borderless() && !crate::registry::under_wine();
+    if frame_period().is_some() || trace() || cover {
         // IDXGISwapChain::Present
         hook_slot(swap, 8, present as *const () as usize, &PRESENT);
     }
@@ -260,6 +286,7 @@ fn frame_period() -> Option<Duration> {
 unsafe extern "system" fn present(swap: P, interval: u32, flags: u32) -> HRESULT {
     use std::sync::Mutex;
     use std::time::Instant;
+    cover_pending();
     static NEXT: Mutex<Option<Instant>> = Mutex::new(None);
     if let Some(period) = frame_period() {
         let mut next = NEXT.lock().unwrap_or_else(|e| e.into_inner());
@@ -349,4 +376,15 @@ unsafe extern "system" fn resize_buffers(swap: P, count: u32, mut width: u32, mu
         }
     }
     unsafe { orig(swap, count, width, height, format, flags) }
+}
+
+#[cfg(test)]
+mod pending_cover_tests {
+    #[test]
+    fn placed_once_the_last_window_wins() {
+        super::set_pending(0x10, 640, 480);
+        super::set_pending(0x20, 1920, 1080);
+        assert_eq!(super::take_pending(), Some((0x20, 1920, 1080)));
+        assert_eq!(super::take_pending(), None);
+    }
 }
