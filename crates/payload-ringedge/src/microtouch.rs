@@ -74,7 +74,8 @@ fn stream<const N: usize>() -> Vec<u8> {
             _ => on = false,
         }
     }
-    let down = on && p1.pressed(button::B8);
+    // (none while the Gacchu Guts card binder is open)
+    let down = on && p1.pressed(button::B8) && !crate::mushiking_binder::open();
     let was = TOUCHED[N].load(Ordering::Relaxed);
     if !down && !was {
         return Vec::new();

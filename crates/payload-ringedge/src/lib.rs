@@ -40,6 +40,7 @@ mod maimai_server;
 mod microtouch;
 mod mouse;
 mod mushiking;
+mod mushiking_binder;
 mod mushiking_mgcard;
 mod pcp;
 mod racingclassic;

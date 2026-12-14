@@ -283,6 +283,16 @@ pub fn load_image(bytes: &[u8], w: u32, h: u32) -> Option<Picture> {
     }
 }
 
+/// A picture reduced to `w` x `h` (area average, its alpha kept).
+pub fn scaled(p: &Picture, w: u32, h: u32) -> Picture {
+    let mut out = reduce(&p.bgra, p.w as usize, p.h as usize, 4, w.max(1), h.max(1));
+    // (reduce swaps the first and third channels: BGRA back)
+    for px in out.bgra.chunks_exact_mut(4) {
+        px.swap(0, 2);
+    }
+    out
+}
+
 /// A true-colour TGA (24 or 32 bits, plain or run-length encoded: image types 2 / 10, the
 /// games' textures) decoded and reduced to `w` x `h`.
 pub fn load_tga(bytes: &[u8], w: u32, h: u32) -> Option<Picture> {

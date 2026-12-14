@@ -13,78 +13,58 @@
 //! 0-8, families 0-5, variants 0-2). The cards are `carddata.dat`'s `CARD_PARAMS` (beetle,
 //! -, -, family, edition, variant, -; their English name, title and skill).
 //!
-//! The card is chosen on a picker drawn over the top screen (`screenshot::set_overlay`):
-//! player 1's b1 / b2 browse the cards, b3 / b4 by 10, `card` scans the selected one. The
-//! picker shows while browsing and after a scan. The selected card is kept in
-//! `WindowsLoader\mushiking-card.txt`. A card's picture is its scan when one is in the card
+//! The card is chosen in a card binder over the top screen (`mushiking_binder`). A card's
+//! picture is its scan when one is in the card
 //! folder (`WAL_RINGEDGE_MUSHIKING_ART`, default `WindowsLoader\mushiking-cards`: `<barcode
 //! digits>.jpg` or `.png`), else a face drawn from the game's data (its family's texture,
 //! `fs_root\BANK_game\spr_scan_gc_silhouette_<family>.dds`; the beetles exist only as 3D
 //! models).
 
-use std::collections::HashMap;
-use std::ffi::c_void;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
-use wal_payload_common::card_ui::{Canvas, look};
-use wal_payload_common::d3d9_quads::{Image, draw_over, lost, quad, release, state_block, texture};
-use wal_payload_common::{log, screenshot, serial};
-use wal_protocol::button;
+use wal_payload_common::card_ui::{Canvas, Picture, look};
+use wal_payload_common::d3d9_quads::Image;
+use wal_payload_common::{log, serial};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-
-type P = *mut c_void;
 
 /// The card table (RVA), its entries and their size.
 const TABLE: usize = 0x225c28;
 const ENTRIES: usize = 0x28;
 const ENTRY: usize = 0x84;
-const SELECTION: &str = "WindowsLoader\\mushiking-card.txt";
 /// The barcode's series (the cards sold).
 const SERIES: u32 = 2;
 /// The families, in the barcode's order.
-const FAMILIES: [(&str, &str); 6] = [("org", "Organic"), ("arm", "Armour"), ("mtl", "Metal"), ("cry", "Crystal"), ("mec", "Mechanic"), ("bio", "Bio")];
+pub(crate) const FAMILIES: [(&str, &str); 6] = [("org", "Organic"), ("arm", "Armour"), ("mtl", "Metal"), ("cry", "Crystal"), ("mec", "Mechanic"), ("bio", "Bio")];
 /// A card picture's size (a trading card).
-const CARD_W: u32 = 368;
-const CARD_H: u32 = 508;
-const SHOWN: Duration = Duration::from_secs(4);
-const REPEAT_DELAY: Duration = Duration::from_millis(400);
-const REPEAT: Duration = Duration::from_millis(80);
+pub(crate) const CARD_W: u32 = 368;
+pub(crate) const CARD_H: u32 = 508;
 
-struct Card {
+#[derive(Clone)]
+pub(crate) struct Card {
     /// Its `CARD_PARAMS` entry.
-    id: i32,
-    name: String,
-    title: String,
-    skill: String,
-    family: usize,
-    edition: u32,
+    pub id: i32,
+    pub name: String,
+    pub title: String,
+    pub skill: String,
+    pub family: usize,
+    pub edition: u32,
+    /// Its variant of the beetle (0-2: the same beetle's other cards).
+    pub variant: u32,
     /// The barcode's digits (the scan: these and CR).
-    code: String,
+    pub code: String,
 }
 
-struct State {
-    cards: Vec<Card>,
-    selected: usize,
-    held: u32,
-    moved: Instant,
-    shown_until: Option<Instant>,
-    res: Option<Res>,
+impl Card {
+    /// Its edition's name (none: the plain card).
+    pub(crate) fn edition_name(&self) -> &'static str {
+        match self.edition {
+            1 => "SPECIAL",
+            3 => "MARK II",
+            _ => "",
+        }
+    }
 }
 
-/// Device resources: the card pictures made so far (by card), the label of the selected card
-/// (its index), a dark backdrop, the state block.
-struct Res {
-    device: usize,
-    pictures: HashMap<usize, P>,
-    label: (usize, P),
-    backdrop: P,
-    states: P,
-}
-
-unsafe impl Send for State {}
-
-static STATE: Mutex<Option<State>> = Mutex::new(None);
 /// A scan waiting to be read by the game.
 static SCAN: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
@@ -97,11 +77,17 @@ pub(crate) fn init() {
         log!("mushiking: no card table at {TABLE:#x}, barcode scanner without cards");
         return;
     }
-    let saved = std::fs::read_to_string(SELECTION).ok().and_then(|s| s.trim().parse::<i32>().ok());
-    let selected = saved.and_then(|id| cards.iter().position(|c| c.id == id)).unwrap_or(0);
-    log!("mushiking: barcode scanner on {port}, {} cards, card {} selected", cards.len(), cards[selected].id);
-    *STATE.lock().unwrap() = Some(State { cards, selected, held: 0, moved: Instant::now(), shown_until: None, res: None });
-    screenshot::set_overlay(draw, reset);
+    log!("mushiking: barcode scanner on {port}, {} cards", cards.len());
+    crate::mushiking_binder::init(cards);
+}
+
+/// Scans a card: its barcode read by the game at its next poll.
+pub(crate) fn scan(card: &Card) {
+    log!("mushiking: card {} ({}) scanned: {}", card.id, card.name, card.code);
+    let mut scan = SCAN.lock().unwrap();
+    scan.clear();
+    scan.extend_from_slice(card.code.as_bytes());
+    scan.push(b'\r');
 }
 
 /// The scanner's commands (STX .. ETX): each done (CR).
@@ -154,53 +140,11 @@ unsafe fn cards(exe: usize) -> Vec<Card> {
             && exists.contains(&(family, beetle, variant))
         {
             let code = barcode(family as u32, beetle as u32, variant as u32, edition as u32);
-            cards.push(Card { id, name: line(2), title: line(3), skill: line(4), family: family as usize, edition: edition as u32, code });
+            cards.push(Card { id, name: line(2), title: line(3), skill: line(4), family: family as usize, edition: edition as u32, variant: variant as u32, code });
         }
         i += 5;
     }
     cards
-}
-
-fn update(state: &mut State) {
-    const BROWSE: [(u32, isize); 4] = [(button::B1, -1), (button::B2, 1), (button::B3, -10), (button::B4, 10)];
-    let stick = wal_payload_common::input(0);
-    let now = Instant::now();
-    let mut held = 0;
-    for (b, _) in BROWSE {
-        if stick.pressed(b) {
-            held |= b;
-        }
-    }
-    if stick.pressed(button::CARD) {
-        held |= button::CARD;
-    }
-    let pressed = held & !state.held;
-    let mut step = 0;
-    for (b, n) in BROWSE {
-        if pressed & b != 0 {
-            step += n;
-            state.moved = now + REPEAT_DELAY - REPEAT;
-        } else if held & b != 0 && now.duration_since(state.moved) >= REPEAT {
-            step += n;
-            state.moved = now;
-        }
-    }
-    if step != 0 {
-        let len = state.cards.len() as isize;
-        state.selected = (state.selected as isize + step).rem_euclid(len) as usize;
-        state.shown_until = Some(now + SHOWN);
-        let _ = std::fs::write(SELECTION, state.cards[state.selected].id.to_string());
-    }
-    if pressed & button::CARD != 0 {
-        let card = &state.cards[state.selected];
-        log!("mushiking: card {} ({}) scanned: {}", card.id, card.name, card.code);
-        let mut scan = SCAN.lock().unwrap();
-        scan.clear();
-        scan.extend_from_slice(card.code.as_bytes());
-        scan.push(b'\r');
-        state.shown_until = Some(now + SHOWN);
-    }
-    state.held = held;
 }
 
 /// A DDS texture (DXT1 / DXT5) of the game, BGRA.
@@ -220,13 +164,13 @@ fn dds(path: &str) -> Option<Image> {
 }
 
 /// The card's picture: its scan in the card folder, else a face drawn from the game's data.
-fn picture(card: &Card) -> Image {
+pub(crate) fn picture(card: &Card) -> Picture {
     let dir = std::env::var("WAL_RINGEDGE_MUSHIKING_ART").unwrap_or_else(|_| "WindowsLoader\\mushiking-cards".into());
     for ext in ["jpg", "png"] {
         if let Ok(bytes) = std::fs::read(format!("{dir}\\{}.{ext}", card.code))
             && let Some(p) = wal_payload_common::card_ui::load_image(&bytes, CARD_W, CARD_H)
         {
-            return Image { w: p.w, h: p.h, bgra: p.bgra };
+            return p;
         }
     }
     face(card)
@@ -234,25 +178,21 @@ fn picture(card: &Card) -> Image {
 
 /// A card face from the game's data: its family's texture, its name, title, skill, family and
 /// barcode.
-fn face(card: &Card) -> Image {
+fn face(card: &Card) -> Picture {
     let (w, h) = (CARD_W as i32, CARD_H as i32);
     let mut c = Canvas::new(w, h, 1.0);
     let (key, family) = FAMILIES[card.family];
     if let Some(tex) = dds(&format!("fs_root\\BANK_game\\spr_scan_gc_silhouette_{key}.dds")) {
-        let p = wal_payload_common::card_ui::Picture { w: tex.w, h: tex.h, bgra: tex.bgra };
-        c.picture(&p, 0.0, 0.0, w as f32, h as f32, 1.0);
+        c.picture(&Picture { w: tex.w, h: tex.h, bgra: tex.bgra }, 0.0, 0.0, w as f32, h as f32, 1.0);
     } else {
         c.fill_rect(0.0, 0.0, w as f32, h as f32, look::TILE);
     }
     c.frame((6.0, 6.0), (w as f32 - 6.0, h as f32 - 6.0), 14.0, 0x00000000, look::INK, 2.0);
     // the family on top, the name and title below, the skill and barcode at the bottom
     c.fill_rect(16.0, 18.0, w as f32 - 16.0, 50.0, 0xB0000000);
-    c.write_at(26.0, 22.0, look::INK, &family.to_uppercase(), 24.0);
-    let edition = match card.edition {
-        1 => "SPECIAL",
-        3 => "MARK II",
-        _ => "",
-    };
+    let head = format!("{}  {}", family.to_uppercase(), card.variant + 1);
+    c.write_at(26.0, 22.0, look::INK, &head, 24.0);
+    let edition = card.edition_name();
     if !edition.is_empty() {
         let x = w as f32 - 26.0 - c.measure_at(edition, 24.0);
         c.write_at(x, 22.0, look::ACCENT, edition, 24.0);
@@ -275,7 +215,7 @@ fn face(card: &Card) -> Image {
     let skill = c.fitted(&card.skill, w as f32 - 100.0);
     c.write_at(80.0, h as f32 - 74.0, look::INK, &skill, 16.0);
     c.write_at(26.0, h as f32 - 46.0, look::FAINT, &card.code, 16.0);
-    Image { w: CARD_W, h: CARD_H, bgra: c.bgra() }
+    Picture { w: CARD_W, h: CARD_H, bgra: c.bgra() }
 }
 
 /// A DXT1 (BC1) or DXT5 (BC3) picture decoded, BGRA.
@@ -323,100 +263,6 @@ fn dxt(data: &[u8], w: usize, h: usize, alpha: bool) -> Option<Vec<u8>> {
         }
     }
     Some(out)
-}
-
-/// The selected card's name, title and place in the list.
-fn label(card: &Card, n: usize, total: usize) -> Image {
-    let (w, h) = (512, 72);
-    let mut canvas = Canvas::new(w, h, 2.0);
-    let name = canvas.fitted(&card.name, w as f32 - 16.0);
-    let x = (w as f32 - canvas.measure(&name)) / 2.0;
-    canvas.write(x, 4.0, look::INK, &name);
-    let mut small = Canvas::new(w, 30, 1.0);
-    let sub = format!("{}  ({}/{})", card.title, n + 1, total);
-    let sub = small.fitted(&sub, w as f32 - 16.0);
-    let x = (w as f32 - small.measure(&sub)) / 2.0;
-    small.write(x, 2.0, look::DIM, &sub);
-    let mut bgra = canvas.bgra();
-    let row = w as usize * 4;
-    for (y, line) in small.bgra().chunks_exact(row).enumerate() {
-        bgra[(40 + y) * row..][..row].copy_from_slice(line);
-    }
-    Image { w: w as u32, h: h as u32, bgra }
-}
-
-unsafe fn reset(_dev: P) {
-    if let Some(state) = STATE.lock().unwrap().as_mut()
-        && let Some(res) = state.res.take()
-    {
-        unsafe {
-            for t in res.pictures.into_values() {
-                release(t);
-            }
-            release(res.label.1);
-            release(res.backdrop);
-            release(res.states);
-        }
-    }
-}
-
-unsafe fn draw(dev: P, _window: P) -> Option<P> {
-    let mut guard = STATE.lock().unwrap();
-    let state = guard.as_mut()?;
-    update(state);
-    if state.shown_until.is_none_or(|t| Instant::now() >= t) {
-        return None;
-    }
-    unsafe {
-        if lost(dev) || state.res.as_ref().is_some_and(|r| r.device != dev as usize) {
-            drop(guard);
-            reset(dev);
-            return None;
-        }
-        if state.res.is_none() {
-            let states = state_block(dev);
-            if states.is_null() {
-                return None;
-            }
-            let backdrop = texture(dev, &Image { w: 1, h: 1, bgra: vec![0, 0, 0, 0xC0] });
-            state.res = Some(Res { device: dev as usize, pictures: HashMap::new(), label: (usize::MAX, std::ptr::null_mut()), backdrop, states });
-        }
-        let len = state.cards.len();
-        let shown = [(len - 1, 0.5f32, -1.0f32), (1, 0.5, 1.0), (0, 0.8, 0.0)].map(|(offset, size, side)| ((state.selected + offset) % len, size, side));
-        let res = state.res.as_mut().unwrap();
-        for (i, _, _) in shown {
-            res.pictures.entry(i).or_insert_with(|| texture(dev, &picture(&state.cards[i])));
-        }
-        if res.label.0 != state.selected {
-            release(res.label.1);
-            res.label = (state.selected, texture(dev, &label(&state.cards[state.selected], state.selected, len)));
-        }
-        let res = state.res.as_ref().unwrap();
-        // the top screen of a cabinet's screens, else the whole picture
-        let top = wal_payload_common::rotate_d3d9::screens().and_then(|s| s.views.first().map(|v| v.0));
-        draw_over(dev, res.states, |w, h| {
-            let [x0, y0, sw, sh] = top.map_or([0.0, 0.0, w as f32, h as f32], |r| r.map(|v| v as f32));
-            let big = 0.5 * sh;
-            let panel_w = (big * 2.6).min(sw);
-            let panel = (x0 + (sw - panel_w) / 2.0, y0 + sh * 0.5 - big * 0.62, panel_w, big * 1.5);
-            quad(dev, res.backdrop, panel);
-            let aspect = CARD_W as f32 / CARD_H as f32;
-            for (i, size, side) in shown {
-                let tex = res.pictures[&i];
-                if tex.is_null() {
-                    continue;
-                }
-                let (ch, cw) = (size * big, size * big * aspect);
-                let x = x0 + sw / 2.0 + side * (big * 0.8 * aspect / 2.0 + cw / 2.0 + 0.02 * sh) - cw / 2.0;
-                quad(dev, tex, (x, y0 + sh * 0.45 - ch / 2.0, cw, ch));
-            }
-            if !res.label.1.is_null() {
-                let lw = (panel_w * 0.9).min(512.0 * sh / 768.0);
-                quad(dev, res.label.1, (x0 + (sw - lw) / 2.0, y0 + sh * 0.45 + big * 0.42, lw, lw * 72.0 / 512.0));
-            }
-        });
-    }
-    None
 }
 
 #[cfg(test)]

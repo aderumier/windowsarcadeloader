@@ -10,11 +10,13 @@ drives:
 # The cabinet: two touch screens (the top and the bottom monitor) and a START button, a card
 # scanner (barcodes) and the card dispenser selling the cards. The mouse touches the screen
 # under it; a gamepad moves the pointer with its left stick, A touches. The beetle card is
-# chosen on a picker over the top screen: L1 / R1 browse the cards (L2 / R2 by 10), Y scans.
+# chosen in a card binder over the top screen: Y (keyboard F4) opens it, the d-pad (arrows)
+# or the pointer chooses a card, A / a click / START scans it, L1 / R1 change the tab, Y again
+# or L2 closes it.
 input:
   guns_enabled: true
   stick_as_dpad: false
-  # its gamepad buttons are physical choices (touch, card picker): no button layout
+  # its gamepad buttons are physical choices (touch, card binder): no button layout
   pad_layout: false
   pad_pointer: [lx, ly]
   gun:
@@ -25,27 +27,24 @@ input:
     l1: b1
     r1: b2
     l2: b3
-    r2: b4
   keyboard:
     p1:
       KEY_ENTER: start
 
-# b1-b4 and card drive the card picker only; b8 is the touch (the touch panels, not JVS)
+# b1-b3 and card drive the card binder only; b8 is the touch (the touch panels, not JVS)
 native_map:
   b1: none
   b2: none
   b3: none
-  b4: none
   b8: none
 
 controls:
   start: Start
   b8: Touch
-  card: Scan the card
-  b1: Previous card
-  b2: Next card
-  b3: 10 cards back
-  b4: 10 cards forward
+  card: Card binder (open / close)
+  b1: Binder previous tab
+  b2: Binder next tab
+  b3: Binder close
 
 options:
   - title: Game
@@ -60,11 +59,11 @@ options:
       - key: WAL_D3D9_SCREENS_LAYOUT
         label: Screens
         kind: choice
-        choices: [side, stacked, "1", "2"]
+        choices: [stacked, side, "1", "2"]
         description: >-
-          The cabinet's two screens, the top one and the bottom touch screen. side: side by
-          side (the top screen on the left). stacked: one above the other, the cabinet art
-          around them. 1: the top screen alone. 2: the bottom (touch) screen alone.
+          The cabinet's two screens, the top one and the bottom touch screen. stacked: one
+          above the other, as on the cabinet, its art around them. side: side by side (the top
+          screen on the left). 1: the top screen alone. 2: the bottom (touch) screen alone.
 
 files:
   wal-bezel.png: systemprofiles/ringedge/files/mushiking-battle-gacchu-guts/bezel.png
@@ -98,8 +97,8 @@ env:
   # the two 3M MicroTouch EX II touch panels (top, bottom screen), the mouse
   WAL_RINGEDGE_MICROTOUCH: COM2,COM3
   # the cabinet's two 4:3 monitors as one 1024x1536 desktop: the top screen above the bottom
-  # (touch) screen, drawn upside down as its monitor is mounted; shown upright, side by side
+  # (touch) screen, drawn upside down as its monitor is mounted; shown upright, stacked
   WAL_D3D9_SCREENS: "1024x1536;0,0,1024,768;0,768,1024,768,180"
-  WAL_D3D9_SCREENS_LAYOUT: side
+  WAL_D3D9_SCREENS_LAYOUT: stacked
   # the cabinet art around the stacked screens
   WAL_BEZEL: wal-bezel.png
