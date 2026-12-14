@@ -252,6 +252,7 @@
 - {game: mobile-suit-gundam-extreme-vs-2-xboost, exe: vsac25_Release.exe, size: 34009600, md5: b15c9ec8b0af65ef04af40347cfb56fe}
 - {game: mocap-sports, exe: ims.exe, size: 2080788, md5: 8eb03ccaa884128f6c0e7fabfee1c8b6}
 - {game: monsterous, exe: PX.exe, size: 194664, md5: 68e5dfd24171a6a62d86465cbf87d4ec}
+- {game: mushiking-battle-gacchu-guts, exe: mk4expRingR.exe, size: 3212800, md5: 51d839fa60680b6191168f6ef6be43f8}
 - {game: music-gungun-2, exe: game.exe, size: 3257856, md5: 590677da06b758728a1dd607cbf032de}
 - {game: nascar-racing, exe: Shell/bin/AMPlayer.exe, size: 3796992, md5: ee7c7ec3495ad864247e897d82dd99d2}
 - {game: nascar-team-racing, exe: Shell/bin/AMPlayer.exe, size: 4583424, md5: 7392c6d9089b9b004e1c002a286679ff, marker: Game/Mss32.dll, marker_size: 373888}

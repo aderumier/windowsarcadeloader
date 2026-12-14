@@ -1201,7 +1201,7 @@ pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
     // (`WAL_ROTATE` lays the turned picture and its bezel out over the window: the whole screen
     // too; fitted to the picture, Raiden III's and KOF Sky Stage's were drawn in a 4:3 window,
     // the desktop beside it)
-    let composed = crate::rotate::angle().is_some();
+    let composed = crate::rotate::angle().is_some() || crate::rotate_d3d9::screens().is_some();
     let aspect = if ASPECT_FIXED.load(Ordering::Relaxed) || composed { None } else { *BORDERLESS_ASPECT.lock().unwrap() };
     let [l, t, r, b] = match aspect {
         // within 1% of the screen's aspect: the whole screen (Magician's Dead's 1360x768 kept

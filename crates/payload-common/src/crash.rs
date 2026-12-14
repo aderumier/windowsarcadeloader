@@ -83,8 +83,12 @@ fn dump_image() {
 
 pub fn init() {
     unsafe { AddVectoredExceptionHandler(1, Some(handler)) };
-    if !crate::registry::under_wine() {
+    let wine = crate::registry::under_wine();
+    if !wine {
         unsafe { AddVectoredExceptionHandler(1, Some(thread_name_handler)) };
+    }
+    // (under Wine on request, `WAL_EXIT_TRACE=1`: a game ending silently)
+    if !wine || std::env::var("WAL_EXIT_TRACE").is_ok_and(|v| v.trim() == "1") {
         // who ends the game, with which code (an old C runtime's abort() is a silent
         // ExitProcess(3): Arctic Thunder, Ultimate Arctic Thunder on native Windows)
         STARTED.get_or_init(std::time::Instant::now);

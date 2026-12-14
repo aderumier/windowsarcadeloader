@@ -105,7 +105,7 @@ fn game_exe_path() -> (Vec<u8>, Vec<u16>) {
 /// folders, the game drive, file replacements): its helper programs need them too
 /// ([`crate::helper`]).
 pub fn redirects_active() -> bool {
-    letter().is_some() || !mapped().is_empty() || !dirs().is_empty() || game_drive().is_some() || std::env::var("WAL_FILE_REDIRECT").is_ok()
+    letter().is_some() || !mapped().is_empty() || !dirs().is_empty() || game_drive().is_some() || std::env::var("WAL_FILE_REDIRECT").is_ok() || !empty_prefixes().is_empty()
 }
 
 /// Creates the data folder.
@@ -382,11 +382,64 @@ fn full_normalized(path: &[u16]) -> Option<Vec<u16>> {
 }
 
 fn find_run_file(path: &[u16]) -> Option<RunFile> {
-    let full = full_normalized(path)?;
+    let Some(full) = full_normalized(path) else { return empty_file(path) };
     if let Some(f) = run_files().iter().find(|f| f.run == full) {
         return Some(f.clone());
     }
-    EXTRA_FILES.lock().unwrap().iter().find(|f| f.run == full).cloned()
+    if let Some(f) = EXTRA_FILES.lock().unwrap().iter().find(|f| f.run == full).cloned() {
+        return Some(f);
+    }
+    empty_file(path)
+}
+
+/// `WAL_EMPTY_FILES=<name prefix>|...`: files the game opens that are missing from its dump,
+/// whose names start with one of the prefixes, opened as an empty file: Mushiking Battle's
+/// `fs_root\BANK_*\dummy_*.bin` placeholders, never shipped (fopen fails, then `_fileno(NULL)`
+/// ends the game: STATUS_INVALID_CRT_PARAMETER).
+fn empty_prefixes() -> &'static [String] {
+    static PREFIXES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    PREFIXES.get_or_init(|| {
+        std::env::var("WAL_EMPTY_FILES")
+            .map(|v| v.split('|').map(|p| p.trim().to_ascii_lowercase()).filter(|p| !p.is_empty()).collect())
+            .unwrap_or_default()
+    })
+}
+
+/// The empty file opened in their place (one, in the temporary folder), made at the hooks'
+/// install ([`empty_file`] runs inside the file hooks: the payload's own file calls go through
+/// them too).
+static EMPTY_FILE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+fn init_empty_file() {
+    if !empty_prefixes().is_empty() {
+        EMPTY_FILE.get_or_init(|| {
+            let file = std::env::temp_dir().join("wal-empty.bin");
+            std::fs::write(&file, []).ok()?;
+            Some(file.to_string_lossy().into_owned())
+        });
+    }
+}
+
+fn empty_file(path: &[u16]) -> Option<RunFile> {
+    thread_local!(static BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if empty_prefixes().is_empty() || BUSY.with(|b| b.get()) {
+        return None;
+    }
+    let text = String::from_utf16_lossy(path.split(|&c| c == 0).next().unwrap_or(&[]));
+    let name = text.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
+    if !empty_prefixes().iter().any(|p| name.starts_with(p.as_str())) {
+        return None;
+    }
+    // (the existence check's own file calls come back here: skipped)
+    BUSY.with(|b| b.set(true));
+    let exists = std::path::Path::new(&text).exists();
+    BUSY.with(|b| b.set(false));
+    if exists {
+        return None;
+    }
+    let empty = EMPTY_FILE.get()?.as_ref()?;
+    log!("drive: {text} missing: opened empty");
+    Some(RunFile { run: Vec::new(), ansi: ansi_path(empty), wide: empty.encode_utf16().collect() })
 }
 
 /// Files the payload itself redirects ([`redirect_file`]).
@@ -394,7 +447,7 @@ static EXTRA_FILES: std::sync::Mutex<Vec<RunFile>> = std::sync::Mutex::new(Vec::
 
 /// No `WAL_RUN_FALLBACK` file and no payload file redirect.
 fn no_files() -> bool {
-    run_files().is_empty() && EXTRA_FILES.lock().unwrap().is_empty()
+    run_files().is_empty() && EXTRA_FILES.lock().unwrap().is_empty() && empty_prefixes().is_empty()
 }
 
 /// The payload's own file redirect of `path` ([`redirect_file`]), for hooks that replace the file
@@ -1017,6 +1070,7 @@ macro_rules! hooks {
         /// program the payload runs in; a system's own [`init_letter`] adds its drive to it.
         pub fn init_drives() {
             file_redirects();
+            init_empty_file();
             if !mapped().is_empty() || !dirs().is_empty() || !no_files() {
                 install();
             }

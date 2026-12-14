@@ -39,6 +39,8 @@ mod maimai;
 mod maimai_server;
 mod microtouch;
 mod mouse;
+mod mushiking;
+mod mushiking_mgcard;
 mod pcp;
 mod racingclassic;
 mod rawmouse;
@@ -122,6 +124,8 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
         gunman::init();
         satellite::init();
         microtouch::init();
+        mushiking::init();
+        mushiking_mgcard::init();
         mouse::init();
         // Project DIVA Arcade's network, Aime reader (WAL_RINGEDGE_DIVA=1), touch panel and lamp
         // control board

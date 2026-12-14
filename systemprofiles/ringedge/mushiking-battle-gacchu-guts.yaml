@@ -1,0 +1,105 @@
+# Mushiking Battle - Gacchu Guts (Sega RingWide, game id SBWU, export version 1.01.00), a
+# beetle card battle game. Runs mk4expRingR.exe (test menu: test02.exe).
+# Override values in userprofiles/ringedge/mushiking-battle-gacchu-guts.yaml.
+system: ringedge
+name: Mushiking Battle - Gacchu Guts
+
+drives:
+  y: Y
+
+# The cabinet: two touch screens (the top and the bottom monitor) and a START button, a card
+# scanner (barcodes) and the card dispenser selling the cards. The mouse touches the screen
+# under it; a gamepad moves the pointer with its left stick, A touches. The beetle card is
+# chosen on a picker over the top screen: L1 / R1 browse the cards (L2 / R2 by 10), Y scans.
+input:
+  guns_enabled: true
+  stick_as_dpad: false
+  # its gamepad buttons are physical choices (touch, card picker): no button layout
+  pad_layout: false
+  pad_pointer: [lx, ly]
+  gun:
+    BTN_LEFT: b8
+  gamepad:
+    a: b8
+    y: card
+    l1: b1
+    r1: b2
+    l2: b3
+    r2: b4
+  keyboard:
+    p1:
+      KEY_ENTER: start
+
+# b1-b4 and card drive the card picker only; b8 is the touch (the touch panels, not JVS)
+native_map:
+  b1: none
+  b2: none
+  b3: none
+  b4: none
+  b8: none
+
+controls:
+  start: Start
+  b8: Touch
+  card: Scan the card
+  b1: Previous card
+  b2: Next card
+  b3: 10 cards back
+  b4: 10 cards forward
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins. Off: the coins and credits of the system test menu.
+  - title: Screens
+    options:
+      - key: WAL_D3D9_SCREENS_LAYOUT
+        label: Screens
+        kind: choice
+        choices: [side, stacked, "1", "2"]
+        description: >-
+          The cabinet's two screens, the top one and the bottom touch screen. side: side by
+          side (the top screen on the left). stacked: one above the other, the cabinet art
+          around them. 1: the top screen alone. 2: the bottom (touch) screen alone.
+
+files:
+  wal-bezel.png: systemprofiles/ringedge/files/mushiking-battle-gacchu-guts/bezel.png
+
+env:
+  WAL_RINGEDGE_PLATFORM: AAM
+  WAL_RINGEDGE_PCP: keychip.appboot.gameid=SBWU;keychip.appboot.platformid=AAM;keychip.appboot.region=04
+  WAL_RINGEDGE_REGION: "04"
+  WAL_RINGEDGE_DS_FILE: SBWU_Table.dat
+  WAL_TYPEX_JVS_IDENTIFIER: SEGA CORPORATION;I/O BD JVS;837-14895;Ver1.00;2011/10;FE MODE
+  WAL_TYPEX_JVS_SWITCHES: "1x22"
+  WAL_TYPEX_JVS_OUTPUTS: "16"
+  # the cabinet display mode (its two 1024x768 monitors as one 1024x1536 desktop, set through
+  # the ATI driver: ERROR 1000 "RGB cable not connected" when refused) taken as set
+  # the ATI driver's gamma (atipdlxx.dll ATIDL_GetGamma / SetGamma, absent: a null call): skipped
+  WAL_PATCHES: "0xfe09:90E9,0xfb30:C3,0xfb90:C3"
+  # the banks' placeholder files the game opens (fs_root\BANK_*\dummy_*.bin), missing from the
+  # dump: opened empty
+  WAL_EMPTY_FILES: dummy_
+  WAL_RINGEDGE_FOREGROUND: "3=exe=test02.exe"
+  # free play: the EEPROM's credit record (the common option, WAL_FREEPLAY)
+  WAL_RINGEDGE_FREEPLAY_EEPROM: "1"
+  WAL_FREEPLAY: "1"
+  # the card dispenser on the JVS board: its ready line (player 1's switch byte 2, 0x40);
+  # without it "Dispenser Communication Error" at boot
+  WAL_TYPEX_JVS_HELD: btn10
+  # the card barcode scanner on COM1: a virtual card, chosen on a picker
+  WAL_RINGEDGE_MUSHIKING_SCANNER: COM1
+  # the operator's management card (play counter) reader: ERROR 6301 without it
+  WAL_RINGEDGE_MUSHIKING_MGCARD: "1"
+  # the two 3M MicroTouch EX II touch panels (top, bottom screen), the mouse
+  WAL_RINGEDGE_MICROTOUCH: COM2,COM3
+  # the cabinet's two 4:3 monitors as one 1024x1536 desktop: the top screen above the bottom
+  # (touch) screen, drawn upside down as its monitor is mounted; shown upright, side by side
+  WAL_D3D9_SCREENS: "1024x1536;0,0,1024,768;0,768,1024,768,180"
+  WAL_D3D9_SCREENS_LAYOUT: side
+  # the cabinet art around the stacked screens
+  WAL_BEZEL: wal-bezel.png

@@ -8,6 +8,11 @@
 //!
 //! The game's state is saved in a state block and restored after drawing, its render target
 //! and depth surface too.
+//!
+//! The same composition shows a cabinet's several screens drawn in one picture
+//! (`WAL_D3D9_SCREENS`, see [`Screens`]): the back buffer made the cabinet's size, its screens'
+//! rectangles drawn side by side or stacked (`WAL_D3D9_SCREENS_LAYOUT`), each upright, and the
+//! bezel around them.
 use std::ffi::c_void;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -111,6 +116,98 @@ impl Screen {
 }
 
 static SCREEN: Mutex<Option<Screen>> = Mutex::new(None);
+
+/// `WAL_D3D9_SCREENS=<w>x<h>;<x>,<y>,<w>,<h>[,180];...`: a cabinet's screens drawn in one
+/// `<w>`x`<h>` picture (Mushiking Battle's 1024x1536 desktop: the top monitor's 1024x768 above
+/// the bottom one's, drawn upside down as its monitor is mounted: `1024x1536;0,0,1024,768;
+/// 0,768,1024,768,180`). Each screen is a rectangle of the picture, `180` turning it upright.
+/// `WAL_D3D9_SCREENS_LAYOUT`: `side` (default: side by side, the first on the left), `stacked`
+/// (the first on top: with `WAL_BEZEL`, as the cabinet), or `1` / `2` .. (that screen alone).
+pub struct Screens {
+    pub size: (u32, u32),
+    pub views: Vec<([u32; 4], bool)>,
+    pub layout: ScreensLayout,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ScreensLayout {
+    Side,
+    Stacked,
+    Single(usize),
+}
+
+pub fn screens() -> Option<&'static Screens> {
+    static SCREENS: std::sync::OnceLock<Option<Screens>> = std::sync::OnceLock::new();
+    SCREENS
+        .get_or_init(|| {
+            let spec = std::env::var("WAL_D3D9_SCREENS").ok()?;
+            let mut parts = spec.split(';').map(str::trim).filter(|p| !p.is_empty());
+            let (w, h) = parts.next()?.split_once('x')?;
+            let size = (w.trim().parse().ok()?, h.trim().parse().ok()?);
+            let views: Vec<([u32; 4], bool)> = parts
+                .filter_map(|v| {
+                    let n: Vec<u32> = v.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+                    (n.len() >= 4).then(|| ([n[0], n[1], n[2], n[3]], n.get(4) == Some(&180)))
+                })
+                .collect();
+            if views.is_empty() {
+                return None;
+            }
+            let layout = match std::env::var("WAL_D3D9_SCREENS_LAYOUT").unwrap_or_default().trim() {
+                "stacked" => ScreensLayout::Stacked,
+                n if n.parse::<usize>().is_ok_and(|n| (1..=views.len()).contains(&n)) => ScreensLayout::Single(n.parse::<usize>().unwrap() - 1),
+                _ => ScreensLayout::Side,
+            };
+            log!("screens: {}x{} picture, {} screens, {layout:?}", size.0, size.1, views.len());
+            Some(Screens { size, views, layout })
+        })
+        .as_ref()
+}
+
+impl Screens {
+    /// The composed picture's size and each shown screen's index and place in it.
+    fn arrangement(&self) -> ((u32, u32), Vec<(usize, [u32; 4])>) {
+        let mut placed = Vec::new();
+        let (mut w, mut h) = (0, 0);
+        for (i, (r, _)) in self.views.iter().enumerate() {
+            match self.layout {
+                ScreensLayout::Side => {
+                    placed.push((i, [w, 0, r[2], r[3]]));
+                    w += r[2];
+                    h = h.max(r[3]);
+                }
+                ScreensLayout::Stacked => {
+                    placed.push((i, [0, h, r[2], r[3]]));
+                    h += r[3];
+                    w = w.max(r[2]);
+                }
+                ScreensLayout::Single(n) if n == i => {
+                    placed.push((i, [0, 0, r[2], r[3]]));
+                    (w, h) = (r[2], r[3]);
+                }
+                ScreensLayout::Single(_) => {}
+            }
+        }
+        ((w.max(1), h.max(1)), placed)
+    }
+}
+
+/// Where the screens were drawn last: the window's client size and each shown screen's index
+/// and rectangle (left, top, right, bottom) in it.
+static PLACED: Mutex<((i32, i32), Vec<(usize, [i32; 4])>)> = Mutex::new(((0, 0), Vec::new()));
+
+/// The screen under a point of the window (`x`, `y` from 0 to 1 across its client area): its
+/// index and the point on it (0 to 1, as the player sees it: upright).
+pub fn screen_at(x: f32, y: f32) -> Option<(usize, f32, f32)> {
+    let placed = PLACED.lock().unwrap();
+    let ((cw, ch), rects) = &*placed;
+    let (px, py) = (x * *cw as f32, y * *ch as f32);
+    rects.iter().find_map(|&(i, r)| {
+        let (w, h) = ((r[2] - r[0]).max(1) as f32, (r[3] - r[1]).max(1) as f32);
+        let (u, v) = ((px - r[0] as f32) / w, (py - r[1] as f32) / h);
+        ((0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v)).then_some((i, u, v))
+    })
+}
 static FAILED: AtomicBool = AtomicBool::new(false);
 
 /// Everything released (before a device `Reset`: the swap chain and texture are default-pool).
@@ -123,11 +220,17 @@ pub fn reset() {
 /// The device's present parameters (D3DPRESENT_PARAMETERS, Direct3D 9) made windowed, its
 /// window (or the focus window) a borderless window over the screen.
 pub unsafe fn prepare(params: P, focus: P) {
-    if angle().is_none() || params.is_null() {
+    if (angle().is_none() && screens().is_none()) || params.is_null() {
         return;
     }
     let p = params as *mut u32;
     unsafe {
+        if let Some(s) = screens() {
+            if (*p, *p.add(1)) != s.size {
+                log!("screens: {}x{} back buffer made {}x{}", *p, *p.add(1), s.size.0, s.size.1);
+            }
+            (*p, *p.add(1)) = s.size;
+        }
         let window = match *(p.add(7).cast::<usize>()) {
             0 => focus,
             hwnd => hwnd as P,
@@ -146,6 +249,10 @@ pub unsafe fn prepare(params: P, focus: P) {
 
 /// A managed texture holding the bezel's image.
 fn make_bezel(dev: P) -> P {
+    // (a cabinet's screens: around the stacked ones only, as on the cabinet)
+    if screens().is_some_and(|s| s.layout != ScreensLayout::Stacked) {
+        return std::ptr::null_mut();
+    }
     let Some(Bezel { image, .. }) = bezel_image() else { return std::ptr::null_mut() };
     let mut tex = std::ptr::null_mut();
     if com!(dev, DEV_CREATE_TEXTURE, fn(u32, u32, u32, u32, u32, u32, *mut P, P) -> i32, image.w, image.h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &mut tex, std::ptr::null_mut()) < 0 {
@@ -187,7 +294,8 @@ fn quad(dev: P, rect: [i32; 4], uv: [[f32; 2]; 4]) -> bool {
 pub unsafe fn compose(dev: P, window: P, device_window: P) -> Option<P> {
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
-    let angle = angle()?;
+    let screens = screens();
+    let angle = if screens.is_some() { 0 } else { angle()? };
     if FAILED.load(Ordering::Relaxed) {
         return None;
     }
@@ -240,11 +348,20 @@ pub unsafe fn compose(dev: P, window: P, device_window: P) -> Option<P> {
             && com!(texture, TEX_GET_SURFACE_LEVEL, fn(u32, *mut P) -> i32, 0, &mut surface) >= 0;
         let bezel = make_bezel(dev);
         let s = Screen { device: dev as usize, window: hwnd as usize, size: (cw, ch), chain: chain as usize, picture: (d.width, d.height), texture: texture as usize, surface: surface as usize, bezel: bezel as usize };
-        let (_, rect) = layout(cw, ch, d.width, d.height, !bezel.is_null());
-        log!(
-            "rotate: {}x{} picture turned {angle} degrees into a {cw}x{ch} swap chain ({hr:#x}): {}x{} at {},{}",
-            d.width, d.height, rect[2] - rect[0], rect[3] - rect[1], rect[0], rect[1]
-        );
+        if let Some(screens) = screens {
+            let ((aw, ah), _) = screens.arrangement();
+            let (_, rect) = layout(cw, ch, ah, aw, !bezel.is_null());
+            log!(
+                "screens: {}x{} picture's screens into a {cw}x{ch} swap chain ({hr:#x}): {}x{} at {},{}",
+                d.width, d.height, rect[2] - rect[0], rect[3] - rect[1], rect[0], rect[1]
+            );
+        } else {
+            let (_, rect) = layout(cw, ch, d.width, d.height, !bezel.is_null());
+            log!(
+                "rotate: {}x{} picture turned {angle} degrees into a {cw}x{ch} swap chain ({hr:#x}): {}x{} at {},{}",
+                d.width, d.height, rect[2] - rect[0], rect[3] - rect[1], rect[0], rect[1]
+            );
+        }
         if !ok {
             log!("rotate: resources failed, the game's own picture");
             s.release();
@@ -303,13 +420,40 @@ pub unsafe fn compose(dev: P, window: P, device_window: P) -> Option<P> {
         }
         const STRAIGHT: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]];
         let overlay = bezel_image().is_some_and(|b| b.overlay);
-        let (bezel_rect, picture_rect) = layout(cw, ch, pw, ph, !bezel.is_null());
+        let arrangement = screens.map(|s| s.arrangement());
+        let (bezel_rect, picture_rect) = match &arrangement {
+            Some(((aw, ah), _)) => layout(cw, ch, *ah, *aw, !bezel.is_null()),
+            None => layout(cw, ch, pw, ph, !bezel.is_null()),
+        };
         if !bezel.is_null() && !overlay {
             com!(dev, DEV_SET_TEXTURE, fn(u32, P) -> i32, 0, bezel);
             quad(dev, bezel_rect, STRAIGHT);
         }
         com!(dev, DEV_SET_TEXTURE, fn(u32, P) -> i32, 0, texture);
-        let ok = quad(dev, picture_rect, turned(angle));
+        let ok = match (&arrangement, screens) {
+            (Some(((aw, ah), placed)), Some(screens)) => {
+                // each screen's part of the composed picture's rectangle
+                let (rw, rh) = ((picture_rect[2] - picture_rect[0]) as f32, (picture_rect[3] - picture_rect[1]) as f32);
+                let mut drawn = Vec::new();
+                let mut ok = true;
+                for &(i, at) in placed {
+                    let rect = [
+                        picture_rect[0] + (at[0] as f32 * rw / *aw as f32).round() as i32,
+                        picture_rect[1] + (at[1] as f32 * rh / *ah as f32).round() as i32,
+                        picture_rect[0] + ((at[0] + at[2]) as f32 * rw / *aw as f32).round() as i32,
+                        picture_rect[1] + ((at[1] + at[3]) as f32 * rh / *ah as f32).round() as i32,
+                    ];
+                    let ([x, y, w, h], upside_down) = screens.views[i];
+                    let (u0, v0, u1, v1) = (x as f32 / pw as f32, y as f32 / ph as f32, (x + w) as f32 / pw as f32, (y + h) as f32 / ph as f32);
+                    let uv = if upside_down { [[u1, v1], [u0, v1], [u1, v0], [u0, v0]] } else { [[u0, v0], [u1, v0], [u0, v1], [u1, v1]] };
+                    ok &= quad(dev, rect, uv);
+                    drawn.push((i, rect));
+                }
+                *PLACED.lock().unwrap() = ((cw, ch), drawn);
+                ok
+            }
+            _ => quad(dev, picture_rect, turned(angle)),
+        };
         if !bezel.is_null() && overlay {
             // alpha blending (source alpha, inverse source alpha)
             for (key, value) in [(27, 1), (19, 5), (20, 6)] {

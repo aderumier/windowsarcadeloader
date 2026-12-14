@@ -42,6 +42,8 @@ use std::sync::OnceLock;
 use wal_payload_common::log;
 
 const MXMASTER: u16 = 40100;
+/// The master's data channel: the system message of amMasterExitA (`mxmaster.foreground.next=1&size=<n>`).
+const MXMASTER_DATA: u16 = 40101;
 const MXKEYCHIP: u16 = 40106;
 const MXKEYCHIP_DATA: u16 = 40107;
 const MXINSTALLER: u16 = 40102;
@@ -151,6 +153,7 @@ pub(crate) fn start() {
     let _ = ds_file();
     let services = [
         (MXMASTER, "mxmaster"),
+        (MXMASTER_DATA, "mxmaster data"),
         (MXINSTALLER, "mxinstaller"),
         (MXNETWORK, "mxnetwork"),
         (MXKEYCHIP, "mxkeychip"),
@@ -171,7 +174,7 @@ pub(crate) fn start() {
                     for stream in listener.incoming().flatten() {
                         std::thread::spawn(move || match port {
                             AUTH_DATA => serve_place_info(stream),
-                            _ => serve(stream, name, port == MXKEYCHIP_DATA),
+                            _ => serve(stream, name, port == MXKEYCHIP_DATA || port == MXMASTER_DATA),
                         });
                     }
                 });
@@ -187,7 +190,7 @@ fn serve(mut stream: TcpStream, name: &str, binary: bool) {
     log!("pcp: {name}: client connected");
     if binary {
         // the data of the last binary keychip answer (`size=`), else nothing
-        let data = KEYCHIP_DATA.lock().unwrap().take();
+        let data = if name == "mxkeychip data" { KEYCHIP_DATA.lock().unwrap().take() } else { None };
         if let Some(data) = data {
             log!("pcp: {name}: {} bytes sent", data.len());
             if stream.write_all(&data).is_err() {
@@ -209,7 +212,7 @@ fn serve(mut stream: TcpStream, name: &str, binary: bool) {
             if n == 0 {
                 break;
             }
-            log!("pcp: {name}: {n} bytes {:02X?}", &buf[..n.min(64)]);
+            log!("pcp: {name}: {n} bytes {:02X?} {:?}", &buf[..n.min(64)], String::from_utf8_lossy(&buf[..n.min(512)]).trim_end_matches('\0'));
             // the rest of the transfer, if any, follows at once
             let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(300)));
         }
@@ -248,7 +251,11 @@ fn serve(mut stream: TcpStream, name: &str, binary: bool) {
             // sends the signature on the data channel after this answer, then pcppSendBinary
             // waits for `$` here (else its request times out: Shining Force Cross 2009's ERROR
             // 0008 Keychip Access Failed)
-            if name == "mxkeychip" && request.starts_with("keychip.billing.") && !request.contains("=?") && !request.starts_with("keychip.billing.playcount=") {
+            // the same for the master's system message (amMasterExitA: `mxmaster.foreground.next=1&size=<n>`,
+            // the message sent on 40101)
+            let upload = (name == "mxkeychip" && request.starts_with("keychip.billing.") && !request.contains("=?") && !request.starts_with("keychip.billing.playcount="))
+                || (name == "mxmaster" && request.contains("&size="));
+            if upload {
                 let (count, _) = UPLOADS
                     .1
                     .wait_timeout_while(UPLOADS.0.lock().unwrap(), std::time::Duration::from_secs(3), |n| *n == uploads)
@@ -262,6 +269,9 @@ fn serve(mut stream: TcpStream, name: &str, binary: bool) {
                 }
             }
         }
+    }
+    if !line.is_empty() {
+        log!("pcp: {name}: {} bytes left {:?}", line.len(), String::from_utf8_lossy(&line));
     }
     log!("pcp: {name}: client disconnected");
 }
@@ -304,6 +314,14 @@ fn auth_answer(request: &str) -> String {
 fn answer(request: &str) -> String {
     let first = request.split('&').next().unwrap_or("");
     let (key, value) = first.split_once('=').unwrap_or((first, ""));
+    // amMasterExitA(1, message): the game ends with a system message (its error, shown by the
+    // cabinet's system application 1; the message itself on the data channel, logged there):
+    // no relaunch, the game ends
+    if key == "mxmaster.foreground.next" && request.contains("&size=") {
+        log!("pcp: the game ends with a system message (application {value})");
+        let size = request.split('&').find_map(|kv| kv.strip_prefix("size=")).unwrap_or("0");
+        return format!("{key}={value}&size={size}&port={MXMASTER_DATA}");
+    }
     if key == "mxmaster.foreground.next" {
         let mut args = foreground_args(value.trim());
         // the application already running asked again: its exit, back to the game (Project

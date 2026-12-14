@@ -73,7 +73,7 @@ fn ringedge2() -> bool {
 }
 
 /// The save folder, absolute (the game changes its current directory).
-fn save_dir() -> String {
+pub(crate) fn save_dir() -> String {
     static DIR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {
         let dir = std::env::var("WAL_RINGEDGE_SAVE").unwrap_or_else(|_| "sv".into());
