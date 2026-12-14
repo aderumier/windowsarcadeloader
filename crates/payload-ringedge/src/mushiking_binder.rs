@@ -1,5 +1,6 @@
-//! Mushiking Battle - Gacchu Guts' card binder, drawn over the top screen
-//! (`screenshot::set_overlay`) in the look of the other games' binders (`card_ui`: Dino King's,
+//! Mushiking Battle - Gacchu Guts' card binder, drawn over the whole window, the cabinet's
+//! screens and art (`rotate_d3d9::set_composed_overlay`; without them over the picture:
+//! `screenshot::set_overlay`) in the look of the other games' binders (`card_ui`: Dino King's,
 //! Injustice's, Gundam Card Builder's), in place of the cabinet's barcode cards.
 //!
 //! `card` opens it: the game's cards (`mushiking::cards`) in tabs (all, then each family), the
@@ -21,7 +22,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use wal_payload_common::card_ui::{Canvas, Picture, look, scaled};
-use wal_payload_common::d3d9_quads::{Image, draw_over, lost, quad, release, state_block, texture};
+use wal_payload_common::d3d9_quads::{Image, draw_on, draw_over, lost, quad, release, state_block, texture};
 use wal_payload_common::{log, rotate_d3d9, screenshot};
 use wal_protocol::{Axis, StickState, button};
 
@@ -60,16 +61,39 @@ struct State {
     /// Where the last drawing put the cards (their place in the tab) and the tabs.
     tiles: Vec<(usize, [f32; 4])>,
     tab_boxes: Vec<[f32; 4]>,
+    /// The canvas's size: the window's (the screens composed), else the back buffer's.
+    size: (u32, u32),
     /// Card pictures at the sizes drawn.
     sized: HashMap<(usize, u32, u32), Arc<Picture>>,
     res: Option<Res>,
 }
 
-/// Device resources: the drawn binder, the state block.
+/// Device resources: the drawn binder, the pointer's ring, the state block.
 struct Res {
     device: usize,
     overlay: P,
+    ring: P,
     states: P,
+}
+
+/// The pointer's ring over the binder (the crosshair is under it, in the game's picture).
+fn ring() -> Image {
+    const N: i32 = 32;
+    let mut bgra = vec![0u8; (N * N * 4) as usize];
+    for y in 0..N {
+        for x in 0..N {
+            let d = (((x - N / 2) as f32 + 0.5).powi(2) + ((y - N / 2) as f32 + 0.5).powi(2)).sqrt();
+            let px = if (11.0..14.5).contains(&d) {
+                [0xFF, 0xFF, 0xFF, 0xFF]
+            } else if (9.5..11.0).contains(&d) || (14.5..16.0).contains(&d) || d < 2.0 {
+                [0, 0, 0, 0xFF]
+            } else {
+                continue;
+            };
+            bgra[((y * N + x) * 4) as usize..][..4].copy_from_slice(&px);
+        }
+    }
+    Image { w: N as u32, h: N as u32, bgra }
 }
 
 unsafe impl Send for State {}
@@ -131,12 +155,14 @@ pub(crate) fn init(cards: Vec<Card>) {
         pointer: (-1.0, -1.0),
         tiles: Vec::new(),
         tab_boxes: Vec::new(),
+        size: (1024, 768),
         sized: HashMap::new(),
         res: None,
     });
     wal_payload_common::jvs_board::set_switches_hook(no_start);
     CROSSHAIR.store(wal_payload_common::crosshair::init_chained(), Ordering::Relaxed);
     screenshot::set_overlay(draw, reset);
+    rotate_d3d9::set_composed_overlay(composed);
 }
 
 /// Player 1's start kept from the game while the binder is open (it scans).
@@ -148,23 +174,11 @@ fn no_start(players: &mut [wal_payload_common::jvs_board::Switches]) {
     }
 }
 
-/// The canvas (the top screen of the cabinet's screens, else the whole picture): its size and
-/// place on the back buffer.
-fn place() -> Option<[u32; 4]> {
-    rotate_d3d9::screens().and_then(|s| s.views.first().map(|v| v.0))
-}
-
-/// The pointer on a `w` x `h` canvas, when on it.
+/// The pointer on the `w` x `h` canvas (the whole window, the screens composed, else the
+/// whole picture).
 fn pointer(stick: &StickState, w: f32, h: f32) -> Option<(f32, f32)> {
     let (x, y) = (stick.axis_u16(Axis::LeftX) as f32 / 65535.0, stick.axis_u16(Axis::LeftY) as f32 / 65535.0);
-    if rotate_d3d9::screens().is_some() {
-        match rotate_d3d9::screen_at(x, y) {
-            Some((0, u, v)) => Some((u * w, v * h)),
-            _ => None,
-        }
-    } else {
-        Some((x * w, y * h))
-    }
+    Some((x * w, y * h))
 }
 
 fn inside(r: &[f32; 4], (x, y): (f32, f32)) -> bool {
@@ -274,6 +288,7 @@ unsafe fn reset(dev: P) {
     {
         unsafe {
             release(res.overlay);
+            release(res.ring);
             release(res.states);
         }
     }
@@ -281,8 +296,16 @@ unsafe fn reset(dev: P) {
 }
 
 unsafe fn draw(dev: P, window: P) -> Option<P> {
+    let composed = rotate_d3d9::screens().is_some();
+    if let Some(state) = STATE.lock().unwrap().as_mut() {
+        let (w, h) = state.size;
+        update(state, w as f32, h as f32);
+    }
     unsafe {
-        draw_binder(dev);
+        // with the screens composed the binder covers the whole window (`composed`)
+        if !composed {
+            paint(dev, None);
+        }
         if CROSSHAIR.load(Ordering::Relaxed) {
             wal_payload_common::crosshair::draw_d3d9(dev, window);
         }
@@ -290,11 +313,16 @@ unsafe fn draw(dev: P, window: P) -> Option<P> {
     None
 }
 
-unsafe fn draw_binder(dev: P) -> Option<()> {
-    let [_, _, cw, ch] = place().unwrap_or([0, 0, 1024, 768]);
+/// The binder over the whole composed window.
+unsafe fn composed(dev: P, target: P) {
+    unsafe { paint(dev, Some(target)) };
+}
+
+/// The binder drawn over `target` (else the back buffer), all of it. The canvas is made at the
+/// size seen last (a new size: made again at the next frame).
+unsafe fn paint(dev: P, target: Option<P>) -> Option<()> {
     let mut guard = STATE.lock().unwrap();
     let state = guard.as_mut()?;
-    update(state, cw as f32, ch as f32);
     if !state.open && state.badge_until.is_none() {
         return None;
     }
@@ -309,9 +337,10 @@ unsafe fn draw_binder(dev: P) -> Option<()> {
             if states.is_null() {
                 return None;
             }
-            state.res = Some(Res { device: dev as usize, overlay: std::ptr::null_mut(), states });
+            state.res = Some(Res { device: dev as usize, overlay: std::ptr::null_mut(), ring: texture(dev, &ring()), states });
             dirty();
         }
+        let (cw, ch) = state.size;
         if DIRTY.swap(false, Ordering::Relaxed) {
             let c = canvas(state, cw as i32, ch as i32);
             let res = state.res.as_mut().unwrap();
@@ -319,14 +348,30 @@ unsafe fn draw_binder(dev: P) -> Option<()> {
             res.overlay = texture(dev, &Image { w: cw, h: ch, bgra: c.bgra() });
         }
         let res = state.res.as_ref().unwrap();
-        if res.overlay.is_null() {
-            return None;
+        let (overlay, ring, states) = (res.overlay, res.ring, res.states);
+        let pointer = state.open.then_some(state.pointer).filter(|p| p.0 >= 0.0);
+        let mut seen = (cw, ch);
+        let draw = |w: u32, h: u32| {
+            seen = (w, h);
+            if !overlay.is_null() {
+                quad(dev, overlay, (0.0, 0.0, w as f32, h as f32));
+            }
+            if let Some((x, y)) = pointer
+                && !ring.is_null()
+            {
+                let r = (h as f32 * 0.035).max(16.0);
+                let (x, y) = (x * w as f32 / cw as f32, y * h as f32 / ch as f32);
+                quad(dev, ring, (x - r / 2.0, y - r / 2.0, r, r));
+            }
+        };
+        match target {
+            Some(target) => draw_on(dev, states, target, draw),
+            None => draw_over(dev, states, draw),
         }
-        let at = place();
-        draw_over(dev, res.states, |w, h| {
-            let [x, y, pw, ph] = at.map_or([0.0, 0.0, w as f32, h as f32], |r| r.map(|v| v as f32));
-            quad(dev, res.overlay, (x, y, pw, ph));
-        });
+        if seen != (cw, ch) && seen.0 > 0 && seen.1 > 0 {
+            state.size = seen;
+            dirty();
+        }
     }
     None
 }

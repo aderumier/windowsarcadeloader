@@ -192,6 +192,15 @@ impl Screens {
     }
 }
 
+static COMPOSED_OVERLAY: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A payload's drawing over the whole composed window (the screens and the bezel: Mushiking
+/// Battle's card binder), called with the device and the window's swap chain back buffer once
+/// the picture is composed (`d3d9_quads::draw_on`).
+pub fn set_composed_overlay(draw: unsafe fn(P, P)) {
+    COMPOSED_OVERLAY.store(draw as usize, Ordering::Relaxed);
+}
+
 /// Where the screens were drawn last: the window's client size and each shown screen's index
 /// and rectangle (left, top, right, bottom) in it.
 static PLACED: Mutex<((i32, i32), Vec<(usize, [i32; 4])>)> = Mutex::new(((0, 0), Vec::new()));
@@ -473,6 +482,14 @@ pub unsafe fn compose(dev: P, window: P, device_window: P) -> Option<P> {
     release(block);
     release(old_target);
     release(old_depth);
+    // a payload's picture over the whole composed window (`set_composed_overlay`)
+    let overlay = COMPOSED_OVERLAY.load(Ordering::Relaxed);
+    if drawn && overlay != 0 {
+        unsafe {
+            let overlay: unsafe fn(P, P) = std::mem::transmute(overlay);
+            overlay(dev, target);
+        }
+    }
     release(target);
     if !drawn {
         static LOGGED: AtomicBool = AtomicBool::new(false);

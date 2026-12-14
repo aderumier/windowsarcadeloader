@@ -11,7 +11,7 @@ drives:
 # scanner (barcodes) and the card dispenser selling the cards. The mouse touches the screen
 # under it (the touch pointer: a crosshair, as the mouse moves a pointer of its own, not the
 # desktop's); a gamepad moves it with its left stick, A touches. The beetle card is chosen in
-# a card binder over the top screen: X (keyboard F4) opens it, the d-pad (arrows)
+# a card binder over the whole window: X (keyboard F4) opens it, the d-pad (arrows)
 # or the pointer chooses a card, A / a click / START scans it, L1 / R1 change the tab, X again
 # or L2 closes it.
 input:
@@ -108,3 +108,5 @@ env:
   WAL_BEZEL: bezel.png
   # the touch pointer, on the screen under it
   WAL_CROSSHAIR: "1"
+  # no desktop mouse cursor over the game (the crosshair is the pointer)
+  WAL_HIDE_CURSOR: "1"
