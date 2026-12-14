@@ -7,6 +7,10 @@
 //!   returned.
 //! * Creating an HKLM key: the redirect's when it has it, else the real one, else (access denied)
 //!   a copy in the redirect.
+//! * `RegGetValue` of an HKLM subkey's value (a key path and a value in one call, no key opened
+//!   through the hooks above): the redirect's value first, then the real HKLM's (Initial D THE
+//!   ARCADE's `PlatformName`, written by amdaemon into the redirect: "Platform: Unknown", error
+//!   0032 "Main board Malfunctioning").
 //!
 //! The redirect has no 32/64-bit views (`Wow6432Node`): a game sees one registry, as the
 //! launcher's imported `.reg` files (`win/host.rs`, rewritten to the same key). Off under Wine
@@ -40,6 +44,13 @@ static ORIG_OPEN_W: AtomicUsize = AtomicUsize::new(0);
 static ORIG_OPEN_A: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_W: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_GET_VALUE_W: AtomicUsize = AtomicUsize::new(0);
+static ORIG_GET_VALUE_A: AtomicUsize = AtomicUsize::new(0);
+
+const ERROR_FILE_NOT_FOUND: u32 = 2;
+const ERROR_PATH_NOT_FOUND: u32 = 3;
+/// `RRF_SUBKEY_WOW6464KEY | RRF_SUBKEY_WOW6432KEY`: `RegGetValue`'s view flags.
+const RRF_VIEWS: u32 = 0x0001_0000 | 0x0002_0000;
 
 /// `advapi32!name`.
 fn export(name: &str) -> usize {
@@ -262,6 +273,81 @@ unsafe extern "system" fn reg_create_key_a(key: HKEY, sub: *const u8, out: *mut 
     unsafe { reg_create_key_ex_a(key, sub, 0, std::ptr::null(), 0, MAXIMUM_ALLOWED, std::ptr::null(), out, std::ptr::null_mut()) }
 }
 
+type GetValueW = unsafe extern "system" fn(HKEY, *const u16, *const u16, u32, *mut u32, *mut c_void, *mut u32) -> u32;
+type GetValueA = unsafe extern "system" fn(HKEY, *const u8, *const u8, u32, *mut u32, *mut c_void, *mut u32) -> u32;
+
+/// A `RegGetValue` status of the redirect that is the answer: anything but its key or value
+/// missing (then the real HKLM's).
+fn redirect_answers(status: u32) -> bool {
+    status != ERROR_FILE_NOT_FOUND && status != ERROR_PATH_NOT_FOUND
+}
+
+/// `RegGetValue`'s flags in the redirect (it has no views).
+fn get_flags_no_view(flags: u32) -> u32 {
+    flags & !RRF_VIEWS
+}
+
+/// `RegGetValue` of an HKLM subkey: the redirect's value first. `get(root, flags)` reads from a
+/// root key; the size in and out (`size`) is restored before the real HKLM is read.
+unsafe fn get_value(key: HKEY, has_sub: bool, flags: u32, size: *mut u32, classes: bool, get: &dyn Fn(HKEY, u32) -> u32) -> u32 {
+    if !is_hklm(key) || !has_sub {
+        return get(key, flags);
+    }
+    let asked = if size.is_null() { 0 } else { unsafe { *size } };
+    let mut roots = Vec::with_capacity(2);
+    if classes {
+        roots.push(HKEY_CURRENT_USER);
+    }
+    if let Some(root) = root() {
+        roots.push(root);
+    }
+    for root in roots {
+        let st = get(root, get_flags_no_view(flags));
+        if redirect_answers(st) {
+            return st;
+        }
+        if !size.is_null() {
+            unsafe { *size = asked };
+        }
+    }
+    get(key, flags)
+}
+
+unsafe extern "system" fn reg_get_value_w(key: HKEY, sub: *const u16, value: *const u16, flags: u32, ty: *mut u32, data: *mut c_void, size: *mut u32) -> u32 {
+    let real: GetValueW = unsafe { orig(&ORIG_GET_VALUE_W, "RegGetValueW") };
+    let has_sub = !sub.is_null() && unsafe { *sub } != 0;
+    let classes = has_sub && unsafe { user_classes(sub) };
+    unsafe { get_value(key, has_sub, flags, size, classes, &|root, flags| real(root, sub, value, flags, ty, data, size)) }
+}
+
+unsafe extern "system" fn reg_get_value_a(key: HKEY, sub: *const u8, value: *const u8, flags: u32, ty: *mut u32, data: *mut c_void, size: *mut u32) -> u32 {
+    let real: GetValueA = unsafe { orig(&ORIG_GET_VALUE_A, "RegGetValueA") };
+    let has_sub = !sub.is_null() && unsafe { *sub } != 0;
+    let classes = has_sub && ansi_to_wide(sub).is_some_and(|w| unsafe { user_classes(w.as_ptr()) });
+    unsafe { get_value(key, has_sub, flags, size, classes, &|root, flags| real(root, sub, value, flags, ty, data, size)) }
+}
+
+#[cfg(test)]
+mod get_value_tests {
+    use super::{get_flags_no_view, redirect_answers};
+
+    #[test]
+    fn redirect_value_wins_unless_missing() {
+        assert!(redirect_answers(0));
+        assert!(redirect_answers(234)); // ERROR_MORE_DATA: the size of the redirect's value
+        assert!(redirect_answers(5));
+        assert!(!redirect_answers(2));
+        assert!(!redirect_answers(3));
+    }
+
+    #[test]
+    fn views_dropped_in_the_redirect() {
+        // RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY -> RRF_RT_REG_SZ
+        assert_eq!(get_flags_no_view(0x0000_0002 | 0x0001_0000), 0x0000_0002);
+        assert_eq!(get_flags_no_view(0x2000_ffff | 0x0002_0000), 0x2000_ffff);
+    }
+}
+
 /// Running under Wine (`ntdll!wine_get_version`).
 pub fn under_wine() -> bool {
     unsafe {
@@ -277,7 +363,7 @@ pub fn init() {
     }
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let hooks: [(&'static str, usize, &'static AtomicUsize); 8] = [
+        let hooks: [(&'static str, usize, &'static AtomicUsize); 10] = [
             ("RegOpenKeyExW", reg_open_key_ex_w as *const () as usize, &ORIG_OPEN_EX_W),
             ("RegCreateKeyExW", reg_create_key_ex_w as *const () as usize, &ORIG_CREATE_EX_W),
             ("RegOpenKeyExA", reg_open_key_ex_a as *const () as usize, &ORIG_OPEN_EX_A),
@@ -286,6 +372,8 @@ pub fn init() {
             ("RegOpenKeyA", reg_open_key_a as *const () as usize, &ORIG_OPEN_A),
             ("RegCreateKeyW", reg_create_key_w as *const () as usize, &ORIG_CREATE_W),
             ("RegCreateKeyA", reg_create_key_a as *const () as usize, &ORIG_CREATE_A),
+            ("RegGetValueW", reg_get_value_w as *const () as usize, &ORIG_GET_VALUE_W),
+            ("RegGetValueA", reg_get_value_a as *const () as usize, &ORIG_GET_VALUE_A),
         ];
         // the originals first: the redirect's own calls never go through a hook
         for (name, _, orig) in &hooks {
