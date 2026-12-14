@@ -12,7 +12,8 @@
 //! The touch: player 1's pointer (a mouse acting as a gun, or the left stick) with b8 (the
 //! profile maps the mouse button to it). Y grows upwards on the controller. With a cabinet's
 //! screens composed in the window (`WAL_D3D9_SCREENS`), the controllers are the screens' in
-//! their order: each is touched only where the pointer is on its screen, at that point of it.
+//! their order: each is touched only where the pointer is on its screen, at that point of it
+//! (a screen drawn upside down, its monitor mounted so: the point turned, in its panel's frame).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -68,9 +69,11 @@ fn stream<const N: usize>() -> Vec<u8> {
     let p1 = input(0);
     let (mut x, mut y) = (p1.axis_u16(Axis::LeftX) as f32 / 65535.0, p1.axis_u16(Axis::LeftY) as f32 / 65535.0);
     let mut on = true;
-    if wal_payload_common::rotate_d3d9::screens().is_some() {
+    if let Some(screens) = wal_payload_common::rotate_d3d9::screens() {
         match wal_payload_common::rotate_d3d9::screen_at(x, y) {
-            Some((screen, u, v)) if screen == N => (x, y) = (u, v),
+            // a screen drawn upside down (its monitor mounted so): its panel too, the point in
+            // the panel's own frame (the game turns it back: Mushiking Battle's bottom panel)
+            Some((screen, u, v)) if screen == N => (x, y) = if screens.views[N].1 { (1.0 - u, 1.0 - v) } else { (u, v) },
             _ => on = false,
         }
     }
