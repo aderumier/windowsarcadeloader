@@ -454,7 +454,7 @@ RingEdge dumps so far).
 | `extreme-off-road` | Extreme Off Road | arcadepc | user 100% (2026-11-12), 1 player | runs: attract mode / title screen |  |  | not in the test |  |
 | `fix-it-felix-jr` | Fix-It Felix Jr. | arcadepc | user 100% (2026-11-12), 1 player (2 in turn) | runs: attract mode / title screen |  |  | not in the test |  |
 | `in-the-groove-2` | In The Groove 2 | arcadepc | user 100% (2026-11-12), 2 players | runs: attract mode / title screen |  |  | not in the test |  |
-| `monsterous` | Monsterous | arcadepc | user 100% (2026-11-12), 1 player | runs, slow loading screen |  |  | not in the test |  |
+| `monsterous` | Monsterous | arcadepc | user 100% (2026-11-12), 1 player | runs: attract mode / title screen |  |  | not in the test |  |
 | `rerave` | ReRave | arcadepc | user 100% (2026-11-12), 1 touch (player 1 alone) | runs: attract mode / title screen |  |  | not in the test |  |
 | `deathsmiles-ii` | Deathsmiles II | arcadepc | user 100% (2026-11-12), 2 players | not tested |  |  | not in the test |  |
 | `omatsuri-yasan-kingyo-sukui` | Omatsuri Yasan Kingyo Sukui | arcadepc | user 100% (2026-11-15), 1 player | not tested |  |  | not in the test |  |

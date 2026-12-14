@@ -408,3 +408,27 @@ unsafe fn hot_patch(f: usize, hook: usize) -> Option<usize> {
         Some(previous)
     }
 }
+
+/// DLLs of the game's folder loaded once more and never freed: a game library loading and
+/// freeing one per file keeps it mapped (Monsterous' SDL_image loads `libpng12.dll` for every
+/// picture: on native Windows each reload mapped it again from the mounted image, the loading
+/// screen took minutes). Those found: their names.
+pub fn pin_dlls(names: &[&str]) -> Vec<String> {
+    let mut pinned = Vec::new();
+    for name in names {
+        let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+        // the reference this call takes is never released
+        if !unsafe { windows_sys::Win32::System::LibraryLoader::LoadLibraryW(wide.as_ptr()) }.is_null() {
+            pinned.push(name.to_string());
+        }
+    }
+    pinned
+}
+
+#[cfg(test)]
+mod pin_tests {
+    #[test]
+    fn found_dlls_pinned_missing_skipped() {
+        assert_eq!(super::pin_dlls(&["kernel32.dll", "no-such-library-wal.dll"]), vec!["kernel32.dll".to_string()]);
+    }
+}

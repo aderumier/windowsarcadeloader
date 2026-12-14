@@ -618,4 +618,10 @@ pub fn init() {
         None => log!("monsterous: SDL.dll does not import GDI32.dll!BitBlt"),
     }
     log!("monsterous: SDL hooked (keys, the aimed target, the picture stretched)");
+    // SDL_image loads and frees libpng (and its zlib) for every picture: kept loaded, the
+    // loading screen's hundreds of pictures do not map them again each (minutes on Windows)
+    log!("monsterous: kept loaded: {}", iat::pin_dlls(&PNG_DLLS).join(", "));
 }
+
+/// SDL_image's PNG decoder and its zlib, in the game's folder.
+const PNG_DLLS: [&str; 2] = ["zlib1.dll", "libpng12.dll"];
