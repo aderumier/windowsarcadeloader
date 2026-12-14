@@ -169,6 +169,13 @@ fn init_options() {
         let (w,h) = crate::desktop::screen_size();
         (w as u32,h as u32)
     } else { (w,h) };
+    // native Windows: an OpenGL window of exactly the screen's size goes full screen (its own
+    // presentation, without the compositor): KanColle Arcade's window showed its first frame
+    // only, its game running behind. One line taller (off the screen), from its creation: the
+    // window's thread never takes the later resize of `glscale` (it handles no messages)
+    let screen = unsafe { (GetSystemMetrics(SM_CXSCREEN) as u32, GetSystemMetrics(SM_CYSCREEN) as u32) };
+    let opengl = !unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleA(c"opengl32.dll".as_ptr().cast()) }.is_null();
+    let h = gl_window_height((w, h), screen, !crate::registry::under_wine() && opengl);
     WIDTH.store(w, Ordering::Relaxed);
     HEIGHT.store(h, Ordering::Relaxed);
     hook_create();
@@ -176,6 +183,27 @@ fn init_options() {
     hook_game("MoveWindow", move_window as *const () as usize, &ORIG_MOVE_WINDOW);
     SIZED.store(true, Ordering::Relaxed);
     log!("window: top-level windows sized {w}x{h}");
+}
+
+/// The forced height of a window of size `size` on a `screen`: one line taller for an OpenGL
+/// game on native Windows (`native_gl`) when it is the screen's size.
+fn gl_window_height(size: (u32, u32), screen: (u32, u32), native_gl: bool) -> u32 {
+    if native_gl && size == screen {
+        log!("window: one line taller than the screen (an OpenGL window of its size goes full screen, not shown)");
+        size.1 + 1
+    } else {
+        size.1
+    }
+}
+
+#[cfg(test)]
+mod gl_height_tests {
+    #[test]
+    fn taller_only_for_a_screen_sized_native_opengl_window() {
+        assert_eq!(super::gl_window_height((1920, 1080), (1920, 1080), true), 1081);
+        assert_eq!(super::gl_window_height((1920, 1080), (1920, 1080), false), 1080);
+        assert_eq!(super::gl_window_height((1280, 720), (1920, 1080), true), 720);
+    }
 }
 
 /// The game's top-level windows sized and placed to (`l`, `t`, `w`x`h`) from now on, when
