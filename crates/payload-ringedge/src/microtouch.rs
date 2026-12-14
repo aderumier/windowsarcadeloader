@@ -1,5 +1,6 @@
 //! 3M MicroTouch EX II (7720SC) serial touch controllers (`WAL_RINGEDGE_MICROTOUCH=<ports>`,
-//! `COM1`, comma separated for several: Mushiking Battle's top and bottom panels on `COM2,COM3`),
+//! `COM1`, comma separated for several: Mushiking Battle's top and bottom panels on `COM2,COM3`,
+//! an empty entry for a screen without one: Pleasant Goat's bottom panel alone, `,COM3`),
 //! driven by the game's amptw library (`ampt_exii7720sc`, Lady Luck) or its own touch library
 //! (Mushiking Battle: format 0, the same reports).
 //!
@@ -33,7 +34,8 @@ const PERIOD_MS: u64 = 10;
 pub(crate) fn init() {
     let Ok(ports) = std::env::var("WAL_RINGEDGE_MICROTOUCH") else { return };
     let streams: [serial::Idle; MAX] = [stream::<0>, stream::<1>, stream::<2>, stream::<3>];
-    for (port, stream) in ports.split(',').map(str::trim).filter(|p| !p.is_empty()).zip(streams) {
+    // an empty entry: a screen without a touch panel (Pleasant Goat's top screen, `,COM3`)
+    for (port, stream) in ports.split(',').map(str::trim).zip(streams).filter(|(p, _)| !p.is_empty()) {
         serial::install_streaming(port, reply, stream);
         log!("microtouch: EX II touch controller on {port}");
     }

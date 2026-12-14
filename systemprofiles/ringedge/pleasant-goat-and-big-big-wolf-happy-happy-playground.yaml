@@ -4,6 +4,50 @@
 system: ringedge
 name: Pleasant Goat and Big Big Wolf Happy Happy Playground
 
+# The cabinet: two screens (the top one and the bottom touch screen, mounted upside down) and
+# a START button. The mouse touches the bottom screen under it (the touch pointer: a
+# crosshair, as the mouse moves a pointer of its own, not the desktop's); a gamepad moves it
+# with its left stick, A touches.
+input:
+  guns_enabled: true
+  stick_as_dpad: false
+  pad_pointer: [lx, ly]
+  gun:
+    BTN_LEFT: b8
+  gamepad:
+    a: b8
+  keyboard:
+    p1:
+      KEY_ENTER: start
+
+# b8 is the touch (the touch panel, not JVS)
+native_map:
+  b8: none
+
+controls:
+  start: Start
+  b8: Touch
+
+options:
+  - title: Game
+    options:
+      - key: WAL_CROSSHAIR
+        label: Touch pointer
+        kind: bool
+        description: >-
+          A crosshair where the mouse or gun touches (the mouse moves a pointer of its own, not
+          the desktop's).
+  - title: Screens
+    options:
+      - key: WAL_D3D9_SCREENS_LAYOUT
+        label: Screens
+        kind: choice
+        choices: [stacked, side, "1", "2"]
+        description: >-
+          The cabinet's two screens, the top one and the bottom touch screen. stacked: one
+          above the other, as on the cabinet. side: side by side (the top screen on the left).
+          1: the top screen alone. 2: the bottom (touch) screen alone.
+
 env:
   # RingWide: amLib's platform id AAM (the RingEdge payload, a RingWide board)
   WAL_RINGEDGE_PLATFORM: AAM
@@ -22,7 +66,16 @@ env:
   WAL_RINGEDGE_GAMELOG: "8d0d0"
   WAL_SCREENSHOT: "2"
   WAL_RINGWIDE_HAPPY_PLAYGROUND_CARD: "1"
-  WAL_RINGEDGE_MICROTOUCH: COM3
+  # the bottom screen's 3M MicroTouch EX II touch panel (none on the top screen), the mouse
+  WAL_RINGEDGE_MICROTOUCH: ",COM3"
+  # the cabinet's two 4:3 monitors as one 1024x1536 desktop: the top screen above the bottom
+  # (touch) screen, drawn upside down as its monitor is mounted; shown upright, stacked
+  WAL_D3D9_SCREENS: "1024x1536;0,0,1024,768;0,768,1024,768,180"
+  WAL_D3D9_SCREENS_LAYOUT: stacked
+  # the touch pointer, on the screen under it
+  WAL_CROSSHAIR: "1"
+  # no desktop mouse cursor over the game (the crosshair is the pointer)
+  WAL_HIDE_CURSOR: "1"
   # This executable uses an XP-only absolute path for the counter backup.
   # Redirect it into the game's existing save directory.
   WAL_PATCHES: "25bd88:73765c436f756e746572496e666f2e44617400"
