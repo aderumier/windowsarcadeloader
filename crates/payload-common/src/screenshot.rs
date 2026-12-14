@@ -823,7 +823,21 @@ unsafe extern "system" fn reset_ex(dev: P, params: P, mode: P) -> HRESULT {
     let mode = unsafe { fullscreen_mode(params, mode, &mut fallback) };
     let orig: unsafe extern "system" fn(P, P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_RESET_EX.load(Ordering::Relaxed)) };
     let hr = unsafe { orig(dev, params, mode) };
+    cover_after_reset(hr, asked.is_some());
     unsafe { restored_after(hr, asked, |hr| hr) }
+}
+
+/// A full screen `Reset` made borderless: the window placed over its picture again (Pop Moto's
+/// 640x480 device reset to 1280x720: its window, centred by the game at that size, kept it,
+/// the desktop around it on native Windows).
+fn cover_after_reset(hr: HRESULT, asked_fullscreen: bool) {
+    if covers_again(hr, asked_fullscreen, BORDERLESS_COVER.load(Ordering::Relaxed)) {
+        cover_borderless(DEVICE_WINDOW.load(Ordering::Relaxed) as P);
+    }
+}
+
+fn covers_again(hr: HRESULT, asked_fullscreen: bool, borderless: bool) -> bool {
+    hr >= 0 && asked_fullscreen && borderless
 }
 
 /// `done` (what follows the call, reading the parameters as Direct3D got them), then the game's
@@ -1045,6 +1059,14 @@ mod cover_tests {
     }
 
     #[test]
+    fn covered_again_after_a_borderless_full_screen_reset() {
+        assert!(super::covers_again(0, true, true));
+        assert!(!super::covers_again(0, false, true)); // a windowed reset: the game's window
+        assert!(!super::covers_again(0, true, false));
+        assert!(!super::covers_again(-1, true, true));
+    }
+
+    #[test]
     fn tiny_and_placeholder_devices_left_alone() {
         assert!(!covers_device(8, 8));
         assert!(!covers_device(180, 135));
@@ -1255,6 +1277,7 @@ unsafe extern "system" fn reset(dev: P, params: P) -> HRESULT {
     if hr != 0 {
         unsafe { log_call_failure("Reset", hr, params, 0) };
     }
+    cover_after_reset(hr, asked.is_some());
     unsafe { restored_after(hr, asked, |hr| hr) }
 }
 

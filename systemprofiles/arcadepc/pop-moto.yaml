@@ -8,6 +8,10 @@ name: Pop Moto
 
 # the game's USB board library: the payload, in place of the dump's community one
 payload_install: [USB_board.dll]
+# loaded at the executable's entry point too (the engine's plugin, the same module): on native
+# Windows its Direct3D 9 device is created before the plugins load, made borderless only so (a
+# full screen device on the screen-sized window: "Can't open video device")
+payload_loader: true
 # the dump's dgVoodoo (Direct3D 9 on 11) and ReShade: not used
 hide: [D3D9.dll, d3d11.dll]
 
@@ -15,6 +19,10 @@ env:
   WAL_ARCADEPC_BOARD: popmoto
   # the engine's DirectInput: the payload's, without devices
   WAL_DINPUT_DISABLE: "1"
+  # its window left at the game's sizes (native Windows: its 800x600 window made screen-sized
+  # before its device, "Can't open video device"); its full screen device made borderless over
+  # the screen
+  WAL_WINDOW_SIZE: none
 
 input:
   stick_as_dpad: false

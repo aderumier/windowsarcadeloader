@@ -242,7 +242,7 @@
  "pigs-might-fly": "runs: attract mode / title screen",
  "plants-vs-zombies-the-last-stand": "runs, portrait window larger than the screen",
  "polar-wars": "runs: attract mode / title screen",
- "pop-moto": "fails: 'Can't open video device' (Direct3D 7)",
+ "pop-moto": "runs: attract mode / title screen",
  "powerboat-gt": "fails: DirectorAVI.dll access violation",
  "project-diva-arcade": "runs: attract mode / title screen",
  "project-diva-arcade-future-tone": "runs: attract mode / title screen",
