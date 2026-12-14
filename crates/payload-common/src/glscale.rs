@@ -256,6 +256,39 @@ pub(crate) unsafe fn present(hdc: *mut c_void) {
 /// The copy's framebuffer (the game's last picture, unscaled), made again for another size.
 static FBO: AtomicU32 = AtomicU32::new(0);
 static FBO_SIZE: AtomicU32 = AtomicU32::new(0);
+/// The OpenGL context [`FBO`] belongs to (another context: made again; P's Attack's MAME made its
+/// window and context again on its hard reset, the old name scaled a black picture).
+static FBO_CONTEXT: AtomicUsize = AtomicUsize::new(0);
+
+/// The calling thread's current OpenGL context, 0 without one.
+fn current_context() -> usize {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+    unsafe {
+        let module = GetModuleHandleA(c"opengl32.dll".as_ptr().cast());
+        if module.is_null() {
+            return 0;
+        }
+        let Some(f) = GetProcAddress(module, c"wglGetCurrentContext".as_ptr().cast()) else { return 0 };
+        let current: unsafe extern "system" fn() -> usize = std::mem::transmute(f);
+        current()
+    }
+}
+
+/// Whether the framebuffer `fbo` made in `fbo_context` at `fbo_size` serves `size` in `context`.
+fn fbo_reusable(fbo: u32, fbo_context: usize, fbo_size: u32, context: usize, size: u32) -> bool {
+    fbo != 0 && fbo_context == context && fbo_size == size
+}
+
+#[cfg(test)]
+mod fbo_tests {
+    #[test]
+    fn made_again_for_another_context_or_size() {
+        assert!(super::fbo_reusable(3, 0x10, 0x0400_0300, 0x10, 0x0400_0300));
+        assert!(!super::fbo_reusable(3, 0x10, 0x0400_0300, 0x20, 0x0400_0300)); // a new context
+        assert!(!super::fbo_reusable(3, 0x10, 0x0400_0300, 0x10, 0x0500_0300));
+        assert!(!super::fbo_reusable(0, 0x10, 0x0400_0300, 0x10, 0x0400_0300));
+    }
+}
 /// The game's pictures scaled ([`blit_scaled`] ran): its copies of the shown picture read from
 /// [`FBO`].
 static SCALED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -276,10 +309,13 @@ unsafe fn blit_scaled(gl: &Gl, w: i32, h: i32, ww: i32, wh: i32, stretch: bool) 
 
         let size = (w as u32) << 16 | h as u32;
         let mut fbo = FBO.load(Ordering::Relaxed);
-        if fbo == 0 || FBO_SIZE.load(Ordering::Relaxed) != size {
+        let context = current_context();
+        if !fbo_reusable(fbo, FBO_CONTEXT.load(Ordering::Relaxed), FBO_SIZE.load(Ordering::Relaxed), context, size) {
             let mut rb = 0;
-            if fbo == 0 {
+            // another context's: its names are not this one's (that context gone with them)
+            if fbo == 0 || FBO_CONTEXT.load(Ordering::Relaxed) != context {
                 (gl.gen_framebuffers)(1, &mut fbo);
+                FBO_CONTEXT.store(context, Ordering::Relaxed);
             }
             (gl.gen_renderbuffers)(1, &mut rb);
             (gl.bind_renderbuffer)(RENDERBUFFER, rb);
@@ -521,7 +557,7 @@ unsafe fn from_last_picture<R>(call: impl FnOnce() -> R) -> R {
         (gl.get_integerv)(0x8CAA, &mut binding); // GL_READ_FRAMEBUFFER_BINDING
         (gl.get_integerv)(0x0C02, &mut buffer); // GL_READ_BUFFER
     }
-    if !reads_last_picture(SCALED.load(Ordering::Relaxed), fbo, binding, buffer) {
+    if !reads_last_picture(SCALED.load(Ordering::Relaxed), fbo, binding, buffer) || FBO_CONTEXT.load(Ordering::Relaxed) != current_context() {
         return call();
     }
     unsafe { (gl.bind_framebuffer)(READ_FRAMEBUFFER, fbo) };

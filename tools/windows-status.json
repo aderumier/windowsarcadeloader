@@ -246,7 +246,7 @@
  "powerboat-gt": "runs: attract mode / title screen",
  "project-diva-arcade": "runs: attract mode / title screen",
  "project-diva-arcade-future-tone": "runs: attract mode / title screen",
- "ps-attack": "fails: black screen (MAME C++ exceptions)",
+ "ps-attack": "runs: attract mode / title screen",
  "psychic-force-2012": "runs: attract mode / title screen",
  "pull-the-trigger": "runs: attract mode / title screen",
  "puyo-puyo-e-sports": "runs: attract mode / title screen",
