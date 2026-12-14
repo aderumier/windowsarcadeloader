@@ -5,17 +5,22 @@
 //! `C1` / `L3` ETX (its class at 0x47ff10: send, 0x480080: the state machine) and takes a reply
 //! starting with CR as done (none within 166 ms: sent again, a communication error after 3).
 //! Then it waits for scans: `310444` + 8 digits + CR (decoded at 0x47fcc0). The 8 digits are
-//! a number whose low 6 nibbles, reversed, hold the card: series (bits 21+), edition (16-20),
-//! beetle (11-15, the card table's index + 1), group (7-10, + 1), variant (4-6, + 1) and a
-//! check nibble (the sum of the four fields before it). The card table (0x625c28, 40 entries
-//! of 0x84 bytes: group +4, beetle +8, each variant's card id +0x54 + 8 v, -1: none) gives the
-//! card (its lookup at 0x440600 takes beetles 0-8, groups 0-5, variants 0-2).
+//! a number whose low 6 nibbles, reversed, hold the card: series (bits 21+: 2 on the cards
+//! sold), edition (16-20), beetle (11-15, + 1), family (7-10, + 1), variant (4-6, + 1) and a
+//! check nibble (the sum of the four fields before it); checked against real cards' barcodes.
+//! The card table (0x625c28, 40 entries of 0x84 bytes: family +4, beetle +8, each variant's
+//! model +0x54 + 8 v, -1: none) says which cards exist (its lookup at 0x440600 takes beetles
+//! 0-8, families 0-5, variants 0-2). The cards are `carddata.dat`'s `CARD_PARAMS` (beetle,
+//! -, -, family, edition, variant, -; their English name, title and skill).
 //!
-//! The card is chosen on a picker drawn over the top screen (`screenshot::set_overlay`) with
-//! the game's own picture of the card when it has one (`fs_root\BANK_scan\spr_mushiking_<id>
-//! .dds`) and its English name (`carddata.dat`, `CARD_PARAMS`): player 1's b1 / b2 browse the
-//! cards, b3 / b4 by 10, `card` scans the selected one. The picker shows while browsing and
-//! after a scan. The selected card is kept in `WindowsLoader\mushiking-card.txt`.
+//! The card is chosen on a picker drawn over the top screen (`screenshot::set_overlay`):
+//! player 1's b1 / b2 browse the cards, b3 / b4 by 10, `card` scans the selected one. The
+//! picker shows while browsing and after a scan. The selected card is kept in
+//! `WindowsLoader\mushiking-card.txt`. A card's picture is its scan when one is in the card
+//! folder (`WAL_RINGEDGE_MUSHIKING_ART`, default `WindowsLoader\mushiking-cards`: `<barcode
+//! digits>.jpg` or `.png`), else a face drawn from the game's data (its family's texture,
+//! `fs_root\BANK_game\spr_scan_gc_silhouette_<family>.dds`; the beetles exist only as 3D
+//! models).
 
 use std::collections::HashMap;
 use std::ffi::c_void;
@@ -35,18 +40,26 @@ const TABLE: usize = 0x225c28;
 const ENTRIES: usize = 0x28;
 const ENTRY: usize = 0x84;
 const SELECTION: &str = "WindowsLoader\\mushiking-card.txt";
-/// The barcode's series: the first.
-const SERIES: u32 = 1;
+/// The barcode's series (the cards sold).
+const SERIES: u32 = 2;
+/// The families, in the barcode's order.
+const FAMILIES: [(&str, &str); 6] = [("org", "Organic"), ("arm", "Armour"), ("mtl", "Metal"), ("cry", "Crystal"), ("mec", "Mechanic"), ("bio", "Bio")];
+/// A card picture's size (a trading card).
+const CARD_W: u32 = 368;
+const CARD_H: u32 = 508;
 const SHOWN: Duration = Duration::from_secs(4);
 const REPEAT_DELAY: Duration = Duration::from_millis(400);
 const REPEAT: Duration = Duration::from_millis(80);
 
 struct Card {
-    /// The game's card id (its picture, its `CARD_PARAMS` entry).
+    /// Its `CARD_PARAMS` entry.
     id: i32,
     name: String,
     title: String,
-    /// The scan the reader sends.
+    skill: String,
+    family: usize,
+    edition: u32,
+    /// The barcode's digits (the scan: these and CR).
     code: String,
 }
 
@@ -59,11 +72,11 @@ struct State {
     res: Option<Res>,
 }
 
-/// Device resources: the card pictures made so far, the label of the selected card (its
-/// index), a dark backdrop, the state block.
+/// Device resources: the card pictures made so far (by card), the label of the selected card
+/// (its index), a dark backdrop, the state block.
 struct Res {
     device: usize,
-    pictures: HashMap<i32, P>,
+    pictures: HashMap<usize, P>,
     label: (usize, P),
     backdrop: P,
     states: P,
@@ -78,8 +91,7 @@ static SCAN: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 pub(crate) fn init() {
     let Ok(port) = std::env::var("WAL_RINGEDGE_MUSHIKING_SCANNER") else { return };
     let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
-    let names = names();
-    let cards = unsafe { table(exe, &names) };
+    let cards = unsafe { cards(exe) };
     serial::install_streaming(port.trim(), reply, idle);
     if cards.is_empty() {
         log!("mushiking: no card table at {TABLE:#x}, barcode scanner without cards");
@@ -107,49 +119,45 @@ fn idle() -> Vec<u8> {
     std::mem::take(&mut *SCAN.lock().unwrap())
 }
 
-/// The barcode of the card in table entry (group, beetle), that variant.
-fn barcode(group: u32, beetle: u32, variant: u32) -> String {
-    let (edition, b, c, d) = (0u32, beetle + 1, group + 1, variant + 1);
+/// The barcode digits of a card.
+fn barcode(family: u32, beetle: u32, variant: u32, edition: u32) -> String {
+    let (b, c, d) = (beetle + 1, family + 1, variant + 1);
     let fields = (SERIES << 21) | (edition << 16) | (b << 11) | (c << 7) | (d << 4) | ((edition + b + c + d) & 0xF);
     let reversed = (0..6).fold(0u32, |v, i| (v << 4) | ((fields >> (i * 4)) & 0xF));
     format!("310444{reversed:08}")
 }
 
-/// `CARD_PARAMS`' names and titles by card id.
-fn names() -> HashMap<i32, (String, String)> {
-    let mut names = HashMap::new();
-    let Ok(text) = std::fs::read("carddata.dat") else { return names };
-    let text = String::from_utf8_lossy(&text);
-    let lines: Vec<&str> = text.lines().map(str::trim).collect();
-    let Some(start) = lines.iter().position(|l| *l == "CARD_PARAMS") else { return names };
-    let mut i = start + 1;
-    while let Some(id) = lines.get(i).and_then(|l| l.strip_prefix("[[")).and_then(|l| l.strip_suffix("]]")).and_then(|n| n.trim().parse().ok()) {
-        let line = |k: usize| lines.get(i + k).map_or(String::new(), |s| s.to_string());
-        names.insert(id, (line(2), line(3)));
-        i += 5;
-    }
-    names
-}
-
-/// The cards the scanner can give: each table entry's variants the game's lookup accepts.
-unsafe fn table(exe: usize, names: &HashMap<i32, (String, String)>) -> Vec<Card> {
-    let mut cards = Vec::new();
+/// The cards the game knows (`CARD_PARAMS`) that its card table has.
+unsafe fn cards(exe: usize) -> Vec<Card> {
+    let mut exists = std::collections::HashSet::new();
     for e in 0..ENTRIES {
         let field = |off: usize| unsafe { ((exe + TABLE + e * ENTRY + off) as *const i32).read_unaligned() };
-        let (group, beetle) = (field(4), field(8));
-        if !(0..6).contains(&group) || !(0..9).contains(&beetle) {
-            continue;
-        }
         for v in 0..3 {
-            let id = field(0x54 + v * 8);
-            if id < 0 {
-                continue;
+            if field(0x54 + v * 8) >= 0 {
+                exists.insert((field(4), field(8), v as i32));
             }
-            let (name, title) = names.get(&id).cloned().unwrap_or_else(|| (format!("Card {id}"), String::new()));
-            cards.push(Card { id, name, title, code: barcode(group as u32, beetle as u32, v as u32) });
         }
     }
-    cards.sort_by_key(|c| c.id);
+    let mut cards = Vec::new();
+    let Ok(text) = std::fs::read("carddata.dat") else { return cards };
+    let text = String::from_utf8_lossy(&text);
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let Some(start) = lines.iter().position(|l| *l == "CARD_PARAMS") else { return cards };
+    let mut i = start + 1;
+    while let Some(id) = lines.get(i).and_then(|l| l.strip_prefix("[[")).and_then(|l| l.strip_suffix("]]")).and_then(|n| n.trim().parse::<i32>().ok()) {
+        let line = |k: usize| lines.get(i + k).map_or(String::new(), |s| s.to_string());
+        let p: Vec<i32> = line(1).split(',').filter_map(|n| n.trim().parse().ok()).collect();
+        if let [beetle, _, _, family, edition, variant, ..] = p[..]
+            && (0..9).contains(&beetle)
+            && (0..6).contains(&family)
+            && edition >= 0
+            && exists.contains(&(family, beetle, variant))
+        {
+            let code = barcode(family as u32, beetle as u32, variant as u32, edition as u32);
+            cards.push(Card { id, name: line(2), title: line(3), skill: line(4), family: family as usize, edition: edition as u32, code });
+        }
+        i += 5;
+    }
     cards
 }
 
@@ -195,25 +203,99 @@ fn update(state: &mut State) {
     state.held = held;
 }
 
-/// The game's picture of card `id` (DXT5 DDS), BGRA.
-fn picture(id: i32) -> Option<Image> {
-    let data = std::fs::read(format!("fs_root\\BANK_scan\\spr_mushiking_{id:03}.dds")).ok()?;
-    if data.get(..4)? != b"DDS " || data.get(84..88)? != b"DXT5" {
+/// A DDS texture (DXT1 / DXT5) of the game, BGRA.
+fn dds(path: &str) -> Option<Image> {
+    let data = std::fs::read(path).ok()?;
+    if data.get(..4)? != b"DDS " {
         return None;
     }
     let word = |o: usize| u32::from_le_bytes(data[o..o + 4].try_into().unwrap());
     let (h, w) = (word(12) as usize, word(16) as usize);
-    Some(Image { w: w as u32, h: h as u32, bgra: dxt5(data.get(128..)?, w, h)? })
+    let alpha = match data.get(84..88)? {
+        b"DXT5" => true,
+        b"DXT1" => false,
+        _ => return None,
+    };
+    Some(Image { w: w as u32, h: h as u32, bgra: dxt(data.get(128..)?, w, h, alpha)? })
 }
 
-/// A DXT5 (BC3) picture decoded, BGRA.
-fn dxt5(data: &[u8], w: usize, h: usize) -> Option<Vec<u8>> {
+/// The card's picture: its scan in the card folder, else a face drawn from the game's data.
+fn picture(card: &Card) -> Image {
+    let dir = std::env::var("WAL_RINGEDGE_MUSHIKING_ART").unwrap_or_else(|_| "WindowsLoader\\mushiking-cards".into());
+    for ext in ["jpg", "png"] {
+        if let Ok(bytes) = std::fs::read(format!("{dir}\\{}.{ext}", card.code))
+            && let Some(p) = wal_payload_common::card_ui::load_image(&bytes, CARD_W, CARD_H)
+        {
+            return Image { w: p.w, h: p.h, bgra: p.bgra };
+        }
+    }
+    face(card)
+}
+
+/// A card face from the game's data: its family's texture, its name, title, skill, family and
+/// barcode.
+fn face(card: &Card) -> Image {
+    let (w, h) = (CARD_W as i32, CARD_H as i32);
+    let mut c = Canvas::new(w, h, 1.0);
+    let (key, family) = FAMILIES[card.family];
+    if let Some(tex) = dds(&format!("fs_root\\BANK_game\\spr_scan_gc_silhouette_{key}.dds")) {
+        let p = wal_payload_common::card_ui::Picture { w: tex.w, h: tex.h, bgra: tex.bgra };
+        c.picture(&p, 0.0, 0.0, w as f32, h as f32, 1.0);
+    } else {
+        c.fill_rect(0.0, 0.0, w as f32, h as f32, look::TILE);
+    }
+    c.frame((6.0, 6.0), (w as f32 - 6.0, h as f32 - 6.0), 14.0, 0x00000000, look::INK, 2.0);
+    // the family on top, the name and title below, the skill and barcode at the bottom
+    c.fill_rect(16.0, 18.0, w as f32 - 16.0, 50.0, 0xB0000000);
+    c.write_at(26.0, 22.0, look::INK, &family.to_uppercase(), 24.0);
+    let edition = match card.edition {
+        1 => "SPECIAL",
+        3 => "MARK II",
+        _ => "",
+    };
+    if !edition.is_empty() {
+        let x = w as f32 - 26.0 - c.measure_at(edition, 24.0);
+        c.write_at(x, 22.0, look::ACCENT, edition, 24.0);
+    }
+    c.fill_rect(16.0, h as f32 - 200.0, w as f32 - 16.0, h as f32 - 16.0, 0xC0000000);
+    c.font = 16.0;
+    let mut y = h as f32 - 192.0;
+    for line in c.wrap(&card.title, w as f32 - 48.0).into_iter().take(2) {
+        c.write_at(26.0, y, look::DIM, &line, 16.0);
+        y += 20.0;
+    }
+    c.font = 32.0;
+    for line in c.wrap(&card.name, w as f32 - 48.0).into_iter().take(2) {
+        let line = c.fitted(&line, w as f32 - 48.0);
+        c.write_at(26.0, y, look::INK, &line, 32.0);
+        y += 36.0;
+    }
+    c.write_at(26.0, h as f32 - 74.0, look::ACTION, "SKILL", 16.0);
+    c.font = 16.0;
+    let skill = c.fitted(&card.skill, w as f32 - 100.0);
+    c.write_at(80.0, h as f32 - 74.0, look::INK, &skill, 16.0);
+    c.write_at(26.0, h as f32 - 46.0, look::FAINT, &card.code, 16.0);
+    Image { w: CARD_W, h: CARD_H, bgra: c.bgra() }
+}
+
+/// A DXT1 (BC1) or DXT5 (BC3) picture decoded, BGRA.
+fn dxt(data: &[u8], w: usize, h: usize, alpha: bool) -> Option<Vec<u8>> {
     let (bw, bh) = (w.div_ceil(4), h.div_ceil(4));
-    let blocks = data.get(..bw * bh * 16)?;
+    let size = if alpha { 16 } else { 8 };
+    let blocks = data.get(..bw * bh * size)?;
     let mut out = vec![0u8; w * h * 4];
     let rgb = |c: u16| [((c & 0x1F) as u32 * 255 / 31) as u8, (((c >> 5) & 0x3F) as u32 * 255 / 63) as u8, ((c >> 11) as u32 * 255 / 31) as u8];
-    for (n, block) in blocks.chunks_exact(16).enumerate() {
+    for (n, block) in blocks.chunks_exact(size).enumerate() {
         let (bx, by) = (n % bw * 4, n / bw * 4);
+        // DXT1: the color block alone, opaque
+        let mut opaque = [0xFFu8; 16];
+        let block: &[u8] = if alpha {
+            block
+        } else {
+            opaque[2..8].fill(0);
+            opaque[8..].copy_from_slice(block);
+            &opaque
+        };
         let (a0, a1) = (block[0] as u32, block[1] as u32);
         let mut alphas = [a0, a1, 0, 0, 0, 0, 0, 0];
         for i in 2..8 {
@@ -223,7 +305,12 @@ fn dxt5(data: &[u8], w: usize, h: usize) -> Option<Vec<u8>> {
         let (c0, c1) = (u16::from_le_bytes([block[8], block[9]]), u16::from_le_bytes([block[10], block[11]]));
         let (p0, p1) = (rgb(c0), rgb(c1));
         let mix = |a: u8, b: u8, wa: u32, wb: u32| ((a as u32 * wa + b as u32 * wb) / (wa + wb)) as u8;
-        let colors = [p0, p1, [0, 1, 2].map(|k| mix(p0[k], p1[k], 2, 1)), [0, 1, 2].map(|k| mix(p0[k], p1[k], 1, 2))];
+        // (DXT1's three-color blocks: the middle color, then black)
+        let colors = if !alpha && c0 <= c1 {
+            [p0, p1, [0, 1, 2].map(|k| mix(p0[k], p1[k], 1, 1)), [0, 0, 0]]
+        } else {
+            [p0, p1, [0, 1, 2].map(|k| mix(p0[k], p1[k], 2, 1)), [0, 1, 2].map(|k| mix(p0[k], p1[k], 1, 2))]
+        };
         let cbits = u32::from_le_bytes([block[12], block[13], block[14], block[15]]);
         for p in 0..16 {
             let (x, y) = (bx + p % 4, by + p / 4);
@@ -298,8 +385,7 @@ unsafe fn draw(dev: P, _window: P) -> Option<P> {
         let shown = [(len - 1, 0.5f32, -1.0f32), (1, 0.5, 1.0), (0, 0.8, 0.0)].map(|(offset, size, side)| ((state.selected + offset) % len, size, side));
         let res = state.res.as_mut().unwrap();
         for (i, _, _) in shown {
-            let id = state.cards[i].id;
-            res.pictures.entry(id).or_insert_with(|| picture(id).map_or(std::ptr::null_mut(), |image| texture(dev, &image)));
+            res.pictures.entry(i).or_insert_with(|| texture(dev, &picture(&state.cards[i])));
         }
         if res.label.0 != state.selected {
             release(res.label.1);
@@ -314,14 +400,15 @@ unsafe fn draw(dev: P, _window: P) -> Option<P> {
             let panel_w = (big * 2.6).min(sw);
             let panel = (x0 + (sw - panel_w) / 2.0, y0 + sh * 0.5 - big * 0.62, panel_w, big * 1.5);
             quad(dev, res.backdrop, panel);
+            let aspect = CARD_W as f32 / CARD_H as f32;
             for (i, size, side) in shown {
-                let tex = res.pictures[&state.cards[i].id];
+                let tex = res.pictures[&i];
                 if tex.is_null() {
                     continue;
                 }
-                let s = size * big;
-                let x = x0 + sw / 2.0 + side * (big * 0.4 + s / 2.0 + 0.02 * sh) - s / 2.0;
-                quad(dev, tex, (x, y0 + sh * 0.45 - s / 2.0, s, s));
+                let (ch, cw) = (size * big, size * big * aspect);
+                let x = x0 + sw / 2.0 + side * (big * 0.8 * aspect / 2.0 + cw / 2.0 + 0.02 * sh) - cw / 2.0;
+                quad(dev, tex, (x, y0 + sh * 0.45 - ch / 2.0, cw, ch));
             }
             if !res.label.1.is_null() {
                 let lw = (panel_w * 0.9).min(512.0 * sh / 768.0);
@@ -337,14 +424,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn barcode_decodes_as_the_game_does() {
-        // the game's decoding (0x47fcc0)
-        let code = barcode(3, 5, 2);
-        assert!(code.starts_with("310444") && code.len() == 14);
-        let n: u32 = code[6..].parse().unwrap();
-        let u = (((n & 0xF) << 20) | ((n & 0xF0) << 12) | ((n & 0xF00) << 4) | ((n >> 4) & 0xF00) | ((n >> 12) & 0xF0) | ((n >> 20) & 0xF)) as i32;
-        let (a, b, c, d) = ((u >> 16) & 0x1F, (u >> 11) & 0x1F, (u >> 7) & 0xF, (u >> 4) & 7);
-        assert_eq!((a, b, c, d, u >> 21), (0, 6, 4, 3, 1));
-        assert_eq!((a + b + c + d ^ u) & 0xF, 0);
+    fn barcodes_of_real_cards() {
+        // version 1 cards' backs: G04 Iron Knight Actaeon, G22 Water Actaeon, G36 Golden Tiger W
+        assert_eq!(barcode(1, 0, 0, 0), "31044404296708");
+        assert_eq!(barcode(4, 0, 0, 0), "31044407970820");
+        assert_eq!(barcode(5, 8, 0, 0), "31044400111620");
     }
 }
