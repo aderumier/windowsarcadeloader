@@ -78,6 +78,11 @@ static ORIG_SHOW_WINDOW: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_WINDOW_A: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_WINDOW_W: AtomicUsize = AtomicUsize::new(0);
 static POPUP: AtomicBool = AtomicBool::new(false);
+
+/// `WAL_WINDOW_POPUP`: top-level windows made borderless popups.
+pub(crate) fn popup() -> bool {
+    POPUP.load(Ordering::Relaxed)
+}
 static ORIG_SET_MENU: AtomicUsize = AtomicUsize::new(0);
 /// `SetWindowLongA`, `SetWindowLongW`, `SetWindowLongPtrA`, `SetWindowLongPtrW`.
 static ORIG_SET_WINDOW_LONG: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];

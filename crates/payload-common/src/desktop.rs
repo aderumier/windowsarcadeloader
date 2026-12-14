@@ -205,7 +205,7 @@ fn is_fitted_child(hwnd: P) -> bool {
 }
 
 /// A window created with a size, top-level: fitted.
-fn created(style: u32, parent: P, x: i32, y: i32, w: i32, h: i32) -> (i32, i32, i32, i32) {
+fn created(ex: u32, style: u32, parent: P, x: i32, y: i32, w: i32, h: i32) -> (i32, i32, i32, i32) {
     if !top_level(parent, style) {
         return desktop_child(parent, x, y, w, h).unwrap_or((x, y, w, h));
     }
@@ -213,7 +213,64 @@ fn created(style: u32, parent: P, x: i32, y: i32, w: i32, h: i32) -> (i32, i32, 
         return (x, y, w, h);
     }
     let (x, y) = if x == CW_USEDEFAULT { (0, 0) } else { (x, y) };
+    // made a borderless popup (`WAL_WINDOW_POPUP`): its client area is the window, the frame
+    // its size counted left out (Harikiri's 1040x807 framed window, 1024x768 inside, fitted
+    // 1463x1135 at 228,-27 over a 1920x1080 screen)
+    let (w, h) = if crate::window::popup() { without_frame(w, h, frame(style, ex)) } else { (w, h) };
     to_screen(x, y, w, h)
+}
+
+/// Native Windows: a window fitted to the game's whole desktop not covering the screen (a 4:3
+/// desktop on a 16:9 screen): black strips beside it and the taskbar behind it (Harikiri's
+/// 1440x1080 window: the desktop's windows and the taskbar each side of it).
+fn strips_beside(hwnd: P, placed: (i32, i32, i32, i32)) {
+    if crate::registry::under_wine() || !strips_needed(placed, screen_rect(), screen()) {
+        return;
+    }
+    crate::bezel::black_strips();
+    crate::window::mark_fullscreen(hwnd as _);
+}
+
+/// A window placed over the whole fitted desktop, which leaves some of the screen uncovered.
+fn strips_needed(placed: (i32, i32, i32, i32), desktop: Option<(i32, i32, i32, i32)>, (sw, sh): (i32, i32)) -> bool {
+    desktop.is_some_and(|d| d == placed && (d.2, d.3) != (sw, sh))
+}
+
+/// The frame `style` and `ex` put around a client area (left, top, right, bottom widths).
+fn frame(style: u32, ex: u32) -> (i32, i32, i32, i32) {
+    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    if unsafe { windows_sys::Win32::UI::WindowsAndMessaging::AdjustWindowRectEx(&mut r, style, 0, ex) } == 0 {
+        return (0, 0, 0, 0);
+    }
+    (-r.left, -r.top, r.right, r.bottom)
+}
+
+/// A window's size less its frame (a frame larger than the window: the size kept).
+fn without_frame(w: i32, h: i32, (l, t, r, b): (i32, i32, i32, i32)) -> (i32, i32) {
+    let (cw, ch) = (w - l - r, h - t - b);
+    if cw > 0 && ch > 0 { (cw, ch) } else { (w, h) }
+}
+
+#[cfg(test)]
+mod frame_tests {
+    #[test]
+    fn client_size_of_a_framed_window() {
+        // Harikiri: WS_OVERLAPPEDWINDOW around 1024x768 on Windows 10 (8 pixel frame, caption)
+        assert_eq!(super::without_frame(1040, 807, (8, 31, 8, 8)), (1024, 768));
+        assert_eq!(super::without_frame(1024, 768, (0, 0, 0, 0)), (1024, 768));
+        assert_eq!(super::without_frame(10, 10, (8, 31, 8, 8)), (10, 10));
+    }
+
+    #[test]
+    fn strips_beside_a_fitted_desktop_only() {
+        let screen = (1920, 1080);
+        assert!(super::strips_needed((240, 0, 1440, 1080), Some((240, 0, 1440, 1080)), screen));
+        // a smaller window of the game (a dialog): nothing
+        assert!(!super::strips_needed((660, 300, 600, 480), Some((240, 0, 1440, 1080)), screen));
+        // a desktop of the screen's aspect: covered
+        assert!(!super::strips_needed((0, 0, 1920, 1080), Some((0, 0, 1920, 1080)), screen));
+        assert!(!super::strips_needed((240, 0, 1440, 1080), None, screen));
+    }
 }
 
 /// A `CreateWindowEx` class argument's name (an atom's too: Unity passes its class's atom).
@@ -247,7 +304,7 @@ unsafe extern "system" fn create_a(
         return hwnd;
     }
     let child = !top_level(parent, style) && desktop_child(parent, x, y, w, h).is_some();
-    let (x, y, w, h) = created(style, parent, x, y, w, h);
+    let (x, y, w, h) = created(ex, style, parent, x, y, w, h);
     let hwnd = unsafe { orig(ex, class, title, style, x, y, w, h, parent, menu, inst, param) };
     if child {
         fitted_child(hwnd, true);
@@ -256,6 +313,7 @@ unsafe extern "system" fn create_a(
         subclass(hwnd);
         size_again(hwnd);
         managed_again();
+        strips_beside(hwnd, (x, y, w, h));
     }
     hwnd
 }
@@ -276,7 +334,7 @@ unsafe extern "system" fn create_w(
         return hwnd;
     }
     let child = !top_level(parent, style) && desktop_child(parent, x, y, w, h).is_some();
-    let (x, y, w, h) = created(style, parent, x, y, w, h);
+    let (x, y, w, h) = created(ex, style, parent, x, y, w, h);
     let hwnd = unsafe { orig(ex, class, title, style, x, y, w, h, parent, menu, inst, param) };
     if child {
         fitted_child(hwnd, true);
@@ -285,6 +343,7 @@ unsafe extern "system" fn create_w(
         subclass(hwnd);
         size_again(hwnd);
         managed_again();
+        strips_beside(hwnd, (x, y, w, h));
     }
     hwnd
 }
