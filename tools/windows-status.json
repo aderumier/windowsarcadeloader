@@ -146,7 +146,7 @@
  "gunslinger-stratos-3": "runs: first boot's G device setup screen (set once, as on the cabinet)",
  "h2o-overdrive": "runs: attract mode / title screen",
  "half-life-2-survivor": "runs, title picture drawn small in the top left corner",
- "happy-water-sprite-2": "fails: crash in the NVIDIA OpenGL driver at start",
+ "happy-water-sprite-2": "runs: attract mode / title screen",
  "harikiri-professional-baseball": "fails: exits after its first frames",
  "haunted-museum": "runs: attract mode / title screen",
  "haunted-museum-2": "runs: attract mode / title screen",
