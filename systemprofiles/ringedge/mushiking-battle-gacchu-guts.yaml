@@ -65,9 +65,6 @@ options:
           above the other, as on the cabinet, its art around them. side: side by side (the top
           screen on the left). 1: the top screen alone. 2: the bottom (touch) screen alone.
 
-files:
-  wal-bezel.png: systemprofiles/ringedge/files/mushiking-battle-gacchu-guts/bezel.png
-
 env:
   WAL_RINGEDGE_PLATFORM: AAM
   WAL_RINGEDGE_PCP: keychip.appboot.gameid=SBWU;keychip.appboot.platformid=AAM;keychip.appboot.region=04
@@ -100,5 +97,5 @@ env:
   # (touch) screen, drawn upside down as its monitor is mounted; shown upright, stacked
   WAL_D3D9_SCREENS: "1024x1536;0,0,1024,768;0,768,1024,768,180"
   WAL_D3D9_SCREENS_LAYOUT: stacked
-  # the cabinet art around the stacked screens
-  WAL_BEZEL: wal-bezel.png
+  # the cabinet art around the stacked screens (the dump's, transparent where they show)
+  WAL_BEZEL: bezel.png
