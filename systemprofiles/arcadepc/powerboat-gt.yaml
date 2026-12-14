@@ -23,6 +23,8 @@ env:
   WAL_POWERBOAT_COINS_CONTINUE: "1"
   # the boat videos (MS-MPEG4 v2 AVIs, Video for Windows): the runner's MPEG-4 codec
   WAL_VFW_CODECS: vidc.MP42=mpg4c32.dll
+  # its OpenGL picture drawn at its mode's size (1024x768), scaled to the screen-sized window
+  WAL_GL_SCALE: 1024x768
 
 input:
   stick_as_dpad: false

@@ -440,11 +440,51 @@ unsafe fn generic_present(hdc: *mut c_void) {
     if !AUTO_ON.load(Ordering::Relaxed) || !has_context() {
         return;
     }
+    unsafe { keep_window_size(hdc) };
     unsafe { off_full_screen(hdc) };
     if !SCALE_OFF.load(Ordering::Relaxed) {
         unsafe { generic_scale(hdc) };
     }
     unsafe { capture(hdc) };
+}
+
+/// Native Windows: the swapped window, a top-level window of this thread, put back at the
+/// forced size (`WAL_WINDOW_SIZE`) when the game sized it by a way the window hooks miss
+/// (Powerboat GT's 1024x768 window, its picture in a corner of the screen, the desktop around).
+unsafe fn keep_window_size(hdc: *mut c_void) {
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetWindowThreadProcessId};
+    static UNDER_WINE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *UNDER_WINE.get_or_init(crate::registry::under_wine) {
+        return;
+    }
+    let window = unsafe { windows_sys::Win32::Graphics::Gdi::WindowFromDC(hdc as _) };
+    if window.is_null() {
+        return;
+    }
+    let top = unsafe { GetAncestor(window, GA_ROOT) };
+    // another thread's window: a synchronous move would wait for its messages
+    if !own_thread(unsafe { GetWindowThreadProcessId(top, std::ptr::null_mut()) }, unsafe { GetCurrentThreadId() }) {
+        return;
+    }
+    if crate::window::keep_forced_size(top as _) {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| log!("glscale: the OpenGL window put back at the forced size"));
+    }
+}
+
+fn own_thread(window_thread: u32, current: u32) -> bool {
+    window_thread != 0 && window_thread == current
+}
+
+#[cfg(test)]
+mod keep_size_tests {
+    #[test]
+    fn only_this_threads_windows() {
+        assert!(super::own_thread(12, 12));
+        assert!(!super::own_thread(12, 13));
+        assert!(!super::own_thread(0, 0));
+    }
 }
 
 static ORIG_COPY_TEX_IMAGE: AtomicUsize = AtomicUsize::new(0);
