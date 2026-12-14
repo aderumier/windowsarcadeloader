@@ -34,6 +34,10 @@ env:
   # the wheel's centering spring, percent (the game sends none: the cabinet's wheel centers
   # on its own)
   WAL_UNIS_WHEEL_SPRING: "50"
+  # 6 processors at most: its 3 network workers per processor fill 20-entry arrays followed by
+  # their completion port's handle, overwritten past 6 (16 processors: the workers spun on
+  # every core, the loading screen never left)
+  WAL_MAX_CPUS: "6"
 
 input:
   # the pads' triggers: RT the gas, LT the brake (the default layout has them as b7 / b8)

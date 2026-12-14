@@ -30,6 +30,21 @@ pub const fn dl(package: &'static str, url: &'static str, sha256: &'static str) 
     Download { package, url, sha256, file: "" }
 }
 
+/// The Visual C++ 2005 SP1 redistributable (its ATL security update, 8.0.50727.6195), x86 then
+/// x64: `vcredist.msi`, whose cabinet holds the side-by-side assemblies' files
+/// (`<file>.8.0.50727.6195.<component id>`).
+pub const VCRUN2005: [Download; 2] = [
+    dl(
+        "vcrun2005",
+        "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x86.EXE",
+        "8648c5fc29c44b9112fe52f9a33f80e7fc42d10f3b5b42b2121542a13e44adfd",
+    ),
+    dl(
+        "vcrun2005",
+        "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x64.EXE",
+        "4487570bd86e2e1aac29db2a1d0a91eb63361fcaac570808eb327cd4e0e2240d",
+    ),
+];
 pub const DIRECTX_FEB2010: Download = dl(
     "directx9",
     "https://files.holarse-linuxgaming.de/mirrors/microsoft/directx_feb2010_redist.exe",

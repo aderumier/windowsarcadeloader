@@ -28,18 +28,6 @@ const VCRUN6: Download = dl(
     "https://download.microsoft.com/download/vc60pro/Update/2/W9XNT4/EN-US/VC6RedistSetup_deu.exe",
     "c2eb91d9c4448d50e46a32fecbcc3b418706d002beab9b5f4981de552098cee7",
 );
-const VCRUN2005: [Download; 2] = [
-    dl(
-        "vcrun2005",
-        "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x86.EXE",
-        "8648c5fc29c44b9112fe52f9a33f80e7fc42d10f3b5b42b2121542a13e44adfd",
-    ),
-    dl(
-        "vcrun2005",
-        "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x64.EXE",
-        "4487570bd86e2e1aac29db2a1d0a91eb63361fcaac570808eb327cd4e0e2240d",
-    ),
-];
 const VCRUN2008: [Download; 2] = [
     dl(
         "vcrun2008",

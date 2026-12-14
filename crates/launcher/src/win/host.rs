@@ -395,6 +395,15 @@ impl Wine {
                 let path = entry.path();
                 if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll")) {
                     dlls.extend(rundir_imports(&path));
+                    // the DLL's own manifest too: its side-by-side runtimes (Crazy Speed
+                    // Arcade's AGFTP.dll, loaded later: Microsoft.VC80.MFC; "cann't load
+                    // AGFTP.dll", its loading screen never left)
+                    let manifest = runtimes::embedded_manifest(&path);
+                    if manifest.contains("<dependentAssembly") {
+                        let mut all = self.exe_manifest.borrow_mut();
+                        all.push('\n');
+                        all.push_str(&manifest);
+                    }
                 }
             }
         }

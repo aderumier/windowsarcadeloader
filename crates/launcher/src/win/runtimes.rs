@@ -21,7 +21,7 @@ use std::rc::Rc;
 use anyhow::{Context, Result, bail};
 
 use super::cabinet;
-use super::downloads::{self, DIRECTX_APR2006, DIRECTX_FEB2010, DIRECTX_JUN2010, Download, VCRUN2003, VCRUN2008, VCRUN2010, VCRUN2012, VCRUN2013};
+use super::downloads::{self, DIRECTX_APR2006, DIRECTX_FEB2010, DIRECTX_JUN2010, Download, VCRUN2003, VCRUN2005, VCRUN2008, VCRUN2010, VCRUN2012, VCRUN2013};
 
 pub const ARCHES: [&str; 2] = ["x86", "x64"];
 const RECORD: &str = "verbs.txt";
@@ -317,11 +317,20 @@ impl Runtimes {
     }
 }
 
-/// The Visual C++ 2008 side-by-side assemblies the loader can supply privately, and their files.
-const VC90_ASSEMBLIES: [(&str, &str, &[&str]); 2] = [
+/// The Visual C++ 2005 and 2008 side-by-side assemblies the loader can supply privately, and
+/// their files.
+const SXS_ASSEMBLIES: [(&str, &str, &[&str]); 4] = [
+    ("Microsoft.VC80.CRT", "CRT", &["msvcr80.dll", "msvcp80.dll", "msvcm80.dll"]),
+    ("Microsoft.VC80.MFC", "MFC", &["mfc80.dll", "mfc80u.dll", "mfcm80.dll", "mfcm80u.dll"]),
     ("Microsoft.VC90.CRT", "CRT", &["msvcr90.dll", "msvcp90.dll", "msvcm90.dll"]),
     ("Microsoft.VC90.MFC", "MFC", &["mfc90.dll", "mfc90u.dll", "mfcm90.dll", "mfcm90u.dll"]),
 ];
+
+/// An assembly of Visual C++ 2005 (`Microsoft.VC80.*`): from its redistributable's MSI, 32-bit
+/// only (the x64 one's file names unchecked).
+fn is_vc80(name: &str) -> bool {
+    name.to_ascii_lowercase().starts_with("microsoft.vc80.")
+}
 
 impl Runtimes {
     /// The Visual C++ 2008 assemblies the game's manifest (`manifest`) depends on and Windows
@@ -333,7 +342,10 @@ impl Runtimes {
         let arch = if pe64 { "x64" } else { "x86" };
         let mut out = Vec::new();
         for (name, version, _) in manifest_dependencies(manifest) {
-            let Some((name, tag, files)) = VC90_ASSEMBLIES.iter().find(|(n, _, _)| n.eq_ignore_ascii_case(&name)) else { continue };
+            let Some((name, tag, files)) = SXS_ASSEMBLIES.iter().find(|(n, _, _)| n.eq_ignore_ascii_case(&name)) else { continue };
+            if (is_vc80(name) && pe64) || out.iter().any(|(_, at): &(PathBuf, &str)| at.starts_with(&format!("./{name}/"))) {
+                continue;
+            }
             if sxs_installed(&name.to_ascii_lowercase(), pe64) {
                 continue;
             }
@@ -341,7 +353,8 @@ impl Runtimes {
             let manifest_file = format!("{name}.manifest");
             if !dir.join(&manifest_file).is_file() {
                 eprintln!("runtimes: {name} {version} ({arch}) into {}", dir.display());
-                if let Err(e) = self.extract_vc90(&dir, tag, files, arch) {
+                let extracted = if is_vc80(name) { self.extract_vc80(&dir, files) } else { self.extract_vc90(&dir, tag, files, arch) };
+                if let Err(e) = extracted {
                     eprintln!("runtimes: no {name}: {e:#}");
                     continue;
                 }
@@ -357,6 +370,18 @@ impl Runtimes {
             }
         }
         out
+    }
+
+    /// Visual C++ 2005's files (x86): `vcredist.msi` of the redistributable, the cabinet in it.
+    fn extract_vc80(&self, dir: &std::path::Path, files: &[&str]) -> Result<()> {
+        let redist = self.read(&VCRUN2005[0])?;
+        let msi = downloads::one(&redist, "vcredist.msi", "vcredist (2005)")?;
+        fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+        for file in files {
+            let data = downloads::one(&msi, &vc80_cabinet_name(file), "vcredist.msi")?;
+            fs::write(dir.join(file), data).with_context(|| format!("writing {file}"))?;
+        }
+        Ok(())
     }
 
     fn extract_vc90(&self, dir: &std::path::Path, tag: &str, files: &[&str], arch: &str) -> Result<()> {
@@ -375,7 +400,7 @@ impl Runtimes {
 fn sxs_installed(name: &str, pe64: bool) -> bool {
     let windir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()));
     let arch = if pe64 { "amd64" } else { "x86" };
-    let policy = name.strip_prefix("microsoft.vc90.").map(|n| format!("{arch}_policy.9.0.microsoft.vc90.{n}_"));
+    let policy = sxs_policy(name, arch);
     let own = format!("{arch}_{name}_");
     fs::read_dir(windir.join("WinSxS").join("Manifests"))
         .map(|d| {
@@ -385,6 +410,21 @@ fn sxs_installed(name: &str, pe64: bool) -> bool {
             })
         })
         .unwrap_or(false)
+}
+
+/// A Visual C++ assembly's file in the 2005 redistributable's cabinet (`mfc80.dll` ->
+/// `mfc80.dll.8.0.50727.6195.*`: the component id after it).
+fn vc80_cabinet_name(file: &str) -> String {
+    format!("{file}.8.0.50727.6195.*")
+}
+
+/// The publisher policy's manifest prefix in WinSxS of a Visual C++ 2005 / 2008 assembly
+/// (lowercase name; it maps any version the game asks to the installed one).
+fn sxs_policy(name: &str, arch: &str) -> Option<String> {
+    if let Some(n) = name.strip_prefix("microsoft.vc90.") {
+        return Some(format!("{arch}_policy.9.0.microsoft.vc90.{n}_"));
+    }
+    name.strip_prefix("microsoft.vc80.").map(|n| format!("{arch}_policy.8.0.microsoft.vc80.{n}_"))
 }
 
 /// A manifest's dependencies: (name, version, processor architecture).
@@ -441,6 +481,28 @@ mod assembly_tests {
         let deps = manifest_dependencies(MANIFEST);
         assert_eq!(deps.len(), 2);
         assert_eq!(deps[1], ("Microsoft.VC90.MFC".into(), "9.0.21022.8".into(), "x86".into()));
+    }
+
+    #[test]
+    fn vc80_assemblies_known() {
+        // Crazy Speed Arcade's AGFTP.dll: Microsoft.VC80.MFC, which Windows' VC80 CRT alone lacks
+        let mfc = SXS_ASSEMBLIES.iter().find(|(n, _, _)| *n == "Microsoft.VC80.MFC").unwrap();
+        assert!(mfc.2.contains(&"mfc80.dll"));
+        assert!(is_vc80("microsoft.vc80.mfc") && !is_vc80("Microsoft.VC90.MFC"));
+        assert!(super::super::cabinet::glob(&vc80_cabinet_name("mfc80.dll"), "mfc80.dll.8.0.50727.6195.9bae13a2_e7af_d6c3_ff1f_c8b3b9a1e18e"));
+        assert!(!super::super::cabinet::glob(&vc80_cabinet_name("mfc80.dll"), "mfc80u.dll.8.0.50727.6195.9bae13a2_e7af_d6c3_ff1f_c8b3b9a1e18e"));
+        assert_eq!(sxs_policy("microsoft.vc80.mfc", "x86").as_deref(), Some("x86_policy.8.0.microsoft.vc80.mfc_"));
+        assert_eq!(sxs_policy("microsoft.vc90.crt", "amd64").as_deref(), Some("amd64_policy.9.0.microsoft.vc90.crt_"));
+        assert_eq!(sxs_policy("microsoft.windows.common-controls", "x86"), None);
+    }
+
+    #[test]
+    fn dll_manifests_joined() {
+        // the executable's manifest and a DLL's beside it: both dependencies read
+        let dll = r#"<assembly><dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.VC80.MFC" version="8.0.50727.762" processorArchitecture="x86" publicKeyToken="1fc8b3b9a1e18e3b"></assemblyIdentity></dependentAssembly></dependency></assembly>"#;
+        let deps = manifest_dependencies(&format!("{MANIFEST}\n{dll}"));
+        assert_eq!(deps.len(), 3);
+        assert_eq!(deps[2].0, "Microsoft.VC80.MFC");
     }
 
     #[test]

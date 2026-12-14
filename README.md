@@ -385,7 +385,7 @@ RingEdge dumps so far).
 | `night-hunter-after-dark-chapter-ii-3-0-2` | Night Hunter: After Dark Chapter II (3.0.2) | unis | user 100% (2026-11-03), 2 guns, 4 missions selectable (Lost Trails) | runs: attract mode / title screen |  | recoil, gun lights, air jets, wind | not in the test |  |
 | `raccoon-rampage` | Raccoon Rampage | unis | user 100% (2026-11-05), 4 guns | runs: attract mode / title screen |  | recoil, gun shakers | not in the test |  |
 | `crazy-ride` | Crazy Ride | unis | user 100% (2026-11-05), wheel, force feedback | runs: attract mode / title screen | cabinet link | lights | not in the test |  |
-| `crazy-speed-arcade` | Crazy Speed Arcade | unis | user 100% (2026-11-05), wheel | runs, stuck loading |  |  | not in the test |  |
+| `crazy-speed-arcade` | Crazy Speed Arcade | unis | user 100% (2026-11-05), wheel | runs: attract mode / title screen |  |  | not in the test |  |
 | `elevator-action-invasion` | Elevator Action Invasion | unis | user 100% (2026-11-05), 2 guns, virtual elevator doors and bezel, every level unlocked | runs: attract mode / title screen |  | lamps, recoil, light patterns, floor shaker | not in the test |  |
 | `wicked-tuna` | Wicked Tuna | unis | user 100% (2026-11-05), 4 rods on light guns or pads | runs: attract mode / title screen |  | lamps, rod and reel resistance, rod shakers, tickets, cabinet shake | not in the test |  |
 | `fantasy-soccer` | Fantasy Soccer | unis | user 100% (2026-11-05), 4 players | runs: attract mode / title screen |  |  | not in the test |  |
