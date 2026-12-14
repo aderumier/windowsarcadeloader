@@ -342,7 +342,7 @@ RingEdge dumps so far).
 | `dance-dance-revolution-2013` | Dance Dance Revolution 2013 | konami | works (user: 100%), e-Amusement cards (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
 | `yugioh-duel-terminal-6` | Yu-Gi-Oh! 5D's Duel Terminal 6 | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
-| `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | stops at a PCB error |  |  | not in the test |  |
+| `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | stops at PCB error 5-1520-0400 (before the I/O board starts) |  |  | not in the test |  |
 | `steel-chronicle-victroopers` | Steel Chronicle Victroopers | konami | works (user: 100%), two flight sticks, touch screen (mouse or gun), e-Amusement cards (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
 | `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | runs: attract mode / title screen |  |  | not in the test |  |
 | `road-fighters-3d` | Road Fighters 3D | konami | works (headless tests: attract, race, test menu) | runs: attract mode / title screen |  |  | not in the test |  |
@@ -353,7 +353,7 @@ RingEdge dumps so far).
 | `coopers-9` | Cooper's 9 | konami | works (user: 100%), 2 guns, test menu | runs: attract mode / title screen |  | lamps, recoil, damage, life, ammo | not in the test |  |
 | `rainbow-bombergirl` | Rainbow Bomber Girl | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `castlevania-the-arcade` | Castlevania: The Arcade | konami | works (user: 100%), Little Witch unlocked; attract movie black | runs: attract mode / title screen |  | lamps, damage, life, ammo | not in the test |  |
-| `silent-hill-the-arcade` | Silent Hill: The Arcade | konami | works (user: 100%) | runs, black picture |  | lamps, recoil | not in the test |  |
+| `silent-hill-the-arcade` | Silent Hill: The Arcade | konami | works (user: 100%) | runs, 640x480 picture in a corner (fitted window: hangs before the first frame) |  | lamps, recoil | not in the test |  |
 | `action-deka` | Action Deka | konami | works (user: 100%) | runs: attract mode / title screen |  | lamps, hand controllers' RGB LEDs and vibration | not in the test |  |
 | `hyper-sports-2011-remake` | Hyper Sports 2011 Remake | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `thrill-drive-4` | Thrill Drive 4: Crazy Streets | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
@@ -401,7 +401,7 @@ RingEdge dumps so far).
 | `need-for-speed-heat-takedown` | Need for Speed Heat Takedown | adrenaline | user 100% (2026-11-03), 1 wheel, force feedback, render scale | runs: attract mode / title screen |  |  | not in the test |  |
 | `hot-wheels-victory-lap` | Hot Wheels: Victory Lap | adrenaline | user 100% (2026-11-04), 1 wheel, force feedback | runs: attract mode / title screen |  |  | not in the test |  |
 | `infinity-blade-fx` | Infinity Blade FX | adrenaline | works (user: 100%; headless 2026-11-03: coins, start, fight, gun swipes, shield, dodges), 1 player | runs: attract mode / title screen |  |  | not in the test |  |
-| `fruit-ninja-fx` | Fruit Ninja FX | adrenaline | user 100% (2026-11-05), gun slices, decrypted executable | runs, black picture |  |  | not in the test |  |
+| `fruit-ninja-fx` | Fruit Ninja FX | adrenaline | user 100% (2026-11-05), gun slices, decrypted executable | runs, black picture (VMR9 attract movies) |  |  | not in the test |  |
 | `fruit-ninja-fx2` | Fruit Ninja FX 2 | adrenaline | user 100% (2026-11-04), gun slices | runs: attract mode / title screen |  |  | not in the test |  |
 | `jetpack-joyride-arcade` | Jetpack Joyride Arcade | adrenaline | user 100% (2026-11-04), 1 player | runs: attract mode / title screen |  |  | not in the test |  |
 | `spider-man-homecoming` | Spider-Man Homecoming | adrenaline | user 100% (2026-11-02), 2 buttons, portrait | runs: attract mode / title screen |  |  | not in the test |  |
@@ -477,7 +477,7 @@ RingEdge dumps so far).
 | `chrono-regalia` | Chrono Regalia | alls | user 100% (2026-11-10): guest and Aime card play | runs: attract mode / title screen |  | lamps (IO4) | not in the test |  |
 | `xtom-3d` | Xtom 3D | arcadepc | user 100% (2026-11-09) | runs: attract mode / title screen |  |  | not in the test |  |
 | `sega-rally-2` | Sega Rally 2 | arcadepc | user 100% (2026-11-12), wheel | runs, no DirectPlay window; the screen capture stays black (exclusive full screen?) |  |  | not in the test |  |
-| `cut-the-rope` | Cut The Rope | arcadepc | user 100% (2026-11-13) | runs, portrait picture not fitted (drawn at its size on the left) |  |  | not in the test |  |
+| `cut-the-rope` | Cut The Rope | arcadepc | user 100% (2026-11-13) | runs, portrait picture not fitted (the game lays it out in the landscape window: needs a portrait window) |  |  | not in the test |  |
 | `go-go-drummer-babe` | Go Go Drummer Babe | arcadepc | user 100% (2026-11-13) | runs: attract mode / title screen |  |  | not in the test |  |
 | `radikal-bikers` | Radikal Bikers | arcadepc | user 100% (2026-11-14) | runs: attract mode / title screen |  |  | not in the test |  |
 | `red-gun` | Red Gun | arcadepc | user 100% (2026-11-22), 1 gun | runs: attract mode / title screen |  |  | not in the test |  |
