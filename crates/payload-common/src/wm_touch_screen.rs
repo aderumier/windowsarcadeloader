@@ -121,7 +121,46 @@ pub unsafe extern "system" fn get_system_metrics(index: i32) -> i32 {
     }
 }
 
-pub unsafe extern "system" fn register_touch_window(_hwnd: HWND, _flags: u32) -> i32 {
+/// The window the game registered for touches, subclassed ([`touch_proc`]).
+static TOUCH_HWND: AtomicUsize = AtomicUsize::new(0);
+static TOUCH_ORIG_PROC: AtomicUsize = AtomicUsize::new(0);
+
+/// The payload's private message carrying a `WM_TOUCH` (`RegisterWindowMessageW`): Windows
+/// never delivers a posted `WM_TOUCH` to the window procedure (Tetote X Connect's Unity read no
+/// touch on native Windows; Wine does), the subclass turns it into one on the window's thread.
+fn wal_touch_message() -> u32 {
+    static MSG: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *MSG.get_or_init(|| unsafe { windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW(windows_sys::w!("WalTouch")) })
+}
+
+unsafe extern "system" fn touch_proc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CallWindowProcW, WNDPROC};
+    let orig: WNDPROC = unsafe { std::mem::transmute(TOUCH_ORIG_PROC.load(Ordering::Relaxed)) };
+    let msg = if msg == wal_touch_message() { WM_TOUCH } else { msg };
+    unsafe { CallWindowProcW(orig, hwnd, msg, wparam, lparam) }
+}
+
+/// `hwnd` subclassed once: the touches posted to it are its `WM_TOUCH`.
+fn subclass_touch_window(hwnd: HWND) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GWLP_WNDPROC, SetWindowLongPtrW};
+    if hwnd.is_null() || TOUCH_HWND.load(Ordering::Relaxed) != 0 {
+        return;
+    }
+    let _ = wal_touch_message();
+    let old = unsafe { SetWindowLongPtrW(hwnd, GWLP_WNDPROC, touch_proc as *const () as usize as _) } as usize;
+    if old != 0 {
+        TOUCH_ORIG_PROC.store(old, Ordering::Relaxed);
+        TOUCH_HWND.store(hwnd as usize, Ordering::Relaxed);
+    }
+}
+
+/// The message a touch is posted as to `hwnd`: the private one to the subclassed window.
+fn touch_message_for(hwnd: HWND) -> u32 {
+    if hwnd as usize == TOUCH_HWND.load(Ordering::Relaxed) && hwnd as usize != 0 { wal_touch_message() } else { WM_TOUCH }
+}
+
+pub unsafe extern "system" fn register_touch_window(hwnd: HWND, _flags: u32) -> i32 {
+    subclass_touch_window(hwnd);
     if !REGISTERED.swap(true, Ordering::Relaxed) {
         log!("{}: the game's touch window registered: the touches posted", CONFIG.get().map_or("wmtouch", |c| c.name));
     }
@@ -148,6 +187,11 @@ pub unsafe extern "system" fn get_touch_input_info(input: P, count: u32, inputs:
     }
     let events = TOUCH_EVENTS.lock().unwrap();
     let Some((time, events)) = events.get(h % TOUCH_SLOTS) else { return 0 };
+    // the posted WM_TOUCH reached the game's window procedure (once)
+    static READ: AtomicBool = AtomicBool::new(false);
+    if !READ.swap(true, Ordering::Relaxed) {
+        log!("{}: the game read its first touch", CONFIG.get().map_or("wmtouch", |c| c.name));
+    }
     for (i, &(id, flags, x, y)) in events.iter().take(count as usize).enumerate() {
         unsafe {
             let at = inputs.add(i * size as usize);
@@ -344,6 +388,41 @@ fn touch_loop() {
             }
             slots[seq] = (unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount() }, events);
         }
-        unsafe { PostMessageW(hwnd, WM_TOUCH, count, (TOUCH_MARK | seq) as isize) };
+        unsafe { PostMessageW(hwnd, touch_message_for(hwnd), count, (TOUCH_MARK | seq) as isize) };
+    }
+}
+
+#[cfg(test)]
+mod subclass_tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassW, SendMessageW, WNDCLASSW};
+
+    static GOT: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "system" fn game_proc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize {
+        if msg == WM_TOUCH {
+            GOT.store(wparam, Ordering::Relaxed);
+            return 0;
+        }
+        unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+    }
+
+    #[test]
+    fn private_message_reaches_the_game_as_wm_touch() {
+        let class = windows_sys::w!("WalTouchTest");
+        let wc = WNDCLASSW { lpfnWndProc: Some(game_proc), lpszClassName: class, ..unsafe { std::mem::zeroed() } };
+        unsafe { RegisterClassW(&wc) };
+        let hwnd = unsafe { CreateWindowExW(0, class, class, 0, 0, 0, 10, 10, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null()) };
+        assert!(!hwnd.is_null());
+        // another window: WM_TOUCH as before
+        assert_eq!(touch_message_for(hwnd), WM_TOUCH);
+        assert_eq!(unsafe { register_touch_window(hwnd, 0) }, 1);
+        let private = touch_message_for(hwnd);
+        assert_ne!(private, WM_TOUCH);
+        assert!(private >= 0xC000);
+        unsafe { SendMessageW(hwnd, private, 3, (TOUCH_MARK | 1) as isize) };
+        assert_eq!(GOT.load(Ordering::Relaxed), 3);
+        unsafe { DestroyWindow(hwnd) };
     }
 }

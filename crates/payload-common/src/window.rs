@@ -310,14 +310,27 @@ unsafe extern "system" fn set_cursor(_cursor: *mut c_void) -> *mut c_void {
     unsafe { orig(std::ptr::null_mut()) }
 }
 
+/// `WAL_HIDE_CURSOR=1`, for the payload's own windows (the bezel's strips): a transparent cursor.
+pub(crate) fn cursor_hidden() -> bool {
+    HIDE_CURSOR.load(Ordering::Relaxed)
+}
+
+/// The transparent cursor of [`load_cursor`].
+pub(crate) fn blank_cursor() -> *mut c_void {
+    unsafe { load_cursor(std::ptr::null_mut(), std::ptr::null()) }
+}
+
+static HIDE_CURSOR: AtomicBool = AtomicBool::new(false);
+static ORIG_LOAD_CURSOR_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_LOAD_CURSOR_W: AtomicUsize = AtomicUsize::new(0);
+
+/// The game's modules and the DLLs of its directory it loads later (Unity's `UnityPlayer.dll`
+/// sets its window's arrow: shown on native Windows, the executable alone hooked).
 fn hide_cursor() {
-    unsafe {
-        iat::hook("user32.dll", "LoadCursorA", load_cursor as *const () as usize);
-        iat::hook("user32.dll", "LoadCursorW", load_cursor as *const () as usize);
-        if let Some(o) = iat::hook("user32.dll", "SetCursor", set_cursor as *const () as usize) {
-            ORIG_SET_CURSOR.store(o, Ordering::Relaxed);
-        }
-    }
+    HIDE_CURSOR.store(true, Ordering::Relaxed);
+    crate::late_hooks::hook("user32.dll", "LoadCursorA", load_cursor as *const () as usize, &ORIG_LOAD_CURSOR_A);
+    crate::late_hooks::hook("user32.dll", "LoadCursorW", load_cursor as *const () as usize, &ORIG_LOAD_CURSOR_W);
+    crate::late_hooks::hook("user32.dll", "SetCursor", set_cursor as *const () as usize, &ORIG_SET_CURSOR);
     log!("window: mouse cursor hidden");
 }
 
@@ -1189,4 +1202,16 @@ pub(crate) fn mark_fullscreen(hwnd: P) {
         // kept: the mark lasts while the list lives
         std::thread::park();
     });
+}
+
+#[cfg(test)]
+mod blank_cursor_tests {
+    #[test]
+    fn one_transparent_cursor_for_the_strips() {
+        let a = super::blank_cursor();
+        assert!(!a.is_null());
+        assert_eq!(a, super::blank_cursor());
+        // the game's LoadCursor answered with the same one
+        assert_eq!(a, unsafe { super::load_cursor(std::ptr::null_mut(), 32512 as *const _) });
+    }
 }

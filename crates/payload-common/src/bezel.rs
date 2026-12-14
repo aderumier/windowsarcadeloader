@@ -247,7 +247,9 @@ fn run(image: HBITMAP) {
     log!("bezel: game window {:?}", game_window());
     let instance = unsafe { GetModuleHandleW(std::ptr::null()) };
     let class = windows_sys::w!("WalBezel");
-    let wc = WNDCLASSW { lpfnWndProc: Some(window_proc), hInstance: instance, lpszClassName: class, ..unsafe { std::mem::zeroed() } };
+    // no class cursor: Windows' arrow over the strips (WAL_HIDE_CURSOR: the transparent one)
+    let cursor = if crate::window::cursor_hidden() { crate::window::blank_cursor() } else { std::ptr::null_mut() };
+    let wc = WNDCLASSW { lpfnWndProc: Some(window_proc), hInstance: instance, lpszClassName: class, hCursor: cursor, ..unsafe { std::mem::zeroed() } };
     unsafe { RegisterClassW(&wc) };
     IMAGE.store(image as usize, Ordering::Relaxed);
     for strip in &STRIPS {
