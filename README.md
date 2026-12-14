@@ -391,7 +391,7 @@ RingEdge dumps so far).
 | `fantasy-soccer` | Fantasy Soccer | unis | user 100% (2026-11-05), 4 players | runs: attract mode / title screen |  |  | not in the test |  |
 | `mighty-moto` | Mighty Moto | unis | user 100% (2026-11-05) | runs: attract mode / title screen |  |  | not in the test |  |
 | `big-foot-crush` | Big Foot Crush | unis | user 100% (2026-11-06) | runs: attract mode / title screen |  |  | not in the test |  |
-| `veggie-blast` | Veggie Blast | unis | headless (2026-11-18) | fails: jumps into data at start (0xc0000096 / DEP) |  |  | not in the test |  |
+| `veggie-blast` | Veggie Blast | unis | headless (2026-11-18) | fails: black screen, stalls loading (after its UART runtime) |  |  | not in the test |  |
 | `skylanders-cloud-patrol` | Skylanders Cloud Patrol | adrenaline | user 100% (2026-11-02), guns as touches | runs: attract mode / title screen |  |  | not in the test |  |
 | `rabbids-hollywood` | Rabbids Hollywood | adrenaline | user 100% (2026-11-02), 4 guns (Sixense trackers emulated) | runs: attract mode / title screen |  | start lamps, recoil motors | not in the test |  |
 | `tomb-raider` | Tomb Raider | adrenaline | user 100% (2026-11-03), 4 guns (Sixense trackers emulated), operator settings saved | runs: attract mode / title screen |  | start lamps, recoil motors | not in the test |  |

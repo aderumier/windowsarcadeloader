@@ -349,7 +349,7 @@
  "usagi-online": "runs: attract mode / title screen",
  "valve-limit-r": "runs: attract mode / title screen",
  "vampire-savior": "runs: attract mode / title screen",
- "veggie-blast": "fails: jumps into data at start (0xc0000096 / DEP)",
+ "veggie-blast": "fails: black screen, stalls loading (after its UART runtime)",
  "virtua-fighter-3tb-online": "runs: attract mode / title screen",
  "virtua-fighter-esports": "runs: attract mode / title screen",
  "virtua-tennis-4": "runs: attract mode / title screen",

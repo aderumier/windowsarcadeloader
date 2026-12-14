@@ -220,15 +220,16 @@ pub fn own_mouse(unity: usize) {
 pub fn own_process_input() {
     OWN_MOUSE.store(true, Ordering::Relaxed);
     let user32 = unsafe { GetModuleHandleW(windows_sys::w!("user32.dll")) as usize };
+    // native Windows: win32u's NtUserGetCursorPos is not Wine's one-argument function (Veggie
+    // Blast: an access violation in WinForms' GetCursorPos, the stack unbalanced): the real
+    // cursor is kept at the payload's instead ([`set_cursor`]); its NtUserPeekMessage has a
+    // sixth argument
+    let native = !crate::registry::under_wine();
     let hooks: [(&str, usize, Option<&AtomicUsize>); 3] = [
-        ("NtUserPeekMessage", nt_peek_message as *const () as usize, Some(&NT_PEEK_MESSAGE)),
+        ("NtUserPeekMessage", nt_peek_hook(native), Some(&NT_PEEK_MESSAGE)),
         ("NtUserGetMessage", nt_get_message as *const () as usize, Some(&NT_GET_MESSAGE)),
         ("NtUserGetCursorPos", get_cursor_pos as *const () as usize, None),
     ];
-    // native Windows: win32u's NtUserGetCursorPos is not Wine's one-argument function (Veggie
-    // Blast: an access violation in WinForms' GetCursorPos, the stack unbalanced): the real
-    // cursor is kept at the payload's instead ([`set_cursor`])
-    let native = !crate::registry::under_wine();
     MOVE_REAL_CURSOR.store(native, Ordering::Relaxed);
     for (name, hook, orig) in hooks.into_iter().filter(|(name, _, _)| !skipped_on_native(name, native)) {
         match unsafe { iat::hook_module(user32, "win32u.dll", name, hook) } {
@@ -266,6 +267,12 @@ mod native_hook_tests {
         assert!(super::skipped_on_native("NtUserGetCursorPos", true));
         assert!(!super::skipped_on_native("NtUserGetCursorPos", false));
         assert!(!super::skipped_on_native("NtUserPeekMessage", true));
+    }
+
+    #[test]
+    fn native_peek_has_six_arguments() {
+        assert_eq!(super::nt_peek_hook(true), super::nt_peek_message_native as *const () as usize);
+        assert_eq!(super::nt_peek_hook(false), super::nt_peek_message as *const () as usize);
     }
 }
 
@@ -422,6 +429,24 @@ unsafe extern "system" fn get_message_a(msg: *mut MSG, hwnd: P, min: u32, max: u
 
 unsafe extern "system" fn nt_peek_message(msg: *mut MSG, hwnd: P, min: u32, max: u32, remove: u32) -> i32 {
     unsafe { peek(&NT_PEEK_MESSAGE, msg, hwnd, min, max, remove) }
+}
+
+/// Native Windows' `win32u!NtUserPeekMessage`: six arguments (32-bit `ret 0x18`), not Wine's five
+/// (Veggie Blast: each peek returned with its stack 4 bytes off, the CLR's frame then ran a stack
+/// address, an access violation at start).
+unsafe extern "system" fn nt_peek_message_native(msg: *mut MSG, hwnd: P, min: u32, max: u32, remove: u32, extra: u32) -> i32 {
+    let f: unsafe extern "system" fn(*mut MSG, P, u32, u32, u32, u32) -> i32 =
+        unsafe { std::mem::transmute(NT_PEEK_MESSAGE.load(Ordering::Relaxed)) };
+    let r = unsafe { f(msg, hwnd, min, max, remove, extra) };
+    if r != 0 {
+        unsafe { scrub(msg) };
+    }
+    r
+}
+
+/// The `NtUserPeekMessage` hook of the platform's win32u.
+fn nt_peek_hook(native: bool) -> usize {
+    if native { nt_peek_message_native as *const () as usize } else { nt_peek_message as *const () as usize }
 }
 
 unsafe extern "system" fn nt_get_message(msg: *mut MSG, hwnd: P, min: u32, max: u32) -> i32 {
