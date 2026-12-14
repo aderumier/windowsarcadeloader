@@ -9,9 +9,10 @@ drives:
 
 # The cabinet: two touch screens (the top and the bottom monitor) and a START button, a card
 # scanner (barcodes) and the card dispenser selling the cards. The mouse touches the screen
-# under it; a gamepad moves the pointer with its left stick, A touches. The beetle card is
-# chosen in a card binder over the top screen: Y (keyboard F4) opens it, the d-pad (arrows)
-# or the pointer chooses a card, A / a click / START scans it, L1 / R1 change the tab, Y again
+# under it (the touch pointer: a crosshair, as the mouse moves a pointer of its own, not the
+# desktop's); a gamepad moves it with its left stick, A touches. The beetle card is chosen in
+# a card binder over the top screen: X (keyboard F4) opens it, the d-pad (arrows)
+# or the pointer chooses a card, A / a click / START scans it, L1 / R1 change the tab, X again
 # or L2 closes it.
 input:
   guns_enabled: true
@@ -23,7 +24,7 @@ input:
     BTN_LEFT: b8
   gamepad:
     a: b8
-    y: card
+    x: card
     l1: b1
     r1: b2
     l2: b3
@@ -54,6 +55,12 @@ options:
         kind: bool
         description: >-
           Games start without coins. Off: the coins and credits of the system test menu.
+      - key: WAL_CROSSHAIR
+        label: Touch pointer
+        kind: bool
+        description: >-
+          A crosshair where the mouse or gun touches (the mouse moves a pointer of its own, not
+          the desktop's).
   - title: Screens
     options:
       - key: WAL_D3D9_SCREENS_LAYOUT
@@ -99,3 +106,5 @@ env:
   WAL_D3D9_SCREENS_LAYOUT: stacked
   # the cabinet art around the stacked screens (the dump's, transparent where they show)
   WAL_BEZEL: bezel.png
+  # the touch pointer, on the screen under it
+  WAL_CROSSHAIR: "1"

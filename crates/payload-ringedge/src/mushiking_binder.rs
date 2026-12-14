@@ -11,7 +11,8 @@
 //! card scanned is kept in `WindowsLoader\mushiking-card.txt` (its id).
 //!
 //! The pictures (scans, else faces drawn from the game's data) are made by a thread of their
-//! own at start: a card not made yet shows its name in its family's frame.
+//! own at start: a card not made yet shows its name in its family's frame. The touch pointer's
+//! crosshair (`WAL_CROSSHAIR`, chained: one overlay a payload) is drawn after the binder.
 
 use std::collections::HashMap;
 use std::ffi::c_void;
@@ -78,6 +79,8 @@ static STATE: Mutex<Option<State>> = Mutex::new(None);
 static PICTURES: Mutex<Vec<Option<Arc<Picture>>>> = Mutex::new(Vec::new());
 static DIRTY: AtomicBool = AtomicBool::new(true);
 static OPEN: AtomicBool = AtomicBool::new(false);
+/// The touch pointer's crosshair (`WAL_CROSSHAIR`) drawn after the binder.
+static CROSSHAIR: AtomicBool = AtomicBool::new(false);
 
 fn dirty() {
     DIRTY.store(true, Ordering::Relaxed);
@@ -86,6 +89,11 @@ fn dirty() {
 /// Whether the binder is open (the game gets no touch nor start).
 pub(crate) fn open() -> bool {
     OPEN.load(Ordering::Relaxed)
+}
+
+/// Whether the binder is set up (it has the payload's overlay).
+pub(crate) fn active() -> bool {
+    STATE.lock().unwrap().is_some()
 }
 
 pub(crate) fn init(cards: Vec<Card>) {
@@ -127,6 +135,7 @@ pub(crate) fn init(cards: Vec<Card>) {
         res: None,
     });
     wal_payload_common::jvs_board::set_switches_hook(no_start);
+    CROSSHAIR.store(wal_payload_common::crosshair::init_chained(), Ordering::Relaxed);
     screenshot::set_overlay(draw, reset);
 }
 
@@ -256,7 +265,10 @@ fn move_focus(state: &mut State, dx: isize, dy: isize) {
 
 // ── drawing ─────────────────────────────────────────────────────────────────────────────────
 
-unsafe fn reset(_dev: P) {
+unsafe fn reset(dev: P) {
+    if CROSSHAIR.load(Ordering::Relaxed) {
+        unsafe { wal_payload_common::crosshair::reset_d3d9(dev) };
+    }
     if let Some(state) = STATE.lock().unwrap().as_mut()
         && let Some(res) = state.res.take()
     {
@@ -268,7 +280,17 @@ unsafe fn reset(_dev: P) {
     dirty();
 }
 
-unsafe fn draw(dev: P, _window: P) -> Option<P> {
+unsafe fn draw(dev: P, window: P) -> Option<P> {
+    unsafe {
+        draw_binder(dev);
+        if CROSSHAIR.load(Ordering::Relaxed) {
+            wal_payload_common::crosshair::draw_d3d9(dev, window);
+        }
+    }
+    None
+}
+
+unsafe fn draw_binder(dev: P) -> Option<()> {
     let [_, _, cw, ch] = place().unwrap_or([0, 0, 1024, 768]);
     let mut guard = STATE.lock().unwrap();
     let state = guard.as_mut()?;
@@ -410,7 +432,7 @@ fn binder(c: &mut Canvas, state: &mut State, a: (f32, f32), b: (f32, f32), s: f3
     let foot_y = by - pad - foot_h;
     c.fill_rect(ax + 1.0, foot_y - px(s, 6.0), bx - 1.0, foot_y - px(s, 5.0), look::LINE);
     let mut kx = x0;
-    for (key, what) in [("D-pad / arrows", "move"), ("Touch / A / Start", "scan"), ("L1 / R1", "tab"), ("Card (Y, F4)", "close")] {
+    for (key, what) in [("D-pad / arrows", "move"), ("Touch / A / Start", "scan"), ("L1 / R1", "tab"), ("Card (X, F4)", "close")] {
         if kx + c.measure(key) + c.measure(what) + px(s, 20.0) > x1 {
             break;
         }

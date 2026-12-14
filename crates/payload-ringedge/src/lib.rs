@@ -137,8 +137,11 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
         maimai::init();
         // the serial ports the SetupDi enumeration lists (WAL_RINGEDGE_COMPORTS)
         wal_payload_common::comports::init();
-        // the touch pointer of the touch screen games (the common crosshair option, `WAL_CROSSHAIR`)
-        wal_payload_common::crosshair::init();
+        // the touch pointer of the touch screen games (the common crosshair option, `WAL_CROSSHAIR`;
+        // Gacchu Guts' card binder draws it after itself: one overlay a payload)
+        if !mushiking_binder::active() {
+            wal_payload_common::crosshair::init();
+        }
         pcp::start();
         log!("ringedge: initialized");
     }
