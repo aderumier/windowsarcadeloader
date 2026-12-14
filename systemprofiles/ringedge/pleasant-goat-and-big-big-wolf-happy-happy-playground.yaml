@@ -45,7 +45,7 @@ options:
         choices: [stacked, side, "1", "2"]
         description: >-
           The cabinet's two screens, the top one and the bottom touch screen. stacked: one
-          above the other, as on the cabinet. side: side by side (the top screen on the left).
+          above the other, as on the cabinet, its art around them. side: side by side (the top screen on the left).
           1: the top screen alone. 2: the bottom (touch) screen alone.
 
 env:
@@ -72,6 +72,9 @@ env:
   # (touch) screen, drawn upside down as its monitor is mounted; shown upright, stacked
   WAL_D3D9_SCREENS: "1024x1536;0,0,1024,768;0,768,1024,768,180"
   WAL_D3D9_SCREENS_LAYOUT: stacked
+  # the cabinet art around the stacked screens (the dump's, transparent where they show; the
+  # game runs from exe\)
+  WAL_BEZEL: ../bezel.png
   # the touch pointer, on the screen under it: a small red dot, always shown
   WAL_CROSSHAIR: "1"
   WAL_CROSSHAIR_STYLE: disc
