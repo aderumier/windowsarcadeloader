@@ -463,8 +463,21 @@ unsafe fn keep_window_size(hdc: *mut c_void) {
         return;
     }
     let top = unsafe { GetAncestor(window, GA_ROOT) };
+    let (window_thread, current) = (unsafe { GetWindowThreadProcessId(top, std::ptr::null_mut()) }, unsafe { GetCurrentThreadId() });
+    static TRACED: std::sync::Once = std::sync::Once::new();
+    TRACED.call_once(|| {
+        let mut r = unsafe { std::mem::zeroed::<RECT>() };
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect(top, &mut r) };
+        log!(
+            "glscale: swapped window {window:?}, top-level {top:?} at {},{} {}x{}, its thread {window_thread}, swapping thread {current}",
+            r.left,
+            r.top,
+            r.right - r.left,
+            r.bottom - r.top
+        );
+    });
     // another thread's window: a synchronous move would wait for its messages
-    if !own_thread(unsafe { GetWindowThreadProcessId(top, std::ptr::null_mut()) }, unsafe { GetCurrentThreadId() }) {
+    if !own_thread(window_thread, current) {
         return;
     }
     if crate::window::keep_forced_size(top as _) {

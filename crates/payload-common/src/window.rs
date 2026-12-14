@@ -632,7 +632,9 @@ fn hook_create() {
 pub fn keep_forced_size(hwnd: HWND) -> bool {
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
-    if hwnd.is_null() || !unsafe { GetParent(hwnd) }.is_null() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor};
+    // an owned popup is top-level too, its owner GetParent's answer (Powerboat GT's window)
+    if !is_root(hwnd, unsafe { GetAncestor(hwnd, GA_ROOT) }) {
         return false;
     }
     let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
@@ -640,12 +642,16 @@ pub fn keep_forced_size(hwnd: HWND) -> bool {
         return false;
     }
     let now = (r.left, r.top, r.right - r.left, r.bottom - r.top);
-    let Some(want) = forced(hwnd, now.0, now.1, now.2, now.3) else { return false };
+    let Some(want) = forced_top_level(hwnd, now.0, now.1, now.2, now.3) else { return false };
     if !needs_move(now, want) {
         return false;
     }
     log!("window: {hwnd:?} at {},{} {}x{}: put back at {},{} {}x{}", now.0, now.1, now.2, now.3, want.0, want.1, want.2, want.3);
     unsafe { SetWindowPos(hwnd, std::ptr::null_mut(), want.0, want.1, want.2, want.3, SWP_NOZORDER | SWP_NOACTIVATE) != 0 }
+}
+
+fn is_root(hwnd: HWND, root: HWND) -> bool {
+    !hwnd.is_null() && hwnd == root
 }
 
 fn needs_move(now: (i32, i32, i32, i32), want: (i32, i32, i32, i32)) -> bool {
@@ -659,6 +665,14 @@ mod keep_size_tests {
         assert!(super::needs_move((0, 0, 640, 480), (240, 0, 1440, 1080)));
         assert!(!super::needs_move((240, 0, 1440, 1080), (240, 0, 1440, 1080)));
         assert!(!super::needs_move((0, 0, 0, 0), (240, 0, 1440, 1080))); // collapsed on purpose
+    }
+
+    #[test]
+    fn only_root_windows_put_back() {
+        let (a, b) = (0x10 as super::HWND, 0x20 as super::HWND);
+        assert!(super::is_root(a, a)); // top-level, owned or not
+        assert!(!super::is_root(a, b)); // a child
+        assert!(!super::is_root(std::ptr::null_mut(), std::ptr::null_mut()));
     }
 }
 
@@ -679,6 +693,11 @@ pub(crate) fn forced(hwnd: HWND, x: i32, y: i32, cx: i32, cy: i32) -> Option<(i3
     if !parent.is_null() {
         return None;
     }
+    forced_top_level(hwnd, x, y, cx, cy)
+}
+
+/// `forced` for a window known to be top-level (owned popups included).
+fn forced_top_level(hwnd: HWND, x: i32, y: i32, cx: i32, cy: i32) -> Option<(i32, i32, i32, i32)> {
     let (w, h) = (WIDTH.load(Ordering::Relaxed) as i32, HEIGHT.load(Ordering::Relaxed) as i32);
     if w == 0 || h == 0 {
         return None; // no WAL_WINDOW_SIZE

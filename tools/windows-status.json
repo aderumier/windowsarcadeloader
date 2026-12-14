@@ -243,7 +243,7 @@
  "plants-vs-zombies-the-last-stand": "runs, portrait window larger than the screen",
  "polar-wars": "runs: attract mode / title screen",
  "pop-moto": "runs: attract mode / title screen",
- "powerboat-gt": "fails: DirectorAVI.dll access violation",
+ "powerboat-gt": "runs: attract mode / title screen",
  "project-diva-arcade": "runs: attract mode / title screen",
  "project-diva-arcade-future-tone": "runs: attract mode / title screen",
  "ps-attack": "fails: black screen (MAME C++ exceptions)",

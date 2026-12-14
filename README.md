@@ -448,7 +448,7 @@ RingEdge dumps so far).
 | `plants-vs-zombies-the-last-stand` | Plants vs. Zombies: The Last Stand | arcadepc | user 100% (2026-11-10), 1 gun | runs, portrait window larger than the screen |  | lamps, recoil, ticket motor | not in the test |  |
 | `savage-quest` | Savage Quest | arcadepc | user 100% (2026-11-10), 1 player | runs: attract mode / title screen |  |  | not in the test |  |
 | `pop-moto` | Pop Moto | arcadepc | user 100% (2026-11-10), 1 player (handlebar, throttle, item) | runs: attract mode / title screen |  |  | not in the test |  |
-| `powerboat-gt` | Powerboat GT | arcadepc | works (headless 2026-11-24), 1 player (wheel, throttle, nitro) | fails: DirectorAVI.dll access violation |  | motion seat, lamps | not in the test |  |
+| `powerboat-gt` | Powerboat GT | arcadepc | works (headless 2026-11-24), 1 player (wheel, throttle, nitro) | runs: attract mode / title screen |  | motion seat, lamps | not in the test |  |
 | `senninha-gp` | Senninha GP | arcadepc | user 100% (2026-11-10), 1 player (wheel, pedals, boost, item, camera) | runs: attract mode / title screen |  |  | not in the test |  |
 | `subway-surfers-arcade` | Subway Surfers Arcade | arcadepc | user 100% (2026-11-10), 1 player | runs: attract mode / title screen |  |  | not in the test |  |
 | `extreme-off-road` | Extreme Off Road | arcadepc | user 100% (2026-11-12), 1 player | runs: attract mode / title screen |  |  | not in the test |  |
