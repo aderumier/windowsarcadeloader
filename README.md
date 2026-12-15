@@ -103,16 +103,16 @@ run to come; "not tested yet": not reached by the run yet.
 | `pga-tour-golf-team-challenge` | PGA TOUR Golf Team Challenge | globalvr | works (user: 100%), trackball: the mouse or touchpad (or stick) | fails: frontend script error (frameCounter is not defined) | attract mode (scheduled restart screen fixed in 057acff) (2026-12-15) |  |  | not in the test |  |
 | `ultrapin` | UltraPin | globalvr | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `akai-katana-shin` | Akai Katana Shin | nesica | in game (GAME_START) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
-| `aquapazza` | Aquapazza: Aquaplus Dream Match | nesica | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `arcana-heart-2` | Arcana Heart 2 | nesica | in game (user) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `arcana-heart-3-lmss` | Arcana Heart 3 Love Max Six Stars!!!!!! | nesica | in game (user, GAME_START) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `aquapazza` | Aquapazza: Aquaplus Dream Match | nesica | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `arcana-heart-2` | Arcana Heart 2 | nesica | in game (user) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `arcana-heart-3-lmss` | Arcana Heart 3 Love Max Six Stars!!!!!! | nesica | in game (user, GAME_START) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `suggoi-arcana-heart-2` | Suggoi! Arcana Heart 2 | nesica | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
-| `battle-fantasia-nesica` | Battle Fantasia (NESiCAxLive) | nesica | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `battle-fantasia-nesica` | Battle Fantasia (NESiCAxLive) | nesica | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `spica-adventure-nesica` | Spica Adventure (NESiCAxLive) | nesica | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
-| `blazblue-central-fiction` | BlazBlue Central Fiction 2.01 | nesica | in game, NESiCA online | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `blazblue-chronophantasma` | BlazBlue Chronophantasma 2.03 | nesica | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `blazblue-continuum-shift-2` | BlazBlue Continuum Shift II | nesica | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `chaos-breaker` | Chaos Breaker | nesica | in fight, music | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `blazblue-central-fiction` | BlazBlue Central Fiction 2.01 | nesica | in game, NESiCA online | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `blazblue-chronophantasma` | BlazBlue Chronophantasma 2.03 | nesica | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `blazblue-continuum-shift-2` | BlazBlue Continuum Shift II | nesica | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `chaos-breaker` | Chaos Breaker | nesica | in fight, music | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `chaos-code-103` | Chaos Code: New Sign of Catastrophe 1.03 | nesica | in fight (user) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `chaos-code-211` | Chaos Code: New Sign of Catastrophe 2.11 | nesica | in fight (user) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `crimzon-clover` | Crimzon Clover | nesica | works fullscreen (user: 100%; 1280x800: pillarboxed on a 16:9 screen) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
@@ -212,23 +212,23 @@ run to come; "not tested yet": not reached by the run yet.
 | `battle-gear-4-tuned` | Battle Gear 4 Tuned | typex | works (user: wheel, pedals, buttons, intro, music, coins), test menu; cabinet link across PCs | runs: attract mode / title screen | not tested yet | cabinet link | lamps (JVS) | not in the test |  |
 | `battle-gear-4-tuned-pro` | Battle Gear 4 Tuned (professional) | typex | works (user: H shifter, clutch, coins in the I/O test); cabinet link across PCs | runs: attract mode / title screen | not tested yet | cabinet link | lamps (JVS) | not in the test |  |
 | `harikiri-professional-baseball` | Harikiri Professional Baseball | typex | works (user: 100%), offline mode, touch = mouse or gun with a pointer dot, free play (start) | runs: attract mode / title screen | not tested yet |  | lamps (JVS) | not in the test |  |
-| `fast-and-furious` | The Fast and the Furious | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `fast-and-furious-drift` | The Fast and the Furious Drift | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `fast-and-furious-supercars` | The Fast and the Furious SuperCars | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `fast-and-furious-super-bikes` | The Fast and the Furious Super Bikes | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `fast-and-furious-super-bikes-2` | The Fast and the Furious Super Bikes 2 | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `fast-and-furious` | The Fast and the Furious | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `fast-and-furious-drift` | The Fast and the Furious Drift | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `fast-and-furious-supercars` | The Fast and the Furious SuperCars | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `fast-and-furious-super-bikes` | The Fast and the Furious Super Bikes | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `fast-and-furious-super-bikes-2` | The Fast and the Furious Super Bikes 2 | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `dirty-drivin` | Dirty Drivin' | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `frogger` | Frogger (2011 redemption) | rawthrills | works (user: 100%), two-player controls, service menu, volume | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `cars` | Cars | rawthrills | in game (user: accel, TEST, calibration) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
-| `nicktoons-nitro-racing` | Nicktoons Nitro Racing | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `nicktoons-nitro-racing` | Nicktoons Nitro Racing | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `batman` | Batman | rawthrills | works (user-confirmed gameplay and controls; FFB wheel test pending) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
-| `injustice-arcade` | Injustice Arcade | rawthrills | works (user: 100%, virtual card readers) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `teenage-mutant-ninja-turtles` | Teenage Mutant Ninja Turtles | rawthrills | works (user: 100%), four-player controls, test menu, variable-height jump, videos | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `super-alpine-racer` | Super Alpine Racer | rawthrills | in progress: boots, a race played from scripted inputs (swing, start) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `injustice-arcade` | Injustice Arcade | rawthrills | works (user: 100%, virtual card readers) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `teenage-mutant-ninja-turtles` | Teenage Mutant Ninja Turtles | rawthrills | works (user: 100%), four-player controls, test menu, variable-height jump, videos | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `super-alpine-racer` | Super Alpine Racer | rawthrills | in progress: boots, a race played from scripted inputs (swing, start) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `x-games-snowboarder` | X-Games Snowboarder | rawthrills | in progress: boots, a race played from scripted inputs | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `winter-x-games-snocross` | Winter X Games SnoCross | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `h2o-overdrive` | H2O Overdrive | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `guitar-hero-arcade` | Guitar Hero Arcade EDITION | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `winter-x-games-snocross` | Winter X Games SnoCross | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `h2o-overdrive` | H2O Overdrive | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `guitar-hero-arcade` | Guitar Hero Arcade EDITION | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `virtua-tennis-4` | Virtua Tennis 4 | ringedge | works (user: 100%), test menu | runs: attract mode / title screen | not tested yet |  | lamps (JVS) | not in the test |  |
 | `guilty-gear-xx-accent-core-plus-r` | Guilty Gear XX Accent Core Plus R | ringedge | works (user: 100%) | runs: attract mode / title screen | not tested yet |  | lamps (JVS) | not in the test |  |
 | `under-night-in-birth-exe-late` | Under Night In-Birth Exe:Late | ringedge | works (user: 100%), Aime offline banner removed; no Aime card play | runs: attract mode / title screen | not tested yet |  | lamps (JVS) | not in the test |  |
