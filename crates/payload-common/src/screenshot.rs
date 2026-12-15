@@ -1730,7 +1730,7 @@ unsafe fn show_device_window() {
         return;
     }
     let hwnd = DEVICE_WINDOW.load(Ordering::Relaxed) as P;
-    if hwnd.is_null() {
+    if hwnd.is_null() || !top_level(unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32) {
         return;
     }
     let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
@@ -1755,6 +1755,26 @@ unsafe fn show_device_window() {
         SetWindowPos(hwnd, HWND_TOP, x, y, w, h, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
     }
     log!("d3d9: device window {hwnd:?} ({}x{}, hidden or empty) shown at {x},{y} {w}x{h}", r.right - r.left, r.bottom - r.top);
+}
+
+/// Whether a device window of that style is a top-level one, which `show_device_window` may
+/// show over the screen. A child window (a panel of its program's window: Need for Speed
+/// Underground's frontend, its window not shown yet when the device is made) is placed by its
+/// program: made a screen-sized popup, it was out of the frontend's fit, nothing on screen.
+fn top_level(style: u32) -> bool {
+    style & windows_sys::Win32::UI::WindowsAndMessaging::WS_CHILD == 0
+}
+
+#[cfg(test)]
+mod device_window_tests {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{WS_CHILD, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE};
+
+    #[test]
+    fn child_panels_left_to_their_program() {
+        assert!(super::top_level(WS_OVERLAPPEDWINDOW));
+        assert!(super::top_level(WS_POPUP | WS_VISIBLE));
+        assert!(!super::top_level(WS_CHILD | WS_VISIBLE));
+    }
 }
 
 /// Device window of D3DPRESENT_PARAMETERS (hDeviceWindow, dword 7), else the focus window.

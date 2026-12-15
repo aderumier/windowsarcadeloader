@@ -596,8 +596,9 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     } else if rundir::is_pe64(&exe) {
         None
     } else if !profile.payload_install.is_empty() {
-        // the game imports the payload under the profile's names
-        None
+        // the game imports the payload under the profile's names; on native Windows, with
+        // registry files, the payload from the start too (see `loads_payload_at_start`)
+        loads_payload_at_start(cfg!(windows), !profile.registry.is_empty()).then(|| payloads.first().map(|(_, at)| *at)).flatten()
     } else {
         system.loader()
     };
@@ -1167,6 +1168,27 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     let _ = wine.wineserver("-k");
     kill_game(&wine, &child);
     Ok(())
+}
+
+/// Whether a 32-bit game whose payload is one of its own DLLs (`payload_install`) gets it from
+/// its start too, through wal-loader: on native Windows with registry files, whose HKLM keys are
+/// in the payload's registry redirect (HKCU), which the game's first reads have to go through
+/// (Need for Speed Underground's .NET shell read its data engine's key before loading
+/// GVRInputRaw.dll, found nothing in the PC's HKLM, and quit: a NullReferenceException at
+/// `RegistryKey.Close`). Under Wine the keys are in the prefix's own HKLM.
+fn loads_payload_at_start(windows: bool, registry: bool) -> bool {
+    windows && registry
+}
+
+#[cfg(test)]
+mod payload_at_start_tests {
+    #[test]
+    fn windows_registry_games_only() {
+        assert!(super::loads_payload_at_start(true, true));
+        assert!(!super::loads_payload_at_start(true, false));
+        assert!(!super::loads_payload_at_start(false, true));
+        assert!(!super::loads_payload_at_start(false, false));
+    }
 }
 
 /// A profile file not installed on native Windows: the runner's vkd3d-proton (Hydro Thunder's

@@ -12,6 +12,11 @@
 //!   ARCADE's `PlatformName`, written by amdaemon into the redirect: "Platform: Unknown", error
 //!   0032 "Main board Malfunctioning").
 //!
+//! * A .NET program's registry calls (`Microsoft.Win32.RegistryKey`: P/Invokes the runtime finds
+//!   by `GetProcAddress`, no import a hook replaces): the runtime's own `GetProcAddress`
+//!   (`clr.dll`, `mscorwks.dll`, hooked as it loads) answers the hooks (Need for Speed
+//!   Underground's data engine read its key in the PC's HKLM, found nothing, the shell quit).
+//!
 //! The redirect has no 32/64-bit views (`Wow6432Node`): a game sees one registry, as the
 //! launcher's imported `.reg` files (`win/host.rs`, rewritten to the same key). Off under Wine
 //! (its prefix is writable) and with `WAL_REGISTRY_REDIRECT=0` (an administrator wanting the
@@ -386,8 +391,120 @@ pub fn init() {
                 unsafe { crate::iat::hook_module(own, "advapi32.dll", name, f) };
             }
         }
+        HOOKED.set(hooks.iter().map(|&(n, f, o)| (n, f, o)).collect()).ok();
+        watch_runtime();
         log!("registry: HKLM writes without rights go to HKCU\\{ROOT}");
     });
+}
+
+/// The redirect's hooks: (function, hook, original).
+static HOOKED: OnceLock<Vec<(&'static str, usize, &'static AtomicUsize)>> = OnceLock::new();
+/// The .NET runtime's `GetProcAddress` (its import, before the hook).
+static RUNTIME_GET_PROC: AtomicUsize = AtomicUsize::new(0);
+
+/// Whether a module is a .NET runtime that resolves P/Invokes (CLR 4, CLR 2 / 1.x).
+fn is_runtime(base_name: &str) -> bool {
+    let name = base_name.to_ascii_lowercase();
+    name == "clr.dll" || name == "mscorwks.dll" || name == "mscorsvr.dll"
+}
+
+/// The hook answering `name`, when `found` is that function's original (advapi32's).
+fn answer(name: &[u8], found: usize, hooks: &[(&str, usize, usize)]) -> Option<usize> {
+    hooks.iter().find(|(n, _, orig)| n.as_bytes() == name && *orig == found).map(|&(_, f, _)| f)
+}
+
+unsafe extern "system" fn runtime_get_proc_address(module: *mut c_void, name: *const u8) -> usize {
+    let real: unsafe extern "system" fn(*mut c_void, *const u8) -> usize = unsafe { std::mem::transmute(RUNTIME_GET_PROC.load(Ordering::Relaxed)) };
+    let found = unsafe { real(module, name) };
+    if found == 0 || (name as usize) < 0x10000 {
+        return found;
+    }
+    let Some(hooks) = HOOKED.get() else { return found };
+    let current: Vec<(&str, usize, usize)> = hooks.iter().map(|&(n, f, o)| (n, f, o.load(Ordering::Relaxed))).collect();
+    let n = unsafe { std::ffi::CStr::from_ptr(name.cast()) }.to_bytes();
+    match answer(n, found, &current) {
+        Some(f) => {
+            static LOGGED: AtomicUsize = AtomicUsize::new(0);
+            if LOGGED.fetch_add(1, Ordering::Relaxed) < 12 {
+                log!("registry: the .NET runtime's {} the redirect's", String::from_utf8_lossy(n));
+            }
+            f
+        }
+        None => found,
+    }
+}
+
+/// The runtime's `GetProcAddress` hooked (once).
+fn hook_runtime(base: usize, name: &str) {
+    if let Some(o) = unsafe { crate::iat::hook_module(base, "kernel32.dll", "GetProcAddress", runtime_get_proc_address as *const () as usize) } {
+        if o != runtime_get_proc_address as *const () as usize {
+            let _ = RUNTIME_GET_PROC.compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
+            log!("registry: {name}'s P/Invokes go through the redirect");
+        }
+    }
+}
+
+/// The .NET runtime hooked when it is loaded, or as it loads (`LdrRegisterDllNotification`,
+/// before its `DllMain`).
+fn watch_runtime() {
+    #[repr(C)]
+    struct Unicode {
+        length: u16,
+        maximum: u16,
+        buffer: *const u16,
+    }
+    #[repr(C)]
+    struct Loaded {
+        flags: u32,
+        full_name: *const Unicode,
+        base_name: *const Unicode,
+        base: usize,
+    }
+    type Callback = unsafe extern "system" fn(u32, *const Loaded, *mut c_void);
+    type Register = unsafe extern "system" fn(u32, Callback, *mut c_void, *mut *mut c_void) -> i32;
+
+    unsafe extern "system" fn notified(reason: u32, data: *const Loaded, _context: *mut c_void) {
+        let Some(data) = (unsafe { data.as_ref() }).filter(|_| reason == 1) else { return };
+        let Some(name) = (unsafe { data.base_name.as_ref() }) else { return };
+        let wide = unsafe { std::slice::from_raw_parts(name.buffer, name.length as usize / 2) };
+        let name = String::from_utf16_lossy(wide);
+        if is_runtime(&name) {
+            hook_runtime(data.base, &name);
+        }
+    }
+
+    for name in ["clr.dll", "mscorwks.dll", "mscorsvr.dll"] {
+        let c = std::ffi::CString::new(name).unwrap();
+        let base = unsafe { GetModuleHandleA(c.as_ptr().cast()) } as usize;
+        if base != 0 {
+            hook_runtime(base, name);
+        }
+    }
+    let ntdll = unsafe { GetModuleHandleA(c"ntdll.dll".as_ptr().cast()) };
+    let Some(register) = (unsafe { GetProcAddress(ntdll, c"LdrRegisterDllNotification".as_ptr().cast()) }) else { return };
+    let register: Register = unsafe { std::mem::transmute(register) };
+    let mut cookie = std::ptr::null_mut();
+    unsafe { register(0, notified, std::ptr::null_mut(), &mut cookie) };
+}
+
+#[cfg(test)]
+mod runtime_tests {
+    #[test]
+    fn runtimes_named() {
+        assert!(super::is_runtime("clr.dll"));
+        assert!(super::is_runtime("MSCORWKS.DLL"));
+        assert!(!super::is_runtime("mscoree.dll"));
+        assert!(!super::is_runtime("clrjit.dll"));
+    }
+
+    #[test]
+    fn answers_only_the_original() {
+        let hooks = [("RegOpenKeyExW", 0x100, 0x900), ("RegCreateKeyExW", 0x200, 0x800)];
+        assert_eq!(super::answer(b"RegOpenKeyExW", 0x900, &hooks), Some(0x100));
+        // another module's function of that name (not advapi32's): its own
+        assert_eq!(super::answer(b"RegOpenKeyExW", 0x500, &hooks), None);
+        assert_eq!(super::answer(b"RegQueryValueExW", 0x900, &hooks), None);
+    }
 }
 
 /// Native Windows: an emulated serial port (`COM20`) listed in the redirect's

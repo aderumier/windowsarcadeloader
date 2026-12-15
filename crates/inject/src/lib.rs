@@ -9,6 +9,12 @@
 //! it once the process's DLLs are attached (`NtContinue(context, TRUE)`), before
 //! `_CorExeMain`.
 //!
+//! On native Windows every executable with a CLR header starts that way, a mixed-mode one too
+//! (Managed C++, not IL-only: Need for Speed Underground's UniverShell2.exe, whose patched entry
+//! point never ran, the payload never loaded): its payload is that APC too (delivered by the
+//! loader's initialization, before the entry point). Under Wine a mixed-mode executable's entry
+//! point runs: patched as a native one's.
+//!
 //! Shared by `wal-loader` (the game) and the payloads (the game's own child programs, payload-common
 //! `helper.rs`). The process must have the caller's bitness.
 
@@ -118,20 +124,47 @@ fn stub(load_library: usize, path_at: usize, saved_at: usize, entry: usize, mem:
     (stub, jmp_abs(mem))
 }
 
-/// Whether the image at `image` (PE header at `e_lfanew`) is an IL-only .NET image (its CLR
-/// header's `COMIMAGE_FLAGS_ILONLY`).
-unsafe fn il_only(process: HANDLE, image: usize, e_lfanew: usize) -> Result<bool, String> {
+/// The image at `image` (PE header at `e_lfanew`): whether it has a CLR header (.NET), and
+/// whether it is IL-only (its CLR header's `COMIMAGE_FLAGS_ILONLY`).
+unsafe fn clr_image(process: HANDLE, image: usize, e_lfanew: usize) -> Result<(bool, bool), String> {
     // data directory 14 (the CLR header): PE32 optional header +96, PE32+ +112
     let optional = image + e_lfanew + 0x18;
     let magic: u16 = unsafe { read(process, optional)? };
     let directories = optional + if magic == 0x20B { 112 } else { 96 };
     let clr: u32 = unsafe { read(process, directories + 14 * 8)? };
     if clr == 0 {
-        return Ok(false);
+        return Ok((false, false));
     }
     // IMAGE_COR20_HEADER: cb, versions, metadata (8), flags
     let flags: u32 = unsafe { read(process, image + clr as usize + 16)? };
-    Ok(flags & 1 != 0)
+    Ok((true, flags & 1 != 0))
+}
+
+/// Whether the payload is an APC rather than the patched entry point: an executable whose entry
+/// point never runs (an IL-only .NET one; on native Windows any .NET one).
+fn payload_as_apc(clr: bool, il_only: bool, wine: bool) -> bool {
+    clr && (il_only || !wine)
+}
+
+/// Whether this process runs under Wine (its ntdll's `wine_get_version`).
+fn under_wine() -> bool {
+    unsafe { GetProcAddress(GetModuleHandleA(c"ntdll.dll".as_ptr().cast()), c"wine_get_version".as_ptr().cast()).is_some() }
+}
+
+#[cfg(test)]
+mod apc_tests {
+    #[test]
+    fn apc_for_entry_points_that_never_run() {
+        // native executable: the entry point, everywhere
+        assert!(!super::payload_as_apc(false, false, true));
+        assert!(!super::payload_as_apc(false, false, false));
+        // IL-only .NET: the APC, everywhere
+        assert!(super::payload_as_apc(true, true, true));
+        assert!(super::payload_as_apc(true, true, false));
+        // mixed-mode .NET: the APC on Windows, the entry point under Wine
+        assert!(super::payload_as_apc(true, false, false));
+        assert!(!super::payload_as_apc(true, false, true));
+    }
 }
 
 /// Patches the entry point of the suspended `process` (main thread `thread`) to load `payload`
@@ -157,7 +190,8 @@ pub unsafe fn inject(process: HANDLE, thread: HANDLE, payload: &str) -> Result<S
         let load_library = GetProcAddress(GetModuleHandleA(c"kernel32.dll".as_ptr().cast()), c"LoadLibraryW".as_ptr().cast())
             .ok_or("LoadLibraryW not found")? as usize;
 
-        if il_only(process, image, e_lfanew as usize)? {
+        let (clr, il_only) = clr_image(process, image, e_lfanew as usize)?;
+        if payload_as_apc(clr, il_only, under_wine()) {
             let path = wide(payload);
             let mem = VirtualAllocEx(process, std::ptr::null(), path.len() * 2, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) as usize;
             if mem == 0 {
@@ -168,7 +202,8 @@ pub unsafe fn inject(process: HANDLE, thread: HANDLE, payload: &str) -> Result<S
             if QueueUserAPC(routine, thread, mem) == 0 {
                 return Err(format!("QueueUserAPC failed: {}", GetLastError()));
             }
-            return Ok(format!("payload {payload} queued as an APC (IL-only .NET executable)"));
+            let kind = if il_only { "IL-only" } else { "mixed-mode" };
+            return Ok(format!("payload {payload} queued as an APC ({kind} .NET executable)"));
         }
 
         // memory: [stub STUB bytes][saved entry bytes 16][payload path]
