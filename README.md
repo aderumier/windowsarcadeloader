@@ -83,9 +83,9 @@ run to come; "not tested yet": not reached by the run yet.
 | `the-swarm` | The Swarm | globalvr | works (user: 100%), 2 guns (fire, grenade, shield); stage changes: the game started again with the next map (Relaunch message), works (user: 100%); new high scores not saved | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
 | `need-for-speed` | Need for Speed | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
 | `need-for-speed-gt` | Need for Speed GT | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
-| `need-for-speed-underground` | Need for Speed Underground | globalvr | works (user: 100%) | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
+| `need-for-speed-underground` | Need for Speed Underground | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
 | `need-for-speed-carbon` | Need for Speed Carbon | globalvr | works (user: 100%); force feedback not tested on a wheel | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
-| `nascar-racing` | NASCAR Racing | globalvr | works (user: 100%) | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
+| `nascar-racing` | NASCAR Racing | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
 | `nascar-team-racing` | NASCAR Team Racing | globalvr | works (user: 100%) | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
 | `blazing-angels` | Blazing Angels: Squadrons of WWII | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
 | `beach-head-2000` | Beach Head 2000 | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
@@ -94,7 +94,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `twisted-nitro-stunt-racing` | Twisted: Nitro Stunt Racing | globalvr | works (user: 100%) | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
 | `redline-rampage` | Redline Rampage | globalvr | works (user: 100%) | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
 | `justice-league-heroes-united` | Justice League: Heroes United | globalvr | works (user: 100%), 2 players | not tested | not checked: root-only image folder, test runs as a user (2026-12-15) |  |  | not in the test |  |
-| `madden-nfl-season-2` | EA SPORTS Madden NFL Football Season 2 | globalvr | works (user: 100%) | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
+| `madden-nfl-season-2` | EA SPORTS Madden NFL Football Season 2 | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
 | `sin` | SiN | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  | recoil | not in the test |  |
 | `heavy-gear-ii` | Heavy Gear II | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
 | `pga-tour-golf-championship-edition-iii` | PGA TOUR Golf Championship Edition III | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
@@ -152,7 +152,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `trouble-witches-ac` | Trouble Witches AC: Amalgam no Joutachi | nesica | works (user) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `ultra-street-fighter-4` | Ultra Street Fighter 4 | nesica | works (user: 100%), opening video | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `vampire-savior` | Vampire Savior: The Lord of Vampire | nesica | works (user) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
-| `yatagarasu` | Yatagarasu: Attack on Cataclysm | nesica | works (user: 100%), fullscreen with its side portraits, Japanese text | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `yatagarasu` | Yatagarasu: Attack on Cataclysm | nesica | works (user: 100%), fullscreen with its side portraits, Japanese text | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `hoshi-to-tsubasa-no-paradox` | Hoshi to Tsubasa no Paradox | nesica2 | works (user: 100%): NESiCA play (the loader's game server) and guest play; the touch screen drawn over the main picture, touched with the mouse (START or its button), shown / hidden with the pad's hotkey or Tab | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
 | `magicians-dead` | Magician's Dead | nesica2 | works (user: 100%), NESiCA cards (new card registration, the loader's game server: profile and plays saved), tutorial and missions with computer players; Leap Motion hand from the right stick, the mouse or the touchpad | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
 | `street-fighter-v` | Street Fighter V Type Arcade | nesica2 | works (user: 100%), NESiCA card (registration, play records saved), free play, arcade against the computer (one player per cabinet) | runs: notice screen, a Windows dialog over it | not tested yet |  |  | not in the test |  |
@@ -217,11 +217,11 @@ run to come; "not tested yet": not reached by the run yet.
 | `fast-and-furious-supercars` | The Fast and the Furious SuperCars | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
 | `fast-and-furious-super-bikes` | The Fast and the Furious Super Bikes | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
 | `fast-and-furious-super-bikes-2` | The Fast and the Furious Super Bikes 2 | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `dirty-drivin` | Dirty Drivin' | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `frogger` | Frogger (2011 redemption) | rawthrills | works (user: 100%), two-player controls, service menu, volume | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `cars` | Cars | rawthrills | in game (user: accel, TEST, calibration) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `dirty-drivin` | Dirty Drivin' | rawthrills | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `frogger` | Frogger (2011 redemption) | rawthrills | works (user: 100%), two-player controls, service menu, volume | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `cars` | Cars | rawthrills | in game (user: accel, TEST, calibration) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `nicktoons-nitro-racing` | Nicktoons Nitro Racing | rawthrills | works (user: 100%) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
-| `batman` | Batman | rawthrills | works (user-confirmed gameplay and controls; FFB wheel test pending) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
+| `batman` | Batman | rawthrills | works (user-confirmed gameplay and controls; FFB wheel test pending) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `injustice-arcade` | Injustice Arcade | rawthrills | works (user: 100%, virtual card readers) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
 | `teenage-mutant-ninja-turtles` | Teenage Mutant Ninja Turtles | rawthrills | works (user: 100%), four-player controls, test menu, variable-height jump, videos | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
 | `super-alpine-racer` | Super Alpine Racer | rawthrills | in progress: boots, a race played from scripted inputs (swing, start) | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
@@ -348,7 +348,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) | runs: attract mode / title screen | stops at NETWORK CHECKING (to recheck) (2026-12-15) |  |  | not in the test |  |
 | `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | runs: attract mode / title screen | still booting at 90 s (to recheck) (2026-12-15) |  |  | not in the test |  |
 | `steel-chronicle-victroopers` | Steel Chronicle Victroopers | konami | works (user: 100%), two flight sticks, touch screen (mouse or gun), e-Amusement cards (loader's server) | runs: attract mode / title screen | stops at router error 5-2000-0010 (to recheck) (2026-12-15) |  |  | not in the test |  |
-| `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | runs: attract mode / title screen | still on the warning screen at 90 s (to recheck) (2026-12-15) |  |  | not in the test |  |
+| `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `road-fighters-3d` | Road Fighters 3D | konami | works (headless tests: attract, race, test menu) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `contra-evolution` | Contra: Evolution | konami | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `wartran-troopers` | Wartran Troopers | konami | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  | lamps, recoil, damage, life, ammo | not in the test |  |
