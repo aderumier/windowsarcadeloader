@@ -9426,7 +9426,13 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   (`msgbox:` caption, text and the calling frames). A thrown `_com_error`'s HRESULT is logged.
   `WAL_D3D10_TRACE=1` logs the Direct3D 10 device creations (adapter, driver type, flags, result)
   and the DXGI adapters, outputs and display modes of the factories the game gets from
-  `GetProcAddress`. Mario Kart Arcade GP DX on native Windows: its DXUT tries a WARP device after
+  `GetProcAddress`. `WAL_MF_TRACE=1` logs a game's Media Foundation source readers (creation,
+  `SetCurrentMediaType` subtypes, `ReadSample` results: stream, flags, sample time and size, the
+  first 40 then one in 300) and `WAL_D3D11_TRACE=1` the textures its Direct3D 11 device makes
+  (size, DXGI format, usage, bind / CPU flags, result) and its failed `Map`s: where a movie stays
+  black (Pokkén Tournament on native Windows: its source reader decodes the first half second of
+  the opening movie, NV12 frames into R8 / R8G8 textures, then the player waits; its movie's
+  WASAPI stream gets only its first buffer). Mario Kart Arcade GP DX on native Windows: its DXUT tries a WARP device after
   the hardware one and keeps the WARP device's adapter (no output, "Could not find any compatible
   Direct3D devices") when D3D10WARP.dll loads, so the game's `LoadLibraryW` refuses that DLL there;
   its `cmd.exe /c ipconfig /release` and `/renew` while loading are not run (`shell.rs` skips the
