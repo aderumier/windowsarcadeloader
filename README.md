@@ -342,7 +342,7 @@ RingEdge dumps so far).
 | `dance-dance-revolution-2013` | Dance Dance Revolution 2013 | konami | works (user: 100%), e-Amusement cards (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
 | `yugioh-duel-terminal-6` | Yu-Gi-Oh! 5D's Duel Terminal 6 | konami | works (user: 100%) | runs: attract mode / title screen |  |  | not in the test |  |
 | `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
-| `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | stops at PCB error 5-1520-0400 (before the I/O board starts) |  |  | not in the test |  |
+| `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | runs: attract mode / title screen |  |  | not in the test |  |
 | `steel-chronicle-victroopers` | Steel Chronicle Victroopers | konami | works (user: 100%), two flight sticks, touch screen (mouse or gun), e-Amusement cards (loader's server) | runs: attract mode / title screen |  |  | not in the test |  |
 | `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | runs: attract mode / title screen |  |  | not in the test |  |
 | `road-fighters-3d` | Road Fighters 3D | konami | works (headless tests: attract, race, test menu) | runs: attract mode / title screen |  |  | not in the test |  |

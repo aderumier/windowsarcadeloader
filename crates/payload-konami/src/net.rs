@@ -46,15 +46,29 @@ pub fn init() {
         log!("net: gs-system.dll not loaded, cabinet address setup not answered");
         return;
     }
+    no_address_change(module);
+}
+
+/// `module`'s `SetAdapterIpAddress` (looked up with its `GetProcAddress`) answered as done: the
+/// PC's address left as it is. Wine's stub aborts; native Windows would give the PC the
+/// cabinet's fixed address (Metal Gear Arcade's system.dll looks it up too).
+pub fn no_address_change(module: usize) {
     let ours = get_proc_address as *const () as usize;
-    if let Some(o) = unsafe { iat::hook_module(module, "kernel32.dll", "GetProcAddress", ours) }.filter(|&o| o != ours) {
-        ORIG_GET_PROC_ADDRESS.store(o, Ordering::Relaxed);
+    match unsafe { iat::hook_module(module, "kernel32.dll", "GetProcAddress", ours) } {
+        Some(o) if o != ours => {
+            // (one original for all: kernel32's, whichever module was hooked first)
+            let _ = ORIG_GET_PROC_ADDRESS.compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
+        }
+        Some(_) => {}
+        None => log!("net: GetProcAddress import not found, cabinet address setup not answered"),
     }
 }
 
 static ORIG_GET_ADAPTERS_INFO: AtomicUsize = AtomicUsize::new(0);
 /// The most adapters reported (0: as many as fit).
 static CAP: AtomicUsize = AtomicUsize::new(0);
+/// The fewest adapters reported (0: the PC's): the last one repeated ([`adapters_min`]).
+static MIN: AtomicUsize = AtomicUsize::new(0);
 /// Home network addresses (192.168.x.y) reported as 10.168.x.y ([`no_home_network`]).
 static NO_HOME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -65,7 +79,8 @@ type GetAdaptersInfo = unsafe extern "system" fn(*mut IP_ADAPTER_INFO, *mut u32)
 /// setup on ERROR_BUFFER_OVERFLOW: a PC has more (bridges, VPNs, containers), a cabinet one.
 unsafe extern "system" fn get_adapters_info(out: *mut IP_ADAPTER_INFO, size: *mut u32) -> u32 {
     let original: GetAdaptersInfo = unsafe { std::mem::transmute(ORIG_GET_ADAPTERS_INFO.load(Ordering::Relaxed)) };
-    if out.is_null() || size.is_null() {
+    let min = MIN.load(Ordering::Relaxed);
+    if size.is_null() || (out.is_null() && min == 0) {
         return unsafe { original(out, size) };
     }
     let mut all_size = 0u32;
@@ -80,11 +95,22 @@ unsafe extern "system" fn get_adapters_info(out: *mut IP_ADAPTER_INFO, size: *mu
     let mut list = Vec::new();
     let mut at: *const IP_ADAPTER_INFO = all.as_ptr();
     while let Some(a) = unsafe { at.as_ref() } {
-        list.push(*a);
+        // (with its address: the pointers inside an entry point into this buffer, freed on return)
+        list.push((at, *a));
         at = a.Next;
     }
     // adapters without an address (0.0.0.0) last
-    list.sort_by_key(|a| a.IpAddressList.IpAddress.String[0] == b'0' as _);
+    list.sort_by_key(|(_, a)| a.IpAddressList.IpAddress.String[0] == b'0' as _);
+    let wanted = repeated_count(list.len(), min);
+    if wanted > list.len() {
+        let last = *list.last().unwrap();
+        list.resize(wanted, last);
+        let needed = (wanted * size_of::<IP_ADAPTER_INFO>()) as u32;
+        if out.is_null() || unsafe { *size } < needed {
+            unsafe { *size = needed };
+            return ERROR_BUFFER_OVERFLOW;
+        }
+    }
     let cap = match CAP.load(Ordering::Relaxed) {
         0 => usize::MAX,
         n => n,
@@ -94,8 +120,8 @@ unsafe extern "system" fn get_adapters_info(out: *mut IP_ADAPTER_INFO, size: *mu
         unsafe { *size = size_of::<IP_ADAPTER_INFO>() as u32 };
         return ERROR_BUFFER_OVERFLOW;
     }
-    for (i, a) in list.iter().take(fit).enumerate() {
-        let mut a = *a;
+    for (i, &(from, a)) in list.iter().take(fit).enumerate() {
+        let mut a = a;
         // the pointers inside an entry are its own lists: rebased to the copy
         let rebase = |p: *mut IP_ADDR_STRING, from: *const IP_ADAPTER_INFO, to: *mut IP_ADAPTER_INFO| -> *mut IP_ADDR_STRING {
             let (f, t) = (from as usize, to as usize);
@@ -105,7 +131,6 @@ unsafe extern "system" fn get_adapters_info(out: *mut IP_ADAPTER_INFO, size: *mu
                 p
             }
         };
-        let from = list.as_ptr().wrapping_add(i);
         let to = unsafe { out.add(i) };
         a.Next = if i + 1 < fit { unsafe { out.add(i + 1) } } else { std::ptr::null_mut() };
         a.IpAddressList.Next = rebase(a.IpAddressList.Next, from, to);
@@ -161,6 +186,32 @@ mod cabinet_address_tests {
         assert_eq!(super::cabinet_address("10.0.0.5"), None);
         assert_eq!(super::cabinet_address("0.0.0.0"), None);
     }
+}
+
+/// The adapters reported with at least `min` entries (0: the PC's), none when the PC has none.
+fn repeated_count(found: usize, min: usize) -> usize {
+    if found == 0 { 0 } else { found.max(min) }
+}
+
+#[cfg(test)]
+mod repeated_count_tests {
+    #[test]
+    fn at_least_min() {
+        assert_eq!(super::repeated_count(1, 2), 2);
+        assert_eq!(super::repeated_count(3, 2), 3);
+        assert_eq!(super::repeated_count(0, 2), 0);
+        assert_eq!(super::repeated_count(1, 0), 1);
+    }
+}
+
+/// The game module's `GetAdaptersInfo` ([`adapters_fit`]) reports `min` adapters at least, the
+/// PC's last one repeated. Metal Gear Arcade's network setup uses the cabinet's second network
+/// card (Ihl's adapter list longer than its configured index, else PCB error 5-1520-0400 at
+/// boot): a PC with one adapter, as Windows lists them (Wine lists more), has it twice.
+pub fn adapters_min(min: usize) {
+    MIN.store(min, Ordering::Relaxed);
+    log!("net: {min} network adapters at least");
+    adapters_fit();
 }
 
 /// Fits `GetAdaptersInfo` into the executable's buffer (Winning Eleven 2008).

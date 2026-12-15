@@ -402,5 +402,7 @@ pub fn init(module: *mut c_void) {
     if unsafe { iat::hook("setvolume_MGA_dll.dll", "?setvolume@@YAHPAD@Z", setvolume as *const () as usize) }.is_none() {
         log!("mga: setvolume import not found");
     }
-    crate::net::adapters_fit();
+    // (system.dll, the payload's game module, fitted too)
+    crate::net::adapters_min(2);
+    crate::net::no_address_change(game_module());
 }
