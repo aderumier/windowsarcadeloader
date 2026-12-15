@@ -91,16 +91,25 @@ pub(crate) fn prerun() -> bool {
         let mut last: Option<Vec<u8>> = None;
         loop {
             std::thread::sleep(std::time::Duration::from_secs(1));
-            let now = std::fs::read(PATH).ok().filter(|f| filled(f));
-            if now.is_some() && now == last {
+            let now = std::fs::read(PATH).ok();
+            if settled(last.as_deref(), now.as_deref()) {
                 break;
             }
             last = now;
         }
         log!("alls: {PATH} written, amdaemon's first start ends");
-        unsafe { windows_sys::Win32::System::Threading::ExitProcess(0) };
+        // terminated, not ExitProcess: under Wine amdaemon's other threads stayed in their waits
+        // and the process never ended (the parent's 60 s timeout, the game started meanwhile
+        // without its amdaemon: error 4102 in Chrono Regalia, O.N.G.E.K.I., Initial D THE ARCADE)
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+        unsafe { TerminateProcess(GetCurrentProcess(), 0) };
     });
     true
+}
+
+/// The backup written: filled (`filled`) and the same as one second before.
+fn settled(last: Option<&[u8]>, now: Option<&[u8]>) -> bool {
+    now.is_some_and(filled) && now == last
 }
 
 /// The loaders that can start amdaemon again, most likely first: the launcher installs them
@@ -252,5 +261,30 @@ mod loader_tests {
     fn one_folder_once() {
         let c = loader_candidates(Path::new(r"X:\App\amdaemon.exe"), Path::new(r"x:\app\wal_payload64.dll"), true);
         assert_eq!(c.len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod settled_tests {
+    use super::{crc32, settled, BLOCK, SIZE};
+
+    fn backup() -> Vec<u8> {
+        let mut f = vec![0u8; SIZE];
+        for at in [0x0000, 0x3000] {
+            f[at + 4] = 1;
+            let sum = crc32(&f[at + 4..at + BLOCK]);
+            f[at..at + 4].copy_from_slice(&sum.to_le_bytes());
+        }
+        f
+    }
+
+    #[test]
+    fn ends_once_filled_and_unchanged() {
+        let full = backup();
+        let zeros = vec![0u8; SIZE];
+        assert!(!settled(None, None));
+        assert!(!settled(None, Some(&full)));
+        assert!(!settled(Some(&zeros), Some(&zeros)));
+        assert!(settled(Some(&full), Some(&full)));
     }
 }
