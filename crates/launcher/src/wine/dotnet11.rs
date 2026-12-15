@@ -14,6 +14,14 @@
 //!
 //! The framework's own runtime DLLs are native for the games (`trick_dlls`): mscoree, mscorwks,
 //! fusion. A prefix that has it already (unpacked from an archive) is left as it is.
+//!
+//! Wine's own stubs of the framework's files (`fusion.dll`, `mscorwks.dll`... marked "Wine
+//! builtin DLL") and Wine Mono's `mscorlib.dll` can already be in `Framework\v1.1.4322` (a
+//! prefix made by another Wine): they are deleted first. The installer keeps a file of a higher
+//! version: it replaced `mscorwks.dll` but kept Wine's `fusion.dll`, which the native-only
+//! override then refused (`mscorwks.dll could not be loaded`, a dialog at the assembly cache's
+//! `csc.exe`), and Mono's `mscorlib.dll` (`Failed to delay load library mscorlib.dll`, a dialog
+//! in the installer's custom actions): the install waited for the dialog forever.
 
 use std::fs;
 use std::path::Path;
@@ -67,7 +75,8 @@ impl Wine {
     /// Whether the framework is installed with its assembly cache.
     fn dotnet11_installed(&self) -> bool {
         let windows = self.prefix.join("drive_c/windows");
-        windows.join("Microsoft.NET/Framework/v1.1.4322/mscorwks.dll").is_file()
+        let framework = windows.join("Microsoft.NET/Framework/v1.1.4322");
+        ["mscorwks.dll", "fusion.dll"].iter().all(|f| framework.join(f).is_file() && !is_wine_stub(&framework.join(f)))
             && windows.join("assembly/GAC/System").is_dir()
     }
 
@@ -91,6 +100,10 @@ impl Wine {
             fs::remove_dir_all(&work)?;
         }
         fs::create_dir_all(&work)?;
+        let removed = remove_wine_stubs(&self.prefix.join("drive_c/windows/Microsoft.NET/Framework/v1.1.4322"))?;
+        if removed > 0 {
+            eprintln!("wine: .NET 1.1: {removed} file(s) of Wine's (stubs, Mono) deleted from the framework's folder first");
+        }
         let result = self.install_dotnet11_in(&installer, &work);
         let _ = fs::remove_dir_all(&work);
         result
@@ -154,6 +167,64 @@ impl Wine {
             bail!(".NET 1.1: filling the assembly cache failed ({status})");
         }
         Ok(())
+    }
+}
+
+/// Wine's marker of its builtin DLLs and their stubs in a prefix: at 0x40, after the DOS header.
+const WINE_STUB_MARKER: &[u8] = b"Wine builtin DLL";
+/// A Wine Mono class library's attribute (its mscorlib.dll), not in Microsoft's.
+const MONO_MARKER: &[u8] = b"MonoTODOAttribute";
+
+/// Whether the file is Wine's, not the framework's: a builtin DLL stub, or a Wine Mono library.
+fn is_wine_stub(path: &Path) -> bool {
+    let Ok(data) = fs::read(path) else { return false };
+    data.get(0x40..0x40 + WINE_STUB_MARKER.len()) == Some(WINE_STUB_MARKER)
+        || data.windows(MONO_MARKER.len()).any(|w| w == MONO_MARKER)
+}
+
+/// Deletes Wine's files from the directory (none there: 0), the framework's own files kept.
+fn remove_wine_stubs(dir: &Path) -> Result<usize> {
+    let Ok(entries) = fs::read_dir(dir) else { return Ok(0) };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_file() && is_wine_stub(&path) {
+            fs::remove_file(&path).with_context(|| format!("deleting {}", path.display()))?;
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
+#[cfg(test)]
+mod stub_tests {
+    use super::*;
+
+    #[test]
+    fn only_wine_stubs_removed() {
+        let dir = std::env::temp_dir().join(format!("wal-dotnet11-stubs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let mut stub = vec![0u8; 0x40];
+        stub[..2].copy_from_slice(b"MZ");
+        stub.extend_from_slice(WINE_STUB_MARKER);
+        stub.extend_from_slice(&[0; 32]);
+        fs::write(dir.join("fusion.dll"), &stub).unwrap();
+        let mut real = vec![0u8; 0x200];
+        real[..2].copy_from_slice(b"MZ");
+        fs::write(dir.join("mscorwks.dll"), &real).unwrap();
+        fs::write(dir.join("short.dll"), b"MZ").unwrap();
+        let mut mono = real.clone();
+        mono.extend_from_slice(b"\0System\0MonoTODOAttribute\0");
+        fs::write(dir.join("mscorlib.dll"), &mono).unwrap();
+        assert!(is_wine_stub(&dir.join("fusion.dll")));
+        assert!(is_wine_stub(&dir.join("mscorlib.dll")));
+        assert!(!is_wine_stub(&dir.join("mscorwks.dll")));
+        assert_eq!(remove_wine_stubs(&dir).unwrap(), 2);
+        assert!(!dir.join("fusion.dll").exists() && !dir.join("mscorlib.dll").exists());
+        assert!(dir.join("mscorwks.dll").exists() && dir.join("short.dll").exists());
+        assert_eq!(remove_wine_stubs(&dir.join("missing")).unwrap(), 0);
+        fs::remove_dir_all(&dir).unwrap();
     }
 }
 
