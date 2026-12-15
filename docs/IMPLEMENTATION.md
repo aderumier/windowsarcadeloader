@@ -9423,7 +9423,14 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   game's boot uses the 8). `WAL_CRASH_ALL=1` logs every exception code (system ones included),
   `OutputDebugStringA` text as `debug:` lines (Unreal Engine's whole log); stack buffer overrun,
   stack overflow and heap corruption are always logged. The game's message boxes are logged
-  (`msgbox:` caption, text and the calling frames).
+  (`msgbox:` caption, text and the calling frames). A thrown `_com_error`'s HRESULT is logged.
+  `WAL_D3D10_TRACE=1` logs the Direct3D 10 device creations (adapter, driver type, flags, result)
+  and the DXGI adapters, outputs and display modes of the factories the game gets from
+  `GetProcAddress`. Mario Kart Arcade GP DX on native Windows: its DXUT tries a WARP device after
+  the hardware one and keeps the WARP device's adapter (no output, "Could not find any compatible
+  Direct3D devices") when D3D10WARP.dll loads, so the game's `LoadLibraryW` refuses that DLL there;
+  its `cmd.exe /c ipconfig /release` and `/renew` while loading are not run (`shell.rs` skips the
+  commands changing the PC: ipconfig release/renew, netsh, route, shutdown).
 * **Guilty Gear -Strive-** (`WindowsNoEditor\RED\Binaries\Win64\GGST-Win64-Shipping.exe`, 64-bit
   Unreal Engine 4, Direct3D 11; the PDB in the dump gives every symbol and struct): `apm.dll`
   next to the exe (`payload_install`), the dump's `game.bat` argument; test mode = the same
