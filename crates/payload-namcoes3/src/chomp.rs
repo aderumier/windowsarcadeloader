@@ -202,6 +202,42 @@ fn free_play(free: bool) {
     }
 }
 
+/// (`Z:\chomp.exe` -> `Z:\.\chomp.exe`): the runtime's `main` splits the executable's
+/// (`Z:\\chomp.exe` -> `Z:\\.\\chomp.exe`): the runtime's `main` splits the executable's
+/// folder into the guest's root (its parent) and working folder (`/<its name>`), and ends with
+/// "cannot place the game folder Z:" when the folder has no parent (native Windows: the image
+/// mounted on Z:, the game at its root). `Z:` and `.` then: the same files.
+fn rooted(path: &[u8]) -> Option<Vec<u8>> {
+    let drive = path.len() > 3 && path[0].is_ascii_alphabetic() && path[1] == b':' && path[2] == b'\\';
+    if !drive || path[3..].contains(&b'\\') || path[3..].contains(&b'/') {
+        return None;
+    }
+    Some([&path[..3], b".\\", &path[3..]].concat())
+}
+
+static ORIG_MODULE_FILE_NAME: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// `GetModuleFileNameA`: the executable's path [`rooted`].
+unsafe extern "system" fn module_file_name(module: *mut std::ffi::c_void, buf: *mut u8, size: u32) -> u32 {
+    let orig: unsafe extern "system" fn(*mut std::ffi::c_void, *mut u8, u32) -> u32 =
+        unsafe { std::mem::transmute(ORIG_MODULE_FILE_NAME.load(std::sync::atomic::Ordering::Relaxed)) };
+    let n = unsafe { orig(module, buf, size) };
+    if !module.is_null() || buf.is_null() || n == 0 || n >= size {
+        return n;
+    }
+    let path = unsafe { std::slice::from_raw_parts(buf, n as usize) };
+    if let Some(new) = rooted(path).filter(|p| p.len() < size as usize) {
+        unsafe {
+            std::ptr::copy_nonoverlapping(new.as_ptr(), buf, new.len());
+            *buf.add(new.len()) = 0;
+        }
+        static LOGGED: std::sync::Once = std::sync::Once::new();
+        LOGGED.call_once(|| log!("chomp: the game at a drive root, its path given as {}", String::from_utf8_lossy(&new)));
+        return new.len() as u32;
+    }
+    n
+}
+
 pub(crate) fn attach(base: usize) {
     let stamp = crate::exe_timestamp(base);
     if stamp != TIMESTAMP {
@@ -212,8 +248,26 @@ pub(crate) fn attach(base: usize) {
         Some(free) => free_play(free),
         None => log!("chomp: no free play option, the operator's coinage kept"),
     }
+    // at a drive root (native Windows: the image's mount), its folder given a parent
+    match unsafe { wal_payload_common::iat::hook_module(base, "kernel32.dll", "GetModuleFileNameA", module_file_name as *const () as usize) } {
+        Some(orig) => ORIG_MODULE_FILE_NAME.store(orig, std::sync::atomic::Ordering::Relaxed),
+        None => log!("chomp: GetModuleFileNameA not hooked"),
+    }
     // the real keyboard's messages dropped (the game's message loop is the executable's)
     wal_payload_common::input_filter::init(base, |_| false);
     std::thread::spawn(move || input_thread(base));
     log!("chomp: 4 players from the virtual sticks");
+}
+
+#[cfg(test)]
+mod rooted_tests {
+    use super::rooted;
+
+    #[test]
+    fn drive_root_given_a_folder() {
+        assert_eq!(rooted(b"Z:\\chomp.exe").as_deref(), Some(&b"Z:\\.\\chomp.exe"[..]));
+        assert_eq!(rooted(b"D:\\games\\pacman\\chomp.exe"), None);
+        assert_eq!(rooted(b"\\\\server\\chomp.exe"), None);
+        assert_eq!(rooted(b"Z:\\"), None);
+    }
 }
