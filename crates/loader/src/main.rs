@@ -21,6 +21,7 @@
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
+mod debug;
 mod teratoma;
 
 pub(crate) use wal_inject::{NtQueryInformationProcess, ProcessBasicInformation, read, wide, write};
@@ -139,7 +140,8 @@ fn main() {
             std::ptr::null(),
             std::ptr::null(),
             nul.is_some() as i32,
-            CREATE_SUSPENDED,
+            // WAL_LOADER_DEBUG=1: DEBUG_ONLY_THIS_PROCESS (see `debug.rs`)
+            CREATE_SUSPENDED | if debug::wanted() { 2 } else { 0 },
             std::ptr::null(),
             std::ptr::null(),
             &si,
@@ -163,9 +165,13 @@ fn main() {
         if !teratoma {
             ResumeThread(pi.hThread);
         }
-        WaitForSingleObject(pi.hProcess, INFINITE);
         let mut code = 0u32;
-        GetExitCodeProcess(pi.hProcess, &mut code);
+        if debug::wanted() {
+            code = debug::run(pi.hProcess);
+        } else {
+            WaitForSingleObject(pi.hProcess, INFINITE);
+            GetExitCodeProcess(pi.hProcess, &mut code);
+        }
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
         std::process::exit(code as i32);

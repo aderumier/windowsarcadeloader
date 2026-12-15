@@ -157,8 +157,19 @@ impl Wine {
         self.env.push((key.into(), value.into()));
     }
 
+    /// The game's environment. A profile's `WINEPATH` (Wine's DLL search folders, `C:\\wal\\...`
+    /// and `c_folders` paths) is for Wine only: its folders, as their Windows paths, start the
+    /// game's `PATH` (Need for Speed Carbon's `AMPlayer.exe` delay-loads `GvrParseXml.dll` from
+    /// the game root: not found, 0xc06d007e in a window callback, the frontend gone).
     pub fn env(&self) -> Vec<(String, String)> {
-        self.env.clone()
+        let mut env = self.env.clone();
+        if let Some(winepath) = env.iter().find(|(k, _)| k == "WINEPATH").map(|(_, v)| v.clone()) {
+            let path = env.iter().find(|(k, _)| k == "PATH").map(|(_, v)| v.clone()).unwrap_or_else(|| std::env::var("PATH").unwrap_or_default());
+            let path = path_with_winepath(&winepath, &path, &self.c_folders.borrow());
+            env.retain(|(k, _)| k != "PATH");
+            env.push(("PATH".into(), path));
+        }
+        env
     }
 
     /// Cabinet drives: their dump folders made (the payload redirects the letters, `WAL_DRIVES`).
@@ -687,6 +698,31 @@ fn folder_values(line: &str, folders: &[(String, String)]) -> String {
         }
     }
     out
+}
+
+/// `PATH` led by the folders of `winepath` (`;` separated), each through [`c_folder_arg`].
+fn path_with_winepath(winepath: &str, path: &str, folders: &[(String, String)]) -> String {
+    let dirs: Vec<String> = winepath.split(';').map(str::trim).filter(|d| !d.is_empty()).map(|d| c_folder_arg(d, folders))
+        // a drive alone (the run directory `Z:`) is its current folder in a PATH: its root
+        .map(|d| if d.len() == 2 && d.ends_with(':') { format!("{d}\\") } else { d })
+        .collect();
+    if dirs.is_empty() {
+        return path.to_string();
+    }
+    if path.is_empty() { dirs.join(";") } else { format!("{};{path}", dirs.join(";")) }
+}
+
+#[cfg(test)]
+mod winepath_tests {
+    #[test]
+    fn winepath_folders_lead_the_path() {
+        let folders = [("wal\\globalvr\\need-for-speed-carbon".to_string(), "Z:".to_string()), ("GVR".to_string(), "Z:\\_Cabinet\\GVR".to_string())];
+        let path = super::path_with_winepath("C:\\wal\\globalvr\\need-for-speed-carbon", "C:\\Windows", &folders);
+        assert_eq!(path, "Z:\\;C:\\Windows");
+        let path = super::path_with_winepath("C:\\GVR\\DLLs;C:\\Other", "C:\\Windows", &folders);
+        assert_eq!(path, "Z:\\_Cabinet\\GVR\\DLLs;C:\\Other;C:\\Windows");
+        assert_eq!(super::path_with_winepath(" ; ", "C:\\Windows", &folders), "C:\\Windows");
+    }
 }
 
 /// `arg` starting with a `c_folders` folder (`c:\\<name>` or `c:/<name>`): that folder's target.

@@ -240,6 +240,25 @@ pub unsafe extern "thiscall" fn cusbio_close(_this: *mut u32) {
 #[unsafe(no_mangle)]
 pub unsafe extern "thiscall" fn cusbio_encoder_thread(_this: *mut u32, _state: i32) {}
 
+/// `void CUSBIO::SetInputMode(int device, u8 mode)`: the cabinets' `GvrIO.dll` imports it (not
+/// exported: Windows refused to load the DLL, the frontend's exception, 0xc000041d), nothing to
+/// set here.
+#[unsafe(no_mangle)]
+pub unsafe extern "thiscall" fn cusbio_input_mode(_this: *mut u32, _device: i32, _mode: u8) {}
+
+#[cfg(test)]
+mod export_tests {
+    /// The names the games' programs import from the DLLs the payload is installed as: all
+    /// exported (native Windows refuses to start a program missing one: 0xc0000139).
+    #[test]
+    fn imported_names_exported() {
+        let def = include_str!("../USBIOExtreme.def");
+        for name in ["\"?SetInputMode@CUSBIO@@QAEXHE@Z\"", "GVRInputRawSetDispenseBit", "GVRInputRawSetPauseLight", "GVRInputRawHandleDeviceChanged"] {
+            assert!(def.lines().any(|l| l.trim_start().starts_with(&format!("{name} "))), "{name} not exported");
+        }
+    }
+}
+
 /// `void CUSBIO::SetOutputValue(int device, u8 output, u8 value, u8)`: lamps and coin meters
 /// (Need for Speed Carbon's coin monitor), nothing to drive.
 #[unsafe(no_mangle)]

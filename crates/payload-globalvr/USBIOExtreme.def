@@ -17,6 +17,9 @@ EXPORTS
 ; the cabinet monitors (Need for Speed Carbon's GVRCoinMonitor.exe, GVRVolumeMonitor.exe)
     "?SetEncoderThreadState@CUSBIO@@QAEXH@Z" = cusbio_encoder_thread
     "?SetOutputValue@CUSBIO@@QAEXHEEE@Z" = cusbio_output
+; the cabinets' GvrIO.dll (Need for Speed Carbon, NASCAR Team Racing, Twisted, Justice League):
+; Windows refuses to load a DLL importing a name not exported (Wine binds a stub)
+    "?SetInputMode@CUSBIO@@QAEXHE@Z" = cusbio_input_mode
 ; GVRInputRaw.dll (driving cabinets, gvrinput.rs), cdecl functions imported by name; the
 ; older library (Beach Head 2002, turret.rs) has only cleanup, init and update, loaded by ordinal.
     GVRInputRawInit = gvr_init @2
@@ -55,6 +58,8 @@ EXPORTS
     GVRInputRawGetCardStatus = gvr_card_status
     GVRInputRawGetCardShutdown = gvr_none
     GVRInputRawDispenseCard = gvr_none
+    ; Madden NFL Season 2's shell (MaddenInputRaw.dll): its card dispenser bit
+    GVRInputRawSetDispenseBit = gvr_none
     GVRInputRawSetMode = gvr_none
     GVRInputRawSetInterfaceType = gvr_none
 ; GvrIO.dll (Need for Speed Carbon, gvrio.rs): the cGvrIO class and the message function.
