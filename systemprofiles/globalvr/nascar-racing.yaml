@@ -117,8 +117,10 @@ env:
   WAL_PATCHES: "0x272460:8B44240485C07523B8C09C7700C60001C740014E415343C7400541520000C74008312E3000B801000000C333C0C3,0x107c60:00400000"
   WAL_PATCHES_EXE: NASCAR_GVR.exe
   # The frontend's NASCARPlugIn.dll: no 1 s wait on the coin monitor's answers (0x2d0ac), no CD
-  # check on D:\ (0x38380).
-  WAL_GLOBALVR_SHELL_PATCHES: "NASCARPlugIn.dll!0x2d0ac:33C99090,NASCARPlugIn.dll!0x38380:3F"
+  # check on D:\ (0x38380), the nightly Windows restart never due (0xd090, the wrapper of
+  # Operator_IsWindowsRestartTime as NASCAR Team Racing's 0x111e0: in the morning the attract
+  # stopped on "Scheduled RESTART in process!").
+  WAL_GLOBALVR_SHELL_PATCHES: "NASCARPlugIn.dll!0x2d0ac:33C99090,NASCARPlugIn.dll!0x38380:3F,NASCARPlugIn.dll!0xd090:31C0C3"
 
 input:
   # the wheel must not press the d-pad

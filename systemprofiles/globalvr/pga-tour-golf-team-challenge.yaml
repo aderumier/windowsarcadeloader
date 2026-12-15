@@ -116,8 +116,10 @@ env:
   WAL_GLOBALVR_BOARD_VERSION: "3.3"
   # The frontend's PGAPlugIn.dll startup checks: the dongle's country compared with the
   # cabinet's (managed code, never matching here) answered matching (0xd919: mov al, 1); no CD
-  # check on D:\ (0x361ac).
-  WAL_GLOBALVR_SHELL_PATCHES: "PGAPlugIn.dll!0xd919:b001909090,PGAPlugIn.dll!0x361ac:3F"
+  # check on D:\ (0x361ac); the nightly Windows restart never due (0xda60, the wrapper of
+  # Operator_IsWindowsRestartTime: in the morning the attract stopped on "Scheduled RESTART in
+  # process!").
+  WAL_GLOBALVR_SHELL_PATCHES: "PGAPlugIn.dll!0xd919:b001909090,PGAPlugIn.dll!0x361ac:3F,PGAPlugIn.dll!0xda60:31C0C3"
   # the menus: the trackball's moves as their direction events
   WAL_GLOBALVR_TRACKBALL_EVENTS: "1"
   GVRSQLITE_DB: 'C:\wal\globalvr\pga-tour-golf-team-challenge\PGAPlus\game.db'
