@@ -162,7 +162,16 @@ impl Wine {
     /// game's `PATH` (Need for Speed Carbon's `AMPlayer.exe` delay-loads `GvrParseXml.dll` from
     /// the game root: not found, 0xc06d007e in a window callback, the frontend gone).
     pub fn env(&self) -> Vec<(String, String)> {
-        let mut env = self.env.clone();
+        let folders = self.c_folders.borrow();
+        // a value naming a file of the Wine run directory or of a `c_folders` folder
+        // (`GVRSQLITE_DB: C:\wal\globalvr\need-for-speed-carbon\CarbonPlus\carbon.db`, the data
+        // engine's database: not found, the frontend on "Please Wait..."): its Windows path
+        let mut env: Vec<(String, String)> = self
+            .env
+            .iter()
+            .map(|(k, v)| (k.clone(), if k == "WINEPATH" || k == "PATH" { v.clone() } else { c_folder_arg(v, &folders) }))
+            .collect();
+        drop(folders);
         if let Some(winepath) = env.iter().find(|(k, _)| k == "WINEPATH").map(|(_, v)| v.clone()) {
             let path = env.iter().find(|(k, _)| k == "PATH").map(|(_, v)| v.clone()).unwrap_or_else(|| std::env::var("PATH").unwrap_or_default());
             let path = path_with_winepath(&winepath, &path, &self.c_folders.borrow());
@@ -722,6 +731,15 @@ mod winepath_tests {
         let path = super::path_with_winepath("C:\\GVR\\DLLs;C:\\Other", "C:\\Windows", &folders);
         assert_eq!(path, "Z:\\_Cabinet\\GVR\\DLLs;C:\\Other;C:\\Windows");
         assert_eq!(super::path_with_winepath(" ; ", "C:\\Windows", &folders), "C:\\Windows");
+    }
+
+    #[test]
+    fn wine_paths_of_values_mapped() {
+        let folders = [("wal\\globalvr\\need-for-speed-carbon".to_string(), "Z:".to_string())];
+        let db = super::c_folder_arg("C:\\wal\\globalvr\\need-for-speed-carbon\\CarbonPlus\\carbon.db", &folders);
+        assert_eq!(db, "Z:\\CarbonPlus\\carbon.db");
+        assert_eq!(super::c_folder_arg("1", &folders), "1");
+        assert_eq!(super::c_folder_arg("..\\..\\Hercules", &folders), "..\\..\\Hercules");
     }
 }
 
