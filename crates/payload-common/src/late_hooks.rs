@@ -71,6 +71,40 @@ fn module_of(a: usize) -> usize {
     module as usize
 }
 
+/// The payload's hook of function `name` when `found` is that function (its original or its
+/// export): a .NET runtime's `GetProcAddress` of a P/Invoke (`registry.rs`) answers with it, the
+/// program's file calls then go through the drive and folder redirects as its imports would
+/// (Need for Speed Carbon's shell read `C:\Config\GvrShellPlugInList.xml`, a `c_folders`
+/// folder on native Windows: not found, its frontend stuck on "Please Wait...").
+pub fn replacement(name: &[u8], found: usize) -> Option<usize> {
+    let hooks = HOOKS.lock().ok()?.clone();
+    let candidates: Vec<(&str, usize, usize, usize)> = hooks.iter().map(|&(dll, n, f, orig)| (n, f, orig.load(Ordering::Relaxed), export(dll, n))).collect();
+    pick(name, found, &candidates)
+}
+
+/// [`replacement`] among (function, hook, original, export).
+fn pick(name: &[u8], found: usize, hooks: &[(&str, usize, usize, usize)]) -> Option<usize> {
+    if found == 0 {
+        return None;
+    }
+    hooks.iter().find(|(n, _, orig, export)| n.as_bytes() == name && (*orig == found || *export == found)).map(|&(_, f, _, _)| f)
+}
+
+#[cfg(test)]
+mod replacement_tests {
+    #[test]
+    fn hooks_answer_their_original_only() {
+        let hooks = [("CreateFileW", 0x100, 0x7000, 0x7000), ("GetFileAttributesW", 0x200, 0x7100, 0x7200)];
+        assert_eq!(super::pick(b"CreateFileW", 0x7000, &hooks), Some(0x100));
+        // the export when the original slot held another (an API set's) address
+        assert_eq!(super::pick(b"GetFileAttributesW", 0x7200, &hooks), Some(0x200));
+        // another module's function of that name
+        assert_eq!(super::pick(b"CreateFileW", 0x9000, &hooks), None);
+        assert_eq!(super::pick(b"ReadFile", 0x7000, &hooks), None);
+        assert_eq!(super::pick(b"CreateFileW", 0, &hooks), None);
+    }
+}
+
 /// `earlier`: the hooks recorded before this one.
 fn apply(base: usize, (dll, name, f, orig): Hook, earlier: &[Hook]) {
     if let Some(o) = unsafe { iat::hook_module(base, dll, name, f) } {

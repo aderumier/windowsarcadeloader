@@ -727,17 +727,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     // path from the game root ("dir/file.dll")
     let payload_refs: Vec<(&Path, PathBuf)> = payloads
         .iter()
-        .map(|(p, n)| {
-            let at = if let Some(sub) = n.strip_prefix("./") {
-                // a folder next to the executable (Windows: private side-by-side assemblies)
-                exe_subdir.join(sub)
-            } else if n.contains(['/', '\\']) {
-                n.split(['/', '\\']).filter(|c| !c.is_empty()).collect()
-            } else {
-                exe_subdir.join(n)
-            };
-            (p.as_path(), at)
-        })
+        .map(|(p, n)| (p.as_path(), payload_at(n, &exe_subdir)))
         .collect();
     // files the run directory could not hold (Windows: another volume, no Developer Mode)
     let mut skipped: rundir::Skipped = Vec::new();
@@ -869,6 +859,18 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     for (k, v) in &profile.env {
         wine.set_env(k, &screen_placeholders(v, screen, &profile.env));
     }
+    // native Windows: no gamescope, the payload's window takes its place (see
+    // `gamescope_window`)
+    if cfg!(windows)
+        && profile.gamescope.enabled
+        && let Some((size, aspect)) = gamescope_window(profile.env.get("WAL_WINDOW_SIZE").map(String::as_str), (profile.gamescope.width, profile.gamescope.height))
+    {
+        wine.set_env("WAL_WINDOW_SIZE", size);
+        if !profile.env.contains_key("WAL_D3D9_ASPECT") {
+            wine.set_env("WAL_D3D9_ASPECT", &aspect);
+        }
+        eprintln!("launcher: gamescope's {}x{} screen as a {aspect} window over the screen", profile.gamescope.width, profile.gamescope.height);
+    }
 
     wine.set_env("WAL_SINDEN_BORDER", if border.is_some() { "1" } else { "0" });
     if let Some(border) = border {
@@ -920,8 +922,10 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
             // wal-loader <payload> <game> [args]: payload loaded before the game entry point
             Some(payload) => {
                 let mut cmd = wine.command(wine.windows_path(&run_exe_dir.join("wal-loader.exe")));
-                // a payload path from the game root ("dir/file.dll"), else next to the executable
-                let at = if payload.contains(['/', '\\']) { run_dir.join(payload) } else { run_exe_dir.join(payload) };
+                // where the payload was installed (`payload_at`): "./GvrIO.dll" next to the
+                // executable, not the game root's original (Need for Speed Carbon: the cabinet's
+                // GvrIO.dll loaded as the payload, the game's import then that one)
+                let at = run_dir.join(payload_at(payload, &exe_subdir));
                 cmd.arg(wine.windows_path(&at)).arg(&game_exe);
                 cmd
             }
@@ -1176,6 +1180,62 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
 /// (Need for Speed Underground's .NET shell read its data engine's key before loading
 /// GVRInputRaw.dll, found nothing in the PC's HKLM, and quit: a NullReferenceException at
 /// `RegistryKey.Close`). Under Wine the keys are in the prefix's own HKLM.
+/// Native Windows: a profile window of its gamescope's size (`WAL_WINDOW_SIZE: 640x480`, the
+/// game's picture gamescope fitted to the screen) made the `aspect` window of that ratio,
+/// centered over the screen; `None` for any other window size. Beach Head 2000 / 2002 / 2003's
+/// frontends were a 640x480 window in the screen's corner.
+fn gamescope_window(window: Option<&str>, gamescope: (u32, u32)) -> Option<(&'static str, String)> {
+    let (w, h) = window?.trim().split_once('x')?;
+    let size: (u32, u32) = (w.trim().parse().ok()?, h.trim().parse().ok()?);
+    if size != gamescope || size.0 == 0 || size.1 == 0 {
+        return None;
+    }
+    fn gcd(a: u32, b: u32) -> u32 {
+        if b == 0 { a } else { gcd(b, a % b) }
+    }
+    let g = gcd(size.0, size.1);
+    Some(("aspect", format!("{}:{}", size.0 / g, size.1 / g)))
+}
+
+#[cfg(test)]
+mod gamescope_window_tests {
+    #[test]
+    fn gamescope_sized_windows_fitted() {
+        assert_eq!(super::gamescope_window(Some("640x480"), (640, 480)), Some(("aspect", "4:3".into())));
+        assert_eq!(super::gamescope_window(Some("1280x720"), (1280, 720)), Some(("aspect", "16:9".into())));
+        assert_eq!(super::gamescope_window(Some("screen"), (640, 480)), None);
+        assert_eq!(super::gamescope_window(Some("800x600"), (640, 480)), None);
+        assert_eq!(super::gamescope_window(None, (640, 480)), None);
+    }
+}
+
+/// A payload name's path from the game root: next to the executable (`file.dll`), a path under
+/// its folder (`./dir/file.dll`, `./file.dll`), or a path from the game root (`dir/file.dll`).
+fn payload_at(name: &str, exe_subdir: &Path) -> PathBuf {
+    if let Some(sub) = name.strip_prefix("./") {
+        // a folder next to the executable (Windows: private side-by-side assemblies)
+        exe_subdir.join(sub)
+    } else if name.contains(['/', '\\']) {
+        name.split(['/', '\\']).filter(|c| !c.is_empty()).collect()
+    } else {
+        exe_subdir.join(name)
+    }
+}
+
+#[cfg(test)]
+mod payload_at_tests {
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn dot_paths_next_to_the_executable() {
+        let sub = Path::new("_Cabinet/Shell/bin");
+        assert_eq!(super::payload_at("./GvrIO.dll", sub), PathBuf::from("_Cabinet/Shell/bin/GvrIO.dll"));
+        assert_eq!(super::payload_at("GvrIO.dll", sub), PathBuf::from("_Cabinet/Shell/bin/GvrIO.dll"));
+        assert_eq!(super::payload_at("_Cabinet/Hercules/USBIOExtreme.dll", sub), PathBuf::from("_Cabinet/Hercules/USBIOExtreme.dll"));
+        assert_eq!(super::payload_at("./x64/a.dll", sub), PathBuf::from("_Cabinet/Shell/bin/x64/a.dll"));
+    }
+}
+
 fn loads_payload_at_start(windows: bool, registry: bool) -> bool {
     windows && registry
 }

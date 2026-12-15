@@ -50,7 +50,8 @@ fn continue_status(code: u32, first_breakpoint_seen: bool) -> i32 {
     if !first_breakpoint_seen && (code == BREAKPOINT || code == WOW64_BREAKPOINT) { DBG_CONTINUE } else { DBG_EXCEPTION_NOT_HANDLED }
 }
 
-fn file_name(file: HANDLE) -> String {
+/// The full path of a module's file handle (`\\\\?\\` dropped), closed.
+fn file_path(file: HANDLE) -> String {
     if file.is_null() {
         return "?".into();
     }
@@ -58,7 +59,12 @@ fn file_name(file: HANDLE) -> String {
     let n = unsafe { GetFinalPathNameByHandleW(file, buf.as_mut_ptr(), buf.len() as u32, 0) } as usize;
     let path = String::from_utf16_lossy(&buf[..n.min(buf.len())]);
     unsafe { CloseHandle(file) };
-    path.rsplit('\\').next().unwrap_or(&path).to_string()
+    path.strip_prefix("\\\\?\\").unwrap_or(&path).to_string()
+}
+
+/// The file name of a path.
+fn base_name(path: &str) -> String {
+    path.rsplit('\\').next().unwrap_or(path).to_string()
 }
 
 fn read_string(process: HANDLE, address: usize, len: usize, unicode: bool) -> String {
@@ -92,15 +98,15 @@ pub fn run(process: HANDLE) -> u32 {
         match event.dwDebugEventCode {
             CREATE_PROCESS_DEBUG_EVENT => {
                 let info = unsafe { event.u.CreateProcessInfo };
-                let name = file_name(info.hFile);
-                eprintln!("wal-loader: debug: process {} at {:#x}", name, info.lpBaseOfImage as usize);
-                modules.push(Module { base: info.lpBaseOfImage as usize, name });
+                let path = file_path(info.hFile);
+                eprintln!("wal-loader: debug: process {path} at {:#x}", info.lpBaseOfImage as usize);
+                modules.push(Module { base: info.lpBaseOfImage as usize, name: base_name(&path) });
             }
             LOAD_DLL_DEBUG_EVENT => {
                 let info = unsafe { event.u.LoadDll };
-                let name = file_name(info.hFile);
-                eprintln!("wal-loader: debug: dll {} at {:#x}", name, info.lpBaseOfDll as usize);
-                modules.push(Module { base: info.lpBaseOfDll as usize, name });
+                let path = file_path(info.hFile);
+                eprintln!("wal-loader: debug: dll {path} at {:#x}", info.lpBaseOfDll as usize);
+                modules.push(Module { base: info.lpBaseOfDll as usize, name: base_name(&path) });
             }
             UNLOAD_DLL_DEBUG_EVENT => {
                 let base = unsafe { event.u.UnloadDll }.lpBaseOfDll as usize;
@@ -162,6 +168,12 @@ mod tests {
         assert_eq!(locate(0x10, &modules), "0x10");
         // past 64 MB of the closest module: a bare address (heap, JIT code)
         assert_eq!(locate(0x6000_0000, &modules), "0x60000000");
+    }
+
+    #[test]
+    fn module_names_from_their_paths() {
+        assert_eq!(base_name("Z:\\_Cabinet\\Shell\\bin\\GvrIO.dll"), "GvrIO.dll");
+        assert_eq!(base_name("GvrIO.dll"), "GvrIO.dll");
     }
 
     #[test]

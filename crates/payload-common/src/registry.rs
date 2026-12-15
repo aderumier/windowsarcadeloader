@@ -15,7 +15,8 @@
 //! * A .NET program's registry calls (`Microsoft.Win32.RegistryKey`: P/Invokes the runtime finds
 //!   by `GetProcAddress`, no import a hook replaces): the runtime's own `GetProcAddress`
 //!   (`clr.dll`, `mscorwks.dll`, hooked as it loads) answers the hooks (Need for Speed
-//!   Underground's data engine read its key in the PC's HKLM, found nothing, the shell quit).
+//!   Underground's data engine read its key in the PC's HKLM, found nothing, the shell quit),
+//!   and the payload's other hooks (`late_hooks::replacement`: the file redirects).
 //!
 //! The redirect has no 32/64-bit views (`Wow6432Node`): a game sees one registry, as the
 //! launcher's imported `.reg` files (`win/host.rs`, rewritten to the same key). Off under Wine
@@ -430,7 +431,17 @@ unsafe extern "system" fn runtime_get_proc_address(module: *mut c_void, name: *c
             }
             f
         }
-        None => found,
+        // the payload's other hooks (the file redirects: `late_hooks::replacement`)
+        None => match crate::late_hooks::replacement(n, found) {
+            Some(f) => {
+                static LOGGED: AtomicUsize = AtomicUsize::new(0);
+                if LOGGED.fetch_add(1, Ordering::Relaxed) < 12 {
+                    log!("late hooks: the .NET runtime's {} the payload's", String::from_utf8_lossy(n));
+                }
+                f
+            }
+            None => found,
+        },
     }
 }
 
