@@ -80,7 +80,7 @@
  "infinity-blade-fx": "attract mode (2026-12-15)",
  "jetpack-joyride-arcade": "attract mode (2026-12-15)",
  "jojos-bizarre-adventure-last-survivor": "attract mode (2026-12-15)",
- "justice-league-heroes-united": "not checked: image folder unreadable in the test mount (2026-12-15)",
+ "justice-league-heroes-united": "not checked: root-only image folder, test runs as a user (2026-12-15)",
  "kof-2002-um": "attract mode (2026-12-15)",
  "kof-98-umfe": "attract mode (2026-12-15)",
  "kof-xiii-climax": "attract mode (2026-12-15)",
@@ -187,7 +187,7 @@
  "winning-eleven-2008": "black screen at 90 s (to recheck) (2026-12-15)",
  "winning-eleven-2012": "still booting at 90 s (to recheck) (2026-12-15)",
  "wisdom-zombies": "attract mode (2026-12-15)",
- "xtom-3d": "not checked: test runner lacks the Glide DLL (2026-12-15)",
+ "xtom-3d": "not checked: this PC's Wine runners have no gxvk Glide (2026-12-15)",
  "yugioh-duel-terminal-6": "attract mode (2026-12-15)",
  "zombie-crisis": "attract mode (2026-12-15)",
  "zombie-land": "attract mode (2026-12-15)"

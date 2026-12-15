@@ -93,7 +93,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `beach-head-2003-desert-war` | Beach Head 2003 Desert War | globalvr | works (user: 100%), machine gun, cannon, missiles | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
 | `twisted-nitro-stunt-racing` | Twisted: Nitro Stunt Racing | globalvr | works (user: 100%) | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
 | `redline-rampage` | Redline Rampage | globalvr | works (user: 100%) | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
-| `justice-league-heroes-united` | Justice League: Heroes United | globalvr | works (user: 100%), 2 players | not tested | not checked: image folder unreadable in the test mount (2026-12-15) |  |  | not in the test |  |
+| `justice-league-heroes-united` | Justice League: Heroes United | globalvr | works (user: 100%), 2 players | not tested | not checked: root-only image folder, test runs as a user (2026-12-15) |  |  | not in the test |  |
 | `madden-nfl-season-2` | EA SPORTS Madden NFL Football Season 2 | globalvr | works (user: 100%) | not tested | not checked: .NET 1.1 install took the run (to recheck) (2026-12-15) |  |  | not in the test |  |
 | `sin` | SiN | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  | recoil | not in the test |  |
 | `heavy-gear-ii` | Heavy Gear II | globalvr | works (user: 100%) | not tested | attract mode (2026-12-15) |  |  | not in the test |  |
@@ -479,7 +479,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `initial-d-the-arcade-season-3` | Initial D THE ARCADE Season 3 | alls | user 100% (2026-11-09), online: Aime cards, saves, story and time trial | stops at Error 0032 | not tested yet |  | lamps (IO4) | not in the test |  |
 | `initial-d-the-arcade-season-5` | Initial D THE ARCADE Season 5 | alls | headless tests (2026-11-11): attract, story and time trial races to the finish; user: races slow on an integrated GPU (the game runs one physics step per frame), box test pending | stops at Error 0032 | not tested yet |  | lamps (IO4) | not in the test |  |
 | `chrono-regalia` | Chrono Regalia | alls | user 100% (2026-11-10): guest and Aime card play | runs: attract mode / title screen | not tested yet |  | lamps (IO4) | not in the test |  |
-| `xtom-3d` | Xtom 3D | arcadepc | user 100% (2026-11-09) | runs: attract mode / title screen | not checked: test runner lacks the Glide DLL (2026-12-15) |  |  | not in the test |  |
+| `xtom-3d` | Xtom 3D | arcadepc | user 100% (2026-11-09) | runs: attract mode / title screen | not checked: this PC's Wine runners have no gxvk Glide (2026-12-15) |  |  | not in the test |  |
 | `sega-rally-2` | Sega Rally 2 | arcadepc | user 100% (2026-11-12), wheel | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `cut-the-rope` | Cut The Rope | arcadepc | user 100% (2026-11-13) | runs, portrait picture not fitted (the game lays it out in the landscape window: needs a portrait window) | attract mode (2026-12-15) |  |  | not in the test |  |
 | `go-go-drummer-babe` | Go Go Drummer Babe | arcadepc | user 100% (2026-11-13) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
