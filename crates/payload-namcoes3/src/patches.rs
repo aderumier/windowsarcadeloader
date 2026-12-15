@@ -41,6 +41,8 @@ pub(crate) fn patch(what: &str, base: usize, rva: usize, old: &[u8], new: &[u8])
 }
 
 pub(crate) fn launcher(base: usize) {
+    // its own windows are not the game's (WAL_WINDOW_SIZE, the Sinden border's screen size)
+    wal_payload_common::window::keep_own_sizes();
     patch("projector thread", base, 0x3e4d0, b"\x40\x53\x55\x56", b"\x31\xC0\xC3\x90");
     // cabinet type / 6: 1 -> "-FLATSCREEN", 2 -> "-PREMIUM", else dome
     if std::env::var("WAL_NAMCOES3_FLATSCREEN").map_or(true, |v| v != "0") {

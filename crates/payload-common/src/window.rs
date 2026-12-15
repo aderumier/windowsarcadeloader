@@ -211,6 +211,28 @@ mod gl_height_tests {
     }
 }
 
+/// This process's windows keep the sizes it gives them (`WAL_WINDOW_SIZE` off here): a program
+/// beside the game, not the game (Namco ES3's cabinet launcher RSLauncher.exe: its 256x60 status
+/// window made screen-sized again on every move, Star Wars Battle Pod's game lost the focus and
+/// its full screen window stayed minimized, a black screen).
+pub fn keep_own_sizes() {
+    if WIDTH.swap(0, Ordering::Relaxed) != 0 {
+        HEIGHT.store(0, Ordering::Relaxed);
+        log!("window: this program's windows keep their own sizes");
+    }
+}
+
+#[cfg(test)]
+mod own_sizes_tests {
+    #[test]
+    fn no_forced_size_after() {
+        super::WIDTH.store(1920, super::Ordering::Relaxed);
+        super::HEIGHT.store(1080, super::Ordering::Relaxed);
+        super::keep_own_sizes();
+        assert_eq!(super::forced_top_level(std::ptr::null_mut(), 0, 0, 256, 60), None);
+    }
+}
+
 /// The game's top-level windows sized and placed to (`l`, `t`, `w`x`h`) from now on, when
 /// `WAL_WINDOW_SIZE` sizes them (a borderless DXGI picture's aspect rectangle, `dxgi_size.rs`).
 pub(crate) fn retarget(l: i32, t: i32, w: i32, h: i32) {
