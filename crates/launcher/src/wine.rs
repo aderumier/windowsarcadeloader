@@ -121,6 +121,11 @@ fn join_paths(paths: &[PathBuf]) -> String {
     paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(":")
 }
 
+/// A folder of the prefix holding only links (other games' nested C: folders), or empty.
+fn only_links(dir: &Path) -> bool {
+    dir.is_dir() && fs::read_dir(dir).is_ok_and(|entries| entries.flatten().all(|e| e.path().is_symlink()))
+}
+
 impl Wine {
     pub fn new(config: &Profile, dry_run: bool) -> Result<Wine> {
         let runner = config.path(&config.runners_dir).join(&config.runner);
@@ -344,8 +349,19 @@ impl Wine {
             for entry in fs::read_dir(&parent)?.flatten() {
                 if entry.file_name().to_string_lossy().eq_ignore_ascii_case(&leaf) {
                     let link = entry.path();
-                    if !link.is_symlink() { bail!("C:\\{name} exists in the prefix and is not a link: {}", link.display()); }
-                    fs::remove_file(&link)?;
+                    if link.is_symlink() {
+                        fs::remove_file(&link)?;
+                    } else if only_links(&link) {
+                        // the prefix's folder holding another game's nested links (Project
+                        // DIVA's C:\Mount\Option, then crossbeats REV. SUNRiSE's whole C:\Mount):
+                        // its links removed (never their targets), the folder replaced by the link
+                        for inner in fs::read_dir(&link)?.flatten() {
+                            fs::remove_file(inner.path())?;
+                        }
+                        fs::remove_dir(&link)?;
+                    } else {
+                        bail!("C:\\{name} exists in the prefix and is not a link: {}", link.display());
+                    }
                 }
             }
             std::os::unix::fs::symlink(&target, parent.join(&leaf)).with_context(|| format!("linking C:\\{name}"))?;
@@ -950,6 +966,33 @@ mod tests {
         // and back to Men In Black
         wine.map_c_folders(&[("Sega/ShellData".into(), PathBuf::from("ShellData"))].into(), &mib, &mib).unwrap();
         assert_eq!(fs::read_link(drive_c.join("sega/ShellData")).unwrap(), mib.join("ShellData"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn whole_c_folder_over_another_games_nested_one() {
+        let root = std::env::temp_dir().join(format!("wal-c-nested-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let prefix = root.join("prefix");
+        let drive_c = prefix.join("drive_c");
+        let (diva, xb) = (root.join("diva"), root.join("xb"));
+        fs::create_dir_all(diva.join("Option")).unwrap();
+        fs::create_dir_all(xb.join("Mount/Option")).unwrap();
+        fs::create_dir_all(&drive_c).unwrap();
+        let wine = Wine { runner: PathBuf::new(), dxvk_runner: None, prefix: prefix.clone(), archive: prefix, dry_run: false, env: vec![], overrides: vec![], progress: None };
+        // Project DIVA: C:\Mount\Option, a folder of the prefix with its link
+        wine.map_c_folders(&[("Mount/Option".into(), PathBuf::from("Option"))].into(), &diva, &diva).unwrap();
+        assert_eq!(fs::read_link(drive_c.join("Mount/Option")).unwrap(), diva.join("Option"));
+        // crossbeats REV. SUNRiSE: the whole C:\Mount linked, DIVA's folder untouched
+        wine.map_c_folders(&[("Mount".into(), PathBuf::from("Mount"))].into(), &xb, &xb).unwrap();
+        assert_eq!(fs::read_link(drive_c.join("Mount")).unwrap(), xb.join("Mount"));
+        assert!(diva.join("Option").is_dir());
+        // a folder with real files is never removed
+        fs::remove_file(drive_c.join("Mount")).unwrap();
+        fs::create_dir(drive_c.join("Mount")).unwrap();
+        fs::write(drive_c.join("Mount/save.dat"), b"x").unwrap();
+        assert!(wine.map_c_folders(&[("Mount".into(), PathBuf::from("Mount"))].into(), &xb, &xb).is_err());
+        assert!(drive_c.join("Mount/save.dat").is_file());
         fs::remove_dir_all(root).unwrap();
     }
 }
