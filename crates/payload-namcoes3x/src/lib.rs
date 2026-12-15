@@ -158,6 +158,45 @@ unsafe extern "system" fn apply_calibration(io: usize, gas0: i32, gas1: i32, bra
     unsafe { original(io, GAS.0, GAS.1, BRAKE.0, BRAKE.1, WHEEL.0, WHEEL.1) }
 }
 
+static ORIG_LOAD_LIBRARY_W: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// `D3D10WARP.dll`, whatever its case or folder.
+fn is_warp_dll(name: &str) -> bool {
+    name.rsplit(['\\', '/']).next().is_some_and(|file| file.eq_ignore_ascii_case("d3d10warp.dll"))
+}
+
+/// The game's `LoadLibraryW`: no D3D10WARP.dll. Its DXUT tries a WARP device after the hardware
+/// one and, when it is made, keeps the WARP device's adapter (no output) as the hardware
+/// adapter's: no display mode, "Could not find any compatible Direct3D devices". The cabinet
+/// and Wine have no D3D10WARP.dll; Windows 10 and later do.
+unsafe extern "system" fn load_library_w(name: *const u16) -> *mut c_void {
+    if !name.is_null() {
+        let len = (0..).take_while(|&i| unsafe { *name.add(i) } != 0).count();
+        let text = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(name, len) });
+        if is_warp_dll(&text) {
+            static LOGGED: AtomicBool = AtomicBool::new(false);
+            if !LOGGED.swap(true, Ordering::Relaxed) {
+                wal_payload_common::log!("namcoes3: D3D10WARP.dll not loaded (DXUT keeps the hardware adapter)");
+            }
+            unsafe { windows_sys::Win32::Foundation::SetLastError(windows_sys::Win32::Foundation::ERROR_MOD_NOT_FOUND) };
+            return std::ptr::null_mut();
+        }
+    }
+    let original: unsafe extern "system" fn(*const u16) -> *mut c_void = unsafe { std::mem::transmute(ORIG_LOAD_LIBRARY_W.load(Ordering::Relaxed)) };
+    unsafe { original(name) }
+}
+
+#[cfg(test)]
+mod warp_tests {
+    #[test]
+    fn warp_dll_names() {
+        assert!(super::is_warp_dll("D3D10WARP.dll"));
+        assert!(super::is_warp_dll("C:\\Windows\\System32\\d3d10warp.DLL"));
+        assert!(!super::is_warp_dll("d3d10.dll"));
+        assert!(!super::is_warp_dll("D3D10WARP.dll.bak"));
+    }
+}
+
 fn thread_input() {
     wal_payload_common::start("namcoes3-mariokart");
     if game_version() == Some(MkdxVersion::V11816) {
@@ -176,6 +215,12 @@ fn thread_input() {
         // its 1360x768 back buffer kept (resized to the window on a focus change: the picture in
         // a corner, white and smeared)
         wal_payload_common::dxgi_size::fixed_size();
+        if !wal_payload_common::registry::under_wine() {
+            match unsafe { wal_payload_common::iat::hook("kernel32.dll", "LoadLibraryW", load_library_w as *const () as usize) } {
+                Some(original) => ORIG_LOAD_LIBRARY_W.store(original, Ordering::Relaxed),
+                None => wal_payload_common::log!("namcoes3: LoadLibraryW not imported"),
+            }
+        }
     }
     if game_version() == Some(MkdxVersion::V11816) {
         std::thread::spawn(hold_cabinet_devices);

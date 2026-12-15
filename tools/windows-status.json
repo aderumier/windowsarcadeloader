@@ -373,7 +373,7 @@
  "jojos-bizarre-adventure-last-survivor": "runs: attract mode / title screen",
  "lost-land-adventure": "runs: attract mode / title screen",
  "mach-storm": "runs: attract mode / title screen",
- "mario-kart-arcade-gp-dx": "fails: Could not find any compatible Direct3D device",
+ "mario-kart-arcade-gp-dx": "runs: attract mode / title screen",
  "mobile-suit-gundam-extreme-vs-2": "runs: attract mode / title screen",
  "mobile-suit-gundam-extreme-vs-2-infinite-boost": "runs: attract mode / title screen",
  "mobile-suit-gundam-extreme-vs-2-overboost": "runs: attract mode / title screen",

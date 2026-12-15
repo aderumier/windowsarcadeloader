@@ -48,7 +48,7 @@ RingEdge dumps so far).
 <!-- GAMELIST BEGIN (tools/gamelist.py) -->
 | Game id | Game | System | Status | Windows | Network play | Outputs | Regression test | Run |
 |---|---|---|---|---|---|---|---|---|
-| `mario-kart-arcade-gp-dx` | Mario Kart Arcade GP DX (Namco ES3) | namcoes3 | works (user: 100%); Namcam and Banapass card reader not implemented; cabinet link across PCs | fails: Could not find any compatible Direct3D device | cabinet link | lamps, LEDs (not seen) | not in the test |  |
+| `mario-kart-arcade-gp-dx` | Mario Kart Arcade GP DX (Namco ES3) | namcoes3 | works (user: 100%); Namcam and Banapass card reader not implemented; cabinet link across PCs | runs: attract mode / title screen | cabinet link | lamps, LEDs (not seen) | not in the test |  |
 | `point-blank-x` | Point Blank X | namcoes3 | works (headless tests: coins, start, aim and shots, operator menu), 2 guns | runs: attract mode / title screen |  | lamps (JVS), start and gun LEDs, recoil | not in the test |  |
 | `mach-storm` | Mach Storm | namcoes3 | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `lost-land-adventure` | Lost Land Adventure | namcoes3 | works (user: 100%), 2 guns; test menu behind the game: alt-tab | runs: attract mode / title screen |  | lamps, recoil | not in the test |  |

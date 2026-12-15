@@ -142,6 +142,9 @@ pub mod late_hooks;
 // the game's message boxes logged
 #[cfg(windows)]
 pub mod msgbox;
+// `WAL_D3D10_TRACE=1`: Direct3D 10 device creations logged
+#[cfg(windows)]
+pub mod d3d10_trace;
 // where the players' guns point in the game's window
 #[cfg(windows)]
 pub mod gun;
@@ -332,6 +335,7 @@ pub fn start(name: &'static str) {
             screenshot::init();
             window::init();
             msgbox::init();
+            d3d10_trace::init();
             // the game folder's programs it starts: the cabinet's drives for them too
             helper::hook_children();
             shell::init();

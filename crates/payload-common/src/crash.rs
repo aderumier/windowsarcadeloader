@@ -378,6 +378,25 @@ fn log_cpp_exception(record: &windows_sys::Win32::System::Diagnostics::Debug::EX
         }
     }
     log!("crash: C++ exception {name} (object {object:#x}, throw info {throw_info:#x}) at {:#x}", record.ExceptionAddress as usize);
+    // `_com_error` {vtable, HRESULT, ...}: the failed call's result (Mario Kart Arcade GP DX's
+    // Direct3D 10 device refused on native Windows)
+    if is_com_error(&name) && readable(object + size_of::<usize>(), 4) {
+        let hr = unsafe { std::ptr::read_volatile((object + size_of::<usize>()) as *const u32) };
+        log!("crash: _com_error HRESULT {hr:#010x}");
+    }
+}
+
+fn is_com_error(type_name: &str) -> bool {
+    type_name.contains("_com_error@@")
+}
+
+#[cfg(test)]
+mod com_error_tests {
+    #[test]
+    fn com_error_type() {
+        assert!(super::is_com_error(".?AV_com_error@@"));
+        assert!(!super::is_com_error(".?AVexception@std@@"));
+    }
 }
 
 fn log_access_violation(record: &windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_RECORD, addr: usize) {
