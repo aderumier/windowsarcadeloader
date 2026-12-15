@@ -115,11 +115,11 @@ unsafe extern "system" fn get_adapters_info(out: *mut IP_ADAPTER_INFO, size: *mu
         0 => usize::MAX,
         n => n,
     };
-    let fit = (unsafe { *size } as usize / size_of::<IP_ADAPTER_INFO>()).min(list.len()).min(cap);
-    if fit == 0 {
-        unsafe { *size = size_of::<IP_ADAPTER_INFO>() as u32 };
+    if let Some(needed) = overflow_size(out.is_null(), unsafe { *size }, list.len().min(cap), size_of::<IP_ADAPTER_INFO>()) {
+        unsafe { *size = needed };
         return ERROR_BUFFER_OVERFLOW;
     }
+    let fit = (unsafe { *size } as usize / size_of::<IP_ADAPTER_INFO>()).min(list.len()).min(cap);
     for (i, &(from, a)) in list.iter().take(fit).enumerate() {
         let mut a = a;
         // the pointers inside an entry are its own lists: rebased to the copy
@@ -153,6 +153,27 @@ unsafe extern "system" fn get_adapters_info(out: *mut IP_ADAPTER_INFO, size: *mu
         log!("net: {} of {} network adapters reported", fit, list.len());
     }
     0
+}
+
+/// The size `GetAdaptersInfo` asks for (`ERROR_BUFFER_OVERFLOW`) when the caller's buffer is
+/// missing (a size query: Metal Gear Arcade's `GetAdaptersInfo(NULL, &size)` with a size already
+/// set, its entries were written at address 0) or holds no entry: every reported entry's.
+fn overflow_size(out_null: bool, given: u32, reported: usize, entry: usize) -> Option<u32> {
+    (out_null || (given as usize) < entry).then(|| (reported.max(1) * entry) as u32)
+}
+
+#[cfg(test)]
+mod overflow_size_tests {
+    #[test]
+    fn size_query_and_small_buffer() {
+        // a size query with one entry's size given: no writing, the size of all
+        assert_eq!(super::overflow_size(true, 648, 4, 648), Some(4 * 648));
+        assert_eq!(super::overflow_size(true, 0, 0, 648), Some(648));
+        assert_eq!(super::overflow_size(false, 100, 4, 648), Some(4 * 648));
+        // a buffer holding entries: filled
+        assert_eq!(super::overflow_size(false, 648, 4, 648), None);
+        assert_eq!(super::overflow_size(false, 2048, 4, 648), None);
+    }
 }
 
 /// A home network address (192.168.x.y) as a cabinet's LAN would not have it: 10.168.x.y.
