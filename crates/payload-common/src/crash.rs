@@ -175,6 +175,16 @@ static OTHER_REPORTS: AtomicUsize = AtomicUsize::new(0);
 /// ...), not the debugger notifications programs raise routinely (OutputDebugString, thread
 /// names, breakpoints, C++ / CLR / Delphi exceptions).
 fn unusual_exception(code: u32) -> bool {
+    // system codes that end a process (stack buffer overrun, stack overflow, heap corruption)
+    if matches!(code, 0xC000_0409 | 0xC000_00FD | 0xC000_0374) {
+        return true;
+    }
+    // `WAL_CRASH_ALL=1`: every code but the thread name's and the debug strings' (logged as
+    // text, `debug_string`): an engine's own crash handler catching what the others skip
+    // (JoJo's Last Survivor's "Fatal error!" box)
+    if all_exceptions() {
+        return !matches!(code, MS_VC_THREAD_NAME | 0x4001_0006 | 0x4001_000A) && code != EXCEPTION_ACCESS_VIOLATION as u32 && code != EXCEPTION_MSVC_CPP as u32;
+    }
     !matches!(code, 0x4001_0006 | 0x4001_000A | MS_VC_THREAD_NAME | 0x8000_0003 | 0x8000_0004 | 0xE06D_7363 | 0xE043_4352 | 0xE043_4F4D | 0x0EED_FADE | 0x0EED_FACE | 0xC000_0005 | 0xC000_001D)
         && code & 0xF000_0000 != 0xC000_0000
 }
@@ -189,7 +199,24 @@ mod unusual_exception_tests {
         assert!(!super::unusual_exception(0xE06D_7363));
         assert!(!super::unusual_exception(0xC000_0094));
         assert!(!super::unusual_exception(0x406D_1388));
+        assert!(super::unusual_exception(0xC000_0409)); // stack buffer overrun
+        assert!(super::unusual_exception(0xC000_00FD)); // stack overflow
     }
+}
+
+fn all_exceptions() -> bool {
+    static ALL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ALL.get_or_init(|| std::env::var("WAL_CRASH_ALL").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// `WAL_CRASH_ALL=1`: an OutputDebugStringA exception's text (parameters: length, string).
+fn debug_string(record: &windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_RECORD) {
+    let (len, text) = (record.ExceptionInformation[0], record.ExceptionInformation[1]);
+    if len == 0 || len > 4096 || !readable(text, len) {
+        return;
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(text as *const u8, len) };
+    log!("debug: {}", String::from_utf8_lossy(bytes).trim_end_matches(['\0', '\r', '\n']));
 }
 
 fn continued_exception(code: u32) -> bool {
@@ -242,6 +269,9 @@ unsafe extern "system" fn handler(info: *mut EXCEPTION_POINTERS) -> i32 {
         return EXCEPTION_CONTINUE_SEARCH;
     } else if code == EXCEPTION_MSVC_CPP {
         &CPP_REPORTS
+    } else if code as u32 == 0x4001_0006 && all_exceptions() {
+        debug_string(record);
+        return EXCEPTION_CONTINUE_SEARCH;
     } else {
         // a program's own exception code (RaiseException): Arctic Thunder ended by an unhandled
         // exception 0x3 on native Windows, nothing in the log
@@ -724,6 +754,17 @@ fn dump_thread(id: u32, max: usize, unwind_frames: bool) {
     log!("hang: thread {id} at {ip:#x} {} (sp {sp:#x})", symbolize(ip).unwrap_or_default());
     for (off, v, sym) in found {
         log!("hang:   [sp+{off:#06x}] {v:#x} {sym}");
+    }
+}
+
+/// The calling thread's frames logged (`prefix` and module+offset per frame), from its caller:
+/// what led to a call (a message box shown by the game: its engine's fatal error). The system's
+/// own walk, which stops at a frame it cannot follow.
+pub fn log_caller_frames(prefix: &str) {
+    let mut frames = [std::ptr::null_mut::<core::ffi::c_void>(); 32];
+    let n = unsafe { windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(1, 32, frames.as_mut_ptr(), std::ptr::null_mut()) };
+    for &ip in &frames[..n as usize] {
+        log!("{prefix}   {:#x} {}", ip as usize, symbolize(ip as usize).unwrap_or_default());
     }
 }
 

@@ -370,7 +370,7 @@
  "yugioh-duel-terminal-6": "runs: attract mode / title screen",
  "zombie-crisis": "runs: attract mode / title screen",
  "zombie-land": "runs: attract mode / title screen",
- "jojos-bizarre-adventure-last-survivor": "fails: grey screen, nothing drawn",
+ "jojos-bizarre-adventure-last-survivor": "runs: attract mode / title screen",
  "lost-land-adventure": "runs: attract mode / title screen",
  "mach-storm": "runs: attract mode / title screen",
  "mario-kart-arcade-gp-dx": "fails: no window (stays in its PreProcessAMAuth step)",

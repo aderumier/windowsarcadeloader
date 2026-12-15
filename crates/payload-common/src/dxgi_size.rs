@@ -68,9 +68,25 @@ fn remember_size(width: u32, height: u32) {
 }
 
 /// A vtable slot replaced, its previous function kept in `orig` (once).
+/// The vtable slots hooked so far (vtable, slot).
+static HOOKED_SLOTS: std::sync::Mutex<Vec<(usize, usize)>> = std::sync::Mutex::new(Vec::new());
+
+/// A slot hooked once is never hooked again: another hook placed over this one since (the
+/// crosshairs' `Present`, `border_d3d11`) has it as its original, hooking it again would keep
+/// that other hook as this one's original, each calling the other (JoJo's Last Survivor's
+/// stack overflow on native Windows, its first swap chain).
+fn first_hook(hooked: &mut Vec<(usize, usize)>, vtable: usize, index: usize) -> bool {
+    if hooked.contains(&(vtable, index)) {
+        return false;
+    }
+    hooked.push((vtable, index));
+    true
+}
+
 fn hook_slot(obj: P, index: usize, hook: usize, orig: &AtomicUsize) {
-    let slot = unsafe { (*(obj as *const *mut usize)).add(index) };
-    if unsafe { *slot } == hook {
+    let vtable = unsafe { *(obj as *const usize) };
+    let slot = unsafe { (vtable as *mut usize).add(index) };
+    if unsafe { *slot } == hook || !first_hook(&mut HOOKED_SLOTS.lock().unwrap(), vtable, index) {
         return;
     }
     let mut old = 0;
@@ -79,6 +95,18 @@ fn hook_slot(obj: P, index: usize, hook: usize, orig: &AtomicUsize) {
         orig.store(*slot, Ordering::Relaxed);
         *slot = hook;
         VirtualProtect(slot.cast(), 8, old, &mut old);
+    }
+}
+
+#[cfg(test)]
+mod hook_once_tests {
+    #[test]
+    fn a_slot_hooked_once() {
+        let mut hooked = Vec::new();
+        assert!(super::first_hook(&mut hooked, 0x1000, 8));
+        assert!(super::first_hook(&mut hooked, 0x1000, 10)); // another slot
+        assert!(super::first_hook(&mut hooked, 0x2000, 8)); // another vtable
+        assert!(!super::first_hook(&mut hooked, 0x1000, 8)); // hooked over since: left so
     }
 }
 

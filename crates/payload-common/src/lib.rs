@@ -139,6 +139,9 @@ pub mod elo;
 pub mod nvgl;
 #[cfg(windows)]
 pub mod late_hooks;
+// the game's message boxes logged
+#[cfg(windows)]
+pub mod msgbox;
 // where the players' guns point in the game's window
 #[cfg(windows)]
 pub mod gun;
@@ -328,6 +331,7 @@ pub fn start(name: &'static str) {
             if border::config().is_some() { border_d3d11::init(); }
             screenshot::init();
             window::init();
+            msgbox::init();
             // the game folder's programs it starts: the cabinet's drives for them too
             helper::hook_children();
             shell::init();

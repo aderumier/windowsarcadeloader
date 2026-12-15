@@ -9420,7 +9420,10 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   its end of play compared the slots past it ("invalid vector<T> subscript", "user data
   send/receive failed (-1)", no `EndGame`): the block is now the requested slots x 0x400 bytes.
   `WAL_CRASH_REPORTS` (payload-common, default 8) raises the exception reports a run logs (this
-  game's boot uses the 8).
+  game's boot uses the 8). `WAL_CRASH_ALL=1` logs every exception code (system ones included),
+  `OutputDebugStringA` text as `debug:` lines (Unreal Engine's whole log); stack buffer overrun,
+  stack overflow and heap corruption are always logged. The game's message boxes are logged
+  (`msgbox:` caption, text and the calling frames).
 * **Guilty Gear -Strive-** (`WindowsNoEditor\RED\Binaries\Win64\GGST-Win64-Shipping.exe`, 64-bit
   Unreal Engine 4, Direct3D 11; the PDB in the dump gives every symbol and struct): `apm.dll`
   next to the exe (`payload_install`), the dump's `game.bat` argument; test mode = the same
