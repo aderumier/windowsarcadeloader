@@ -2613,7 +2613,11 @@ Time Crisis 5 code. Unlike Lost Land Adventure the game, not the launcher, owns 
   enumeration at 0x20b0, id 0x0c10, template 0x16f4350 `27371*2400**` or the script's at
   0x16f4330). Both are answered.
 - **Launcher.** Banapass reader on COM4 (`bpreader.rs`; absent: 07-01 / 07-02) and NEC
-  projector on COM1 (`projector.rs`). Its error page is a full-screen topmost window; behind it
+  projector on COM1 (`projector.rs`). With no network card at all its Poco interface list
+  (`GetAdaptersInfo`) throws `NetException` "cannot get network adapter list" on Windows'
+  `ERROR_NO_DATA` (only success and "buffer too small" are handled) and the launcher exits: the
+  payload answers that case with the loopback card alone. Its error page is a full-screen
+  topmost window; behind it
   the game window was minimized, and UE3 saved that size (160x31, clamped to 160x120) as
   `ResX` / `ResY` in `My Games\UnrealEngine3\TimeCrisisGame\Config\TimeCrisisSystemSettings.ini`,
   read back at every boot (`-NOINI` does not apply to it): a 160x120 game. The status overlay
