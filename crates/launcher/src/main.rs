@@ -808,6 +808,10 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     // (a game run in its image: the log in the image's save folder, not in its overlay)
     let log_dir = in_image.unwrap_or(&run_dir);
     wine.set_env(env::LOG, &wine.windows_path(&log_dir.join(format!("wal-{}.log", system.name()))));
+    // native Windows: the cabinet's Windows folder of the ini files named alone (Wine: the
+    // prefix's, writable)
+    #[cfg(windows)]
+    wine.set_env(env::WINDOWS_DIR, &wine.windows_path(&run_dir.join("WINDOWS")));
     let drives = wine.drive_redirects(&profile.drives, game_root, &profile.run_drives, &run_dir);
     if !drives.is_empty() {
         wine.set_env(env::DRIVES, &drives);
@@ -983,11 +987,22 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         let helper_path = run_exe_dir.join(helper);
         let helper_path = wine.windows_path(&helper_path);
         eprintln!("launcher: running pre-launch helper {helper}");
-        let status = wine
-            .command(&helper_path)
-            .current_dir(&run_exe_dir)
-            .status()
-            .with_context(|| format!("running pre-launch helper {helper}"))?;
+        // native Windows: with the game's payload (the cabinet's drives and folders, Mario Kart
+        // Arcade GP DX's PreprocessAmAuth.exe writing WritableConfig.ini in the Windows folder)
+        // and the runtimes it imports, as a background program; Wine: the prefix is the cabinet
+        let cmd = if cfg!(windows) { background_command(helper) } else { None };
+        let mut cmd = helper_command(cmd.unwrap_or_else(|| wine.command(&helper_path)), &run_exe_dir);
+        // native Windows: its output in the launcher's log (Wine: printed as it goes, a pipe
+        // read to its end would wait for the wineserver it starts)
+        let status = if cfg!(windows) {
+            let out = cmd.output().with_context(|| format!("running pre-launch helper {helper}"))?;
+            for line in helper_lines(&out.stdout).chain(helper_lines(&out.stderr)) {
+                eprintln!("{helper}: {line}");
+            }
+            out.status
+        } else {
+            cmd.status().with_context(|| format!("running pre-launch helper {helper}"))?
+        };
         if !status.success() {
             bail!("pre-launch helper {helper} failed: {status}");
         }
@@ -1173,5 +1188,37 @@ mod native_windows_file_tests {
         assert!(super::native_windows_skips(glide, true, true));
         assert!(!super::native_windows_skips(glide, true, false));
         assert!(!super::native_windows_skips("files/vcthunder/vcthunder.ini", true, true));
+    }
+}
+
+/// A pre-launch helper's command: from the game's folder, without input (its output logged) (Mario Kart Arcade GP
+/// DX's PreprocessAmAuth.exe waits for a key after its messages, `getchar`: forever on native
+/// Windows with the launcher's open stdin).
+fn helper_command(mut cmd: Command, dir: &Path) -> Command {
+    cmd.current_dir(dir).stdin(std::process::Stdio::null());
+    cmd
+}
+
+/// A helper's printed lines, the empty ones left out.
+fn helper_lines(out: &[u8]) -> impl Iterator<Item = String> + '_ {
+    out.split(|&b| b == b'\n').map(|l| String::from_utf8_lossy(l).trim().to_string()).filter(|l| !l.is_empty())
+}
+
+#[cfg(test)]
+mod helper_lines_tests {
+    #[test]
+    fn printed_lines() {
+        let lines: Vec<String> = super::helper_lines(b"Checking....\r\n\r\nNG!\r\n").collect();
+        assert_eq!(lines, ["Checking....", "NG!"]);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod helper_command_tests {
+    #[test]
+    fn a_helper_reading_its_input_ends() {
+        let dir = std::env::temp_dir();
+        let out = super::helper_command(std::process::Command::new("cat"), &dir).output().unwrap();
+        assert!(out.status.success() && out.stdout.is_empty());
     }
 }

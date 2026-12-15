@@ -55,6 +55,10 @@ pub mod env {
     /// volume, no Developer Mode), `<run directory file>=<dump file>` separated by `|`: the
     /// payload opens the dump's file for them.
     pub const RUN_FALLBACK: &str = "WAL_RUN_FALLBACK";
+    /// Native Windows: the cabinet's Windows folder for the game's ini files named without a
+    /// folder (the profile functions' default, `C:\Windows`: not writable), a folder of the run
+    /// directory (Mario Kart Arcade GP DX's `WritableConfig.ini`).
+    pub const WINDOWS_DIR: &str = "WAL_WINDOWS_DIR";
 }
 
 /// Digital inputs of the virtual stick, as bits of [`StickState::buttons`].

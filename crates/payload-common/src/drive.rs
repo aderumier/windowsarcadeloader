@@ -1079,6 +1079,9 @@ macro_rules! hooks {
             init_empty_file();
             if !mapped().is_empty() || !dirs().is_empty() || !no_files() {
                 install();
+            } else if windows_dir().is_some() {
+                // the ini functions alone (no cabinet drive: the file functions left as they are)
+                profile_hooks();
             }
         }
 
@@ -1186,6 +1189,69 @@ hooks! {
 
 // ── INI files: the profile functions take their file name last ─────────────────────────────
 
+/// Native Windows: `WAL_WINDOWS_DIR`, the cabinet's Windows folder of the ini files named alone
+/// (created on first use).
+fn windows_dir() -> Option<&'static str> {
+    static DIR: OnceLock<Option<String>> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir = std::env::var(wal_protocol::env::WINDOWS_DIR).ok().filter(|d| !d.trim().is_empty())?;
+        if crate::registry::under_wine() {
+            return None;
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        log!("drive: ini files named alone in {dir} (the cabinet's Windows folder)");
+        Some(dir)
+    })
+    .as_deref()
+}
+
+/// An ini file named alone (no folder, no drive): the profile functions' file of the Windows
+/// folder.
+fn ini_named_alone(name: &str) -> bool {
+    !name.is_empty() && !name.contains(['\\', '/', ':'])
+}
+
+/// `file` in [`windows_dir`] when named alone there.
+fn in_windows_dir(dir: &str, name: &str) -> Option<String> {
+    ini_named_alone(name).then(|| format!("{}\\{name}", dir.trim_end_matches(['\\', '/'])))
+}
+
+fn ini_ansi(p: *const u8) -> Redirected<u8> {
+    if let Some(dir) = windows_dir()
+        && !p.is_null()
+        && let Some(path) = in_windows_dir(dir, &unsafe { std::ffi::CStr::from_ptr(p.cast()) }.to_string_lossy())
+    {
+        return Redirected { original: p, replaced: Some(ansi_path(&path).into_iter().chain([0]).collect()) };
+    }
+    ansi(p)
+}
+
+fn ini_wide(p: *const u16) -> Redirected<u16> {
+    if let Some(dir) = windows_dir()
+        && !p.is_null()
+    {
+        let len = (0..).take_while(|&i| unsafe { *p.add(i) } != 0).count();
+        let name = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p, len) });
+        if let Some(path) = in_windows_dir(dir, &name) {
+            return Redirected { original: p, replaced: Some(path.encode_utf16().chain([0]).collect()) };
+        }
+    }
+    wide(p)
+}
+
+#[cfg(test)]
+mod windows_dir_tests {
+    #[test]
+    fn ini_files_named_alone() {
+        assert_eq!(super::in_windows_dir("Z:\\WINDOWS", "WritableConfig.ini").as_deref(), Some("Z:\\WINDOWS\\WritableConfig.ini"));
+        assert_eq!(super::in_windows_dir("Z:\\WINDOWS\\", "a.ini").as_deref(), Some("Z:\\WINDOWS\\a.ini"));
+        assert_eq!(super::in_windows_dir("Z:\\WINDOWS", ".\\AMCUS\\AMConfig.ini"), None);
+        assert_eq!(super::in_windows_dir("Z:\\WINDOWS", "C:\\game.ini"), None);
+        assert_eq!(super::in_windows_dir("Z:\\WINDOWS", "x:game.ini"), None);
+        assert_eq!(super::in_windows_dir("Z:\\WINDOWS", ""), None);
+    }
+}
+
 static ORIG_PROFILE: [AtomicUsize; 10] = [const { AtomicUsize::new(0) }; 10];
 
 unsafe fn profile_orig<F: Copy>(i: usize) -> F {
@@ -1194,7 +1260,7 @@ unsafe fn profile_orig<F: Copy>(i: usize) -> F {
 }
 
 unsafe extern "system" fn GetPrivateProfileStringA(app: *const u8, key: *const u8, def: *const u8, out: *mut u8, size: u32, file: *const u8) -> u32 {
-    let file = ansi(file);
+    let file = ini_ansi(file);
     let f: unsafe extern "system" fn(*const u8, *const u8, *const u8, *mut u8, u32, *const u8) -> u32 = unsafe { profile_orig(0) };
     let r = unsafe { f(app, key, def, out, size, file.ptr()) };
     if file_trace() {
@@ -1204,47 +1270,47 @@ unsafe extern "system" fn GetPrivateProfileStringA(app: *const u8, key: *const u
     r
 }
 unsafe extern "system" fn GetPrivateProfileStringW(app: *const u16, key: *const u16, def: *const u16, out: *mut u16, size: u32, file: *const u16) -> u32 {
-    let file = wide(file);
+    let file = ini_wide(file);
     let f: unsafe extern "system" fn(*const u16, *const u16, *const u16, *mut u16, u32, *const u16) -> u32 = unsafe { profile_orig(1) };
     unsafe { f(app, key, def, out, size, file.ptr()) }
 }
 unsafe extern "system" fn GetPrivateProfileIntA(app: *const u8, key: *const u8, def: i32, file: *const u8) -> u32 {
-    let file = ansi(file);
+    let file = ini_ansi(file);
     let f: unsafe extern "system" fn(*const u8, *const u8, i32, *const u8) -> u32 = unsafe { profile_orig(2) };
     unsafe { f(app, key, def, file.ptr()) }
 }
 unsafe extern "system" fn GetPrivateProfileIntW(app: *const u16, key: *const u16, def: i32, file: *const u16) -> u32 {
-    let file = wide(file);
+    let file = ini_wide(file);
     let f: unsafe extern "system" fn(*const u16, *const u16, i32, *const u16) -> u32 = unsafe { profile_orig(3) };
     unsafe { f(app, key, def, file.ptr()) }
 }
 unsafe extern "system" fn WritePrivateProfileStringA(app: *const u8, key: *const u8, value: *const u8, file: *const u8) -> i32 {
-    let file = ansi(file);
+    let file = ini_ansi(file);
     let f: unsafe extern "system" fn(*const u8, *const u8, *const u8, *const u8) -> i32 = unsafe { profile_orig(4) };
     unsafe { f(app, key, value, file.ptr()) }
 }
 unsafe extern "system" fn WritePrivateProfileStringW(app: *const u16, key: *const u16, value: *const u16, file: *const u16) -> i32 {
-    let file = wide(file);
+    let file = ini_wide(file);
     let f: unsafe extern "system" fn(*const u16, *const u16, *const u16, *const u16) -> i32 = unsafe { profile_orig(5) };
     unsafe { f(app, key, value, file.ptr()) }
 }
 unsafe extern "system" fn GetPrivateProfileSectionA(app: *const u8, out: *mut u8, size: u32, file: *const u8) -> u32 {
-    let file = ansi(file);
+    let file = ini_ansi(file);
     let f: unsafe extern "system" fn(*const u8, *mut u8, u32, *const u8) -> u32 = unsafe { profile_orig(6) };
     unsafe { f(app, out, size, file.ptr()) }
 }
 unsafe extern "system" fn GetPrivateProfileSectionW(app: *const u16, out: *mut u16, size: u32, file: *const u16) -> u32 {
-    let file = wide(file);
+    let file = ini_wide(file);
     let f: unsafe extern "system" fn(*const u16, *mut u16, u32, *const u16) -> u32 = unsafe { profile_orig(7) };
     unsafe { f(app, out, size, file.ptr()) }
 }
 unsafe extern "system" fn GetPrivateProfileSectionNamesA(out: *mut u8, size: u32, file: *const u8) -> u32 {
-    let file = ansi(file);
+    let file = ini_ansi(file);
     let f: unsafe extern "system" fn(*mut u8, u32, *const u8) -> u32 = unsafe { profile_orig(8) };
     unsafe { f(out, size, file.ptr()) }
 }
 unsafe extern "system" fn GetPrivateProfileSectionNamesW(out: *mut u16, size: u32, file: *const u16) -> u32 {
-    let file = wide(file);
+    let file = ini_wide(file);
     let f: unsafe extern "system" fn(*mut u16, u32, *const u16) -> u32 = unsafe { profile_orig(9) };
     unsafe { f(out, size, file.ptr()) }
 }
@@ -1281,6 +1347,12 @@ mod late_dll_tests {
 /// The INI profile functions redirected too (Super Dragon Ball Heroes' network library reads
 /// its settings profiles on X:), in the game and, with `WAL_DRIVE_LATE_DLLS=1`, its DLLs.
 fn profile_hooks() {
+    // once: a second IAT hook would take the first one as its original
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(profile_hooks_once);
+}
+
+fn profile_hooks_once() {
     let hooks: [(&'static str, usize); 10] = [
         ("GetPrivateProfileStringA", GetPrivateProfileStringA as *const () as usize),
         ("GetPrivateProfileStringW", GetPrivateProfileStringW as *const () as usize),

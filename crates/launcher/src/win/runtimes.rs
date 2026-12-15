@@ -580,4 +580,11 @@ mod tests {
         let dlls: Vec<String> = ["xinput1_3.dll", "d3dx9_43.dll", "msvcr90.dll", "kernel32.dll", "xinput1_4.dll", "xaudio2_9.dll"].map(String::from).to_vec();
         assert_eq!(verbs_for_imports(&dlls), ["d3dx9_43", "vcrun2008", "xinput"]);
     }
+
+    #[test]
+    fn a_pre_launch_helpers_runtimes() {
+        // Mario Kart Arcade GP DX's PreprocessAmAuth.exe (its imports, lowercased)
+        let dlls: Vec<String> = ["kernel32.dll", "ole32.dll", "msvcp100.dll", "msvcr100.dll"].map(String::from).to_vec();
+        assert_eq!(verbs_for_imports(&dlls), ["vcrun2010"]);
+    }
 }
