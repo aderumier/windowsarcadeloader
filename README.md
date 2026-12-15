@@ -52,7 +52,7 @@ RingEdge dumps so far).
 | `point-blank-x` | Point Blank X | namcoes3 | works (headless tests: coins, start, aim and shots, operator menu), 2 guns | runs: attract mode / title screen |  | lamps (JVS), start and gun LEDs, recoil | not in the test |  |
 | `mach-storm` | Mach Storm | namcoes3 | works (user: 100%) | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `lost-land-adventure` | Lost Land Adventure | namcoes3 | works (user: 100%), 2 guns; test menu behind the game: alt-tab | runs: attract mode / title screen |  | lamps, recoil | not in the test |  |
-| `time-crisis-5` | Time Crisis 5 | namcoes3 | works (user: 100%; headless tests: coins, pedals, aim and shots, tutorial, operator menu), 1 gun | fails: black screen |  | lamps (JVS) | not in the test |  |
+| `time-crisis-5` | Time Crisis 5 | namcoes3 | works (user: 100%; headless tests: coins, pedals, aim and shots, tutorial, operator menu), 1 gun | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `tekken-7` | Tekken 7 | namcoes3 | works (user: 100%, online with Banapass cards), 1 player per cabinet | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `tekken-7-fated-retribution` | Tekken 7 Fated Retribution | namcoes3 | works (user: 100%, online with Banapass cards), 1 player per cabinet | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |
 | `tekken-7-fated-retribution-round-2` | Tekken 7 Fated Retribution Round 2 | namcoes3 | works (user: 100%, online with Banapass cards, insignia rate boost), 1 player per cabinet | runs: attract mode / title screen |  | lamps (JVS) | not in the test |  |

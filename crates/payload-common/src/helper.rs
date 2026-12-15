@@ -235,7 +235,30 @@ fn helper_for(app: Option<String>, cmd: Option<String>, cwd: Option<String>) -> 
         return None;
     }
     let program = helper_program(app.as_deref(), cmd.as_deref(), cwd.as_deref())?;
-    Some((program, payload_path()?))
+    let payload = payload_path()?;
+    if loads_payload_itself(&program, &payload) {
+        static LOGGED: std::sync::Once = std::sync::Once::new();
+        LOGGED.call_once(|| log!("helper: {} loads the payload itself (its {}): started as the game", program.display(), payload.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned())));
+        return None;
+    }
+    Some((program, payload))
+}
+
+/// Whether `program` loads this payload itself: the payload is in the place of a DLL the game
+/// imports (`payload_install`, a name other than `wal_*`) and a copy of that name is beside
+/// `program` (Namco ES3: the HASP library, imported by the cabinet launcher RSLauncher.exe and by
+/// the game it starts). Such a program gets the full payload, not a helper's: Time Crisis 5
+/// started as a helper had no I/O board ("01-01 I/O PCB ERROR"), both copies taking the
+/// helper's environment.
+fn loads_payload_itself(program: &Path, payload: &Path) -> bool {
+    let Some(name) = payload.file_name() else { return false };
+    replaced_import(&name.to_string_lossy()) && program.parent().is_some_and(|dir| dir.join(name).is_file())
+}
+
+/// A payload file name that stands for a game DLL (not the loaders' own `wal_*` / `wal-*`).
+fn replaced_import(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with(".dll") && !lower.starts_with("wal_") && !lower.starts_with("wal-")
 }
 
 unsafe extern "system" fn create_a(
@@ -322,4 +345,18 @@ pub fn spawn(dir: &Path, program: &str, args: &str) -> bool {
         CloseHandle(pi.hProcess);
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::replaced_import;
+
+    #[test]
+    fn payload_in_a_game_dll_place() {
+        assert!(replaced_import("hasp_windows_x64_105293.dll"));
+        assert!(replaced_import("BngRw.DLL"));
+        assert!(!replaced_import("wal_namcoes3.dll"));
+        assert!(!replaced_import("WAL-avs-boot.dll"));
+        assert!(!replaced_import("game.exe"));
+    }
 }
