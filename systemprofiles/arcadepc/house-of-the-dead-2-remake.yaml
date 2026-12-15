@@ -22,6 +22,9 @@ dll_overrides:
 
 env:
   WAL_ARCADEPC_BOARD: hotd2
+  # the game's Steam appid: steam_api64's SteamAPI_RestartAppIfNecessary otherwise starts
+  # steam://run (not run) and the game quits at boot
+  SteamAppId: "3376690"
   # the game's own crosshairs (0: hidden, the shots still at the guns)
   WAL_CROSSHAIR: "1"
   WAL_HOTD2_MODE: arcade

@@ -26,6 +26,9 @@ dll_overrides:
 
 env:
   WAL_ARCADEPC_BOARD: hotdr
+  # the game's Steam appid: steam_api64's SteamAPI_RestartAppIfNecessary otherwise starts
+  # steam://run (not run) and the game quits at boot
+  SteamAppId: "1694600"
   # Rewired's DirectInput: the payload's fake (no real pad reaches the game)
   WAL_DINPUT_DISABLE: "1"
   # player 2's start key (the plugin's: 1 / 2)
