@@ -218,7 +218,10 @@ impl Graph {
             log!("amovie: no filter graph: {hr:#x}");
             return None;
         }
-        let w = wide(path);
+        // through the drive and folder redirects: DirectShow opens the file itself, past the
+        // hooks (Beach Head 2002 / 2003's `c:\MULTIGAME_shell\...` attract movies on native
+        // Windows, where C:\MULTIGAME_Shell is the payload's redirect only: not found)
+        let w = wide(&wal_payload_common::drive::redirected(path));
         let f: unsafe extern "system" fn(P, *const u16, *const u16) -> HRESULT =
             unsafe { std::mem::transmute(method(builder, GRAPH_RENDER_FILE)) };
         let hr = unsafe { f(builder, w.as_ptr(), std::ptr::null()) };

@@ -1443,6 +1443,14 @@ mod run_fallback_tests {
     }
 
     #[test]
+    fn redirected_path_for_calls_past_the_hooks() {
+        // a movie DirectShow opens itself (Beach Head 2002's attract): the redirect's path
+        EXTRA_FILES.lock().unwrap().push(RunFile { run: normalized(&"C:\\MovieShell".encode_utf16().collect::<Vec<_>>()), ansi: ansi_path("Z:\\MovieShell"), wide: "Z:\\MovieShell".encode_utf16().collect() });
+        assert_eq!(super::redirected("C:\\MovieShell"), "Z:\\MovieShell");
+        assert_eq!(super::redirected("Q:\\elsewhere\\a.avi"), "Q:\\elsewhere\\a.avi");
+    }
+
+    #[test]
     fn skipped_files_opened_in_the_dump() {
         // parsed here, not through the environment: `run_files` keeps the first list it reads
         // (another test's lookup first: an empty one)

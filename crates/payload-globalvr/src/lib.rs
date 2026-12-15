@@ -156,6 +156,9 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         sin::init();
         ultrapin::init();
         pga::init();
+        // the Indeo 5 attract movies of the Beach Head frontends (UniverShell.exe): their
+        // ir50_32.dll installed for the process on native Windows (none of its own)
+        wal_payload_common::vfw::init();
         log!("globalvr: initialized");
     }
     TRUE
