@@ -172,11 +172,32 @@ fn first_start() {
     }
 }
 
+/// amdaemon's first start before this one: a new install (no backup yet) of an ALLS cabinet.
+/// Not on a Nu cabinet (`WAL_ALLS_JVS=1`): its amLib keeps the system backup in the AMEX
+/// board's SRAM, the file is never written (every CHUNITHM, Initial D ARCADE STAGE Zero, Project
+/// DIVA: a 60 s wait at every start for nothing). `WAL_ALLS_FIRST_START=0`: never.
+fn wants_first_start(has_backup: bool, setting: Option<&str>, nu: bool) -> bool {
+    !has_backup && !nu && setting.map_or(true, |v| v.trim() != "0")
+}
+
+#[cfg(test)]
+mod first_start_tests {
+    use super::wants_first_start;
+
+    #[test]
+    fn alls_new_install_only() {
+        assert!(wants_first_start(false, None, false));
+        assert!(wants_first_start(false, Some("1"), false));
+        assert!(!wants_first_start(true, None, false));
+        assert!(!wants_first_start(false, Some("0"), false));
+        assert!(!wants_first_start(false, None, true));
+    }
+}
+
 pub(crate) fn apply() {
     config_free_play(wal_payload_common::free_play("WAL_ALLS_FREEPLAY").unwrap_or(true));
-    // `WAL_ALLS_FIRST_START=0`: no first start (a Nu amdaemon that never writes the backup:
-    // Initial D ARCADE STAGE Zero, its 60 s wait at every start for nothing)
-    if std::fs::metadata(PATH).is_err() && std::env::var("WAL_ALLS_FIRST_START").map_or(true, |v| v.trim() != "0") {
+    let nu = std::env::var("WAL_ALLS_JVS").is_ok_and(|v| v.trim() == "1");
+    if wants_first_start(std::fs::metadata(PATH).is_ok(), std::env::var("WAL_ALLS_FIRST_START").ok().as_deref(), nu) {
         first_start();
     }
     let Ok(mut file) = std::fs::read(PATH) else {
