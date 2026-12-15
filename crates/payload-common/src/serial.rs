@@ -337,7 +337,7 @@ fn trace_limit() -> usize {
 fn trace(port: &str, request: &[u8], reply: &[u8]) {
     if TRACE_COUNT.fetch_add(1, Ordering::Relaxed) < trace_limit() {
         let hex = |d: &[u8]| d.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ");
-        log!("serial: {port} <- {}  -> {}", hex(request), hex(reply));
+        log!("serial: {port} <- {}  -> {} [tid {}]", hex(request), hex(reply), unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() });
     }
 }
 
@@ -592,7 +592,7 @@ fn trace_call(what: &str) {
     static COUNT: AtomicUsize = AtomicUsize::new(0);
     let limit = *LIMIT.get_or_init(|| std::env::var("WAL_SERIAL_CALLS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0));
     if COUNT.fetch_add(1, Ordering::Relaxed) < limit {
-        keep_last_error(|| log!("serial: {what}"));
+        keep_last_error(|| log!("serial: [tid {}] {what}", unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() }));
     }
 }
 
