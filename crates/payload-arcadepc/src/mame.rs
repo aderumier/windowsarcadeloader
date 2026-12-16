@@ -27,6 +27,11 @@
 //! `mame.ini`; MAME's command line takes no value for its switches). The profile's code
 //! patches (`WAL_PATCHES`: Galaxian 3's startup popups skipped) are applied first.
 //!
+//! `WAL_MAME_DISMISS=1`: a key no game uses (F13) pressed every 10 s in the first minute after
+//! MAME's window registers: the "Press any key to continue" screens of a cabinet without a
+//! keyboard (Galaxian 3's acknowledgements, shown at each start of its MAME fork, waited for a
+//! key: an unattended cabinet never reached its attract mode).
+//!
 //! `WAL_CROSSHAIR` (the common option, when the profile sets it): MAME's crosshairs of every
 //! player shown while their gun moves (`1`: MAME's auto mode, an idle player's hidden) or
 //! never (`0`), written at boot to the `<crosshairs>` of the system's
@@ -320,6 +325,16 @@ fn gun_position(player: usize, area: Option<(f32, f32, f32, f32)>) -> (i32, i32)
     ((fx * 65535.0) as i32, (fy * 65535.0) as i32)
 }
 
+/// F13's scan code: no MAME default, no game's input.
+const F13: u16 = 0x64;
+
+/// `WAL_MAME_DISMISS`: the press due `since` MAME's window registered, after `done` of them
+/// (one each 10 s up to a minute): its count.
+fn dismiss_due(since: Duration, done: u64) -> Option<u64> {
+    let due = (since.as_secs() / 10).min(6);
+    (due > done).then_some(due)
+}
+
 /// Writes `ini\<system>.ini` (the system: MAME's first argument) with the aspect option.
 fn write_ini() {
     let Some(system) = std::env::args().nth(1).filter(|a| !a.starts_with('-')) else { return };
@@ -400,11 +415,22 @@ fn run() {
     let mut keys: Vec<(u16, bool)> = Vec::new();
     let mut last = Instant::now();
     let mut last_area = None;
+    let dismiss = std::env::var("WAL_MAME_DISMISS").is_ok_and(|v| v.trim() == "1");
+    let mut window_at: Option<Instant> = None;
+    let mut dismissed = 0u64;
     loop {
         std::thread::sleep(Duration::from_millis(4));
         let hwnd = TARGET.load(Ordering::Relaxed) as P;
         if hwnd.is_null() {
             continue;
+        }
+        let since = window_at.get_or_insert_with(Instant::now).elapsed();
+        if dismiss && let Some(n) = dismiss_due(since, dismissed) {
+            log!("mame: F13 pressed (any key screens)");
+            post(hwnd, KEYBOARD, key_report(F13, false, true));
+            std::thread::sleep(Duration::from_millis(50));
+            post(hwnd, KEYBOARD, key_report(F13, false, false));
+            dismissed = n;
         }
         let area = client_area(hwnd);
         if area != last_area {
@@ -451,5 +477,21 @@ fn run() {
         if refresh {
             last = Instant::now();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dismiss_due;
+    use std::time::Duration;
+
+    #[test]
+    fn any_key_pressed_each_10_s_for_a_minute() {
+        assert_eq!(dismiss_due(Duration::from_secs(5), 0), None);
+        assert_eq!(dismiss_due(Duration::from_secs(10), 0), Some(1));
+        assert_eq!(dismiss_due(Duration::from_secs(12), 1), None);
+        assert_eq!(dismiss_due(Duration::from_secs(25), 1), Some(2));
+        assert_eq!(dismiss_due(Duration::from_secs(70), 6), None);
+        assert_eq!(dismiss_due(Duration::from_secs(300), 5), Some(6));
     }
 }

@@ -6065,6 +6065,9 @@ board `mame` (`mame.rs`):
 - **Startup popups.** The warnings screen is never skipped while the ROM load reports a missing file
   (the optional `gal3.chd`, replaced by the H.264 media): `WAL_PATCHES` removes the `first_time` test
   of `mame_ui_manager::display_startup_screens` (its later runs' path: no info, no warnings).
+  The fork's acknowledgements screen (gal3 only, "Press any key to continue", at each start)
+  waited for a key: `WAL_MAME_DISMISS=1` (`mame.rs`) presses F13 (no MAME default, no game input)
+  every 10 s in the first minute, an unattended cabinet reaches attract mode.
 - **Display.** DXVK's Direct3D 9; the dump's ReShade (`d3d9.dll`) is off by default (`reshade:
   false`: the game ran far below full speed with its effects). Under wined3d the laserdisc picture
   was green stripes (the emulation's own snapshots were right). `WAL_MAME_STRETCH=1` (GUI option)

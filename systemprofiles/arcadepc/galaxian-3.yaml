@@ -46,6 +46,9 @@ env:
   # first_time test (jne) removed
   WAL_PATCHES: "0x1107873:660F1F440000"
   WAL_PATCHES_EXE: mame.exe
+  # the MAME fork's acknowledgements ("Press any key to continue", at each start) closed by a
+  # key no game uses (F13) in the first minute: the cabinet reaches attract mode by itself
+  WAL_MAME_DISMISS: "1"
   # "1": the picture stretched to the screen (keepaspect off), "0": its aspect kept
   WAL_MAME_STRETCH: "0"
 
