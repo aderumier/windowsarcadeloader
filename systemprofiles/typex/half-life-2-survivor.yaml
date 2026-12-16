@@ -63,6 +63,9 @@ env:
   # free play (common option) in ac.dll's settings; the test switch's test menu (testmode.exe)
   # started by the launcher after the game, the game again after it
   WAL_TYPEX_HL2AC: "1"
+  # native Windows: its bin\engine.dll and shaderapidx9.dll (the window, the device, the attract
+  # movies) loaded by tier0 / vstdlib, whose LoadLibrary is not the game's: hooked as they load
+  WAL_LATE_HOOKS_ALL: "1"
   # NESYS card play with the GUI's NESiCA card when it has one (players saved in
   # WindowsLoader\nesys), else guest play
   WAL_NESICA_CARD: "1"

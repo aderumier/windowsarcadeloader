@@ -5,6 +5,11 @@
 //! renderer later (SiN, Quake II's engine: `ref_gl.dll` at the game's start, its window, mode
 //! change and buffer swaps) gets them too: the game's `LoadLibrary` calls are hooked, and each
 //! DLL of the game's directory they load gets the hooks recorded so far.
+//!
+//! `WAL_LATE_HOOKS_ALL=1` (native Windows): every DLL of the game's directory as it loads, whoever loads it
+//! ([`watch_all_loads`]): the Source engine's `bin\engine.dll` and `shaderapidx9.dll` are loaded
+//! by `tier0.dll` / `vstdlib.dll`, imports of `launcher.dll` whose `LoadLibrary` is not hooked
+//! (Half-Life 2 Survivor's window and device escaped the desktop and Direct3D options).
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -148,6 +153,14 @@ pub fn hook(dll: &'static str, name: &'static str, f: usize, orig: &'static Atom
     // DONE not held while hooking: a hook may call the game's LoadLibrary, hooked by `loaded`
     let earlier = HOOKS.lock().unwrap().clone();
     for &base in &modules {
+        // a module loaded since the last hook (and not yet seen by `loaded`, its notification
+        // still to come on another thread): the earlier hooks too, it is taken as done (Half-Life
+        // 2 Survivor's engine.dll got only the code page's late hook: no window, no device hooks)
+        if !DONE.lock().unwrap().contains(&base) {
+            for (i, h) in earlier.iter().enumerate() {
+                apply(base, *h, &earlier[..i]);
+            }
+        }
         apply(base, (dll, name, f, orig), &earlier);
         let mut done = DONE.lock().unwrap();
         if !done.contains(&base) {
@@ -236,6 +249,12 @@ fn loaded_from(module: usize, any_dir: bool) {
 /// Blast's Virtools engine `ck2.dll`, then its Direct3D 9 rasterizer: no Sinden frame).
 /// `LdrRegisterDllNotification`, called with the DLL's imports resolved, before its `DllMain`.
 pub fn watch_all_loads() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let mut first = false;
+    ONCE.call_once(|| first = true);
+    if !first {
+        return;
+    }
     #[repr(C)]
     struct Loaded {
         flags: u32,
@@ -246,10 +265,15 @@ pub fn watch_all_loads() {
     type Callback = unsafe extern "system" fn(u32, *const Loaded, *mut core::ffi::c_void);
     type Register = unsafe extern "system" fn(u32, Callback, *mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> i32;
     const LOADED: u32 = 1;
+    const UNLOADED: u32 = 2;
 
     unsafe extern "system" fn notified(reason: u32, data: *const Loaded, _context: *mut core::ffi::c_void) {
-        if let Some(data) = (unsafe { data.as_ref() }).filter(|_| reason == LOADED) {
-            loaded(data.base);
+        let Some(data) = (unsafe { data.as_ref() }) else { return };
+        match reason {
+            LOADED => loaded(data.base),
+            // unloaded: a DLL loaded later at its address is another one, hooked again
+            UNLOADED => DONE.lock().unwrap().retain(|&m| m != data.base),
+            _ => {}
         }
     }
 
@@ -385,5 +409,13 @@ mod chain_tests {
         super::hook("kernel32.dll", "GetCurrentProcessorNumber", second as *const () as usize, &SECOND);
         assert_eq!(FIRST.load(Ordering::Relaxed), super::export("kernel32.dll", "GetCurrentProcessorNumber"));
         assert_eq!(SECOND.load(Ordering::Relaxed), first as *const () as usize);
+    }
+}
+
+/// `WAL_LATE_HOOKS_ALL=1` (native Windows: under Wine gamescope places the game): [`watch_all_loads`].
+pub fn init_env() {
+    if std::env::var("WAL_LATE_HOOKS_ALL").is_ok_and(|v| v.trim() == "1") && !crate::registry::under_wine() {
+        watch_all_loads();
+        log!("late hooks: every DLL of the game's directory as it loads");
     }
 }

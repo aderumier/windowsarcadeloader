@@ -108,6 +108,7 @@ pub mod com_local;
 pub mod dsound_speakers;
 pub mod peek;
 pub mod dshow;
+pub mod vmr_position;
 #[cfg(windows)]
 pub mod mfcamera;
 #[cfg(windows)]
@@ -321,6 +322,7 @@ pub fn start(name: &'static str) {
             #[cfg(target_arch = "x86")]
             crash::trace_exit();
             dshow::init();
+            vmr_position::init();
             // after dshow: its CoCreateInstance hook chained under this one
             com_local::init();
             dsound_speakers::init();
@@ -338,6 +340,7 @@ pub fn start(name: &'static str) {
             if border::config().is_some() { border_d3d11::init(); }
             screenshot::init();
             window::init();
+            late_hooks::init_env();
             msgbox::init();
             d3d10_trace::init();
             // the game folder's programs it starts: the cabinet's drives for them too
