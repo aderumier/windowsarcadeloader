@@ -1862,12 +1862,65 @@ unsafe fn show_device_window() {
         Some(rect) => rect,
         None => unsafe { (0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) },
     };
+    let held = unsafe { hold_unity_size(hwnd) };
     unsafe {
         let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         SetWindowLongW(hwnd, GWL_STYLE, ((style & !(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP) as i32);
         SetWindowPos(hwnd, HWND_TOP, x, y, w, h, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
     }
+    if held {
+        unsafe { release_unity_size(hwnd) };
+    }
     log!("d3d9: device window {hwnd:?} ({}x{}, hidden or empty) shown at {x},{y} {w}x{h}", r.right - r.left, r.bottom - r.top);
+}
+
+/// The window procedure of Unity's window while [`show_device_window`] resizes it.
+static HELD_PROC: AtomicUsize = AtomicUsize::new(0);
+
+/// Native Windows: Unity's window (`UnityWndClass`) not told of the size [`show_device_window`]
+/// gives it before its device exists. Its `WM_SIZE` resizes the screen manager, not made yet
+/// (Plants vs. Zombies: The Last Stand's Unity 4 crashed reading 0x1560 at its fitted portrait
+/// window); Unity sizes its window itself once its device is made. True when held.
+unsafe fn hold_unity_size(hwnd: P) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW;
+    if crate::registry::under_wine() {
+        return false;
+    }
+    let mut class = [0u16; 64];
+    let n = unsafe { GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32) } as usize;
+    if String::from_utf16_lossy(&class[..n.min(class.len())]) != "UnityWndClass" {
+        return false;
+    }
+    let orig = unsafe { set_window_proc(hwnd, size_held as *const () as usize) };
+    if orig == 0 {
+        return false;
+    }
+    HELD_PROC.store(orig, Ordering::Relaxed);
+    true
+}
+
+unsafe fn release_unity_size(hwnd: P) {
+    unsafe { set_window_proc(hwnd, HELD_PROC.load(Ordering::Relaxed)) };
+    log!("d3d9: Unity's window resized before its device: its WM_SIZE held back");
+}
+
+/// `hwnd`'s window procedure replaced by `proc`, the previous one returned.
+unsafe fn set_window_proc(hwnd: P, proc: usize) -> usize {
+    use windows_sys::Win32::UI::WindowsAndMessaging::GWLP_WNDPROC;
+    #[cfg(target_pointer_width = "64")]
+    let previous = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(hwnd, GWLP_WNDPROC, proc as isize) } as usize;
+    #[cfg(target_pointer_width = "32")]
+    let previous = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetWindowLongW(hwnd, GWLP_WNDPROC, proc as i32) } as u32 as usize;
+    previous
+}
+
+unsafe extern "system" fn size_held(hwnd: P, msg: u32, wparam: usize, lparam: isize) -> isize {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CallWindowProcW, DefWindowProcW, WM_SIZE};
+    // WM_EXITSIZEMOVE takes the client size the same way
+    if msg == WM_SIZE || msg == 0x0232 {
+        return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    }
+    unsafe { CallWindowProcW(Some(std::mem::transmute::<usize, _>(HELD_PROC.load(Ordering::Relaxed))), hwnd, msg, wparam, lparam) }
 }
 
 /// Whether a device window of that style is a top-level one, which `show_device_window` may
