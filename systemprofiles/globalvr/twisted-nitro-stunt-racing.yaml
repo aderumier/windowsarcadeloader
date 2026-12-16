@@ -92,6 +92,10 @@ env:
   GVRSQLITE_DB: 'C:\wal\globalvr\twisted-nitro-stunt-racing\NitroPlus\nitro.db'
   # the coin and volume monitors, relative to the player
   WAL_GLOBALVR_CARBON_MONITORS: '..\..\Hercules'
+  # The frontend's NITRO_SHELLPlugIn.dll: the nightly Windows restart never due (0xdd60, the wrapper of
+  # Operator_IsWindowsRestartTime as NASCAR's: early in the morning the attract stopped on
+  # "Scheduled RESTART in process!").
+  WAL_GLOBALVR_SHELL_PATCHES: "NITRO_SHELLPlugIn.dll!0xdd60:31C0C3"
   # the dongle the frontend checks (game: the dongle's 6 characters, space padded; version,
   # region)
   WAL_GLOBALVR_DONGLE: "NITRO ,1.0,XX"

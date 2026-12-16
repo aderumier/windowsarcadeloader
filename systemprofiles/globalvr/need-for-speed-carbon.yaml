@@ -90,6 +90,10 @@ env:
   GVRSQLITE_DB: 'C:\wal\globalvr\need-for-speed-carbon\CarbonPlus\carbon.db'
   # the coin monitor, relative to the player
   WAL_GLOBALVR_CARBON_MONITORS: '..\..\Hercules'
+  # The frontend's CARBONPlugIn.dll: the nightly Windows restart never due (0x12010, the wrapper of
+  # Operator_IsWindowsRestartTime as NASCAR's: early in the morning the attract stopped on
+  # "Scheduled RESTART in process!").
+  WAL_GLOBALVR_SHELL_PATCHES: "CARBONPlugIn.dll!0x12010:31C0C3"
   # No HASP dongle: its check jumped over to the standard cabinet's setup (the dongle's region
   # and cabinet type stay unset: warnings only; the dump's CarbonRelease.exe jumps to the
   # motion cabinet's). The environment map's cube texture is never created in this build:
