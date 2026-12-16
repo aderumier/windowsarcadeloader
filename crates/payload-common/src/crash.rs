@@ -234,11 +234,67 @@ mod thread_name_tests {
 }
 
 /// `module+offset` for an address inside a loaded module.
+/// Memory outside every module: its allocation, and whether an image (MZ) is mapped there.
+fn region(addr: usize) -> Option<String> {
+    use windows_sys::Win32::System::Memory::{VirtualQuery, MEMORY_BASIC_INFORMATION};
+    let mut mbi: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { VirtualQuery(addr as *const _, &mut mbi, std::mem::size_of::<MEMORY_BASIC_INFORMATION>()) } == 0 {
+        return None;
+    }
+    let base = mbi.AllocationBase as usize;
+    let image = readable(base, 2) && unsafe { std::ptr::read_volatile(base as *const u16) } == 0x5a4d;
+    Some(format!("[allocation {base:#x}+{:#x}{}, protect {:#x}]", addr - base, if image { " MZ" } else { "" }, mbi.Protect))
+}
+
+/// Code outside every module in a Mono game: the JIT-compiled managed method holding it.
+fn mono_symbol(addr: usize) -> Option<String> {
+    use std::ffi::{c_char, c_void, CStr};
+    let mono = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(windows_sys::w!("mono.dll")) };
+    if mono.is_null() {
+        return None;
+    }
+    let export = |name: &CStr| unsafe { windows_sys::Win32::System::LibraryLoader::GetProcAddress(mono, name.as_ptr().cast()) };
+    let (root, find, method, start, full) = (
+        export(c"mono_domain_get")?,
+        export(c"mono_jit_info_table_find")?,
+        export(c"mono_jit_info_get_method")?,
+        export(c"mono_jit_info_get_code_start")?,
+        export(c"mono_method_full_name")?,
+    );
+    unsafe {
+        let root: unsafe extern "C" fn() -> *mut c_void = std::mem::transmute(root);
+        let find: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void = std::mem::transmute(find);
+        let method: unsafe extern "C" fn(*mut c_void) -> *mut c_void = std::mem::transmute(method);
+        let start: unsafe extern "C" fn(*mut c_void) -> usize = std::mem::transmute(start);
+        let full: unsafe extern "C" fn(*mut c_void, i32) -> *const c_char = std::mem::transmute(full);
+        // the thread's domain (Unity's child domain), then the root domain
+        let mut ji = std::ptr::null_mut();
+        for domain in [root(), export(c"mono_get_root_domain").map_or(std::ptr::null_mut(), |f| {
+            let f: unsafe extern "C" fn() -> *mut c_void = std::mem::transmute(f);
+            f()
+        })] {
+            if !domain.is_null() {
+                ji = find(domain, addr as *mut c_void);
+                if !ji.is_null() {
+                    break;
+                }
+            }
+        }
+        if ji.is_null() {
+            return None;
+        }
+        let m = method(ji);
+        let name = if m.is_null() { std::ptr::null() } else { full(m, 1) };
+        let name = if name.is_null() { "?".into() } else { CStr::from_ptr(name).to_string_lossy().into_owned() };
+        Some(format!("[managed] {name}+{:#x}", addr - start(ji)))
+    }
+}
+
 pub fn symbolize(addr: usize) -> Option<String> {
     let mut module: HMODULE = std::ptr::null_mut();
     let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
     if unsafe { GetModuleHandleExW(flags, addr as *const u16, &mut module) } == 0 || module.is_null() {
-        return None;
+        return mono_symbol(addr);
     }
     let mut name = [0u16; 260];
     let n = unsafe { GetModuleFileNameW(module, name.as_mut_ptr(), name.len() as u32) } as usize;
@@ -404,7 +460,7 @@ fn log_access_violation(record: &windows_sys::Win32::System::Diagnostics::Debug:
     log!(
         "crash: access violation ({} {target:#x}) at {addr:#x} {}",
         if op == 1 { "writing" } else { "reading" },
-        symbolize(addr).unwrap_or_default()
+        symbolize(addr).or_else(|| region(addr)).unwrap_or_default()
     );
     // write overrun: show what was being written just below the faulting address
     if op == 1 && target > 0x10000 && readable(target - 160, 160) {
