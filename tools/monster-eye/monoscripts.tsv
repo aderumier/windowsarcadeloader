@@ -317,7 +317,6 @@
 446	Assembly-CSharp.dll		UIItemStorage	no readable component: a remaining class
 447	Assembly-CSharp.dll		CertainWeaknessHitframeGroupBreakTriggerCondition	layout+references 21 candidates, GameObject names; 118 components
 448	Assembly-CSharp.dll		WeaknessHitframeEnabler	layout+references 2 candidates, GameObject names; 3207 components
-449	Assembly-CSharp.dll		CameraShakeExample	layout+references 98 candidates, GameObject names; 35 components
 450	Assembly-CSharp.dll		PartSpliter	layout+references unique; 171 components
 451	Assembly-CSharp.dll		ProjectDisplay	layout+references unique; 2 components
 455	Assembly-CSharp.dll		MegaFFD	no readable component: a remaining class
@@ -408,7 +407,6 @@
 585	Assembly-CSharp.dll		VFXOnOffTriggerAction	layout+references unique; 128 components
 586	Assembly-CSharp.dll		UISliderColors	no readable component: a remaining class
 587	Assembly-CSharp.dll		UIDragPanelContents	no readable component: a remaining class
-589	Assembly-CSharp.dll		UIOrthoCamera	layout+references 101 candidates, GameObject names; 6 components
 592	Assembly-CSharp.dll		ScoreObject	layout+references 96 candidates, GameObject names; 1463 components
 593	Assembly-CSharp.dll		DragDropSurface	no readable component: a remaining class
 595	Assembly-CSharp.dll		WaypointCam	no readable component: a remaining class
@@ -539,7 +537,7 @@
 776	Assembly-CSharp.dll		PanWithMouse	no readable component: a remaining class
 777	Assembly-CSharp.dll		UITextList	no readable component: a remaining class
 778	Assembly-CSharp.dll		OcclisionCullingEnableTriggerAction	layout+references 21 candidates, GameObject names; 2 components
-779	Assembly-CSharp.dll		CombatObjectPrefabRoot	no readable component: a remaining class
+779	Assembly-CSharp.dll		matSpriteAnim	moved: no readable component: a remaining class
 780	Assembly-CSharp.dll		FPSViewer	layout+references 2 candidates, GameObject names; 1 components
 781	Assembly-CSharp.dll		UIButtonMessage	layout+references 52 candidates, GameObject names; 1 components
 785	Assembly-CSharp.dll		WeaknessHitframeGroupCollection	layout+references 96 candidates, GameObject names; 623 components
@@ -729,7 +727,7 @@
 1047	Assembly-CSharp.dll		SlashCheck	layout+references 9 candidates, GameObject names; 9 components
 1048	Assembly-CSharp.dll		NIPlayerManagerPoseSelection	no readable component: a remaining class
 1049	Assembly-CSharp.dll		UIEquipmentSlot	no readable component: a remaining class
-1050	Assembly-CSharp.dll		UIButtonKeyBinding	layout+references 29 candidates, GameObject names; 1942 components
+1050	Assembly-CSharp.dll		LifeObject	pinned: LifeObject (28 bytes: m_maxHp, 100.0 on the monsters; 1942 components beside CombatObject)
 1051	Assembly-CSharp.dll		OcclusionCulling	layout+references unique; 7 components
 1052	Assembly-CSharp.dll		MegaFFD4x4x4	no readable component: a remaining class
 1054	Assembly-CSharp.dll		UnderWaterEffectTriggerAction	no readable component: a remaining class
@@ -808,7 +806,7 @@
 1158	Assembly-CSharp.dll		ScreenTextureAnimationBlending	layout+references 29 candidates, GameObject names; 1 components
 1159	Assembly-CSharp.dll		TweenAlphaAll	layout+references 10 candidates, GameObject names; 115 components
 1160	Assembly-CSharp.dll		SkelEditData	no readable component: a remaining class
-1161	Assembly-CSharp.dll		matSpriteAnim	layout+references 33 candidates, GameObject names; 1997 components
+1161	Assembly-CSharp.dll		CombatObjectPrefabRoot	pinned: CombatObjectPrefabRoot (32 bytes: m_combatObject; on every monster prefab root)
 1163	Assembly-CSharp.dll		TimeLineJumpBehavior	layout+references unique; 105 components
 1164	Assembly-CSharp.dll		WeaknessHitframeHPRemainEnableCondition	layout+references 2 candidates, GameObject names; 146 components
 1165	Assembly-CSharp.dll		MegaSimpleMod	no readable component: a remaining class
@@ -950,7 +948,7 @@
 1367	Assembly-CSharp.dll		Localization	no readable component: a remaining class
 1368	Assembly-CSharp.dll		MegaBendWarp	no readable component: a remaining class
 1369	Assembly-CSharp.dll		GunAnimationTest	no readable component: a remaining class
-1370	Assembly-CSharp.dll		LifeObject	no readable component: a remaining class
+1370	Assembly-CSharp.dll		UIButtonKeyBinding	moved: no readable component: a remaining class
 1371	Assembly-CSharp-firstpass.dll		GerstnerDisplace	no readable component: a remaining class
 1374	Assembly-CSharp.dll		LineLinks	no readable component: a remaining class
 1375	Assembly-CSharp.dll		HunterUITimer	no readable component: a remaining class

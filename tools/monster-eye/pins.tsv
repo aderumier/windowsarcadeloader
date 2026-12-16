@@ -17,3 +17,5 @@
 358	TriggerCounterSumTriggerCondition	objects T09_gunboxsum0..T14_gunboxsum5
 62	Hitframe	5119 components on bones and @Root of the monsters; LightSettingPushPopTriggerAction read most of its bools as garbage
 747	AudioSourceController	393 objects named Sound/<clip>: a sound path, tag, category, effect object, play on awake, fade in/out (3.0, 1.0); CertainWeaknessHitframeGroupIntervalBreakTriggerCondition read fade-in 3.0 as an array count, overflowing a buffer while level30 (Stage 1-2) loaded
+1050	LifeObject	1942 "status" objects beside CombatObject; its only field m_maxHp (100.0): CombatObject.get_MaxHP threw without it
+1161	CombatObjectPrefabRoot	the root of every monster prefab (flyingfish, Wasp, Bat...); its only field m_combatObject (8 bytes)
