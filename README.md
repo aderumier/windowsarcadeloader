@@ -95,7 +95,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `redline-rampage` | Redline Rampage | globalvr | works (user: 100%) | runs | fails with the profile's DirectDraw (wined3d): white frontend window; attract mode with graphics: d7vk (profile not changed: d7vk also applies on native Windows) (2026-12-16) |  |  | not in the test |  |
 | `justice-league-heroes-united` | Justice League: Heroes United | globalvr | works (user: 100%), 2 players | runs | not checked: root-only image folder, test runs as a user (2026-12-15) |  |  | not in the test |  |
 | `madden-nfl-season-2` | EA SPORTS Madden NFL Football Season 2 | globalvr | works (user: 100%) | runs | attract mode (2026-12-15) |  |  | not in the test |  |
-| `sin` | SiN | globalvr | works (user: 100%) | runs: attract mode; the screen switched to 640x480 | attract mode (2026-12-15) |  | recoil | not in the test |  |
+| `sin` | SiN | globalvr | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  | recoil | not in the test |  |
 | `heavy-gear-ii` | Heavy Gear II | globalvr | works (user: 100%) | runs: attract mode; the screen switched to 640x480 | attract mode (2026-12-15) |  |  | not in the test |  |
 | `pga-tour-golf-championship-edition-iii` | PGA TOUR Golf Championship Edition III | globalvr | works (user: 100%) | runs, course movie page not fitted (scroll bars), an HTML Help dialog | attract mode (2026-12-15) |  |  | not in the test |  |
 | `pga-tour-golf-championship-edition-ii` | PGA TOUR Golf Championship Edition II | globalvr | works (user: 100%) | runs, course movie page not fitted (scroll bars), a slow-script dialog | attract mode (2026-12-15) |  |  | not in the test |  |
