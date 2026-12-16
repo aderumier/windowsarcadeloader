@@ -779,6 +779,16 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
             }
             patched(&exe_subdir.join(exe_name))?;
         }
+        // Windows: the game's dgVoodoo on another output API (Justice League: on Direct3D 11
+        // Windows removed its device as the main menu loaded)
+        if let Some(api) = profile.windows_dgvoodoo_output.as_deref().filter(|_| cfg!(windows)) {
+            let rel = exe_subdir.join("dgVoodoo.conf");
+            let conf = game_root.join(&rel);
+            if conf.is_file() && rundir::copy_dgvoodoo_output(&conf, &run_dir.join(&rel), api)? {
+                eprintln!("launcher: dgVoodoo output {api} (Windows)");
+                patched(&rel)?;
+            }
+        }
         for (file, sections) in &profile.readonly_sections {
             let src = game_root.join(file);
             let copied = (profile.exe_fixed_base || profile.large_address_aware || (profile.dep_off && cfg!(windows))) && src == exe;

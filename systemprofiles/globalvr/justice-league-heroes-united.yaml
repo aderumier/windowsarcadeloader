@@ -26,6 +26,10 @@ dll_overrides:
 # levels draw wrong (washed out sky and fog, polygons stretched into spikes). dgVoodoo 2.79.3
 # (2.87 crashes in CreateDevice): its dgVoodoo.conf must say Version = 0x275 or it is ignored
 # (the watermark, bottom right, shows), dgVoodooWatermark = false there.
+# On Windows dgVoodoo draws through Direct3D 12: on Direct3D 11 Windows removed the device as
+# the main menu loaded ("D3D11: Removing Device", then E_OUTOFMEMORY on the font texture,
+# DX9Renderer.dlo crashed on it).
+windows_dgvoodoo_output: d3d12_fl11_0
 hide: [D3D8.dll]
 files:
   ir50_32.dll: "{dump}/System Files/ir50_32.dll"

@@ -85,6 +85,8 @@ pub struct Profile {
     pub exe_fixed_base: bool,
     pub large_address_aware: bool,
     pub dep_off: bool,
+    /// Native Windows: the `OutputAPI` of the game's `dgVoodoo.conf` (next to the executable).
+    pub windows_dgvoodoo_output: Option<String>,
     pub readonly_sections: BTreeMap<String, Vec<String>>,
     pub gamescope: GamescopeConfig,
     pub files: BTreeMap<String, PathBuf>,

@@ -103,6 +103,10 @@ large_address_aware: false
 # Data Execution Prevention (Veggie Blast: its .NET 4 host is marked, the Virtools engine runs
 # code from its data). Wine never enforces it for 32-bit games: nothing done there.
 dep_off: false
+# Native Windows: the dgVoodoo output API of the game's dgVoodoo.conf (next to the executable),
+# e.g. d3d12_fl11_0, its OutputAPI line rewritten in the run directory (the dump untouched).
+# Wine keeps the dump's (dgVoodoo on Direct3D 11, DXVK).
+windows_dgvoodoo_output: null
 # <executable, from the dump root>: [PE sections]: the run directory gets a copy of that
 # executable with these sections read-only (their writable flag cleared). Unpacked ("dumped")
 # executables leave .rdata writable, and the C runtime then refuses its floating point setup

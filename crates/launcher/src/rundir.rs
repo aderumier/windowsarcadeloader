@@ -601,6 +601,57 @@ fn add_iat_directory(data: &mut [u8], pe: usize, table: usize, count: usize) -> 
     Some((start, end - start))
 }
 
+/// A copy of the dgVoodoo configuration `src` at `dst` (they may be the same file) with its
+/// `OutputAPI` set to `api`: false (nothing written) when it has no such line.
+pub fn copy_dgvoodoo_output(src: &Path, dst: &Path, api: &str) -> Result<bool> {
+    let text = fs::read(src).with_context(|| format!("reading {}", src.display()))?;
+    let Some(changed) = with_output_api(&String::from_utf8_lossy(&text), api) else {
+        return Ok(false);
+    };
+    let _ = fs::remove_file(dst);
+    fs::write(dst, changed).with_context(|| format!("writing {}", dst.display()))?;
+    Ok(true)
+}
+
+/// The configuration `text` with its `OutputAPI` value replaced (the line's layout kept).
+fn with_output_api(text: &str, api: &str) -> Option<String> {
+    let mut found = false;
+    let lines: Vec<String> = text
+        .split_inclusive('\n')
+        .map(|line| {
+            let Some((key, _)) = line.split_once('=') else { return line.to_string() };
+            if found || !key.trim().eq_ignore_ascii_case("OutputAPI") {
+                return line.to_string();
+            }
+            found = true;
+            let end = if line.ends_with("\r\n") { "\r\n" } else if line.ends_with('\n') { "\n" } else { "" };
+            format!("{key}= {api}{end}")
+        })
+        .collect();
+    found.then(|| lines.concat())
+}
+
+#[cfg(test)]
+mod dgvoodoo_tests {
+    #[test]
+    fn output_api_replaced() {
+        let conf = "Version = 0x275\r\n[General]\r\nOutputAPI                            = d3d11_fl11_0\r\nAdapters = all\r\n";
+        assert_eq!(
+            super::with_output_api(conf, "d3d12_fl11_0").unwrap(),
+            "Version = 0x275\r\n[General]\r\nOutputAPI                            = d3d12_fl11_0\r\nAdapters = all\r\n"
+        );
+        assert_eq!(super::with_output_api("[General]\nAdapters = all\n", "d3d12_fl11_0"), None);
+        let dir = std::env::temp_dir().join(format!("wal-dgvoodoo-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("dgVoodoo.conf");
+        std::fs::write(&file, conf).unwrap();
+        // in place: the run directory is the image's
+        assert!(super::copy_dgvoodoo_output(&file, &file, "d3d12_fl11_0").unwrap());
+        assert!(std::fs::read_to_string(&file).unwrap().contains("= d3d12_fl11_0\r\n"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
 /// Enables IMAGE_FILE_LARGE_ADDRESS_AWARE in a copy of a PE32 executable.
 pub fn copy_large_address_aware(src: &Path, dst: &Path) -> Result<()> {
     copy_with_pe_flags(src, dst, true, false)
