@@ -62,7 +62,7 @@
  "chunithm-paradise-lost": "runs: attract mode (boot about 2.5 min)",
  "chunithm-plus": "runs: attract mode / title screen",
  "chunithm-star": "runs: attract mode / title screen",
- "chunithm-star-plus": "runs, network check screen",
+ "chunithm-star-plus": "runs: title screen (free play) after a ~90 s delivery server check (240 s run)",
  "come-on-baby": "runs: attract mode / title screen",
  "come-on-baby-2": "runs: attract mode / title screen",
  "contra-evolution": "runs: attract mode / title screen",
