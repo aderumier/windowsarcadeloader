@@ -455,6 +455,53 @@ fn hook_runtime(base: usize, name: &str) {
     }
 }
 
+/// The process's modules: (base, path).
+fn loaded_modules() -> Vec<(usize, String)> {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, MODULEENTRY32W, Module32FirstW, Module32NextW, TH32CS_SNAPMODULE, TH32CS_SNAPMODULE32};
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, 0) };
+    if snapshot == INVALID_HANDLE_VALUE {
+        return Vec::new();
+    }
+    let mut modules = Vec::new();
+    let mut entry: MODULEENTRY32W = unsafe { std::mem::zeroed() };
+    entry.dwSize = size_of::<MODULEENTRY32W>() as u32;
+    let mut ok = unsafe { Module32FirstW(snapshot, &mut entry) };
+    while ok != 0 {
+        let n = entry.szExePath.iter().position(|&c| c == 0).unwrap_or(entry.szExePath.len());
+        modules.push((entry.modBaseAddr as usize, String::from_utf16_lossy(&entry.szExePath[..n])));
+        ok = unsafe { Module32NextW(snapshot, &mut entry) };
+    }
+    unsafe { CloseHandle(snapshot) };
+    modules
+}
+
+/// Whether a module's path is in the loader's runtimes folder (`WAL_RUNTIMES`).
+fn in_runtimes(path: &str, runtimes: &str) -> bool {
+    let runtimes = runtimes.trim_end_matches('\\').to_ascii_lowercase();
+    let path = path.strip_prefix("\\\\?\\").unwrap_or(path).to_ascii_lowercase();
+    !runtimes.is_empty() && path.strip_prefix(&runtimes).is_some_and(|rest| rest.starts_with('\\'))
+}
+
+/// A DLL of the loader's runtimes folder: its registry calls through the redirect. The keys an
+/// installer would have written in HKLM (the .NET Framework 1.1's assembly cache,
+/// `Software\Microsoft\Fusion\CacheLocation`) live in the redirect, nothing is installed in
+/// Windows.
+fn hook_registry_imports(base: usize, name: &str) {
+    let Some(hooks) = HOOKED.get() else { return };
+    let mut n = 0;
+    for &(function, f, _) in hooks {
+        let hooked = unsafe { crate::iat::hook_module(base, "advapi32.dll", function, f) }.is_some()
+            || unsafe { crate::iat::hook_delay_module(base, "advapi32.dll", function, f) }.is_some();
+        if hooked {
+            n += 1;
+        }
+    }
+    if n > 0 {
+        log!("registry: {name} (loader runtime) through the redirect ({n} imports)");
+    }
+}
+
 /// The .NET runtime hooked when it is loaded, or as it loads (`LdrRegisterDllNotification`,
 /// before its `DllMain`).
 fn watch_runtime() {
@@ -482,6 +529,12 @@ fn watch_runtime() {
         if is_runtime(&name) {
             hook_runtime(data.base, &name);
         }
+        if let Some(full) = unsafe { data.full_name.as_ref() } {
+            let full = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(full.buffer, full.length as usize / 2) });
+            if std::env::var("WAL_RUNTIMES").is_ok_and(|r| in_runtimes(&full, &r)) {
+                hook_registry_imports(data.base, &name);
+            }
+        }
     }
 
     for name in ["clr.dll", "mscorwks.dll", "mscorsvr.dll"] {
@@ -489,6 +542,14 @@ fn watch_runtime() {
         let base = unsafe { GetModuleHandleA(c.as_ptr().cast()) } as usize;
         if base != 0 {
             hook_runtime(base, name);
+        }
+    }
+    // the loader's runtime DLLs loaded before the payload (a .NET executable's shim, loaded with it)
+    if let Ok(runtimes) = std::env::var("WAL_RUNTIMES") {
+        for (base, path) in loaded_modules() {
+            if in_runtimes(&path, &runtimes) {
+                hook_registry_imports(base, path.rsplit('\\').next().unwrap_or(&path));
+            }
         }
     }
     let ntdll = unsafe { GetModuleHandleA(c"ntdll.dll".as_ptr().cast()) };
@@ -506,6 +567,16 @@ mod runtime_tests {
         assert!(super::is_runtime("MSCORWKS.DLL"));
         assert!(!super::is_runtime("mscoree.dll"));
         assert!(!super::is_runtime("clrjit.dll"));
+    }
+
+    #[test]
+    fn loader_runtimes_recognized() {
+        let r = "C:\\windowslauncher\\runtimes\\x86";
+        assert!(super::in_runtimes("C:\\windowslauncher\\runtimes\\x86\\dotnet11\\v1.1.4322\\fusion.dll", r));
+        assert!(super::in_runtimes("\\\\?\\c:\\WindowsLauncher\\runtimes\\x86\\d3dx9_43.dll", "C:\\windowslauncher\\runtimes\\x86\\"));
+        assert!(!super::in_runtimes("C:\\windowslauncher\\runtimes\\x86other\\a.dll", r));
+        assert!(!super::in_runtimes("C:\\Windows\\SysWOW64\\fusion.dll", r));
+        assert!(!super::in_runtimes("C:\\a.dll", ""));
     }
 
     #[test]

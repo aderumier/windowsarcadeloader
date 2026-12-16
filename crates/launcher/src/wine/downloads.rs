@@ -30,6 +30,16 @@ pub const fn dl(package: &'static str, url: &'static str, sha256: &'static str) 
     Download { package, url, sha256, file: "" }
 }
 
+/// Microsoft .NET Framework 1.1 (`dotnetfx.exe`, an IExpress package: `netfx.msi` and its
+/// cabinet `netfx1.cab`), winetricks' archived URL: the Wine prefixes' `dotnet11` verb
+/// (`dotnet11.rs`) and the Windows host's own copy of the framework (`win/dotnet11.rs`).
+pub const DOTNET11: Download = Download {
+    package: "dotnet11",
+    url: "https://web.archive.org/web/20210505032023/http://download.microsoft.com/download/a/a/c/aac39226-8825-44ce-90e3-bf8203e74006/dotnetfx.exe",
+    sha256: "ba0e58ec93f2ffd54fc7c627eeca9502e11ab3c6fc85dcbeff113bd61d995bce",
+    file: "dotnetfx.exe",
+};
+
 /// The Visual C++ 2005 SP1 redistributable (its ATL security update, 8.0.50727.6195), x86 then
 /// x64: `vcredist.msi`, whose cabinet holds the side-by-side assemblies' files
 /// (`<file>.8.0.50727.6195.<component id>`).

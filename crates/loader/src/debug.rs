@@ -83,6 +83,37 @@ fn read_string(process: HANDLE, address: usize, len: usize, unicode: bool) -> St
     s.trim_end_matches(['\0', '\r', '\n']).to_string()
 }
 
+/// A delay-load failure (0xc06d007e module not found, 0xc06d007f procedure not found): its
+/// `DELAYLOAD_INFO`'s (parameter 0) fields, pointer-sized after `Size`: the DLL's name at 3
+/// pointers, `ImportByName` at 4, the name or ordinal at 5.
+const DELAY_LOAD_NAME_AT: usize = 3;
+const DELAY_LOAD_BY_NAME_AT: usize = 4;
+const DELAY_LOAD_PROC_AT: usize = 5;
+
+fn read_usize(process: HANDLE, address: usize) -> Option<usize> {
+    let mut value = 0usize;
+    let mut read = 0;
+    let ok = unsafe { ReadProcessMemory(process, address as *const _, (&mut value as *mut usize).cast(), size_of::<usize>(), &mut read) };
+    (ok != 0 && read == size_of::<usize>()).then_some(value)
+}
+
+/// The DLL and function a delay-load failure names.
+fn delay_load(process: HANDLE, info: usize) -> Option<String> {
+    let field = |i: usize| read_usize(process, info + i * size_of::<usize>());
+    // (read up to its page's end: a read across an unmapped page fails whole)
+    let in_page = |at: usize| 260.min(0x1000 - (at & 0xfff));
+    let name = field(DELAY_LOAD_NAME_AT)?;
+    let dll = read_string(process, name, in_page(name), false);
+    let dll = dll.split('\0').next().unwrap_or_default().to_string();
+    let proc_ = field(DELAY_LOAD_PROC_AT)?;
+    let proc_ = if field(DELAY_LOAD_BY_NAME_AT)? & 0xffff_ffff != 0 {
+        read_string(process, proc_, in_page(proc_), false).split('\0').next().unwrap_or_default().to_string()
+    } else {
+        format!("#{proc_}")
+    };
+    Some(format!("{dll}!{proc_}"))
+}
+
 /// The debug loop until the game exits: its exit code.
 pub fn run(process: HANDLE) -> u32 {
     let mut modules: Vec<Module> = Vec::new();
@@ -139,6 +170,11 @@ pub fn run(process: HANDLE) -> u32 {
                         event.dwThreadId,
                         params.join(", ")
                     );
+                    if matches!(code, 0xc06d007e | 0xc06d007f) && info.ExceptionRecord.NumberParameters > 0 {
+                        if let Some(what) = delay_load(process, info.ExceptionRecord.ExceptionInformation[0]) {
+                            eprintln!("wal-loader: debug: delay-load of {what} failed");
+                        }
+                    }
                     if exceptions == MAX_EXCEPTIONS {
                         eprintln!("wal-loader: debug: {MAX_EXCEPTIONS} exceptions logged, no more");
                     }
@@ -174,6 +210,22 @@ mod tests {
     fn module_names_from_their_paths() {
         assert_eq!(base_name("Z:\\_Cabinet\\Shell\\bin\\GvrIO.dll"), "GvrIO.dll");
         assert_eq!(base_name("GvrIO.dll"), "GvrIO.dll");
+    }
+
+    #[test]
+    fn delay_load_failures_named() {
+        let dll = b"mscorwks.dll\0";
+        let proc_ = b"CorBindToRuntime\0";
+        let mut info = [0usize; 9];
+        info[0] = size_of_val(&info);
+        info[DELAY_LOAD_NAME_AT] = dll.as_ptr() as usize;
+        info[DELAY_LOAD_BY_NAME_AT] = 1;
+        info[DELAY_LOAD_PROC_AT] = proc_.as_ptr() as usize;
+        let me = unsafe { windows_sys::Win32::System::Threading::GetCurrentProcess() };
+        assert_eq!(delay_load(me, info.as_ptr() as usize).as_deref(), Some("mscorwks.dll!CorBindToRuntime"));
+        info[DELAY_LOAD_BY_NAME_AT] = 0;
+        info[DELAY_LOAD_PROC_AT] = 12;
+        assert_eq!(delay_load(me, info.as_ptr() as usize).as_deref(), Some("mscorwks.dll!#12"));
     }
 
     #[test]

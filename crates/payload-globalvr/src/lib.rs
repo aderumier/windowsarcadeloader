@@ -69,6 +69,7 @@ mod keyboard;
 mod linking;
 mod netcomm;
 mod netds;
+mod nvcpl;
 mod pga;
 mod pga_trackball;
 mod sin;

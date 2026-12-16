@@ -34,6 +34,8 @@ mod cabinet;
 mod downloads;
 #[path = "../wine/nsis.rs"]
 mod nsis;
+#[path = "dotnet11.rs"]
+mod dotnet11;
 #[path = "runtimes.rs"]
 pub mod runtimes;
 
@@ -477,6 +479,20 @@ impl Wine {
         Ok(())
     }
 
+    /// The loader's .NET Framework 1.1 for the game (`dotnet11.rs`): its install root for the
+    /// .NET shim, its keys in the payload's registry redirect.
+    fn use_dotnet11(&mut self) {
+        let Some(root) = self.runtimes.dotnet11() else {
+            eprintln!("host: .NET Framework 1.1 not in the runtimes folder: the game runs on .NET 4");
+            return;
+        };
+        self.set_env("COMPLUS_InstallRoot", &root.display().to_string());
+        if let Err(e) = dotnet11::register(&root) {
+            eprintln!("host: .NET Framework 1.1 keys not written: {e:#}");
+        }
+        eprintln!("host: .NET Framework 1.1 from {}", root.display());
+    }
+
     /// The graphics DLLs installed next to the executable (`pe64`: a 64-bit game): (source,
     /// name).
     pub fn local_dlls(&mut self, pe64: bool) -> Vec<(PathBuf, &'static str)> {
@@ -484,10 +500,14 @@ impl Wine {
         // without the "Open File - Security Warning" of files from a network place
         let (key, value) = NO_ZONE_CHECKS;
         self.set_env(key, value);
+        // a .NET 1.1 game (32-bit): the loader's own framework (`dotnet11.rs`), not .NET 4
+        let dotnet11 = !pe64 && self.tricks.borrow().iter().any(|v| v == "dotnet11");
         // .NET 2.0 / 3.5 programs on the system's .NET 4 (Windows 11 has no 3.5: Top Gun's
         // helpers opened its "install an optional feature" window), nothing installed
-        let (key, value) = LATEST_CLR;
-        self.set_env(key, value);
+        if !dotnet11 {
+            let (key, value) = LATEST_CLR;
+            self.set_env(key, value);
+        }
         // the verbs' runtime DLLs: the loader's folder first in the game's PATH
         // XInput and XACT / XAudio2 2.x: built into Wine, used by many games no profile lists
         let mut verbs = self.tricks.borrow().clone();
@@ -515,6 +535,9 @@ impl Wine {
                 }
                 Ok(None) => {}
                 Err(e) => eprintln!("runtimes: not prepared, the game may miss DLLs: {e:#}"),
+            }
+            if dotnet11 {
+                self.use_dotnet11();
             }
         }
         // the games' DirectShow videos: LAV Filters from the loader's folder (dshow.rs)

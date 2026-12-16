@@ -31,8 +31,6 @@ use anyhow::{Context, Result, bail};
 
 use super::Wine;
 
-const URL: &str = "https://web.archive.org/web/20210505032023/http://download.microsoft.com/download/a/a/c/aac39226-8825-44ce-90e3-bf8203e74006/dotnetfx.exe";
-const SHA256: &str = "ba0e58ec93f2ffd54fc7c627eeca9502e11ab3c6fc85dcbeff113bd61d995bce";
 const LAUNCH_CONDITION: &[u8] = b"NOT (VersionNT64)";
 const LAUNCH_CONDITION_NEW: &[u8] = b"NOT (VersionNT65)";
 /// The DLLs native while installing and for the games.
@@ -229,4 +227,4 @@ mod stub_tests {
 }
 
 /// `dotnetfx.exe`: winetricks' cached copy, else downloaded into its cache.
-const INSTALLER: super::downloads::Download = super::downloads::Download { package: "dotnet11", url: URL, sha256: SHA256, file: "dotnetfx.exe" };
+const INSTALLER: super::downloads::Download = super::downloads::DOTNET11;

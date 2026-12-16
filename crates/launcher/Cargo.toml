@@ -22,6 +22,7 @@ libm = "0.2"
 liblzma = "0.4"
 backhand = { version = "0.25", default-features = false, features = ["gzip", "xz", "zstd", "lz4"] }
 cab = "0.6"
+msi = "0.11"
 sha2 = "0.10"
 md5 = { package = "md-5", version = "0.10" }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }

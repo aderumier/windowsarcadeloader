@@ -28,6 +28,7 @@ use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetModuleHandl
 use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READWRITE, PAGE_GUARD, PAGE_NOACCESS, PAGE_READWRITE, VirtualProtect, VirtualQuery};
 
 const IMAGE_DIRECTORY_ENTRY_IMPORT: usize = 1;
+const IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT: usize = 13;
 const ORDINAL_FLAG: usize = 1 << (usize::BITS - 1);
 
 unsafe fn read<T: Copy>(base: usize, offset: usize) -> T {
@@ -166,6 +167,77 @@ unsafe fn hook_import(base: usize, dll: &str, function: Import, replacement: usi
         }
         log!("iat: hooked {dll}!{function}");
         Some(original)
+    }
+}
+
+/// Same as [`hook_module`], for a function the module at `base` delay-loads (its delay-import
+/// table, `/DELAYLOAD`: the .NET shim's `mscoreei.dll` reads the registry so, through
+/// `ADVAPI32.dll`). The slot gets the replacement whether resolved yet or still the delay-load
+/// thunk; the original returned is `dll`'s export (`dll` is loaded for it).
+///
+/// # Safety
+/// See [`hook`]; `base` must be a loaded module.
+pub unsafe fn hook_delay_module(base: usize, dll: &str, function: &str, replacement: usize) -> Option<usize> {
+    unsafe {
+        let slot = find_delay_slot(base, dll, function)?;
+        if slot.read() == replacement {
+            return None;
+        }
+        let real = resolve(dll, Import::Name(function));
+        if real == 0 {
+            return None;
+        }
+        let mut old = unprotect(slot as usize)?;
+        slot.write(replacement);
+        VirtualProtect(slot.cast(), size_of::<usize>(), old, &mut old);
+        HOOKED.lock().unwrap().push((real, replacement));
+        log!("iat: hooked {dll}!{function} (delay-loaded)");
+        Some(real)
+    }
+}
+
+/// The delay-import slot of `dll!function` in the module at `base` (descriptors with RVAs only,
+/// `dlattrRva`: every linker since Visual C++ 7).
+unsafe fn find_delay_slot(base: usize, dll: &str, function: &str) -> Option<*mut usize> {
+    unsafe {
+        let nt = base + read::<u32>(base, 0x3C) as usize;
+        let optional = nt + 24;
+        let data_dirs = match read::<u16>(optional, 0) {
+            0x10b => optional + 96,
+            0x20b => optional + 112,
+            _ => return None,
+        };
+        let size = read::<u32>(optional, 56) as usize;
+        let rva = read::<u32>(data_dirs, IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT * 8) as usize;
+        if rva == 0 || rva >= size {
+            return None;
+        }
+        let ptr_size = size_of::<usize>();
+        let mut desc = base + rva;
+        while desc + 32 <= base + size {
+            let attributes = read::<u32>(desc, 0);
+            let name_rva = read::<u32>(desc, 4) as usize;
+            if name_rva == 0 {
+                return None;
+            }
+            let iat_rva = read::<u32>(desc, 12) as usize;
+            let names_rva = read::<u32>(desc, 16) as usize;
+            if attributes & 1 != 0 && name_rva < size && iat_rva < size && names_rva < size && c_str_eq(base + name_rva, dll) {
+                let mut i = 0;
+                loop {
+                    let entry = read::<usize>(base + names_rva, i * ptr_size);
+                    if entry == 0 {
+                        break;
+                    }
+                    if entry & ORDINAL_FLAG == 0 && entry + 2 < size && c_str_eq(base + entry + 2, function) {
+                        return Some((base + iat_rva + i * ptr_size) as *mut usize);
+                    }
+                    i += 1;
+                }
+            }
+            desc += 32; // ImgDelayDescr
+        }
+        None
     }
 }
 
@@ -430,5 +502,50 @@ mod pin_tests {
     #[test]
     fn found_dlls_pinned_missing_skipped() {
         assert_eq!(super::pin_dlls(&["kernel32.dll", "no-such-library-wal.dll"]), vec!["kernel32.dll".to_string()]);
+    }
+}
+
+#[cfg(test)]
+mod delay_tests {
+    /// A module image with one delay-loaded DLL (`ADVAPI32.dll`: RegCloseKey, RegOpenKeyExW).
+    fn image() -> Vec<usize> {
+        let mut words = vec![0usize; 0x1000 / size_of::<usize>()];
+        let bytes = unsafe { std::slice::from_raw_parts_mut(words.as_mut_ptr() as *mut u8, 0x1000) };
+        let put32 = |b: &mut [u8], at: usize, v: u32| b[at..at + 4].copy_from_slice(&v.to_le_bytes());
+        let p = size_of::<usize>();
+        put32(bytes, 0x3c, 0x80);
+        let optional = 0x80 + 24;
+        bytes[optional..optional + 2].copy_from_slice(&(if p == 8 { 0x20bu16 } else { 0x10b }).to_le_bytes());
+        put32(bytes, optional + 56, 0x1000);
+        let dirs = optional + if p == 8 { 112 } else { 96 };
+        put32(bytes, dirs + 13 * 8, 0x400);
+        put32(bytes, 0x400, 1);
+        put32(bytes, 0x404, 0x500);
+        put32(bytes, 0x40c, 0x600);
+        put32(bytes, 0x410, 0x700);
+        bytes[0x500..0x50d].copy_from_slice(b"ADVAPI32.dll\0");
+        bytes[0x802..0x80e].copy_from_slice(b"RegCloseKey\0");
+        bytes[0x822..0x830].copy_from_slice(b"RegOpenKeyExW\0");
+        for (i, (name, thunk)) in [(0x800usize, 0x1111usize), (0x820, 0x2222)].into_iter().enumerate() {
+            bytes[0x700 + i * p..0x700 + (i + 1) * p].copy_from_slice(&name.to_le_bytes()[..p]);
+            bytes[0x600 + i * p..0x600 + (i + 1) * p].copy_from_slice(&thunk.to_le_bytes()[..p]);
+        }
+        words
+    }
+
+    #[test]
+    fn delay_loaded_functions_hooked() {
+        let mut image = image();
+        let base = image.as_mut_ptr() as usize;
+        let slot = unsafe { super::find_delay_slot(base, "advapi32.dll", "RegOpenKeyExW") }.unwrap();
+        assert_eq!(slot as usize, base + 0x600 + size_of::<usize>());
+        assert!(unsafe { super::find_delay_slot(base, "advapi32.dll", "RegQueryValueExW") }.is_none());
+        assert!(unsafe { super::find_delay_slot(base, "kernel32.dll", "RegOpenKeyExW") }.is_none());
+        let original = unsafe { super::hook_delay_module(base, "advapi32.dll", "RegOpenKeyExW", 0x3333) }.unwrap();
+        assert_eq!(unsafe { slot.read() }, 0x3333);
+        assert_eq!(original, unsafe { super::resolve("advapi32.dll", super::Import::Name("RegOpenKeyExW")) });
+        assert_ne!(original, 0);
+        // once: a second hook finds its replacement there
+        assert!(unsafe { super::hook_delay_module(base, "advapi32.dll", "RegOpenKeyExW", 0x3333) }.is_none());
     }
 }

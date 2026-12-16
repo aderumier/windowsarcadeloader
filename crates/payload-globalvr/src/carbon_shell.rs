@@ -18,8 +18,9 @@
 //! * the startup checks (`Shell.am`'s script, "Please Wait") wait 45 s (Carbon) / 15 s (NASCAR)
 //!   before reading the I/O board (`ioBoardDelay = presentation.realTime + 45.0`: the cabinet's
 //!   USB board coming up), the payload's board answers at once: 1 s;
-//! * NASCAR's startup sets the screen mode with the NVIDIA control panel (`rundll32 nvcpl.dll`)
-//!   and waits for it: no wait (it fails);
+//! * NASCAR's and Carbon's startup set the screen mode with the NVIDIA control panel
+//!   (`rundll32 nvcpl.dll`) and wait for it: no wait (it fails), and the call not run
+//!   (`nvcpl.rs`: Windows' dialog);
 //! * NASCAR's attract reads the linked cabinets' packets every frame, none without the linking
 //!   plug-in: a script error each frame (its packet checked first);
 //! * NASCAR Racing 1.1's scenes send their state to the linked cabinets (`SendPacket`, a method
@@ -311,6 +312,8 @@ pub(crate) fn init() {
     }
     if exe == "amplayer.exe" {
         hook_scripts();
+        // the screen mode set with the NVIDIA control panel: not run (Windows' dialog)
+        crate::nvcpl::hook();
         if let Ok(spec) = std::env::var("WAL_GLOBALVR_SHELL_PATCHES") {
             wal_payload_common::patches::apply_list(&spec);
         }

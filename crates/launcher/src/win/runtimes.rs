@@ -111,7 +111,7 @@ pub fn local(verb: &str) -> bool {
 }
 
 fn kind(verb: &str) -> Kind {
-    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "openal" | "directplay" | "vcrun2003" | "vcrun2010" | "vcrun2012" | "vcrun2013") {
+    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "openal" | "directplay" | "vcrun2003" | "vcrun2010" | "vcrun2012" | "vcrun2013" | "dotnet11") {
         return Kind::Local;
     }
     match verb {
@@ -123,7 +123,7 @@ fn kind(verb: &str) -> Kind {
         "vcrun6" => Kind::Installer("the Visual C++ 6 runtime"),
         "vcrun2015" | "vcrun2017" | "vcrun2019" | "vcrun2022" => Kind::Installer("the Visual C++ 2015-2022 redistributable"),
         "physx" => Kind::Installer("NVIDIA PhysX System Software"),
-        "dotnet11" | "dotnet20" | "dotnet20sp2" | "dotnet35" => Kind::Installer(".NET Framework 3.5 (Windows feature, includes 2.0)"),
+        "dotnet20" | "dotnet20sp2" | "dotnet35" => Kind::Installer(".NET Framework 3.5 (Windows feature, includes 2.0)"),
         _ => Kind::Installer("its runtime (no Windows rule for this verb)"),
     }
 }
@@ -163,8 +163,40 @@ impl Runtimes {
         (self.done(LAVFILTERS, arch) && dir.join("LAVSplitter.ax").is_file()).then_some(dir)
     }
 
+    /// The .NET Framework 1.1's folder (`dotnet11.rs`, 32-bit only), when there.
+    pub fn dotnet11(&self) -> Option<PathBuf> {
+        let dir = self.dir.join("x86").join(super::dotnet11::DIR);
+        (self.done("dotnet11", "x86") && dir.join(super::dotnet11::VERSION).join("mscorwks.dll").is_file()).then_some(dir)
+    }
+
+    /// The .NET Framework 1.1 into `runtimes/x86/dotnet11` (`dotnet11.rs`): its files, the
+    /// system's `mscoreei.dll` beside them (the .NET shim looks for it under the install root).
+    fn install_dotnet11(&self) -> Result<()> {
+        let dir = self.dir.join("x86").join(super::dotnet11::DIR);
+        for (path, data) in super::dotnet11::files(&self.read(&downloads::DOTNET11)?)? {
+            let path = dir.join(path);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+            }
+            fs::write(&path, data).with_context(|| format!("writing {}", path.display()))?;
+        }
+        let windir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()));
+        let shim = windir.join("Microsoft.NET").join("Framework").join("v4.0.30319").join("mscoreei.dll");
+        let v4 = dir.join("v4.0.30319");
+        fs::create_dir_all(&v4)?;
+        fs::copy(&shim, v4.join("mscoreei.dll")).with_context(|| format!("copying {}", shim.display()))?;
+        Ok(())
+    }
+
     /// `verb`'s DLLs for `arch` downloaded and taken out into the folder, recorded.
     pub fn install(&self, verb: &str, arch: &str) -> Result<()> {
+        if verb == "dotnet11" {
+            // 32-bit only (the framework's 1.1 runtime)
+            if arch == "x86" {
+                self.install_dotnet11().context("runtime dotnet11 (x86)")?;
+            }
+            return self.record(verb, arch);
+        }
         // folders of their own: LAV Filters, DirectPlay (Windows' own stub DLLs of the same names
         // stay first in the DLL search; the payload loads these itself)
         let dir = match verb {
@@ -177,7 +209,13 @@ impl Runtimes {
             let path = dir.join(name);
             fs::write(&path, data).with_context(|| format!("writing {}", path.display()))?;
         }
+        self.record(verb, arch)
+    }
+
+    /// `verb` recorded done for `arch`.
+    fn record(&self, verb: &str, arch: &str) -> Result<()> {
         let record = self.dir.join(arch).join(RECORD);
+        fs::create_dir_all(self.dir.join(arch))?;
         let mut list = fs::read_to_string(&record).unwrap_or_default();
         list.push_str(verb);
         list.push('\n');
