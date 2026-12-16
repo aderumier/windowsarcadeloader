@@ -82,6 +82,34 @@ fn bound(addr: [u8; 4]) -> Option<[u8; 4]> {
     (addr == crate::netenv::iface()).then_some([0, 0, 0, 0])
 }
 
+/// amdaemon's binds: any of the subnet's addresses (the one its `netsh` gave the adapter,
+/// `netsh.rs`) is every address.
+fn bound_in_subnet(addr: [u8; 4], subnet: [u8; 4]) -> Option<[u8; 4]> {
+    (addr[..3] == subnet[..3] && !matches!(addr[3], 0 | 255)).then_some([0, 0, 0, 0])
+}
+
+unsafe extern "system" fn daemon_bind(socket: usize, address: *const u8, length: i32) -> i32 {
+    let real: unsafe extern "system" fn(usize, *const u8, i32) -> i32 = unsafe { std::mem::transmute(BIND.load(Ordering::Relaxed)) };
+    match mapped(address, length, |a| bound_in_subnet(a, crate::netenv::iface())) {
+        Some(m) => {
+            trace(format_args!("amdaemon binds port {} on every address", u16::from_be_bytes([m[2], m[3]])));
+            unsafe { real(socket, m.as_ptr(), length) }
+        }
+        None => unsafe { real(socket, address, length) },
+    }
+}
+
+/// amdaemon: its sockets bound to the cabinet's address (absent from the PC: its beacons, error
+/// 10049 on Windows, Initial D THE ARCADE stopped on error 4105) bound to every address.
+pub(crate) fn init_daemon() {
+    let f = daemon_bind as *const () as usize;
+    let orig = unsafe { iat::hook_ordinal(iat::game_module(), "WS2_32.dll", 2, f) }.or_else(|| unsafe { iat::hook("ws2_32.dll", "bind", f) });
+    match orig {
+        Some(orig) => BIND.store(orig, Ordering::Relaxed),
+        None => log!("udp: amdaemon's WS2_32 bind not imported"),
+    }
+}
+
 fn sent(addr: [u8; 4]) -> Option<[u8; 4]> {
     let subnet = crate::netenv::iface();
     if addr == [255; 4] || (addr[..3] == subnet[..3] && addr[3] == 255) {
@@ -189,5 +217,18 @@ fn serve_echo() {
             }
             Err(e) => log!("udp: echo port {}: {e}", echo_port(i)),
         });
+    }
+}
+
+#[cfg(test)]
+mod daemon_tests {
+    #[test]
+    fn subnet_binds_mapped() {
+        let subnet = [192, 168, 158, 5];
+        assert_eq!(super::bound_in_subnet([192, 168, 158, 6], subnet), Some([0; 4]));
+        assert_eq!(super::bound_in_subnet([192, 168, 158, 5], subnet), Some([0; 4]));
+        assert_eq!(super::bound_in_subnet([192, 168, 158, 255], subnet), None);
+        assert_eq!(super::bound_in_subnet([127, 0, 0, 1], subnet), None);
+        assert_eq!(super::bound_in_subnet([0, 0, 0, 0], subnet), None);
     }
 }
