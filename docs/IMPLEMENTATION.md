@@ -73,7 +73,7 @@ games/, wine-runners/, wine-prefix/   local data (git-ignored)
   for future 64-bit games.
 * `./build.sh` (env `PROFILE=dev` for debug builds) produces `dist/arcade-launcher` and
   `dist/payloads/wal_nesica.dll`. A new payload must be added to `build.sh`.
-* Wine runner: the default runner is `GE-Proton11-17-x86_64` (`wine-runners/`); **all game
+* Wine runner: the default runner is `GE-Proton11-19-x86_64` (`wine-runners/`); **all game
   tests must run on it**. When rebuilding a wine DLL (e.g. `quartz.dll` hotfixes), build from
   the GE-Proton source tree (local clone `~/code/protonge`, GE patch set applied) — never from
   plain upstream wine: the GE video stack (`quartz` + `winedmo`/`msdmo`, GStreamer-backed) only
@@ -444,9 +444,21 @@ game that cannot share the prefix sets its own `prefix` (and `prefix_tricks`).
 Runner hotfixes: `tools/runner-hotfixes.py [runner...]` patches known bugs of runner builds in
 place (exact byte match, `<file>.orig` backup, idempotent), until the fix ships in a release.
 
-GE-Proton11-17 (default runner since 2026-12-06) is the plain GitHub release
+GE-Proton11-19 (default runner since 2026-12-16) is the GitHub release
+(`GE-Proton11-19-x86_64.tar.gz`, sha512 checked) plus `bin/winetricks`, with one file rebuilt:
+`lib/wine/x86_64-unix/win32u.so` (GE-Proton11-19's wine tree with the fix of GE branch
+`winex11-fullscreen-child-gl`). Since GE-Proton11-15 (GE commit 86f86f86, "draw the child
+windows of exclusive fullscreen GL windows scaled"), an exclusive fullscreen window with a
+visible child keeps its window surface and cuts holes in its GL client window over the
+children: the Global VR frontends (NASCAR Team Racing, Need for Speed Carbon, Redline Rampage,
+Twisted), whose GL window a docking window covers entirely, showed a white window. The fix
+presents the frames over a child covering the whole client area, as before. Only the 64-bit
+unix library: games run through WoW64. GE-Proton11-18 skipped. The prefix archives (`full`,
+`dotnet11`, `dotnet48`) are rebuilt on it.
+
+GE-Proton11-17 (default runner 2026-12-06 to 2026-12-16) was the plain GitHub release
 (`GE-Proton11-17-x86_64.tar.gz`, sha512 checked) plus `bin/winetricks`, nothing rebuilt
-(GE-Proton11-16 skipped). The prefix archives (`full`, `dotnet11`, `dotnet48`) are rebuilt on it.
+(GE-Proton11-16 skipped).
 
 GE-Proton11-15 (default runner 2026-11-30 to 2026-12-06) was the plain GitHub release
 (`GE-Proton11-15-x86_64.tar.gz`, sha512 checked) plus `bin/winetricks`, nothing rebuilt: it ships
