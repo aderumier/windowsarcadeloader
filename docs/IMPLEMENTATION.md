@@ -454,7 +454,11 @@ children: the Global VR frontends (NASCAR Team Racing, Need for Speed Carbon, Re
 Twisted), whose GL window a docking window covers entirely, showed a white window. The fix
 presents the frames over a child covering the whole client area, as before. Only the 64-bit
 unix library: games run through WoW64. GE-Proton11-18 skipped. The prefix archives (`full`,
-`dotnet11`, `dotnet48`) are rebuilt on it.
+`dotnet11`, `dotnet48`) are rebuilt on it. gxvk (Glide on Vulkan, `v0.2-WIP-6-gc6d68eae`:
+`lib/wine/gxvk/i386-windows/glide*.dll`, Xtom 3D's `{runner}` file) is not part of the GE
+releases: it was added to the GE-Proton11-12 runner and lost with the plain 11-14 / 11-17 /
+11-19 releases ("profile file ... missing": Xtom 3D did not start); each new runner gets
+`lib/wine/gxvk` copied from the previous one.
 
 GE-Proton11-17 (default runner 2026-12-06 to 2026-12-16) was the plain GitHub release
 (`GE-Proton11-17-x86_64.tar.gz`, sha512 checked) plus `bin/winetricks`, nothing rebuilt
