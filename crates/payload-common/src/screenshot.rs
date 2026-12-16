@@ -73,6 +73,11 @@
 //!   with `UpdateSurface` (Koihime Enbu: 1-level system memory sprites into full mip chain
 //!   textures, the characters stayed invisible).
 //!
+//! * `WAL_D3D9_LOCK_SLACK=1`: a dynamic texture's `LockRect` returns a buffer of twice the
+//!   level's size, copied to the texture at `UnlockRect`: for games writing past the locked
+//!   rectangle (Pleasant Goat and Big Big Wolf Happy Happy Playground copies its movies' chroma
+//!   planes at the luma's width: the driver's buffer ended there on Windows, an access violation
+//!   a few minutes into its attract; Wine's and older drivers' had room after it).
 //! * `WAL_D3D9_TRACE=1`: logs the device caps' TextureCaps, texture creations, viewports and
 //!   presents per second
 //!   (finding how a game sizes its pictures).
@@ -193,6 +198,7 @@ static POW2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
 static MULTITHREADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static QUERY_FIX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static UPDATE_TEXTURE_FIX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static LOCK_SLACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static FULLSCREEN_SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
 /// `WAL_D3D9_BORDERLESS_SIZE`: the back buffer of a fullscreen device made borderless.
 static BORDERLESS_SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
@@ -372,13 +378,15 @@ pub fn init() {
     QUERY_FIX.store(query_fix, Ordering::Relaxed);
     let update_texture_fix = std::env::var("WAL_D3D9_UPDATE_TEXTURE_FIX").is_ok_and(|v| v == "1");
     UPDATE_TEXTURE_FIX.store(update_texture_fix, Ordering::Relaxed);
+    let lock_slack = std::env::var("WAL_D3D9_LOCK_SLACK").is_ok_and(|v| v == "1");
+    LOCK_SLACK.store(lock_slack, Ordering::Relaxed);
     let trace = std::env::var("WAL_D3D9_TRACE").is_ok_and(|v| v == "1");
     TRACE.store(trace, Ordering::Relaxed);
     let pow2 = std::env::var("WAL_D3D9_POW2").is_ok_and(|v| v == "1");
     POW2.store(pow2, Ordering::Relaxed);
     let multithreaded = std::env::var("WAL_D3D9_MULTITHREADED").is_ok_and(|v| v == "1");
     MULTITHREADED.store(multithreaded, Ordering::Relaxed);
-    if crate::border::config().is_none() && secs.is_none() && size.is_none() && windowed_size.is_none() && aspect.is_none() && source.is_none() && max_fps.is_none() && !force && !query_fix && !update_texture_fix && !trace && !pow2 && !multithreaded && !borderless() {
+    if crate::border::config().is_none() && secs.is_none() && size.is_none() && windowed_size.is_none() && aspect.is_none() && source.is_none() && max_fps.is_none() && !force && !query_fix && !update_texture_fix && !lock_slack && !trace && !pow2 && !multithreaded && !borderless() {
         return;
     }
     // the game and the DLLs of its directory (engines creating the device themselves), also
@@ -545,8 +553,10 @@ unsafe fn wrap_device_slots(dev: P) {
         if TRACE.load(Ordering::Relaxed) || POW2.load(Ordering::Relaxed) {
             patch(dev, DEV_GET_DEVICE_CAPS, dev_caps as *const () as usize, &ORIG_DEV_CAPS);
         }
-        if TRACE.load(Ordering::Relaxed) {
+        if TRACE.load(Ordering::Relaxed) || LOCK_SLACK.load(Ordering::Relaxed) {
             patch(dev, DEV_CREATE_TEXTURE, create_texture as *const () as usize, &ORIG_CREATE_TEXTURE);
+        }
+        if TRACE.load(Ordering::Relaxed) {
             patch(dev, DEV_SET_VIEWPORT, set_viewport as *const () as usize, &ORIG_SET_VIEWPORT);
         }
         if UPDATE_TEXTURE_FIX.load(Ordering::Relaxed) {
@@ -605,11 +615,111 @@ unsafe extern "system" fn create_texture(
     let orig: unsafe extern "system" fn(P, u32, u32, u32, u32, u32, u32, *mut P, P) -> HRESULT =
         unsafe { std::mem::transmute(ORIG_CREATE_TEXTURE.load(Ordering::Relaxed)) };
     let hr = unsafe { orig(dev, w, h, levels, usage, format, pool, out, shared) };
+    if hr >= 0 && LOCK_SLACK.load(Ordering::Relaxed) && usage & D3DUSAGE_DYNAMIC != 0 && !out.is_null() && !unsafe { *out }.is_null() {
+        unsafe { lock_slack::watch(*out) };
+    }
+    if !TRACE.load(Ordering::Relaxed) {
+        return hr;
+    }
     // the game's many small textures are noise: from 256 pixels
     if w >= 256 || h >= 256 {
         log!("d3d9: texture {w}x{h} levels {levels} usage {usage:#x} format {format} pool {pool}: {hr:#x}");
     }
     hr
+}
+
+const D3DUSAGE_DYNAMIC: u32 = 0x200;
+
+/// `WAL_D3D9_LOCK_SLACK`: the dynamic textures' locks in buffers with room after the level.
+mod lock_slack {
+    use super::{HRESULT, P, patch};
+    use std::collections::{HashMap, HashSet};
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    const TEX_GET_LEVEL_DESC: usize = 17;
+    const TEX_LOCK_RECT: usize = 19;
+    const TEX_UNLOCK_RECT: usize = 20;
+    static ORIG_LOCK: AtomicUsize = AtomicUsize::new(0);
+    static ORIG_UNLOCK: AtomicUsize = AtomicUsize::new(0);
+
+    /// A locked level: the texture's memory and its size, the buffer the game got.
+    struct Lock {
+        bits: usize,
+        size: usize,
+        shadow: Vec<u8>,
+    }
+
+    /// The watched textures; their locked levels by (texture, level).
+    static WATCHED: Mutex<Option<HashSet<usize>>> = Mutex::new(None);
+    static LOCKS: Mutex<Option<HashMap<(usize, u32), Lock>>> = Mutex::new(None);
+
+    /// The bytes of a locked level (its rows at their pitch) and the buffer given instead.
+    pub(super) fn sizes(pitch: i32, height: u32) -> Option<(usize, usize)> {
+        let size = usize::try_from(pitch).ok()?.checked_mul(height as usize)?;
+        (size > 0).then_some((size, size * 2))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn lock_buffer_sizes() {
+            // a 360x288 L8 chroma plane at a 384-byte pitch: the 720-byte rows written fit
+            let (size, room) = super::sizes(384, 288).unwrap();
+            assert_eq!(size, 384 * 288);
+            assert!(room >= 287 * 384 + 720);
+            assert_eq!(super::sizes(-4, 10), None);
+            assert_eq!(super::sizes(0, 10), None);
+        }
+    }
+
+    pub(super) unsafe fn watch(tex: P) {
+        WATCHED.lock().unwrap().get_or_insert_with(HashSet::new).insert(tex as usize);
+        unsafe {
+            patch(tex, TEX_LOCK_RECT, lock_rect as *const () as usize, &ORIG_LOCK);
+            patch(tex, TEX_UNLOCK_RECT, unlock_rect as *const () as usize, &ORIG_UNLOCK);
+        }
+    }
+
+    unsafe fn level_height(tex: P, level: u32) -> Option<u32> {
+        // D3DSURFACE_DESC: Format, Type, Usage, Pool, MultiSampleType, MultiSampleQuality,
+        // Width, Height
+        let mut desc = [0u32; 8];
+        let get: unsafe extern "system" fn(P, u32, *mut u32) -> HRESULT = unsafe { std::mem::transmute(super::method(tex, TEX_GET_LEVEL_DESC)) };
+        (unsafe { get(tex, level, desc.as_mut_ptr()) } >= 0).then_some(desc[7])
+    }
+
+    /// D3DLOCKED_RECT: Pitch, pBits.
+    unsafe extern "system" fn lock_rect(tex: P, level: u32, locked: *mut usize, rect: *const i32, flags: u32) -> HRESULT {
+        let orig: unsafe extern "system" fn(P, u32, *mut usize, *const i32, u32) -> HRESULT = unsafe { std::mem::transmute(ORIG_LOCK.load(Ordering::Relaxed)) };
+        let hr = unsafe { orig(tex, level, locked, rect, flags) };
+        if hr < 0 || locked.is_null() || !rect.is_null() || !WATCHED.lock().unwrap().as_ref().is_some_and(|w| w.contains(&(tex as usize))) {
+            return hr;
+        }
+        let pitch = unsafe { *locked } as i32;
+        let bits = unsafe { *locked.add(1) };
+        let Some((size, room)) = unsafe { level_height(tex, level) }.and_then(|h| sizes(pitch, h)) else { return hr };
+        let mut locks = LOCKS.lock().unwrap();
+        let lock = locks.get_or_insert_with(HashMap::new).entry((tex as usize, level)).or_insert_with(|| Lock { bits, size, shadow: Vec::new() });
+        lock.bits = bits;
+        lock.size = size;
+        lock.shadow.resize(room, 0);
+        // the level's contents, for a lock that only changes a part of it
+        unsafe { std::ptr::copy_nonoverlapping(bits as *const u8, lock.shadow.as_mut_ptr(), size) };
+        unsafe { *locked.add(1) = lock.shadow.as_mut_ptr() as usize };
+        hr
+    }
+
+    unsafe extern "system" fn unlock_rect(tex: P, level: u32) -> HRESULT {
+        let orig: unsafe extern "system" fn(P, u32) -> HRESULT = unsafe { std::mem::transmute(ORIG_UNLOCK.load(Ordering::Relaxed)) };
+        if let Some(lock) = LOCKS.lock().unwrap().as_mut().and_then(|l| l.get_mut(&(tex as usize, level))) {
+            if lock.bits != 0 {
+                unsafe { std::ptr::copy_nonoverlapping(lock.shadow.as_ptr(), lock.bits as *mut u8, lock.size) };
+                lock.bits = 0;
+            }
+        }
+        unsafe { orig(tex, level) }
+    }
 }
 
 /// D3DVIEWPORT9: X, Y, Width, Height, MinZ, MaxZ.

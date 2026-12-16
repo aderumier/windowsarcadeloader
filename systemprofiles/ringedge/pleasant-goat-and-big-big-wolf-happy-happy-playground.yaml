@@ -58,6 +58,10 @@ env:
   WAL_RINGEDGE_DS_FILE: ../SBVG_Table.dat
   # the cabinet's 1024x768 monitor (mxGetHwInfo.ini): DIP switches SW5-7 = 3
   WAL_RINGEDGE_DIPSW: "BF"
+  # its movies' chroma planes copied at the luma's width, past the 360x288 textures' locked
+  # rectangle: an access violation a few minutes into its attract on Windows (no room after
+  # the driver's buffer); the locks get buffers with room
+  WAL_D3D9_LOCK_SLACK: "1"
   # The RingWide launcher mode requires 16 GP outputs and a 1P 22-button JVS profile.
   WAL_TYPEX_JVS_LAYOUT: happy-playground
   WAL_TYPEX_JVS_OUTPUTS: "16"
