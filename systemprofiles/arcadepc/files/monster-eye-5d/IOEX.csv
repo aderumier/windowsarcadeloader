@@ -1,0 +1,5 @@
+//,gun monitor distance,top,bottom,left,right,top VR,bottom VR,left VR,right VR,top bias,bottom bias,left bias,right bias,Check sum
+GUN_VR_1P,1000000,1000,1000,1000,1000,100,4000,4000,100,0,0,0,0,942868
+GUN_VR_2P,1000000,1000,1000,1000,1000,100,4000,4000,100,0,0,0,0,942868
+//,[0] Lowest, [0] Hightest, [1] Lowest, [1] Hightest, ...etc
+AIR_SPRING,0,0,0,0,0,0,0,0,

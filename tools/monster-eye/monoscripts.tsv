@@ -1,0 +1,962 @@
+# Monster Eye 5D: the MonoScripts of sharedassets0.assets (tools/monster-eye/README.md)
+# path id	assembly	namespace	class	evidence
+21	Assembly-CSharp.dll		LightSettingPushPopTriggerAction	no readable component: a remaining class
+22	Assembly-CSharp.dll		LifeCollectionObject	no readable component: a remaining class
+23	Assembly-CSharp-firstpass.dll		GrayscaleColorEffect	no readable component: a remaining class
+24	Assembly-CSharp.dll		GameStageNumberTriggerCondition	no readable component: a remaining class
+25	Assembly-CSharp.dll		InvAttachmentPoint	no readable component: a remaining class
+26	Assembly-CSharp-firstpass.dll		ImageEffectBase	no readable component: a remaining class
+27	Assembly-CSharp.dll		GameStageTriggerCondition	no readable component: a remaining class
+28	Assembly-CSharp.dll		FlyCam	no readable component: a remaining class
+29	Assembly-CSharp.dll		LagRotation	no readable component: a remaining class
+30	Assembly-CSharp.dll		IOTest	no readable component: a remaining class
+31	Assembly-CSharp.dll		MegaAttach	no readable component: a remaining class
+34	Assembly-CSharp.dll		InGameResultBase	no readable component: a remaining class
+35	Assembly-CSharp.dll		InvEquipment	no readable component: a remaining class
+36	Assembly-CSharp.dll		UICenterOnChild	no readable component: a remaining class
+37	Assembly-CSharp-firstpass.dll		GlowEffect	no readable component: a remaining class
+38	Assembly-CSharp.dll		HunterUITimerBar	no readable component: a remaining class
+39	Assembly-CSharp.dll		HitframeCollection	no readable component: a remaining class
+46	Assembly-CSharp.dll		LightmapSettingAddTriggerAction	no readable component: a remaining class
+49	Assembly-CSharp.dll		LoadLevelOnClick	no readable component: a remaining class
+50	Assembly-CSharp.dll		LayerObjectCollisionTriggerCondition	no readable component: a remaining class
+52	Assembly-CSharp.dll		XtionTakePhoto	no readable component: a remaining class
+53	Assembly-CSharp.dll		CSB_RotateScript	no readable component: a remaining class
+54	Assembly-CSharp.dll		T4MPlantObjSC	no readable component: a remaining class
+55	Assembly-CSharp.dll		PlayerOnHitEnergyReceiver	layout+references 32 candidates, GameObject names; 2 components
+57	Assembly-CSharp.dll		PlayerAddEPTriggerAction	no readable component: a remaining class
+58	Assembly-CSharp.dll		AnyCombatAttackEndTriggerCondition	no readable component: a remaining class
+60	Assembly-CSharp.dll		UISignLogic	layout+references 9 candidates, GameObject names; 1 components
+62	Assembly-CSharp.dll		Hitframe	pinned: 5119 components on monster bones and @Root, bool fields valid
+63	Assembly-CSharp.dll		UIAttentionIdleLogic	layout+references 33 candidates, GameObject names; 1 components
+65	Assembly-CSharp.dll		NISkeletonController	no readable component: a remaining class
+66	Assembly-CSharp.dll		PoseMatchLevelOptions	no readable component: a remaining class
+68	Assembly-CSharp.dll		WeaponFireCameraShake	no readable component: a remaining class
+69	Assembly-CSharp.dll		IgnoreTimeScale	layout+references 106 candidates, GameObject names; 13 components
+70	Assembly-CSharp.dll		OpenNISettingsManager	layout+references unique; 2 components
+71	Assembly-CSharp-firstpass.dll		CombineChildren	no readable component: a remaining class
+73	UnityEngine.UI.dll	UnityEngine.EventSystems	StandaloneInputModule	no readable component: a remaining class
+75	Assembly-CSharp.dll		TweenRotation	layout+references 6 candidates, GameObject names; 33 components
+76	Assembly-CSharp.dll		NextCameraClipTriggerAction	no readable component: a remaining class
+77	Assembly-CSharp.dll		CombatObjectActiveTriggerCondition	layout+references 31 candidates, GameObject names; 24 components
+78	Assembly-CSharp.dll		UIViewport	no readable component: a remaining class
+79	Assembly-CSharp.dll		MegaWarp	no readable component: a remaining class
+80	Assembly-UnityScript-firstpass.dll		BloomAndLensFlares	no readable component: a remaining class
+81	Assembly-CSharp.dll		SoundColliderTriggerController	layout+references 34 candidates, GameObject names; 21 components
+82	Assembly-CSharp.dll		UISightLineSingleLogic	layout+references 15 candidates, GameObject names; 2 components
+84	Assembly-CSharp.dll		UIGrid	layout+references 18 candidates, GameObject names; 9 components
+85	Assembly-CSharp.dll		DeluxeEffectParaBoxSet	layout+references unique; 7 components
+86	Assembly-CSharp.dll		OnHurtPlayerHUDEffect	layout+references 5 candidates, GameObject names; 10858 components
+87	Assembly-CSharp.dll		NGUIScaleProgress	no readable component: a remaining class
+88	Assembly-CSharp.dll		WhiffEffectTriggerAction	layout+references 18 candidates, GameObject names; 12 components
+89	Assembly-CSharp.dll		LightShadowTypeTriggerAction	layout+references unique; 3 components
+90	Assembly-CSharp.dll		AnyCombatAttackUseTriggerCondition	no readable component: a remaining class
+92	Assembly-CSharp.dll		OnHurtPlayerHUDEffectHUDBridgeConfig	layout+references 3 candidates, GameObject names; 1 components
+93	Assembly-CSharp.dll		ToggleMultiCore	no readable component: a remaining class
+94	Assembly-CSharp.dll		MegaBulge	no readable component: a remaining class
+95	Assembly-CSharp.dll		MegaPageFlip	no readable component: a remaining class
+97	Assembly-CSharp.dll		UIButtonActivate	no readable component: a remaining class
+100	Assembly-CSharp.dll		UIFont	layout+references unique; 1 components
+101	Assembly-CSharp.dll		ClickParticalEvent	layout+references 8 candidates, GameObject names; 42 components
+102	UnityEngine.UI.dll	UnityEngine.UI	ToggleGroup	no readable component: a remaining class
+103	Assembly-CSharp.dll		Ops_TimeSettingPage	layout+references 7 candidates, GameObject names; 1 components
+104	Assembly-CSharp.dll		SceneEnableObjectTriggerAction	no readable component: a remaining class
+105	Assembly-CSharp.dll		NIRadarViewerUtility	layout+references 4 candidates, GameObject names; 1 components
+106	Assembly-CSharp.dll		TextureAnimation	layout+references 16 candidates, GameObject names; 4 components
+108	UnityEngine.UI.dll	UnityEngine.UI	ScrollRect	no readable component: a remaining class
+110	UnityEngine.UI.dll	UnityEngine.UI	Slider	no readable component: a remaining class
+111	Assembly-CSharp.dll		NGUILabelChange	no readable component: a remaining class
+113	UnityEngine.UI.dll	UnityEngine.UI	Shadow	no readable component: a remaining class
+115	Assembly-CSharp.dll		EquipItems	no readable component: a remaining class
+116	Assembly-CSharp.dll		SpAtkEnergyConsumer	layout+references 101 candidates, GameObject names; 2 components
+117	UnityEngine.UI.dll	UnityEngine.UI	RawImage	layout+references 7 candidates, GameObject names; 4 components
+118	Assembly-CSharp.dll		Ops_NameData_ENG	no readable component: a remaining class
+119	Assembly-CSharp.dll		NGUIDebug	no readable component: a remaining class
+120	Assembly-CSharp.dll		TriggerConditionEnableTriggerAction	layout+references unique; 176 components
+121	Assembly-CSharp.dll		NIHunterPlayerManager	layout+references 14 candidates, GameObject names; 1 components
+122	Assembly-CSharp.dll		TweenColorAll	layout+references 2 candidates, GameObject names; 21 components
+123	Assembly-CSharp.dll		MegaCurveSculptLayered	no readable component: a remaining class
+125	Assembly-CSharp.dll		AnimationRendererVFX	layout+references 18 candidates, GameObject names; 1 components
+126	Assembly-CSharp.dll		CombatObjectDamageTriggerAction	layout+references 9 candidates, GameObject names; 5 components
+127	Assembly-CSharp.dll		ChatInput	no readable component: a remaining class
+128	Assembly-CSharp.dll		DeferredProjector	no readable component: a remaining class
+129	Assembly-CSharp.dll		HunterUIManager	layout+references 4 candidates, GameObject names; 1 components
+130	Assembly-CSharp.dll		WeaknessHitframeDealyEnableCondition	no readable component: a remaining class
+132	Assembly-CSharp.dll		PoseSensor	layout+references unique; 1 components
+133	Assembly-CSharp.dll		Ops_VolumnSettingPage	layout+references unique; 1 components
+134	DecalSystem.Runtime.dll	Edelweiss.DecalSystem	DecalsMeshRenderer	no readable component: a remaining class
+135	Assembly-CSharp.dll		MegaFFD2x2x2	no readable component: a remaining class
+136	Assembly-CSharp.dll		AnimationUtilUpdater	layout+references 97 candidates, GameObject names; 1 components
+137	Assembly-CSharp.dll		RadialBlurTriggerAction	layout+references 2 candidates, GameObject names; 31 components
+138	Assembly-CSharp.dll		RadialBlur	layout+references unique; 2 components
+141	Assembly-CSharp.dll		CombatManagerDebugger	layout+references unique; 1 components
+142	Assembly-CSharp.dll		ShaderUVAnimation	no readable component: a remaining class
+143	Assembly-CSharp-firstpass.dll		DS_DecalProjector	no readable component: a remaining class
+144	Assembly-CSharp.dll		CombatObjectRagdollTriggerAction	layout+references 4 candidates, GameObject names; 503 components
+145	Assembly-CSharp-firstpass.dll		TwirlEffect	no readable component: a remaining class
+147	Assembly-CSharp.dll		TimeLineInitInfoBehavior	no readable component: a remaining class
+148	DecalSystem.Runtime.dll	Edelweiss.DecalSystem	SkinnedDecalsMeshRenderer	no readable component: a remaining class
+150	Assembly-CSharp.dll		HunterLanguageTriggerCondition	layout+references 20 candidates, GameObject names; 8 components
+151	Assembly-CSharp.dll		MemoryLogger	no readable component: a remaining class
+152	Assembly-CSharp.dll		MegaCollisionDeform	no readable component: a remaining class
+153	Assembly-CSharp-firstpass.dll		CombineChildrenExtend	no readable component: a remaining class
+154	Assembly-CSharp.dll		UIButtonPlayAnimation	no readable component: a remaining class
+157	Assembly-CSharp.dll		SightHUDController	no readable component: a remaining class
+158	Assembly-UnityScript-firstpass.dll		NoiseAndGrain	no readable component: a remaining class
+159	Assembly-CSharp.dll		MonsterDemo	no readable component: a remaining class
+160	UnityEngine.UI.dll	UnityEngine.EventSystems	PhysicsRaycaster	no readable component: a remaining class
+163	Assembly-CSharp.dll		NGUIShaking	layout+references unique; 5 components
+165	Assembly-CSharp.dll		AnimationEventCounterTriggerCondition	layout+references unique; 42 components
+166	Assembly-CSharp.dll		WeaponEffectStageReleaser	layout+references 7 candidates, GameObject names; 1 components
+167	Assembly-CSharp.dll		ScreenSpaceSubsurfaceScattering	no readable component: a remaining class
+169	Assembly-CSharp.dll		NIJointHistoryDB	layout+references unique; 1 components
+172	Assembly-CSharp.dll		MegaMorphOMatic	no readable component: a remaining class
+175	Assembly-CSharp.dll		CombatObjectDamageReceiver	Player-0/1; required by PlayerOnHitEnergyReceiver (55) and PlayerBeImmuneCombatDamage (988)
+176	Assembly-CSharp.dll		BoxTrigger	layout+references 29 candidates, GameObject names; 1 components
+178	Assembly-CSharp.dll		FeatureSkeleton	no readable component: a remaining class
+181	Assembly-CSharp.dll		CombatPathsLeaveTriggerCondition	layout+references 21 candidates, GameObject names; 3 components
+182	Assembly-CSharp.dll		UISlicedSprite	layout+references 4 candidates, GameObject names; 1464 components
+183	Assembly-CSharp.dll		Buoyancy	layout+references 18 candidates, GameObject names; 1 components
+184	Assembly-CSharp.dll		UIDraggableCamera	no readable component: a remaining class
+186	Assembly-CSharp.dll		MegaHump	no readable component: a remaining class
+187	Assembly-CSharp.dll		UICheckboxControlledObject	no readable component: a remaining class
+188	Assembly-CSharp.dll		UIButtonColor	no readable component: a remaining class
+189	Assembly-CSharp.dll		AnimationSampleAudioTest	no readable component: a remaining class
+190	Assembly-CSharp.dll		MegaModifyObject	no readable component: a remaining class
+191	Assembly-CSharp.dll		MegaToggleMultiCore	no readable component: a remaining class
+192	Assembly-CSharp.dll		Ops_LightTestingPage	layout+references unique; 1 components
+195	Assembly-CSharp.dll		SoundPrefabController	no readable component: a remaining class
+196	Assembly-CSharp.dll		SoundSelectStageUI	layout+references 97 candidates, GameObject names; 8 components
+197	Assembly-CSharp.dll		PlayerMateRevivedHealReceiver	layout+references 15 candidates, GameObject names; 2 components
+198	Assembly-CSharp.dll		SeparateGlowEffect	layout+references unique; 5 components
+199	Assembly-CSharp.dll		WeaknessHitframeBreakEffectGenerator	layout+references 19 candidates, GameObject names; 1 components
+200	Assembly-CSharp.dll		UIScrollBar	no readable component: a remaining class
+201	Assembly-UnityScript-firstpass.dll		AntialiasingAsPostEffect	no readable component: a remaining class
+202	Assembly-CSharp.dll		MegaWaveWarp	no readable component: a remaining class
+203	Assembly-CSharp.dll		TweenNumber	layout+references unique; 2 components
+204	Assembly-CSharp.dll		TimeLineInitInfoAllBehavior	layout+references 98 candidates, GameObject names; 5 components
+205	Assembly-CSharp.dll		WeaknessHitframe	no readable component: a remaining class
+206	Assembly-CSharp.dll		SimpleSkeletonCheck	no readable component: a remaining class
+207	Assembly-CSharp.dll		MegaFFD3x3x3	no readable component: a remaining class
+208	Assembly-CSharp.dll		CutInfo	layout+references unique; 209 components
+211	Assembly-CSharp.dll		Flock	layout+references unique; 50 components
+212	Assembly-CSharp.dll		UIDualCameraDetectLogic	layout+references 3 candidates, GameObject names; 1 components
+213	Assembly-CSharp.dll		NIEventLogger	layout+references unique; 2 components
+214	Assembly-CSharp.dll		TimeLineChooseShowBehavior	layout+references unique; 5 components
+215	Assembly-CSharp.dll		MegaBook	no readable component: a remaining class
+216	Assembly-CSharp.dll		MegaRippleWarp	no readable component: a remaining class
+217	Assembly-CSharp.dll		PartSpliteForceTriggerAction	no readable component: a remaining class
+218	Assembly-CSharp.dll		ComRefMonoBehaviour	no readable component: a remaining class
+219	Assembly-CSharp.dll		CombatObjectTopHPDisplayer	layout+references 42 candidates, GameObject names; 43 components
+220	Assembly-CSharp.dll		AVProWindowsMediaGUIDisplay	no readable component: a remaining class
+221	Assembly-CSharp.dll		NextCutTriggerAction	layout+references 22 candidates, GameObject names; 8 components
+222	Assembly-CSharp.dll		CombatAttack	layout+references 8 candidates, GameObject names; 1871 components
+223	Assembly-CSharp.dll		MegaModifiers	no readable component: a remaining class
+226	Assembly-CSharp.dll		MegaStretchWarp	no readable component: a remaining class
+227	Assembly-CSharp.dll		ScaleTriggerAction	no readable component: a remaining class
+228	Assembly-CSharp.dll		MegaStretch	no readable component: a remaining class
+229	Assembly-CSharp.dll		PathSlower	no readable component: a remaining class
+230	Assembly-CSharp.dll		StageCameraOcclusionCullingController	layout+references 96 candidates, GameObject names; 5 components
+231	Assembly-CSharp.dll		MegaVertNoise	no readable component: a remaining class
+233	UnityEngine.dll	UnityEngine	ScriptableObject	no readable component: a remaining class
+234	Assembly-CSharp.dll		replay_script	no readable component: a remaining class
+235	Assembly-CSharp.dll		TweenPanel	no readable component: a remaining class
+236	Assembly-CSharp.dll		DepthOfFieldBF3ver	layout+references 7 candidates, GameObject names; 3 components
+237	Assembly-CSharp.dll		UIGameOverLogic	layout+references 34 candidates, GameObject names; 1 components
+238	Assembly-CSharp.dll		PlayerAddScoreTriggerAction	layout+references unique; 10 components
+240	Assembly-CSharp.dll		PunchAimDirectionController	layout+references 100 candidates, GameObject names; 1 components
+241	Assembly-CSharp.dll		Stage_FlyAttack_ReAttackTest	no readable component: a remaining class
+242	Assembly-CSharp.dll		Ops_MonthReportPage	layout+references 5 candidates, GameObject names; 1 components
+243	Assembly-CSharp.dll		NGUISpriteChangeAnimation	no readable component: a remaining class
+244	Assembly-CSharp.dll		StepController	layout+references unique; 377 components
+246	Assembly-CSharp.dll		NIFullScreenMapper	no readable component: a remaining class
+247	Assembly-UnityScript-firstpass.dll		Quads	no readable component: a remaining class
+249	Assembly-CSharp.dll		CombatObjectResetIdleTriggerAction	layout+references 6 candidates, GameObject names; 23 components
+250	Assembly-CSharp.dll		TimeLineSetVisibleAllBehavior	no readable component: a remaining class
+251	Assembly-CSharp.dll		NIUsermapViewerUtility	layout+references 2 candidates, GameObject names; 1 components
+252	Assembly-CSharp.dll		CombatObjectHPTriggerCondition	layout+references 14 candidates, GameObject names; 32 components
+254	Assembly-CSharp.dll		TransformResetParentController	no readable component: a remaining class
+256	Assembly-CSharp.dll		TweenLightIntensity	no readable component: a remaining class
+257	UnityEngine.UI.dll	UnityEngine.EventSystems	EventTrigger	no readable component: a remaining class
+258	Assembly-UnityScript-firstpass.dll		SunShafts	no readable component: a remaining class
+259	Assembly-CSharp.dll		T4MLodObjSC	layout+references 9 candidates, GameObject names; 791 components
+260	Assembly-CSharp.dll		Ops_SoundTestingPage	layout+references unique; 2 components
+261	Assembly-CSharp-firstpass.dll		WaterTile	layout+references 26 candidates, GameObject names; 1 components
+262	Assembly-CSharp.dll		UICamera	layout+references unique; 2 components
+263	Assembly-CSharp.dll		WeaponStateGameDataSwitcher	layout+references 100 candidates, GameObject names; 1 components
+265	Assembly-CSharp.dll		CombatObjectEffectTagTriggerAction	layout+references 33 candidates, GameObject names; 332 components
+266	Assembly-CSharp.dll		BulletHolePool	no readable component: a remaining class
+267	Assembly-CSharp.dll		SceneExplosionTriggerAction	layout+references 8 candidates, GameObject names; 1 components
+268	Assembly-CSharp-firstpass.dll		DS_SkinnedDecalProjectorGroup	layout+references 96 candidates, GameObject names; 1 components
+270	Assembly-CSharp.dll		UIRoot	layout+references 15 candidates, GameObject names; 2 components
+271	Assembly-CSharp.dll		UILogic	no readable component: a remaining class
+272	Assembly-CSharp.dll		OpenNIKeeperCheck	no readable component: a remaining class
+273	Assembly-CSharp.dll		PartSplitStateTriggerCondition	layout+references 31 candidates, GameObject names; 51 components
+274	Assembly-CSharp.dll		DeluxeEffect	layout+references unique; 6 components
+275	Assembly-CSharp.dll		UIButtonRotation	no readable component: a remaining class
+276	Assembly-CSharp.dll		ScoreRankData	layout+references unique; 1 components
+278	Assembly-CSharp.dll		TimeLineShowBehavior	layout+references unique; 76 components
+279	Assembly-CSharp.dll		ParticleSystemVFX	no readable component: a remaining class
+281	Assembly-CSharp.dll		HitEffectPool	layout+references unique; 1 components
+286	Assembly-CSharp.dll		UIRankLogic	layout+references 25 candidates, GameObject names; 1 components
+288	Assembly-CSharp.dll		PlayerRevivedEnergyReceiver	layout+references 32 candidates, GameObject names; 2 components
+289	Assembly-CSharp.dll		DefaultNIGUICursor	no readable component: a remaining class
+290	Assembly-CSharp.dll		TriggerConditionMeetTriggerAction	layout+references unique; 6 components
+291	Assembly-CSharp.dll		UISpriteAnimationPlus	layout+references 2 candidates, GameObject names; 20 components
+292	Assembly-CSharp.dll		UIRankGrid	layout+references 3 candidates, GameObject names; 2 components
+293	Assembly-CSharp.dll		UITriggerHintLogic	layout+references 33 candidates, GameObject names; 1 components
+294	Assembly-CSharp.dll		CombatObjectDieTriggerCondition	layout+references 31 candidates, GameObject names; 2019 components
+295	Assembly-CSharp.dll		Crystal	layout+references unique; 1 components
+296	Assembly-CSharp.dll		CombatObjectEvent	layout+references 36 candidates, GameObject names; 1152 components
+297	Assembly-CSharp.dll		AnimationSimpleTriggerAction	layout+references unique; 114 components
+298	Assembly-CSharp.dll		NIImagemapViewerUtility	layout+references 22 candidates, GameObject names; 1 components
+299	Assembly-CSharp.dll		ShotEmitterEffectGenerator	layout+references unique; 4 components
+300	Assembly-CSharp.dll		UIDrawCall	no readable component: a remaining class
+302	Assembly-CSharp.dll		AnimationStatePlayingTriggerCondition	no readable component: a remaining class
+303	Assembly-CSharp.dll		UIDragCamera	layout+references 45 candidates, GameObject names; 1 components
+304	Assembly-CSharp.dll		WalkRope	no readable component: a remaining class
+305	Assembly-CSharp.dll		WeaponEffectPool	layout+references 99 candidates, GameObject names; 2 components
+306	Assembly-CSharp.dll		WeaponFireCameraShakeExtend	layout+references 18 candidates, GameObject names; 1 components
+308	Assembly-CSharp.dll		BulletMarkManager	no readable component: a remaining class
+311	Assembly-CSharp.dll		NIShooterMapper	no readable component: a remaining class
+312	Assembly-CSharp.dll		AnyCrystalHitframeBreakTriggerCondition	no readable component: a remaining class
+313	Assembly-CSharp.dll		CutExitTriggerCondition	layout+references 71 candidates, GameObject names; 14 components
+314	Assembly-CSharp.dll		Ops_LangData	no readable component: a remaining class
+315	Assembly-CSharp.dll		TriggerOrLogic	layout+references 21 candidates, GameObject names; 27 components
+316	Assembly-CSharp.dll		IdleStagesResources	layout+references 96 candidates, GameObject names; 1 components
+317	Assembly-CSharp.dll		MusicPoseMatchMain	no readable component: a remaining class
+319	Assembly-CSharp.dll		CombatObjectAnimationInterrupt	layout+references unique; 67 components
+320	Assembly-CSharp.dll		CertainCutTimeTriggerCondition	layout+references 17 candidates, GameObject names; 3 components
+321	Assembly-CSharp.dll		EZStateButtonTest	no readable component: a remaining class
+322	Assembly-CSharp.dll		Bouyancy	layout+references 17 candidates, GameObject names; 12 components
+323	Assembly-CSharp.dll		WeaponManager	layout+references 29 candidates, GameObject names; 1 components
+324	Assembly-CSharp.dll		TweenLabelNumber	layout+references 7 candidates, GameObject names; 23 components
+325	Assembly-CSharp.dll		DeluxeEffectPrefebListData	layout+references unique; 1 components
+326	Assembly-CSharp.dll		BounsDisplay	no readable component: a remaining class
+327	Assembly-CSharp.dll		UITooltip	layout+references 18 candidates, GameObject names; 1538 components
+328	Assembly-CSharp.dll		SceneObjShowHideBoxSet	layout+references 2 candidates, GameObject names; 2 components
+329	Assembly-CSharp.dll		CombatAttackCollection	layout+references unique; 1469 components
+331	Assembly-CSharp.dll		InvDatabase	layout+references 44 candidates, GameObject names; 84 components
+332	Assembly-CSharp.dll		FacialTriggerAction	layout+references unique; 112 components
+333	Assembly-CSharp-firstpass.dll		DDSSAOEffect	no readable component: a remaining class
+335	Assembly-CSharp.dll		RendererTriggerAction	layout+references 2 candidates, GameObject names; 251 components
+336	Assembly-CSharp.dll		UIMovieLogic	layout+references 44 candidates, GameObject names; 1 components
+337	Assembly-CSharp.dll		UIBackGroundLogic	layout+references 96 candidates, GameObject names; 1 components
+338	Assembly-CSharp-firstpass.dll		SepiaToneEffect	no readable component: a remaining class
+339	UnityEngine.UI.dll	UnityEngine.EventSystems	TouchInputModule	no readable component: a remaining class
+342	Assembly-CSharp-firstpass.dll		SpecularLighting	no readable component: a remaining class
+343	UnityEngine.UI.dll	UnityEngine.UI	Scrollbar	no readable component: a remaining class
+344	Assembly-CSharp.dll		TweenPosition	layout+references 2 candidates, GameObject names; 474 components
+345	Assembly-CSharp.dll		CertainWeaknessHitframeGroupHideTriggerCondition	layout+references 26 candidates, GameObject names; 7 components
+346	Assembly-CSharp.dll		UIForwardEvents	no readable component: a remaining class
+347	Assembly-CSharp.dll		UIGetHurtLogic	layout+references unique; 1 components
+348	UnityEngine.UI.dll	UnityEngine.UI	GraphicRaycaster	no readable component: a remaining class
+349	Assembly-CSharp.dll		TweenSynced	layout+references 59 candidates, GameObject names; 710 components
+352	Assembly-CSharp.dll		PoseMatchControl	no readable component: a remaining class
+354	Assembly-CSharp.dll		ParticleToogleBoxSet	layout+references 2 candidates, GameObject names; 18 components
+356	Assembly-CSharp.dll		UIInGameTutorialLogic	layout+references 22 candidates, GameObject names; 1 components
+358	Assembly-CSharp.dll		TriggerCounterSumTriggerCondition	pinned: objects T09_gunboxsum0..T14_gunboxsum5
+359	Assembly-CSharp.dll		Ops_OperatorSettingManager	layout+references 71 candidates, GameObject names; 1 components
+362	Assembly-CSharp.dll		DebugHotKeyDisplayer	layout+references unique; 1 components
+364	Assembly-CSharp.dll		XtionFailCollider	no readable component: a remaining class
+365	Assembly-CSharp.dll		WeaponModelTransformController	layout+references unique; 4 components
+367	Assembly-CSharp.dll		ScoreCalculateData	layout+references unique; 1 components
+369	UnityEngine.dll	UnityEngine	Terrain	no readable component: a remaining class
+371	Assembly-CSharp-firstpass.dll		PlanarReflection	layout+references 2 candidates, GameObject names; 1 components
+374	Assembly-CSharp.dll		MegaSinusCurve	no readable component: a remaining class
+376	Assembly-CSharp.dll		FlyAttack	layout+references unique; 8462 components
+377	Assembly-CSharp.dll		NIUserShadowDisplay	layout+references unique; 2 components
+378	Assembly-CSharp-firstpass.dll		WaterSimple	layout+references 96 candidates, GameObject names; 1 components
+380	Assembly-CSharp.dll		MegaNoiseWarp	no readable component: a remaining class
+381	Assembly-CSharp.dll		Ops_DataMgr	layout+references 99 candidates, GameObject names; 1 components
+382	Assembly-CSharp.dll		MegaMeshPage	no readable component: a remaining class
+383	Assembly-CSharp.dll		AnyWeaknessHitframeGroupBreakTriggerCondition	layout+references 5 candidates, GameObject names; 11 components
+384	Assembly-CSharp.dll		TriggerTriggerObjectAction	layout+references unique; 12 components
+385	Assembly-CSharp.dll		OutlineGlowRenderer	no readable component: a remaining class
+386	Assembly-UnityScript-firstpass.dll		PostEffectsHelper	no readable component: a remaining class
+387	Assembly-CSharp-firstpass.dll		Decal	layout+references unique; 1 components
+389	Assembly-CSharp.dll		UIButtonTween	no readable component: a remaining class
+390	Assembly-CSharp.dll		MegaTwist	no readable component: a remaining class
+391	Assembly-CSharp.dll		MegaRadialSkew	no readable component: a remaining class
+392	Assembly-CSharp.dll		SceneDamageReceiver	layout+references 98 candidates, GameObject names; 1 components
+393	Assembly-CSharp.dll		FPSLogger	no readable component: a remaining class
+394	Assembly-CSharp.dll		NISkeletonTracker	no readable component: a remaining class
+395	Assembly-CSharp.dll		QTEAttentionMessageTriggerAction	no readable component: a remaining class
+396	Assembly-CSharp.dll		UIButtonTimeLintJump	layout+references 13 candidates, GameObject names; 10078 components
+399	Assembly-CSharp.dll		WeaknessHitframeDisplayConfig	layout+references unique; 1 components
+402	Assembly-CSharp.dll		MegaSkewWarp	no readable component: a remaining class
+404	Assembly-CSharp.dll		MegaWorldPathDeform	no readable component: a remaining class
+405	Assembly-CSharp.dll		CombinationData	layout+references unique; 1 components
+406	Assembly-CSharp.dll		ShaderQuality	no readable component: a remaining class
+408	Assembly-CSharp.dll		CombatObjectActionCanceler	no readable component: a remaining class
+409	Assembly-CSharp.dll		AnimationSequenceClip	layout+references unique; 32 components
+410	Assembly-CSharp.dll		GameDebugger	layout+references 71 candidates, GameObject names; 1 components
+411	Assembly-CSharp-firstpass.dll		DS_DecalProjectorGroup	no readable component: a remaining class
+413	Assembly-CSharp.dll		ParticleSystemUtilUpdater	layout+references 97 candidates, GameObject names; 1 components
+414	Assembly-CSharp.dll		BouyancyNew	no readable component: a remaining class
+415	Assembly-CSharp.dll		UIFilledSprite	layout+references unique; 62 components
+417	Assembly-CSharp.dll		DownloadTexture	no readable component: a remaining class
+421	Assembly-CSharp.dll		MonsterAudioByAnimation	layout+references unique; 1202 components
+422	Assembly-CSharp.dll		GameObjectActiveTriggerAction	layout+references 3 candidates, GameObject names; 160 components
+423	Assembly-CSharp.dll		MegaPointCache	no readable component: a remaining class
+424	Assembly-CSharp.dll		UIAtlas	layout+references unique; 8 components
+425	Assembly-CSharp.dll		TotalResultBase	no readable component: a remaining class
+429	Assembly-CSharp.dll		CombatSettingImporter	layout+references 96 candidates, GameObject names; 1 components
+430	Assembly-CSharp.dll		Ops_NameData_CHT	no readable component: a remaining class
+433	Assembly-CSharp.dll		AnyCombatAttackSuccessTriggerCondition	layout+references 4 candidates, GameObject names; 6 components
+434	Assembly-CSharp.dll		PlayIdleAnimations	no readable component: a remaining class
+435	Assembly-CSharp.dll		FaceAnimController	no readable component: a remaining class
+438	Assembly-CSharp.dll		Boid	layout+references 102 candidates, GameObject names; 1490 components
+439	Assembly-CSharp-firstpass.dll		DS_Decals	no readable component: a remaining class
+440	Assembly-CSharp.dll		QTESequenceExitTriggerAction	layout+references 20 candidates, GameObject names; 11 components
+441	Assembly-CSharp.dll		SpringPosition	no readable component: a remaining class
+442	Assembly-CSharp.dll		WeaponModelScaler	layout+references 23 candidates, GameObject names; 1 components
+443	Assembly-CSharp.dll		AnimationRandomPlayTriggerAction	layout+references 4 candidates, GameObject names; 22 components
+444	UnityEngine.dll	UnityEngine	GUISkin	no readable component: a remaining class
+445	Assembly-CSharp.dll		Ops_MotionSettingPage	layout+references 3 candidates, GameObject names; 1 components
+446	Assembly-CSharp.dll		UIItemStorage	no readable component: a remaining class
+447	Assembly-CSharp.dll		CertainWeaknessHitframeGroupBreakTriggerCondition	layout+references 21 candidates, GameObject names; 118 components
+448	Assembly-CSharp.dll		WeaknessHitframeEnabler	layout+references 2 candidates, GameObject names; 3207 components
+449	Assembly-CSharp.dll		CameraShakeExample	layout+references 98 candidates, GameObject names; 35 components
+450	Assembly-CSharp.dll		PartSpliter	layout+references unique; 171 components
+451	Assembly-CSharp.dll		ProjectDisplay	layout+references unique; 2 components
+455	Assembly-CSharp.dll		MegaFFD	no readable component: a remaining class
+456	Assembly-CSharp.dll		CombatPathTriggerTriggerAction	layout+references 2 candidates, GameObject names; 115 components
+457	Assembly-CSharp.dll		SceneAsyncLoading	no readable component: a remaining class
+458	Assembly-CSharp.dll		UIButtonSound	layout+references 15 candidates, GameObject names; 3 components
+459	Assembly-CSharp-firstpass.dll		NoiseEffect	no readable component: a remaining class
+460	Assembly-CSharp.dll		Ops_GunSettingPage	layout+references unique; 1 components
+461	Assembly-CSharp.dll		ParticleSystemTriggerAction	layout+references unique; 503 components
+463	Assembly-CSharp.dll		GameIOManagerTest	layout+references 100 candidates, GameObject names; 1 components
+464	Assembly-CSharp.dll		UIMaskLogic	layout+references 96 candidates, GameObject names; 1 components
+465	Assembly-CSharp.dll		AVProWindowsMediaMaterialMappingDemo	no readable component: a remaining class
+466	Assembly-UnityScript.dll		BloomAndFlares	no readable component: a remaining class
+467	Assembly-CSharp.dll		NIGenerateImageMaterial	no readable component: a remaining class
+468	Assembly-CSharp.dll		CombatObjectAudioPlayTriggerAction	no readable component: a remaining class
+470	Assembly-CSharp.dll		lineChart3D	no readable component: a remaining class
+471	Assembly-CSharp.dll		Ops_DayReportPage	no readable component: a remaining class
+472	Assembly-CSharp.dll		AttachGround	no readable component: a remaining class
+473	Assembly-CSharp.dll		Ops_PMDInfraredTesting	layout+references unique; 1 components
+474	Assembly-CSharp.dll		VFXManager	layout+references 2 candidates, GameObject names; 1 components
+477	Assembly-CSharp.dll		HitframeDebugger	layout+references unique; 1 components
+478	Assembly-CSharp.dll		PlayerLastHitForcePushTriggerAction	layout+references 2 candidates, GameObject names; 38 components
+480	Assembly-CSharp.dll		NIInput	no readable component: a remaining class
+481	Assembly-CSharp.dll		WeaknessHitframeWaitForHUDTracker	layout+references 96 candidates, GameObject names; 42 components
+482	Assembly-CSharp.dll		AnimationSequenceTriggerAction	layout+references 43 candidates, GameObject names; 2 components
+485	Assembly-CSharp.dll		MegaCurveSculpt	no readable component: a remaining class
+486	Assembly-CSharp.dll		CertainCrystalHitframeBreakTriggerCondition	no readable component: a remaining class
+489	Assembly-CSharp.dll		Ops_MotionSettingPage_Stand	layout+references 4 candidates, GameObject names; 1 components
+490	Assembly-CSharp.dll		TriggerCheck	layout+references 16 candidates, GameObject names; 16 components
+491	Assembly-UnityScript-firstpass.dll		Crease	no readable component: a remaining class
+492	Assembly-CSharp.dll		Ops_MotionTestingPage_Stand	layout+references 3 candidates, GameObject names; 1 components
+494	Assembly-CSharp.dll		CrystalHitframeDamageReceiver	no readable component: a remaining class
+495	Assembly-CSharp.dll		LEDPattern	layout+references unique; 2 components
+497	Assembly-CSharp.dll		XtionUserStatusIcon	layout+references 71 candidates, GameObject names; 1 components
+498	Assembly-CSharp.dll		TriggerAndLogic	layout+references 21 candidates, GameObject names; 12 components
+500	Assembly-CSharp.dll		UICoinPageLogic	layout+references 3 candidates, GameObject names; 1 components
+503	Assembly-CSharp.dll		UICheckbox	no readable component: a remaining class
+507	Assembly-CSharp.dll		Ops_SystemSettingPage	layout+references 4 candidates, GameObject names; 1 components
+508	Assembly-CSharp.dll		UIDraggablePanel	no readable component: a remaining class
+509	Assembly-CSharp.dll		GameCostumeTypeTriggerCondition	layout+references 36 candidates, GameObject names; 1 components
+510	Assembly-CSharp.dll		SoundDataObject	layout+references unique; 1 components
+511	Assembly-CSharp.dll		QTEAsset	layout+references unique; 2 components
+513	Assembly-CSharp.dll		MegaShapeNGon	no readable component: a remaining class
+514	Assembly-CSharp.dll		RealTimeEffect	layout+references 96 candidates, GameObject names; 389 components
+515	Assembly-CSharp.dll		QTEHurt	layout+references unique; 1 components
+516	Assembly-CSharp.dll		UIDraw2DLineLogic	no readable component: a remaining class
+518	Assembly-CSharp.dll		FaceEyeTrackController	no readable component: a remaining class
+519	Assembly-CSharp.dll		SoundColliderTriggerControllerPerson	layout+references 36 candidates, GameObject names; 1 components
+521	Assembly-CSharp.dll		DualPlayTriggerCondition	layout+references 22 candidates, GameObject names; 2 components
+522	Assembly-CSharp.dll		DOFCamera	no readable component: a remaining class
+524	Assembly-CSharp.dll		RagdollController	layout+references 14 candidates, GameObject names; 15 components
+525	Assembly-CSharp.dll		VisibleController	no readable component: a remaining class
+527	Assembly-CSharp.dll		Ops_PMDDisplayTesting	layout+references unique; 1 components
+528	Assembly-CSharp.dll		WeaponEffectController	layout+references 99 candidates, GameObject names; 2 components
+529	Assembly-CSharp.dll		WeaponIOShaking	layout+references 100 candidates, GameObject names; 1 components
+531	Assembly-CSharp.dll		MegaMorphAnim	no readable component: a remaining class
+533	Assembly-CSharp.dll		SunTest	layout+references 96 candidates, GameObject names; 2 components
+540	Assembly-CSharp.dll		SightLineHUDController	no readable component: a remaining class
+541	Assembly-CSharp.dll		CombatPathEndTriggerCondition	no readable component: a remaining class
+542	Assembly-CSharp.dll		ModelSkeleton	layout+references 3 candidates, GameObject names; 1 components
+543	Assembly-CSharp.dll		MegaFFDAnimate	no readable component: a remaining class
+544	Assembly-CSharp.dll		PoseGameEventHandler	layout+references 106 candidates, GameObject names; 16 components
+546	Assembly-CSharp.dll		ClickCharacterEvent	no readable component: a remaining class
+547	Assembly-CSharp.dll		MultiChannelDemo2	no readable component: a remaining class
+548	Assembly-CSharp.dll		MegaMorphLink	no readable component: a remaining class
+549	Assembly-CSharp.dll		TweenPanelSize	no readable component: a remaining class
+551	Assembly-CSharp.dll		Ops_GameReportPage	layout+references 7 candidates, GameObject names; 1 components
+553	Assembly-CSharp.dll		PoseMatchOptions	no readable component: a remaining class
+555	Assembly-CSharp.dll		NIPlayerManagerCOMSelection	no readable component: a remaining class
+556	Assembly-CSharp.dll		Ops_PMDTesting_2	layout+references unique; 1 components
+559	Assembly-CSharp.dll		A36Manager	layout+references 20 candidates, GameObject names; 1 components
+560	Assembly-CSharp.dll		UISlider	layout+references 6 candidates, GameObject names; 1 components
+561	Assembly-CSharp.dll		AVProWindowsMediaMaterialApply	layout+references 48 candidates, GameObject names; 4 components
+562	Assembly-CSharp.dll		UISpriteAnimation	no readable component: a remaining class
+563	Assembly-CSharp.dll		ChangeFlockParameterTriggerAction	no readable component: a remaining class
+566	Assembly-CSharp.dll		MegaModifier	no readable component: a remaining class
+567	Assembly-CSharp.dll		RendererWatcher	layout+references 97 candidates, GameObject names; 3 components
+568	Assembly-CSharp.dll		TriggerCheckSprite	no readable component: a remaining class
+569	Assembly-CSharp.dll		WeaponModelController	layout+references unique; 4 components
+570	Assembly-CSharp.dll		Ops_PMDActionTesting	layout+references unique; 1 components
+572	Assembly-CSharp.dll		NISteadySkeletonGestureFactory	no readable component: a remaining class
+573	Assembly-UnityScript-firstpass.dll		CameraInfo	no readable component: a remaining class
+576	Assembly-CSharp.dll		PartSplitedTriggerCondition	layout+references 11 candidates, GameObject names; 48 components
+577	Assembly-CSharp.dll		AnyCombatAttackCancelTriggerCondition	layout+references 38 candidates, GameObject names; 131 components
+579	Assembly-CSharp.dll		StressTestInfo	layout+references 2 candidates, GameObject names; 1 components
+582	Assembly-CSharp.dll		DialogueTriggerAction	layout+references unique; 51 components
+584	Assembly-CSharp.dll		TypewriterEffect	no readable component: a remaining class
+585	Assembly-CSharp.dll		VFXOnOffTriggerAction	layout+references unique; 128 components
+586	Assembly-CSharp.dll		UISliderColors	no readable component: a remaining class
+587	Assembly-CSharp.dll		UIDragPanelContents	no readable component: a remaining class
+589	Assembly-CSharp.dll		UIOrthoCamera	layout+references 101 candidates, GameObject names; 6 components
+592	Assembly-CSharp.dll		ScoreObject	layout+references 96 candidates, GameObject names; 1463 components
+593	Assembly-CSharp.dll		DragDropSurface	no readable component: a remaining class
+595	Assembly-CSharp.dll		WaypointCam	no readable component: a remaining class
+596	Assembly-CSharp.dll		UserImageTracking	layout+references 71 candidates, GameObject names; 1 components
+597	Assembly-CSharp.dll		CombatObjectModelReplaceTriggerAction	no readable component: a remaining class
+598	Assembly-CSharp.dll		CertainCutEnterTriggerCondition	layout+references 26 candidates, GameObject names; 51 components
+599	Assembly-CSharp.dll		Ops_PMDCalibration	layout+references 7 candidates, GameObject names; 1 components
+601	Assembly-CSharp.dll		UIInput	no readable component: a remaining class
+604	Assembly-CSharp.dll		TweenSync	layout+references 13 candidates, GameObject names; 8 components
+606	Assembly-CSharp.dll		TimeLineAnimationBehavior	no readable component: a remaining class
+607	Assembly-CSharp.dll		MegaSqueeze	no readable component: a remaining class
+611	Assembly-CSharp.dll		UIHpEnergyLvLogic	layout+references 3 candidates, GameObject names; 1 components
+612	Assembly-CSharp.dll		TriggerCounterTriggerCondition	layout+references unique; 63 components
+613	Assembly-UnityScript-firstpass.dll		TiltShift	no readable component: a remaining class
+614	Assembly-CSharp.dll		TweenScale	layout+references unique; 386 components
+615	Assembly-CSharp.dll		DecalSysGenerator	no readable component: a remaining class
+616	Assembly-UnityScript.dll		SelfKill	no readable component: a remaining class
+617	Assembly-CSharp.dll		BallBounce	no readable component: a remaining class
+618	Assembly-CSharp.dll		SoundBgmController	layout+references unique; 8 components
+619	Assembly-CSharp.dll		ProjectilePool	layout+references unique; 1 components
+620	Assembly-CSharp.dll		MouseLook	no readable component: a remaining class
+621	Assembly-CSharp.dll		Ops_GameSettingPage	layout+references 3 candidates, GameObject names; 2 components
+622	Assembly-CSharp.dll		EmergencyStateDisplayer	layout+references unique; 1 components
+623	Assembly-CSharp.dll		BaseLifeObjectSetHPTriggerAction	layout+references 2 candidates, GameObject names; 47 components
+625	Assembly-CSharp.dll		Ops_MenuPage	layout+references unique; 1 components
+626	Assembly-CSharp.dll		CombatObjectInvincibleTriggerAction	no readable component: a remaining class
+628	Assembly-CSharp.dll		TweenInitial	layout+references 96 candidates, GameObject names; 1474 components
+629	Assembly-CSharp.dll		SetCurrentNextCutTriggerAction	no readable component: a remaining class
+631	Assembly-CSharp.dll		QTESequenceEnterTriggerAction	layout+references 30 candidates, GameObject names; 13 components
+632	UnityEngine.UI.dll	UnityEngine.UI	GridLayoutGroup	no readable component: a remaining class
+633	Assembly-CSharp.dll		MegaSkew	no readable component: a remaining class
+634	Assembly-CSharp.dll		AnyHitframeOnHitTriggerCondition	layout+references 39 candidates, GameObject names; 5 components
+637	Assembly-CSharp.dll		UIDragObject	no readable component: a remaining class
+638	Assembly-CSharp.dll		ObjectWaker	no readable component: a remaining class
+640	Assembly-CSharp.dll		MegaPush	no readable component: a remaining class
+641	Assembly-CSharp.dll		PostEffectManager	layout+references 96 candidates, GameObject names; 1 components
+642	Assembly-CSharp.dll		SimplestSprite	no readable component: a remaining class
+644	Assembly-CSharp.dll		RigibodyTriggerAction	layout+references 2 candidates, GameObject names; 49 components
+646	Assembly-CSharp.dll		PlayerAliveTriggerCondition	layout+references 23 candidates, GameObject names; 2 components
+648	Assembly-CSharp.dll		SingleTotalResult	layout+references unique; 1 components
+650	Assembly-CSharp.dll		T4MBillBObjSC	layout+references 15 candidates, GameObject names; 30 components
+652	Assembly-CSharp.dll		CertainCombatAttackUseTriggerCondition	no readable component: a remaining class
+655	Assembly-CSharp.dll		SoftBody	no readable component: a remaining class
+656	Assembly-CSharp.dll		TweenTransform	no readable component: a remaining class
+657	Assembly-CSharp.dll		AnimationPlayingTriggerCondition	no readable component: a remaining class
+658	Assembly-CSharp.dll		VibrationTriggerAction	no readable component: a remaining class
+659	Assembly-CSharp.dll	ThinksquirrelSoftware.Utilities	CameraShake	no readable component: a remaining class
+660	Assembly-CSharp.dll		FrameExtractDemo	layout+references 25 candidates, GameObject names; 4 components
+661	Assembly-CSharp.dll		TweenPanelSoft	layout+references 6 candidates, GameObject names; 2 components
+662	UnityEngine.dll	UnityEngine	UserAuthorizationDialog	layout+references 99 candidates, GameObject names; 1 components
+664	Assembly-CSharp.dll		Cut	no readable component: a remaining class
+665	Assembly-CSharp.dll		UIImageButton	layout+references 19 candidates, GameObject names; 34 components
+667	Assembly-CSharp.dll		HunterUIHitFrame	layout+references unique; 1 components
+670	Assembly-CSharp.dll		UIBattleScoreLogic	layout+references 25 candidates, GameObject names; 1 components
+671	UnityEngine.UI.dll	UnityEngine.UI	Mask	no readable component: a remaining class
+673	Assembly-CSharp.dll		OcclusionCell	layout+references 3 candidates, GameObject names; 139 components
+674	Assembly-CSharp.dll		MegaWaveMesh	no readable component: a remaining class
+675	Assembly-CSharp.dll		FaceEyeTrackRotateController	no readable component: a remaining class
+679	Assembly-CSharp.dll		FlockRecoder	no readable component: a remaining class
+681	Assembly-CSharp.dll		DragDropRoot	no readable component: a remaining class
+682	Assembly-CSharp.dll		AVProWindowsMediaMovie	layout+references 2 candidates, GameObject names; 4 components
+683	Assembly-CSharp.dll		MegaPathDeform	no readable component: a remaining class
+684	Assembly-CSharp.dll		DanceUserImageGenerator	no readable component: a remaining class
+686	Assembly-CSharp.dll		CombatObject	layout+references unique; 1992 components
+687	Assembly-CSharp.dll		WaterRipper	no readable component: a remaining class
+688	Assembly-CSharp.dll		CrystalHitframeStateKeeper	no readable component: a remaining class
+689	UnityEngine.UI.dll	UnityEngine.UI	Image	no readable component: a remaining class
+690	Assembly-CSharp.dll		MegaDisplaceLimits	no readable component: a remaining class
+691	Assembly-CSharp.dll		ScreenTextureBlending	layout+references 11 candidates, GameObject names; 2 components
+692	Assembly-CSharp.dll		BehaviourEnabledTriggerAction	layout+references unique; 123 components
+695	Assembly-UnityScript.dll		PPAssemblyLocatorJS	no readable component: a remaining class
+697	Assembly-CSharp.dll		DeluxEffectTriggerAction	no readable component: a remaining class
+698	Assembly-CSharp.dll		ProjectileHitEffectGenerator	layout+references unique; 2 components
+699	Assembly-CSharp.dll		CombatObjectVisibleTriggerAction	layout+references 19 candidates, GameObject names; 2 components
+701	Assembly-CSharp.dll		UIStaffLogic	layout+references 13 candidates, GameObject names; 1 components
+703	Assembly-CSharp.dll		UpdateManager	no readable component: a remaining class
+704	Assembly-CSharp.dll		CrystalHitframe	layout+references unique; 267 components
+705	Assembly-CSharp.dll		Ops_CoinSettingPage	layout+references unique; 1 components
+706	Assembly-CSharp.dll		AudioSimpleTriggerAction	layout+references unique; 1503 components
+707	Assembly-UnityScript-firstpass.dll		Fisheye	no readable component: a remaining class
+708	Assembly-UnityScript-firstpass.dll		ContrastEnhance	no readable component: a remaining class
+709	Assembly-CSharp.dll		MegaMorphAnimator	no readable component: a remaining class
+710	Assembly-CSharp-firstpass.dll		DS_SkinnedDecalsMeshRenderer	no readable component: a remaining class
+711	Assembly-CSharp.dll		UIQTEComment	layout+references 5 candidates, GameObject names; 2 components
+712	Assembly-CSharp.dll		LagPosition	layout+references 22 candidates, GameObject names; 4 components
+713	Assembly-CSharp.dll		TimeLineMutiShowBehavior	layout+references 14 candidates, GameObject names; 5 components
+714	Assembly-CSharp.dll		dbgRemotePause	no readable component: a remaining class
+716	Assembly-CSharp.dll		MonsterAudioSpecial	layout+references unique; 1293 components
+717	Assembly-CSharp.dll		StageController	layout+references 9 candidates, GameObject names; 6 components
+718	Assembly-CSharp-firstpass.dll		DS_SkinnedDecals	no readable component: a remaining class
+719	Assembly-CSharp.dll		Ops_PMDCalibrationStart	layout+references unique; 1 components
+720	Assembly-CSharp.dll		TweenPositionOnlyX	layout+references 11 candidates, GameObject names; 2 components
+721	Assembly-CSharp.dll		CombatObjectRandomPlayAnimationTriggerAction	layout+references unique; 1391 components
+722	Assembly-UnityScript-firstpass.dll		DepthOfField34	no readable component: a remaining class
+725	Assembly-CSharp.dll		AVProWindowsMediaMeshApply	no readable component: a remaining class
+726	Assembly-CSharp.dll		MegaVolSelect	no readable component: a remaining class
+727	Assembly-CSharp.dll		Spin	no readable component: a remaining class
+732	Assembly-CSharp.dll		PlayerParameters	layout+references unique; 5 components
+733	Assembly-CSharp.dll		Ops_MotionTestingPage	layout+references unique; 1 components
+734	Assembly-CSharp.dll		MegaTaper	no readable component: a remaining class
+735	Assembly-CSharp.dll		MegaCurveDeform	no readable component: a remaining class
+736	Assembly-CSharp.dll		WeaknessHitframeGroupShowTriggerAction	layout+references 10 candidates, GameObject names; 109 components
+737	UnityEngine.UI.dll	UnityEngine.UI	InputField	no readable component: a remaining class
+741	Assembly-CSharp.dll		MegaScroll	no readable component: a remaining class
+742	Assembly-CSharp.dll		CombatPathEvent	layout+references 99 candidates, GameObject names; 22 components
+744	Assembly-CSharp.dll		CameraCullingDistance	layout+references unique; 3 components
+745	Assembly-CSharp.dll		WeaponController	layout+references unique; 2 components
+746	Assembly-CSharp.dll		HitframeOnHitEnergyReceiver	pinned: Player-0/1, one float 0.02 = energy factor per hitframe damage
+747	Assembly-CSharp.dll		AudioSourceController	pinned: 393 objects named Sound/<clip>; a sound path, tag, category, effect object, play on awake, fade in/out seconds (72 bytes)
+748	Assembly-CSharp.dll		HunterPlatformTriggerCondition	layout+references 6 candidates, GameObject names; 10 components
+749	Assembly-CSharp.dll		CombatObjectHitframeOnHitTriggerCondition	layout+references 17 candidates, GameObject names; 4 components
+750	Assembly-CSharp.dll		OnHurtPlayerCameraShakeEffect	no readable component: a remaining class
+752	Assembly-CSharp.dll		DepthOfFieldTriggerAction	layout+references unique; 55 components
+754	Assembly-CSharp.dll		SceneCutEventWatcher	layout+references 96 candidates, GameObject names; 73 components
+755	Assembly-CSharp.dll		MegaPaint	no readable component: a remaining class
+757	Assembly-CSharp.dll		CameraCollider	no readable component: a remaining class
+760	Assembly-CSharp.dll		CombatObjectsLeaveTriggerCondition	no readable component: a remaining class
+762	Assembly-CSharp.dll		SoundTotalResultUI	no readable component: a remaining class
+763	Assembly-CSharp.dll		UISavedOption	no readable component: a remaining class
+766	Assembly-CSharp.dll		Ops_SystemLanguageSettingPage	layout+references unique; 1 components
+767	Assembly-CSharp.dll		StreamSceneTrigger	no readable component: a remaining class
+768	Assembly-CSharp.dll		Ops_PMDCameraInit	layout+references 5 candidates, GameObject names; 1 components
+769	Assembly-CSharp.dll		UIStorageSlot	no readable component: a remaining class
+770	Assembly-CSharp.dll		AnimationMixTransformTriggerAction	no readable component: a remaining class
+772	Assembly-CSharp.dll		MegaVertColSelect	no readable component: a remaining class
+773	Assembly-CSharp.dll		NGUILabelChangeLocalize	no readable component: a remaining class
+774	Assembly-CSharp.dll		EquipRandomItem	layout+references 51 candidates, GameObject names; 1 components
+776	Assembly-CSharp.dll		PanWithMouse	no readable component: a remaining class
+777	Assembly-CSharp.dll		UITextList	no readable component: a remaining class
+778	Assembly-CSharp.dll		OcclisionCullingEnableTriggerAction	layout+references 21 candidates, GameObject names; 2 components
+779	Assembly-CSharp.dll		CombatObjectPrefabRoot	no readable component: a remaining class
+780	Assembly-CSharp.dll		FPSViewer	layout+references 2 candidates, GameObject names; 1 components
+781	Assembly-CSharp.dll		UIButtonMessage	layout+references 52 candidates, GameObject names; 1 components
+785	Assembly-CSharp.dll		WeaknessHitframeGroupCollection	layout+references 96 candidates, GameObject names; 623 components
+786	Assembly-CSharp.dll		UIAttentionLogic	layout+references 17 candidates, GameObject names; 1 components
+788	Assembly-CSharp.dll		WeaknessHitframeGroup	layout+references 15 candidates, GameObject names; 1134 components
+790	Assembly-CSharp.dll		OcclusionInfo	layout+references 2 candidates, GameObject names; 10 components
+792	Assembly-CSharp.dll		HunterUILoading	layout+references 96 candidates, GameObject names; 2 components
+793	Assembly-CSharp.dll		NIBoxedPlayerManager	layout+references unique; 1 components
+794	Assembly-CSharp.dll		Ops_HardwareTestingPage	layout+references 7 candidates, GameObject names; 2 components
+795	Assembly-CSharp.dll		OnHitPuddingShakeEffect	layout+references unique; 274 components
+797	Assembly-CSharp.dll		SkeletonDataRetriver	no readable component: a remaining class
+798	Assembly-CSharp.dll		UIPanelAlpha	no readable component: a remaining class
+799	Assembly-CSharp.dll		MegaCrumple	no readable component: a remaining class
+800	Assembly-CSharp.dll		CertainWeaknessHitframeBreakTriggerCondition	layout+references 26 candidates, GameObject names; 88 components
+801	UnityEngine.UI.dll	UnityEngine.UI	Selectable	no readable component: a remaining class
+805	Assembly-CSharp.dll		WeaponStateArtistDataSwitcher	layout+references unique; 2 components
+806	Assembly-CSharp.dll		CutJumper	layout+references unique; 1 components
+807	Assembly-CSharp.dll		SubtitleManager	layout+references unique; 1 components
+808	Assembly-CSharp.dll		DanceUserImageTextureLinker	no readable component: a remaining class
+809	Assembly-CSharp.dll		AudioManagedTriggerAction	layout+references unique; 21 components
+810	UnityEngine.UI.dll	UnityEngine.UI	HorizontalLayoutGroup	no readable component: a remaining class
+811	Assembly-CSharp.dll		DragDropContainer	no readable component: a remaining class
+812	Assembly-UnityScript.dll		DepthOfFieldHSVer	no readable component: a remaining class
+813	Assembly-CSharp.dll		MultiChannelDemo2User	no readable component: a remaining class
+815	Assembly-CSharp.dll		CertainCutClipEnterTriggerCondition	layout+references 30 candidates, GameObject names; 173 components
+816	Assembly-CSharp.dll		WeaponModelModeSwitcher	layout+references unique; 1 components
+817	Assembly-CSharp.dll		UIInputSaved	no readable component: a remaining class
+818	Assembly-CSharp.dll		UIWarningLogic	layout+references 33 candidates, GameObject names; 1 components
+821	Assembly-CSharp.dll		SurroundSoundTestController	layout+references 19 candidates, GameObject names; 2 components
+822	Assembly-CSharp.dll		UISprite	layout+references 4 candidates, GameObject names; 122 components
+826	Assembly-CSharp.dll		UIWeaknessLogic	layout+references 33 candidates, GameObject names; 1 components
+827	Assembly-CSharp.dll		CrystalHitframeEnabler	layout+references unique; 13 components
+828	Assembly-CSharp.dll		CameraEvent	layout+references 101 candidates, GameObject names; 6 components
+829	Assembly-CSharp.dll		MutiInGameResult	layout+references 17 candidates, GameObject names; 1 components
+830	Assembly-CSharp.dll		TweenAlpha	layout+references 10 candidates, GameObject names; 1039 components
+831	UnityEngine.UI.dll	UnityEngine.UI	Outline	no readable component: a remaining class
+832	Assembly-CSharp.dll		MegaRubber	no readable component: a remaining class
+833	Assembly-CSharp.dll		CombatPrefabRootTriggerEnterTriggerCondition	no readable component: a remaining class
+835	Assembly-CSharp.dll		VFXEvent	pinned: an animation-event receiver guessed for 74 animated objects (pins.tsv)
+836	Assembly-CSharp.dll		PlayerController	layout+references unique; 2 components
+837	Assembly-CSharp.dll		UILocalize	no readable component: a remaining class
+839	Assembly-CSharp.dll		WeaknessHitframeGroupHideTriggerAction	layout+references 19 candidates, GameObject names; 4 components
+840	Assembly-CSharp.dll		UIInGameResultLogic	layout+references 25 candidates, GameObject names; 1 components
+841	Assembly-CSharp.dll		RenderSettingsTriggerAction	layout+references unique; 25 components
+842	Assembly-CSharp.dll		GameSpeedTriggerAction	layout+references 17 candidates, GameObject names; 156 components
+843	Assembly-CSharp.dll		UIForePlayTutorialLogic	layout+references 17 candidates, GameObject names; 1 components
+845	Assembly-CSharp.dll		RendererObjectTriggerAction	layout+references 3 candidates, GameObject names; 162 components
+847	Assembly-CSharp.dll		NISkeletonLogPlayer	no readable component: a remaining class
+849	Assembly-CSharp.dll		PunchController	no readable component: a remaining class
+852	Assembly-CSharp.dll		PlayQueueDemoUI	no readable component: a remaining class
+853	Assembly-UnityScript.dll		SelfDeactive	no readable component: a remaining class
+854	Assembly-CSharp.dll		UISingleRank	layout+references 4 candidates, GameObject names; 2 components
+855	Assembly-CSharp.dll		MegaGUI	no readable component: a remaining class
+856	Assembly-CSharp.dll		ThrowObjectAttack	layout+references 35 candidates, GameObject names; 1 components
+857	Assembly-CSharp-firstpass.dll		WaterBase	layout+references 18 candidates, GameObject names; 1 components
+858	Assembly-CSharp.dll		UILoadingLogic	layout+references 4 candidates, GameObject names; 1 components
+859	Assembly-CSharp.dll		ProjectileHitEffectLOD	layout+references unique; 52 components
+861	DecalSystem.Runtime.dll	Edelweiss.DecalSystem	SkinnedDecalProjectorComponent	layout+references 22 candidates, GameObject names; 84 components
+862	Assembly-CSharp.dll		MegaMelt	no readable component: a remaining class
+863	Assembly-CSharp.dll		NISkeletonMapFilter	no readable component: a remaining class
+865	Assembly-CSharp.dll		WeaponModelShakeController	layout+references 4 candidates, GameObject names; 2 components
+866	Assembly-CSharp.dll		PathMoveController	layout+references 40 candidates, GameObject names; 304 components
+867	Assembly-CSharp.dll		PlayerDataImporter	layout+references 97 candidates, GameObject names; 1 components
+871	Assembly-CSharp-firstpass.dll		Water	layout+references unique; 6 components
+872	Assembly-CSharp.dll		SwimController	layout+references unique; 2 components
+873	Assembly-CSharp.dll		MegaWalkRope	no readable component: a remaining class
+874	Assembly-CSharp.dll		BehaviorEnabledTriggerCondition	layout+references 31 candidates, GameObject names; 1 components
+877	Assembly-CSharp.dll		WeaponEffectControllerPool	layout+references 2 candidates, GameObject names; 3 components
+879	Assembly-CSharp.dll		UITiledSprite	layout+references 4 candidates, GameObject names; 2 components
+881	Assembly-CSharp.dll		TweenOrthoSize	no readable component: a remaining class
+885	Assembly-CSharp.dll		NISkeletonControllerLineDebugger	layout+references unique; 2 components
+886	Assembly-CSharp.dll		LightEnabledTriggerAction	layout+references 2 candidates, GameObject names; 77 components
+887	Assembly-CSharp.dll		MegaDisplace	no readable component: a remaining class
+888	Assembly-CSharp.dll		Ops_ScreenTesting	layout+references unique; 1 components
+889	Assembly-CSharp.dll		UIQTEChooseAction	layout+references unique; 2 components
+891	Assembly-CSharp.dll		MegaDynamicRipple	no readable component: a remaining class
+893	Assembly-CSharp.dll		SingleInGameResult	layout+references unique; 1 components
+895	Assembly-CSharp.dll		HunterFacial	layout+references unique; 140 components
+896	Assembly-CSharp.dll		NICursorInitializer	no readable component: a remaining class
+897	Assembly-CSharp.dll		EventManagerDebugger	layout+references 100 candidates, GameObject names; 1 components
+899	Assembly-CSharp.dll		UIQTECircle	layout+references 47 candidates, GameObject names; 2 components
+900	Assembly-CSharp.dll		SetCameraTargetTriggerAction	layout+references 10 candidates, GameObject names; 8 components
+901	Assembly-CSharp.dll		MegaWave	no readable component: a remaining class
+903	Assembly-CSharp.dll		LastHitInfoPassingTriggerAction	layout+references 2 candidates, GameObject names; 20 components
+904	Assembly-CSharp.dll		MegaRipple	no readable component: a remaining class
+905	Assembly-CSharp.dll		TweenAlphaAllTo	layout+references 2 candidates, GameObject names; 641 components
+906	Assembly-CSharp.dll		GameController	layout+references 3 candidates, GameObject names; 1 components
+907	Assembly-CSharp.dll		GameClockTest	layout+references 98 candidates, GameObject names; 1 components
+908	Assembly-CSharp.dll		CombatAttackCancelTriggerAction	layout+references 4 candidates, GameObject names; 25 components
+909	Assembly-CSharp.dll		UIButtonScale	no readable component: a remaining class
+911	Assembly-CSharp.dll		MegaGrab	no readable component: a remaining class
+912	Assembly-CSharp.dll		MegaShapeCircle	no readable component: a remaining class
+914	Assembly-UnityScript-firstpass.dll		ColorCorrectionCurves	no readable component: a remaining class
+915	Assembly-CSharp.dll		UISightLineLogic	layout+references 32 candidates, GameObject names; 1 components
+916	Assembly-CSharp.dll		MaterialChangeTriggerAction	layout+references unique; 115 components
+917	Assembly-CSharp.dll		CombatObjectsDieTriggerCondition	layout+references 21 candidates, GameObject names; 58 components
+918	Assembly-CSharp.dll		Scroll	no readable component: a remaining class
+919	Assembly-CSharp.dll		TweenFOV	no readable component: a remaining class
+920	Assembly-CSharp.dll		CombatAsset	layout+references unique; 1 components
+921	Assembly-CSharp.dll		MegaWarpBind	no readable component: a remaining class
+922	Assembly-CSharp.dll		UIButton	no readable component: a remaining class
+924	Assembly-CSharp.dll		PlayerAddHPTriggerAction	layout+references 27 candidates, GameObject names; 21 components
+925	Assembly-CSharp.dll		TweenPositionOnlyY	layout+references 7 candidates, GameObject names; 4 components
+926	Assembly-CSharp.dll		T4MPartSC	layout+references 103 candidates, GameObject names; 210 components
+927	Assembly-CSharp.dll		UIPanel	layout+references unique; 271 components
+928	Assembly-CSharp.dll		PlayerNeverDie	layout+references 12 candidates, GameObject names; 1 components
+929	Assembly-CSharp.dll		HeadLookController	layout+references unique; 230 components
+931	Assembly-CSharp.dll		UITable	no readable component: a remaining class
+932	Assembly-CSharp.dll		MegaTreeBend	no readable component: a remaining class
+934	Assembly-CSharp.dll		PlayerEPTriggerCondition	pinned: objects Condition_1P/2P_Energy>=100, fields (flags, operator, value type, value 100)
+935	Assembly-CSharp.dll		CameraPropertiesSynchronize	no readable component: a remaining class
+936	Assembly-CSharp.dll		CombatObjectHeadHPDisplayer	no readable component: a remaining class
+937	Assembly-CSharp.dll		ObjectCache	layout+references unique; 3 components
+938	Assembly-CSharp.dll		MegaShapeArc	no readable component: a remaining class
+941	UnityEngine.UI.dll	UnityEngine.EventSystems	Physics2DRaycaster	no readable component: a remaining class
+944	Assembly-CSharp.dll		CombatObjectLeaveController	no readable component: a remaining class
+945	Assembly-CSharp.dll		MegaCylindrify	no readable component: a remaining class
+946	Assembly-CSharp.dll		CertainCombatAttackCancelTriggerCondition	no readable component: a remaining class
+948	UnityEngine.UI.dll	UnityEngine.UI	PositionAsUV1	no readable component: a remaining class
+949	Assembly-CSharp.dll		BoidObjectProgressiveCreator	no readable component: a remaining class
+950	Assembly-CSharp.dll		MobileISpecLookupTexture	no readable component: a remaining class
+953	Assembly-CSharp.dll		ConstantForceTriggerAction	no readable component: a remaining class
+954	Assembly-CSharp.dll		DemoInfo	no readable component: a remaining class
+956	Assembly-CSharp.dll		NISkeletonCalibrationMessageUtility	no readable component: a remaining class
+957	Assembly-CSharp.dll		AnimationEventTriggerCondition	layout+references 8 candidates, GameObject names; 903 components
+960	Assembly-UnityScript-firstpass.dll		Tonemapping	no readable component: a remaining class
+961	Assembly-CSharp.dll		AnimatedColor	no readable component: a remaining class
+962	Assembly-CSharp.dll		HunterUISound	layout+references 102 candidates, GameObject names; 266 components
+963	Assembly-CSharp.dll		WeaknessHitframeDamageReceiver	no readable component: a remaining class
+964	Assembly-CSharp.dll		QualityTriggerAction	layout+references 21 candidates, GameObject names; 39 components
+965	Assembly-CSharp.dll		MegaShape	no readable component: a remaining class
+966	Assembly-CSharp.dll		Ops_IOTestingPage	layout+references unique; 2 components
+968	Assembly-CSharp.dll		UIInGameContinueLogic	layout+references unique; 1 components
+969	Assembly-CSharp.dll		MegaMorph	no readable component: a remaining class
+970	Assembly-UnityScript-firstpass.dll		Triangles	no readable component: a remaining class
+972	Assembly-CSharp.dll		UIInputValidator	no readable component: a remaining class
+973	Assembly-CSharp.dll		TutorialTriggerAction	layout+references 7 candidates, GameObject names; 53 components
+974	Assembly-CSharp.dll		CutEnterTriggerCondition	layout+references 14 candidates, GameObject names; 90 components
+975	Assembly-CSharp.dll		CertainWeaknessHitframeGroupShowTriggerCondition	no readable component: a remaining class
+978	Assembly-CSharp.dll		MegaDisplaceWebCam	no readable component: a remaining class
+979	Assembly-CSharp.dll		SpinWithMouse	no readable component: a remaining class
+980	Assembly-CSharp.dll		WindowDragTilt	layout+references 13 candidates, GameObject names; 1778 components
+981	Assembly-CSharp.dll		SceneLightController	layout+references 2 candidates, GameObject names; 7 components
+985	Assembly-UnityScript.dll		FPSCounter	no readable component: a remaining class
+986	Assembly-CSharp.dll		CrystalHitframeCollection	no readable component: a remaining class
+987	Assembly-CSharp.dll		ProjectileHitEffect	layout+references unique; 2 components
+988	Assembly-CSharp.dll		PlayerBeImmuneCombatDamage	layout+references 15 candidates, GameObject names; 2 components
+989	Assembly-CSharp.dll		AnyWeaknessHitframeGroupHideTriggerCondition	layout+references 23 candidates, GameObject names; 1 components
+992	Assembly-CSharp.dll		NGUINumberAssign	layout+references unique; 31 components
+993	Assembly-CSharp.dll		DragDropItem	layout+references 40 candidates, GameObject names; 3 components
+994	Assembly-CSharp.dll		TriggerCounterTriggerAction	layout+references 2 candidates, GameObject names; 220 components
+995	Assembly-CSharp-firstpass.dll		VortexEffect	no readable component: a remaining class
+996	Assembly-CSharp.dll		Ops_RankResetPage	layout+references 4 candidates, GameObject names; 1 components
+997	Assembly-CSharp.dll		HunterUISingleEnergyBar	layout+references 25 candidates, GameObject names; 6 components
+998	Assembly-UnityScript-firstpass.dll		PostEffectsBase	no readable component: a remaining class
+999	Assembly-CSharp.dll		CameraShakeWatcher	no readable component: a remaining class
+1001	Assembly-CSharp.dll		TweenColorAllLeftTime	no readable component: a remaining class
+1003	Assembly-CSharp.dll		TimeScaleViewer	layout+references 2 candidates, GameObject names; 1 components
+1004	Assembly-CSharp.dll		NIPointTrackerManager	no readable component: a remaining class
+1007	Assembly-CSharp.dll		ExitOnEscape	no readable component: a remaining class
+1010	Assembly-CSharp.dll		SpecialAttackCameraShotEffectGenerator	no readable component: a remaining class
+1011	Assembly-CSharp.dll		CertainWeaknessHitframeGroupIntervalBreakTriggerCondition	no readable component: a remaining class
+1012	Assembly-CSharp.dll		UIInGameDualCameraLogic	layout+references 12 candidates, GameObject names; 1 components
+1014	UnityEngine.UI.dll	UnityEngine.UI	ContentSizeFitter	no readable component: a remaining class
+1015	Assembly-CSharp.dll		ClickEndEvent	no readable component: a remaining class
+1016	Assembly-CSharp.dll		AnimatedAlpha	no readable component: a remaining class
+1018	Assembly-CSharp.dll		NGUISpriteChange	layout+references unique; 216 components
+1019	Assembly-CSharp.dll		PPAssemblyLocator	no readable component: a remaining class
+1020	Assembly-CSharp.dll		LightPattern	layout+references unique; 7 components
+1022	Assembly-CSharp.dll		PoseGameControl	no readable component: a remaining class
+1026	Assembly-CSharp.dll		PlayQueueDemo	no readable component: a remaining class
+1027	Assembly-CSharp.dll		ProjectileEmitter	layout+references unique; 2 components
+1028	Assembly-CSharp-firstpass.dll		BlurEffect	no readable component: a remaining class
+1029	Assembly-CSharp-firstpass.dll		EdgeDetectEffect	layout+references 15 candidates, GameObject names; 1 components
+1032	Assembly-CSharp.dll		CameraTarget	layout+references unique; 9 components
+1034	Assembly-CSharp.dll		CombatObjectExternalDataImporter	no readable component: a remaining class
+1035	Assembly-CSharp-firstpass.dll		ContrastStretchEffect	no readable component: a remaining class
+1036	Assembly-CSharp.dll		MemoryInfo	layout+references 98 candidates, GameObject names; 1 components
+1037	Assembly-CSharp.dll		UISelectStageLogic	layout+references unique; 1 components
+1038	Assembly-CSharp.dll		OnHitFlickerEffect	layout+references 10 candidates, GameObject names; 65 components
+1040	Assembly-CSharp.dll		UISafetyWarningLogic	layout+references 25 candidates, GameObject names; 1 components
+1041	Assembly-CSharp.dll		CombatObjectAnimationInterruptTriggerAction	layout+references unique; 529 components
+1042	Assembly-UnityScript-firstpass.dll		Vignetting	no readable component: a remaining class
+1043	Assembly-CSharp.dll		NIDepthmapViewerUtility	layout+references 8 candidates, GameObject names; 1 components
+1044	Assembly-CSharp.dll		XtionSuccessCollider	layout+references 98 candidates, GameObject names; 1 components
+1046	Assembly-CSharp.dll		MegaUVAdjust	no readable component: a remaining class
+1047	Assembly-CSharp.dll		SlashCheck	layout+references 9 candidates, GameObject names; 9 components
+1048	Assembly-CSharp.dll		NIPlayerManagerPoseSelection	no readable component: a remaining class
+1049	Assembly-CSharp.dll		UIEquipmentSlot	no readable component: a remaining class
+1050	Assembly-CSharp.dll		UIButtonKeyBinding	layout+references 29 candidates, GameObject names; 1942 components
+1051	Assembly-CSharp.dll		OcclusionCulling	layout+references unique; 7 components
+1052	Assembly-CSharp.dll		MegaFFD4x4x4	no readable component: a remaining class
+1054	Assembly-CSharp.dll		UnderWaterEffectTriggerAction	no readable component: a remaining class
+1055	Assembly-CSharp.dll		Ops_AirSpringSettingPage	layout+references unique; 1 components
+1056	Assembly-CSharp.dll		BehaviourEnableFollower	layout+references unique; 4 components
+1058	Assembly-CSharp.dll		UIAnchor	layout+references 4 candidates, GameObject names; 12 components
+1060	Assembly-UnityScript-firstpass.dll		DepthOfFieldScatter	no readable component: a remaining class
+1061	Assembly-CSharp.dll		MotionPlatformTriggerAction	layout+references 22 candidates, GameObject names; 6 components
+1062	Assembly-CSharp.dll		UnloadObjectTrigger	no readable component: a remaining class
+1064	Assembly-CSharp.dll		QTEDamageReceiver	no readable component: a remaining class
+1066	Assembly-CSharp.dll		AnimationSequenceEx	no readable component: a remaining class
+1067	Assembly-CSharp.dll		Ops_CounterTestingPage	layout+references 7 candidates, GameObject names; 1 components
+1068	Assembly-CSharp.dll		SceneEnterTriggerCondition	layout+references 71 candidates, GameObject names; 25 components
+1069	Assembly-CSharp.dll		HeaderTest	layout+references 7 candidates, GameObject names; 1 components
+1071	Assembly-CSharp.dll		NewTakeScreenshot	layout+references 43 candidates, GameObject names; 12 components
+1072	Assembly-CSharp.dll		Ops_PMDTesting_1	layout+references 2 candidates, GameObject names; 1 components
+1076	UnityEngine.UI.dll	UnityEngine.UI	CanvasScaler	no readable component: a remaining class
+1077	Assembly-CSharp.dll		NextCutSetTriggerAction	no readable component: a remaining class
+1078	Assembly-CSharp.dll		AnimationTriggerAction	layout+references unique; 242 components
+1080	Assembly-CSharp.dll		OnHurtPlayerMotionPlatformShakeEffect	no readable component: a remaining class
+1081	Assembly-CSharp.dll		TweenVolume	no readable component: a remaining class
+1082	Assembly-CSharp.dll		MultiVideoDemo	no readable component: a remaining class
+1083	Assembly-CSharp.dll		TweenPanelCenter	no readable component: a remaining class
+1084	Assembly-CSharp.dll		ClickBackSpaceEvent	no readable component: a remaining class
+1085	Assembly-CSharp-firstpass.dll		DS_SkinnedDecalProjector	no readable component: a remaining class
+1086	Assembly-CSharp-firstpass.dll		DS_DecalsMeshRenderer	no readable component: a remaining class
+1088	Assembly-CSharp.dll		Projectile	no readable component: a remaining class
+1089	Assembly-CSharp.dll		NIUserBorderMapViewerUtil	layout+references 6 candidates, GameObject names; 1 components
+1090	Assembly-CSharp.dll		BoidObjectPool	layout+references 3 candidates, GameObject names; 41 components
+1093	Assembly-CSharp.dll		TweenColor	layout+references 2 candidates, GameObject names; 27 components
+1094	Assembly-CSharp.dll		CSB_SHLightHelper	no readable component: a remaining class
+1097	Assembly-CSharp.dll		VirtualAttack	layout+references 29 candidates, GameObject names; 527 components
+1101	Assembly-CSharp.dll		UICreditLogic	layout+references 2 candidates, GameObject names; 1 components
+1102	Assembly-CSharp-firstpass.dll		MotionBlur	no readable component: a remaining class
+1103	Assembly-CSharp.dll		TweenScaleTo	layout+references 3 candidates, GameObject names; 217 components
+1105	Assembly-CSharp.dll		FunctionalLightController	layout+references 2 candidates, GameObject names; 2 components
+1106	Assembly-CSharp.dll		LookAtTarget	layout+references 25 candidates, GameObject names; 1 components
+1107	UnityEngine.UI.dll	UnityEngine.UI	Button	no readable component: a remaining class
+1110	Assembly-CSharp.dll		MeshBillboard	layout+references 23 candidates, GameObject names; 11 components
+1114	Assembly-CSharp.dll		TweenColorAllTo	layout+references unique; 47 components
+1115	Assembly-CSharp.dll		CrystalHitframeUndyingRageTriggerAction	no readable component: a remaining class
+1116	Assembly-CSharp.dll		UICursor	no readable component: a remaining class
+1117	Assembly-CSharp.dll		Ops_BaseReportData	layout+references 3 candidates, GameObject names; 2 components
+1118	Assembly-CSharp.dll		AutoPlay	no readable component: a remaining class (added to the first scene by MonsterEyeRebuild)
+1122	DecalSystem.Runtime.dll	Edelweiss.DecalSystem	DecalProjectorComponent	no readable component: a remaining class
+1124	Assembly-CSharp.dll		ScrollWave	no readable component: a remaining class
+1125	Assembly-CSharp.dll		DecorateLightCtrl	layout+references unique; 2 components
+1128	Assembly-CSharp-firstpass.dll		ColorCorrectionEffect	no readable component: a remaining class
+1129	Assembly-CSharp.dll		UISign	layout+references unique; 5 components
+1130	Assembly-CSharp-firstpass.dll		Displace	no readable component: a remaining class
+1132	Assembly-CSharp-firstpass.dll		SSAOEffect	no readable component: a remaining class
+1133	Assembly-CSharp.dll		UITexture	layout+references 5 candidates, GameObject names; 8 components
+1134	Assembly-CSharp.dll		UISubtitleLogic	layout+references 6 candidates, GameObject names; 1 components
+1135	Assembly-CSharp.dll		Ops_FrameMgr	layout+references 3 candidates, GameObject names; 1 components
+1136	Assembly-CSharp.dll		NIMapViewerBaseUtility	no readable component: a remaining class
+1137	Assembly-CSharp.dll		DecalGenerator	layout+references 8 candidates, GameObject names; 2 components
+1138	Assembly-CSharp.dll		PlayerSpecialAttackSwitchTriggerAction	layout+references 24 candidates, GameObject names; 2 components
+1139	Assembly-CSharp.dll		CombatPathSwitchPathTriggerAction	layout+references unique; 95 components
+1140	Assembly-CSharp.dll		SelectStageButtons	layout+references unique; 5 components
+1141	Assembly-CSharp.dll		CombatPath	layout+references unique; 1152 components
+1142	Assembly-CSharp.dll		MegaShapeRectangle	no readable component: a remaining class
+1143	Assembly-CSharp.dll		MegaModifyGroup	no readable component: a remaining class
+1144	Assembly-CSharp.dll		PlayerHPTriggerCondition	no readable component: a remaining class
+1145	Assembly-CSharp.dll		MegaShapeEllipse	no readable component: a remaining class
+1146	Assembly-CSharp.dll		_CameraShake	layout+references 3 candidates, GameObject names; 42 components
+1148	Assembly-UnityScript-firstpass.dll		EdgeDetectEffectNormals	no readable component: a remaining class
+1149	Assembly-CSharp.dll		AVProWindowsMediaMovieFromResource	no readable component: a remaining class
+1150	Assembly-CSharp.dll		SkeletonDataDriver	layout+references unique; 1 components
+1151	Assembly-CSharp.dll		CutRangeRefTriggerCondition	layout+references 15 candidates, GameObject names; 22 components
+1152	Assembly-CSharp.dll		AnimationStateTimeTriggerCondition	no readable component: a remaining class
+1153	Assembly-CSharp.dll		CombatObjectThrowOutTriggerAction	layout+references unique; 70 components
+1154	Assembly-CSharp.dll		UIXtionDetectLogic	layout+references 3 candidates, GameObject names; 1 components
+1155	Assembly-CSharp.dll		UICheckboxControlledComponent	no readable component: a remaining class
+1156	Assembly-CSharp.dll		Ops_PMDTesting	layout+references 7 candidates, GameObject names; 1 components
+1157	Assembly-CSharp.dll		SoundEvent	no readable component: a remaining class
+1158	Assembly-CSharp.dll		ScreenTextureAnimationBlending	layout+references 29 candidates, GameObject names; 1 components
+1159	Assembly-CSharp.dll		TweenAlphaAll	layout+references 10 candidates, GameObject names; 115 components
+1160	Assembly-CSharp.dll		SkelEditData	no readable component: a remaining class
+1161	Assembly-CSharp.dll		matSpriteAnim	layout+references 33 candidates, GameObject names; 1997 components
+1163	Assembly-CSharp.dll		TimeLineJumpBehavior	layout+references unique; 105 components
+1164	Assembly-CSharp.dll		WeaknessHitframeHPRemainEnableCondition	layout+references 2 candidates, GameObject names; 146 components
+1165	Assembly-CSharp.dll		MegaSimpleMod	no readable component: a remaining class
+1167	Assembly-CSharp.dll		VibrationPattern	layout+references unique; 34 components
+1169	Assembly-CSharp.dll		MegaShapeStar	no readable component: a remaining class
+1171	Assembly-CSharp.dll		MegaRopeDeform	no readable component: a remaining class
+1172	Assembly-CSharp.dll		NISkeletonControllerLineRenderer	no readable component: a remaining class
+1173	Assembly-CSharp.dll		OldTakeScreenshot	no readable component: a remaining class
+1174	Assembly-CSharp.dll		PlayersDamageReceiverInvincible	layout+references 23 candidates, GameObject names; 1 components
+1175	Assembly-UnityScript-firstpass.dll		WDITonemapping	no readable component: a remaining class
+1179	Assembly-CSharp.dll		AnimationTimeTriggerCondition	layout+references 23 candidates, GameObject names; 2 components
+1181	Assembly-CSharp.dll		UITimeLine	layout+references unique; 465 components
+1182	Assembly-CSharp.dll		MoviePlayer	layout+references 13 candidates, GameObject names; 4 components
+1184	Assembly-CSharp.dll		AnimMeshCollider	no readable component: a remaining class
+1185	Assembly-CSharp.dll		PlayerStateTriggerCondition	no readable component: a remaining class
+1186	Assembly-CSharp.dll		WindowAutoYaw	no readable component: a remaining class
+1187	Assembly-CSharp.dll		DeveloperConsole	no readable component: a remaining class
+1188	Assembly-CSharp.dll		DeluxEffectParamPrefab	layout+references unique; 313 components
+1189	Assembly-CSharp.dll		SpringPanel	no readable component: a remaining class
+1190	Assembly-CSharp.dll		MegaMorphBase	no readable component: a remaining class
+1191	Assembly-CSharp.dll		CertainCombatAttackSuccessTriggerCondition	layout+references 28 candidates, GameObject names; 15 components
+1194	Assembly-CSharp.dll		MegaUVTiles	no readable component: a remaining class
+1195	Assembly-CSharp.dll		UIButtonOffset	no readable component: a remaining class
+1196	Assembly-CSharp.dll		UIPopupList	no readable component: a remaining class
+1198	UnityEngine.UI.dll	UnityEngine.EventSystems	EventSystem	no readable component: a remaining class
+1199	Assembly-CSharp.dll		WeaponStateTriggerCondition	no readable component: a remaining class
+1200	Assembly-CSharp.dll		PoseGameRule	no readable component: a remaining class
+1201	UnityEngine.UI.dll	UnityEngine.UI	Toggle	no readable component: a remaining class
+1202	Assembly-CSharp.dll		QTERankDisplay	layout+references unique; 2 components
+1203	Assembly-CSharp.dll		Ops_ReportResetPage	layout+references 4 candidates, GameObject names; 1 components
+1204	Assembly-CSharp.dll		TutorialChoose	layout+references 11 candidates, GameObject names; 1 components
+1205	UnityEngine.UI.dll	UnityEngine.UI	AspectRatioFitter	layout+references 20 candidates, GameObject names; 56 components
+1206	Assembly-CSharp.dll		DeluxeEffectMotionBlurPreventer	no readable component: a remaining class
+1207	Assembly-CSharp.dll		TweenFill	layout+references unique; 32 components
+1208	Assembly-CSharp.dll		AnimationPathFacer	no readable component: a remaining class
+1209	Assembly-CSharp.dll		HunterUIEnergyBar	layout+references 11 candidates, GameObject names; 2 components
+1210	Assembly-CSharp.dll		MegaNoise	no readable component: a remaining class
+1211	Assembly-CSharp.dll		CameraChangePathTriggerAction	layout+references 15 candidates, GameObject names; 108 components
+1213	Assembly-CSharp.dll		NIUserPoseGestureFactory	no readable component: a remaining class
+1215	Assembly-CSharp.dll		ActiveAnimation	no readable component: a remaining class
+1217	Assembly-CSharp.dll		MobileSkinLookupTexture	no readable component: a remaining class
+1219	Assembly-CSharp.dll		SoundInGameResultUI	no readable component: a remaining class
+1220	Assembly-CSharp.dll		PoseFeatureDB	layout+references 15 candidates, GameObject names; 1 components
+1221	Assembly-CSharp.dll		HunterUIHpBar	layout+references unique; 3 components
+1222	UnityEngine.UI.dll	UnityEngine.UI	Text	no readable component: a remaining class
+1223	Assembly-CSharp.dll		Ops_PageMgr	layout+references unique; 1 components
+1226	Assembly-CSharp.dll		TriggerNotLogic	layout+references 31 candidates, GameObject names; 46 components
+1227	Assembly-CSharp.dll		MegaVertexAnim	no readable component: a remaining class
+1228	Assembly-CSharp.dll		Ops_LightTestingPage_Stand	layout+references unique; 1 components
+1230	Assembly-CSharp.dll		ViewSpaceConstantForceTriggerAction	layout+references unique; 1 components
+1231	Assembly-CSharp.dll		AVProWindowsMediaManager	layout+references 6 candidates, GameObject names; 1 components
+1232	Assembly-CSharp.dll		LEDFixedPattern	layout+references unique; 6 components
+1235	Assembly-CSharp.dll		WeaponModelModeTriggerAction	no readable component: a remaining class
+1236	Assembly-CSharp.dll		UILabel	layout+references unique; 812 components
+1238	Assembly-CSharp.dll		UIHardwareInfoLogic	layout+references 33 candidates, GameObject names; 1 components
+1240	Assembly-CSharp.dll		UITotalResultLogic	layout+references 25 candidates, GameObject names; 1 components
+1241	Assembly-CSharp.dll		WeaknessHitframeHUDTracker	layout+references 102 candidates, GameObject names; 1656 components
+1242	Assembly-CSharp.dll		UIButtonSimpleCrossFadeAnimation	no readable component: a remaining class
+1243	Assembly-CSharp.dll		MegaTwistWarp	no readable component: a remaining class
+1244	Assembly-CSharp.dll		UIButtonKeys	no readable component: a remaining class
+1247	Assembly-CSharp-firstpass.dll		Playtomic	no readable component: a remaining class
+1248	Assembly-CSharp.dll		NIGestureManager	no readable component: a remaining class
+1249	Assembly-CSharp.dll		WeaponEffectPreparer	layout+references 6 candidates, GameObject names; 1 components
+1251	Assembly-CSharp.dll		NGUITimer	no readable component: a remaining class
+1254	Assembly-CSharp.dll		CrystalHitframeUndyingRage	no readable component: a remaining class
+1255	Assembly-CSharp.dll		PlayerAsset	layout+references 2 candidates, GameObject names; 1 components
+1258	Assembly-CSharp.dll		AudioSourceOnHitController	layout+references 2 candidates, GameObject names; 273 components
+1260	Assembly-CSharp.dll		UIStretch	no readable component: a remaining class
+1261	Assembly-CSharp.dll		AVProWindowsMediaPlayVideoDemo	no readable component: a remaining class
+1262	Assembly-CSharp.dll		MegaSpherify	no readable component: a remaining class
+1267	Assembly-CSharp.dll		SetColorOnSelection	no readable component: a remaining class
+1268	Assembly-CSharp.dll		CameraShakeTriggerAction	layout+references 11 candidates, GameObject names; 14 components
+1270	Assembly-CSharp.dll		UIInGameXtionLogic	layout+references 12 candidates, GameObject names; 1 components
+1271	Assembly-CSharp.dll		MegaTaperWarp	no readable component: a remaining class
+1273	Assembly-CSharp.dll		EveryCrystalHitframeBreakTriggerCondition	no readable component: a remaining class
+1275	Assembly-CSharp.dll		PathFollow	no readable component: a remaining class
+1276	Assembly-CSharp.dll		UISoundVolume	no readable component: a remaining class
+1277	Assembly-CSharp.dll		CombatObjectLeaveControllerFadeoutConfig	layout+references unique; 1 components
+1279	Assembly-CSharp.dll		EffectObjectTriggerAction	layout+references 9 candidates, GameObject names; 1210 components
+1280	Assembly-CSharp.dll		MegaShapeHelix	no readable component: a remaining class
+1281	Assembly-CSharp.dll		NIJointCheck	layout+references unique; 1 components
+1282	Assembly-CSharp.dll		StageLifeObject	layout+references 2 candidates, GameObject names; 50 components
+1283	Assembly-CSharp.dll		MutiTotalResult	layout+references 2 candidates, GameObject names; 1 components
+1284	Assembly-CSharp.dll		Ops_AirspritePlatformTestingPage	layout+references unique; 1 components
+1285	Assembly-CSharp.dll		MegaSelectionMod	no readable component: a remaining class
+1286	UnityEngine.UI.dll	UnityEngine.UI	LayoutElement	no readable component: a remaining class
+1287	Assembly-CSharp.dll		CertainCombatAttackEndTriggerCondition	no readable component: a remaining class
+1288	Assembly-CSharp.dll		SceneExitTriggerCondition	layout+references 71 candidates, GameObject names; 19 components
+1289	UnityEngine.UI.dll	UnityEngine.UI	VerticalLayoutGroup	layout+references 17 candidates, GameObject names; 20 components
+1290	Assembly-CSharp.dll		TweenRotationZ	layout+references 2 candidates, GameObject names; 10 components
+1291	Assembly-CSharp.dll		TimeDeactivate	no readable component: a remaining class
+1292	Assembly-CSharp.dll		MegaBubble	no readable component: a remaining class
+1294	Assembly-CSharp.dll		CameraEnterAreaOnOffTriggerCondition	layout+references 72 candidates, GameObject names; 34 components
+1295	Assembly-CSharp.dll		PlayerManager	layout+references 97 candidates, GameObject names; 1 components
+1296	Assembly-CSharp.dll		StageCutMgr	layout+references unique; 12 components
+1297	Assembly-CSharp.dll		CombatObjectTriggerTriggerAction	layout+references 4 candidates, GameObject names; 18 components
+1299	Assembly-CSharp.dll		Ops_TotalReportPage	layout+references unique; 1 components
+1300	Assembly-CSharp.dll		CameraParent	no readable component: a remaining class
+1302	Assembly-CSharp.dll		UITables	no readable component: a remaining class
+1303	Assembly-CSharp.dll		NIUserImageMapViewerSimple	layout+references 23 candidates, GameObject names; 1 components
+1304	Assembly-CSharp.dll		CameraTargetController	layout+references 101 candidates, GameObject names; 5 components
+1305	Assembly-CSharp.dll		CombatAttackUseTriggerAction	layout+references 10 candidates, GameObject names; 52 components
+1307	Assembly-CSharp.dll		BulletMarks	layout+references unique; 1 components
+1308	Assembly-CSharp.dll		TweenTransformZ	no readable component: a remaining class
+1309	Assembly-CSharp.dll		HunterUIRedMask	layout+references unique; 1 components
+1310	Assembly-CSharp.dll		NIQuery	layout+references unique; 2 components
+1312	Assembly-CSharp.dll		OutlineGlowEffectScript	no readable component: a remaining class
+1313	Assembly-CSharp.dll		TypewriterEffectPlus	no readable component: a remaining class
+1314	Assembly-CSharp.dll		WeaponModelUVAnimationsController	no readable component: a remaining class
+1315	Assembly-CSharp.dll		GameDifficultyTriggerCondition	layout+references 28 candidates, GameObject names; 1 components
+1316	Assembly-CSharp.dll		MegaWalkBridge	no readable component: a remaining class
+1317	Assembly-CSharp.dll		SlowMotionVFX	layout+references unique; 1 components
+1320	Assembly-CSharp.dll		CameraPropertiesSetter	no readable component: a remaining class
+1321	Assembly-CSharp.dll		CameraFocus	no readable component: a remaining class
+1322	Assembly-CSharp.dll		OnHitFlickerRimEffect	layout+references 4 candidates, GameObject names; 9 components
+1323	Assembly-CSharp.dll		WalkBridge	no readable component: a remaining class
+1324	Assembly-CSharp.dll		TweenPositionTo	layout+references 3 candidates, GameObject names; 176 components
+1327	Assembly-CSharp.dll		UIQteLogic	layout+references 8 candidates, GameObject names; 1 components
+1328	Assembly-CSharp.dll		NIUserImageMapViewerUtil	layout+references 8 candidates, GameObject names; 2 components
+1330	Assembly-UnityScript.dll		DepthOfField	no readable component: a remaining class
+1334	Assembly-CSharp.dll		ColliderTriggerAction	layout+references unique; 3 components
+1335	Assembly-UnityScript-firstpass.dll		ScreenOverlay	no readable component: a remaining class
+1336	Assembly-CSharp.dll		XtionDataObject	layout+references unique; 1 components
+1337	Assembly-CSharp.dll		MegaPivotAdjust	no readable component: a remaining class
+1340	Assembly-CSharp.dll		HunterUIButtonSound	layout+references 36 candidates, GameObject names; 1 components
+1341	Assembly-CSharp.dll		MotionPlatformPattern	layout+references unique; 26 components
+1342	Assembly-CSharp.dll		UISightLogic	layout+references unique; 1 components
+1343	Assembly-CSharp.dll		T4MObjSC	layout+references unique; 17 components
+1344	Assembly-CSharp.dll		Ops_BaseReportPage	layout+references 4 candidates, GameObject names; 1 components
+1345	Assembly-CSharp.dll		QTERankData	layout+references unique; 1 components
+1346	Assembly-CSharp.dll		TriggerSystemDebugger	no readable component: a remaining class
+1348	Assembly-CSharp.dll		SoundUtil	layout+references 96 candidates, GameObject names; 4 components
+1349	Assembly-CSharp.dll		UIEventListener	no readable component: a remaining class
+1352	Assembly-CSharp-firstpass.dll		GrayscaleEffect	no readable component: a remaining class
+1355	Assembly-CSharp.dll		MegaBend	no readable component: a remaining class
+1356	Assembly-CSharp.dll		HoverAndChange	no readable component: a remaining class
+1361	Assembly-UnityScript.dll		LuminanceEdgeBlur	no readable component: a remaining class
+1364	Assembly-CSharp.dll		HitframeDamageReceiver	no readable component: a remaining class
+1367	Assembly-CSharp.dll		Localization	no readable component: a remaining class
+1368	Assembly-CSharp.dll		MegaBendWarp	no readable component: a remaining class
+1369	Assembly-CSharp.dll		GunAnimationTest	no readable component: a remaining class
+1370	Assembly-CSharp.dll		LifeObject	no readable component: a remaining class
+1371	Assembly-CSharp-firstpass.dll		GerstnerDisplace	no readable component: a remaining class
+1374	Assembly-CSharp.dll		LineLinks	no readable component: a remaining class
+1375	Assembly-CSharp.dll		HunterUITimer	no readable component: a remaining class
+1376	Assembly-UnityScript-firstpass.dll		GlobalFog	no readable component: a remaining class
+1377	Assembly-CSharp.dll		LanguageSelection	no readable component: a remaining class
+1378	Assembly-UnityScript.dll		GizmoAxisShow	no readable component: a remaining class
+1379	Assembly-CSharp.dll		GameSubStageTriggerCondition	no readable component: a remaining class
+1380	Assembly-CSharp.dll		MegaBallBounce	no readable component: a remaining class
+1383	Assembly-CSharp.dll		MOrbit	no readable component: a remaining class

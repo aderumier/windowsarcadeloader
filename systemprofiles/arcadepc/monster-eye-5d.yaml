@@ -1,0 +1,59 @@
+# Monster Eye 5D (IGS, Unity 4.6.6f2, Mono, 32-bit) - template, override values in
+# userprofiles/arcadepc/monster-eye-5d.yaml.
+# Two mounted guns (potentiometer aim, trigger, action button) on a motion seat. The cabinet's
+# disk was copied without its decrypting driver: the game folder is rebuilt by
+# tools/monster-eye/ (the Unity SDK's assemblies, the lost scripts' table, the lost scenes);
+# the payload answers the cabinet's I/O DLLs, whose files are lost (HunterIO, LightBoardIO,
+# A36Controller: WAL_ARCADEPC_BOARD=monstereye, docs §6.3i Monster Eye 5D).
+system: arcadepc
+name: Monster Eye 5D
+
+# the cabinet's launch (MonsterEye_exec_seat.bat); Unity's log in the save folder
+args: [-force-gfx-st, -popupwindow, -logFile, rewrite/Player.log]
+
+# HunterIO's DllImport: the payload, loaded at the executable's entry point
+payload_install: [MonsterEye_Data/Plugins/HunterIO.dll]
+# the dual camera library (and its OpenCV): answered by the payload (no camera needed)
+hide: [motionlib.dll]
+payload_loader: true
+
+files:
+  # both guns calibrated linear (the payload's potentiometer values)
+  rewrite/IOEX.csv: systemprofiles/arcadepc/files/monster-eye-5d/IOEX.csv
+  # the A36 security board in the game's own fake mode
+  rewrite/fake36.txt: systemprofiles/arcadepc/files/monster-eye-5d/fake36.txt
+
+env:
+  WAL_OUTPUTS_NAME: "monstereye"
+  WAL_ARCADEPC_BOARD: monstereye
+  # the stage the stage select's countdown enters (its screen is lost: black)
+  WAL_MONSTEREYE_STAGE: "4-1"
+
+input:
+  # each player's gun (or mouse) aims, its trigger shoots
+  guns_enabled: true
+  stick_as_dpad: false
+
+options:
+  - title: Game
+    options:
+      - key: WAL_MONSTEREYE_STAGE
+        label: Stage
+        kind: choice
+        choices: ["4-1", "1-1", "1-2", "3", "5", random]
+        description: >-
+          The stage entered when the stage select's countdown ends. Its screen is lost (black);
+          the encrypted files also took most camera paths of stages 1-1, 1-2, 3 and 5: 4-1 is
+          the stage that plays nearly whole. random: the game's own choice.
+
+controls:
+  lx: Gun aim (x)
+  ly: Gun aim (y)
+  b1: Trigger
+  b2: Action button
+  start: Action button
+  coin: Coin
+  test: Test
+  service: Service
+  up: Operator up
+  down: Operator down

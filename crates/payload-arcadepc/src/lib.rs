@@ -95,6 +95,10 @@
 //! mode (the coin targets aimed with the stick and fired, coins, the operator switches), drops
 //! SDL's real input events and stretches its picture.
 //!
+//! Monster Eye 5D (`WAL_ARCADEPC_BOARD=monstereye`, x86 build): `monstereye.rs` answers the
+//! Unity game's I/O plugins through Mono (HunterIO guns, coins and outputs, LightBoardIO,
+//! A36Controller, the motionlib dual camera: a motion is the action button).
+//!
 //! Afterlife Arcade (`WAL_ARCADEPC_BOARD=afterlife`): `afterlife.rs` gives the PC game two full
 //! XInput pads (sticks, triggers, buttons; the mouse turns the view) and a coin-op title through
 //! Mono (credits, the PC menu and pause menu never opened).
@@ -317,6 +321,8 @@ mod mastersniper;
 #[cfg(target_arch = "x86")]
 mod monsterous;
 #[cfg(target_arch = "x86")]
+mod monstereye;
+#[cfg(target_arch = "x86")]
 mod music;
 #[cfg(target_arch = "x86")]
 mod ngun;
@@ -523,6 +529,14 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, reserved: *mut c
                 let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
                 wal_payload_common::input_filter::init(exe, |_| false);
                 gamewax::init();
+            }
+            // Monster Eye 5D (Unity 4.6: the player is the executable)
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "monstereye" => {
+                pads::disconnect();
+                let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
+                wal_payload_common::input_filter::init(exe, |_| false);
+                monstereye::init();
             }
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "eolith" => {

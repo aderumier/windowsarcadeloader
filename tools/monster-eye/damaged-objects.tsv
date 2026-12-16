@@ -1,0 +1,9 @@
+# Monster Eye 5D: objects of readable asset files whose bytes hold encrypted clusters (the
+# encrypted zero block b7231ecd b65efafe c6784cd3 d9ff4b64 repeats in them): MonsterEyeRebuild
+# drops them (references to them read as null). Found by scanning every file for that block.
+# file	path id	kind	why
+sharedassets70.assets	76	AnimationClip	s3_c11_0-1250_platform1: 2707 encrypted blocks
+sharedassets70.assets	77	AnimationClip	1 KiB name and data encrypted (934 blocks)
+sharedassets70.assets	78	AnimationClip	encrypted (102 blocks)
+sharedassets70.assets	79	AnimationClip	9495 encrypted blocks
+sharedassets88.assets	8	AnimationClip	s4-1_12-1_Jack: 287 encrypted blocks; Unity threw length_error loading it (Stage 4-1, cut 09)

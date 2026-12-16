@@ -1,0 +1,19 @@
+# Monster Eye 5D: script ids fixed by evidence the layout cannot give (path id, class, evidence)
+381	Ops_DataMgr	second component of the Common/OperatorSettingManager prefab; GameIOManager and SoundManager need its singleton
+559	A36Manager	second component of the Common/GameCore prefab beside GameController; the A36 singleton (a36ctrl_Initialize)
+830	TweenAlpha	one of 9 same-layout tweens; on NGUI sprites (1039 components): an alpha tween, not TweenLightIntensity (needs a Light)
+1159	TweenAlphaAll	the other same-layout tween on NGUI sprites (115 components)
+1324	TweenPositionTo	same-layout tweens (6); its 176 UI objects have no UIPanel (the TweenPanel* ones would throw): a transform tween
+720	TweenPositionOnlyX	same-layout tweens (14); no AudioSource, Light or Camera beside it: a transform tween
+263	WeaponStateGameDataSwitcher	the WeaponManager object's 3 empty-layout scripts: the 3 empty-layout classes that RequireComponent(WeaponManager) (NGUI's UpdateManager there destroyed the weapon manager)
+529	WeaponIOShaking	same
+240	PunchAimDirectionController	same
+316	IdleStagesResources	the one empty-layout script of the first scene's Root object (mainData), whose children are the attract pages' resource roots (CoinPage, SponsorLogoPage, OP, HowToPlay) that IdleStagesResources indexes by name. AutoPlay, which the pages need too, is added by MonsterEyeRebuild (lost scene)
+682	AVProWindowsMediaMovie	the first scene's 4 movie players have _folder data/movies/ and AVI _filename (files on disk); the same-layout FromResource subclass loads from Resources
+561	AVProWindowsMediaMaterialApply	the movie planes' second script: (Material sharedassets0 #2 = the plane's material, the plane's AVProWindowsMediaMovie, empty string, null texture) is MaterialApply's _material, _movie, _textureName, _defaultTexture
+835	VFXEvent	a guess: the script of 74 animated objects (enemy paths beside CombatPath and CombatObjectEvent, main cameras beside CameraEvent), all layout candidates fit; an animation-event receiver with no Awake/Start, harmless if wrong (AutoPlay, a singleton, was placed here before)
+934	PlayerEPTriggerCondition	its 10 objects are Condition_1P_Energy>=100 / Condition_2P_Energy>=100 (stages 123-127) and decode as (id "", player flags, operator, value type, value 100); AnimationPlayingTriggerCondition read value 100 as a bool and a file asset as an Animation, crashing in Update when a stage started
+746	HitframeOnHitEnergyReceiver	objects Player-0/Player-1; its one float reads 0.02, an energy factor per hitframe damage (CombatObjectDamageReceiver, 175, sits beside it); the solver had it as CombatObjectDamageReceiver, whose bool read non-zero garbage
+358	TriggerCounterSumTriggerCondition	objects T09_gunboxsum0..T14_gunboxsum5
+62	Hitframe	5119 components on bones and @Root of the monsters; LightSettingPushPopTriggerAction read most of its bools as garbage
+747	AudioSourceController	393 objects named Sound/<clip>: a sound path, tag, category, effect object, play on awake, fade in/out (3.0, 1.0); CertainWeaknessHitframeGroupIntervalBreakTriggerCondition read fade-in 3.0 as an array count, overflowing a buffer while level30 (Stage 1-2) loaded

@@ -1,0 +1,261 @@
+# Monster Eye 5D: objects of encrypted asset files that readable files reference, and their
+# stand-ins (MonsterEyeRebuild replaces each listed file with them; docs/IMPLEMENTATION.md).
+# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader)	shader name	why
+sharedassets2.assets	2	material	invisible		lost material of 434 ParticleSystemRenderer
+sharedassets2.assets	3	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets2.assets	4	material	invisible		lost material of 30 ParticleSystemRenderer
+sharedassets2.assets	5	material	invisible		lost material of 7 ParticleSystemRenderer
+sharedassets2.assets	6	material	invisible		lost material of 8 ParticleSystemRenderer
+sharedassets2.assets	7	material	invisible		lost material of 65 ParticleSystemRenderer
+sharedassets2.assets	8	material	invisible		lost material of 20 ParticleSystemRenderer
+sharedassets2.assets	9	material	invisible		lost material of 20 ParticleSystemRenderer
+sharedassets2.assets	10	material	invisible		lost material of 38 ParticleSystemRenderer
+sharedassets2.assets	11	material	invisible		lost material of 6 ParticleSystemRenderer
+sharedassets2.assets	12	material	invisible		lost material of 23 ParticleSystemRenderer
+sharedassets2.assets	13	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets2.assets	14	material	invisible		lost material of 2 MeshRenderer
+sharedassets2.assets	15	material	invisible		lost material of 2 MeshRenderer
+sharedassets2.assets	16	material	invisible		lost material of 495 SkinnedMeshRenderer
+sharedassets2.assets	18	material	invisible		lost material of 55 SkinnedMeshRenderer
+sharedassets2.assets	19	material	invisible		lost material of 56 SkinnedMeshRenderer
+sharedassets2.assets	20	material	invisible		lost material of 112 SkinnedMeshRenderer
+sharedassets2.assets	21	material	invisible		lost material of 5 SkinnedMeshRenderer
+sharedassets2.assets	22	material	invisible		lost material of 552 SkinnedMeshRenderer
+sharedassets2.assets	23	material	invisible		lost material of 55 SkinnedMeshRenderer
+sharedassets2.assets	24	material	invisible		lost material of 21 SkinnedMeshRenderer
+sharedassets2.assets	25	material	invisible		lost material of 13 SkinnedMeshRenderer
+sharedassets2.assets	26	material	invisible		lost material of 17 SkinnedMeshRenderer
+sharedassets2.assets	27	material	invisible		lost material of 3 SkinnedMeshRenderer
+sharedassets2.assets	28	material	invisible		lost material of 4 SkinnedMeshRenderer
+sharedassets2.assets	29	material	invisible		lost material of 7 SkinnedMeshRenderer
+sharedassets2.assets	30	material	invisible		lost material of 5 SkinnedMeshRenderer
+sharedassets2.assets	31	material	invisible		lost material of 12 SkinnedMeshRenderer
+sharedassets2.assets	32	material	invisible		lost material of 2 SkinnedMeshRenderer
+sharedassets2.assets	33	material	invisible		lost material of 4 SkinnedMeshRenderer
+sharedassets2.assets	34	material	invisible		lost material of 8 SkinnedMeshRenderer
+sharedassets2.assets	35	material	invisible		lost material of 6 SkinnedMeshRenderer
+sharedassets2.assets	36	material	invisible		lost material of 8 SkinnedMeshRenderer
+sharedassets2.assets	37	material	invisible		lost material of 16 SkinnedMeshRenderer
+sharedassets2.assets	38	material	invisible		lost material of 5 SkinnedMeshRenderer
+sharedassets2.assets	39	material	invisible		lost material of 6 SkinnedMeshRenderer
+sharedassets2.assets	40	material	invisible		lost material of 5 SkinnedMeshRenderer
+sharedassets2.assets	41	material	invisible		lost material of 1 MeshRenderer, 88 SkinnedMeshRenderer
+sharedassets2.assets	42	material	invisible		lost material of 34 MeshRenderer
+sharedassets2.assets	43	material	invisible		lost material of 99 MeshRenderer
+sharedassets2.assets	44	material	invisible		lost material of 104 MeshRenderer
+sharedassets2.assets	45	material	invisible		lost material of 107 MeshRenderer, 2 SkinnedMeshRenderer
+sharedassets2.assets	46	material	invisible		lost material of 2 MeshRenderer
+sharedassets2.assets	168	shader	particles-additive	Lost/sharedassets2.assets 168	its 76 materials are effect trails and rings with _TintColor (Ef_trail, Ef_Ring)
+sharedassets2.assets	169	shader	transparent	Lost/sharedassets2.assets 169	its 46 materials are effect water (Ef_water, _BaseColor, _Foam, Gerstner waves)
+sharedassets2.assets	170	shader	particles-alpha-blended	Lost/sharedassets2.assets 170	its materials are Default-Particle
+sharedassets2.assets	171	shader	surface	HunterGeneral/TMDShader (No Alpha Cutoff)	name from mainData's ScriptMapper; 3 materials use it
+sharedassets2.assets	172	shader	surface	Hunter Special/Human Shader	name from mainData's ScriptMapper; 5 materials use it
+sharedassets2.assets	173	shader	surface-cutout	HunterGeneral/TMDShader NM SC S EM RF AC	name from mainData's ScriptMapper; 9 materials use it
+sharedassets2.assets	176	shader	surface	Hunter Self-Illumin/Bumped Specular Color	name from mainData's ScriptMapper; 1 materials use it
+sharedassets2.assets	177	shader	surface	HunterGeneral/TMDShader NM SC S RF	name from mainData's ScriptMapper; 111 materials use it
+sharedassets2.assets	178	shader	surface	Hunter Basic/Bumped Specular Map	name from mainData's ScriptMapper; 5 materials use it
+sharedassets2.assets	179	shader	surface-cutout	Transparent/Cutout/Hair	name from mainData's ScriptMapper; 10 materials use it
+sharedassets2.assets	180	shader	surface	HunterGeneral/TMDShader NM SC S EM RF	name from mainData's ScriptMapper; 32 materials use it
+sharedassets11.assets	2	material	invisible		lost material of 79 MeshRenderer, 352 SkinnedMeshRenderer
+sharedassets15.assets	2	material	invisible		lost material of 50 MeshRenderer
+sharedassets16.assets	2	material	invisible		lost material of 6 MeshRenderer
+sharedassets16.assets	3	material	invisible		lost material of 30 ParticleSystemRenderer
+sharedassets16.assets	4	material	invisible		lost material of 10 ParticleSystemRenderer
+sharedassets16.assets	5	material	invisible		lost material of 43 ParticleSystemRenderer
+sharedassets16.assets	6	material	invisible		lost material of 22 ParticleSystemRenderer
+sharedassets16.assets	7	material	invisible		lost material of 16 ParticleSystemRenderer
+sharedassets16.assets	8	material	invisible		lost material of 34 ParticleSystemRenderer
+sharedassets16.assets	9	material	invisible		lost material of 18 ParticleSystemRenderer, 19 TrailRenderer
+sharedassets16.assets	10	material	invisible		lost material of 24 TrailRenderer
+sharedassets16.assets	11	material	invisible		lost material of 28 ParticleSystemRenderer
+sharedassets16.assets	12	material	invisible		lost material of 17 ParticleSystemRenderer
+sharedassets16.assets	13	material	invisible		lost material of 32 ParticleSystemRenderer
+sharedassets16.assets	14	material	invisible		lost material of 24 ParticleSystemRenderer
+sharedassets16.assets	15	material	invisible		lost material of 16 ParticleSystemRenderer
+sharedassets16.assets	16	material	invisible		lost material of 16 SkinnedMeshRenderer
+sharedassets16.assets	17	material	invisible		lost material of 16 SkinnedMeshRenderer
+sharedassets16.assets	18	material	invisible		lost material of 8 SkinnedMeshRenderer
+sharedassets16.assets	19	material	invisible		lost material of 17 SkinnedMeshRenderer
+sharedassets16.assets	20	material	invisible		lost material of 16 SkinnedMeshRenderer
+sharedassets16.assets	21	material	invisible		lost material of 2 MeshRenderer
+sharedassets16.assets	22	material	invisible		lost material of 6 MeshRenderer
+sharedassets16.assets	23	material	invisible		lost material of 12 MeshRenderer
+sharedassets16.assets	70	shader	transparent	Hunter Transparent/Bumped Specualr Color	name from mainData's ScriptMapper; 3 materials use it
+sharedassets20.assets	2	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets24.assets	3	material	invisible		lost material of 32 ParticleSystemRenderer
+sharedassets24.assets	6	material	invisible		lost material of 10 ParticleSystemRenderer
+sharedassets24.assets	7	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets24.assets	8	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets24.assets	9	material	invisible		lost material of 8 ParticleSystemRenderer
+sharedassets24.assets	10	material	invisible		lost material of 66 ParticleSystemRenderer
+sharedassets24.assets	12	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets24.assets	13	material	invisible		lost material of 7 ParticleSystemRenderer
+sharedassets24.assets	14	material	invisible		lost material of 12 ParticleSystemRenderer
+sharedassets24.assets	15	material	invisible		lost material of 6 ParticleSystemRenderer
+sharedassets24.assets	16	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets24.assets	17	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets24.assets	18	material	invisible		lost material of 160 ParticleSystemRenderer
+sharedassets24.assets	19	material	invisible		lost material of 7 ParticleSystemRenderer
+sharedassets24.assets	20	material	invisible		lost material of 2 ParticleSystemRenderer, 4 MeshRenderer
+sharedassets24.assets	22	material	invisible		lost material of 4 ParticleSystemRenderer
+sharedassets24.assets	23	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets24.assets	24	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets24.assets	25	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets24.assets	26	material	invisible		lost material of 8 ParticleSystemRenderer
+sharedassets24.assets	27	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets24.assets	28	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets24.assets	29	material	invisible		lost material of 39 ParticleSystemRenderer
+sharedassets24.assets	30	material	invisible		lost material of 4 ParticleSystemRenderer
+sharedassets24.assets	34	material	invisible		lost material of 3 ParticleSystemRenderer
+sharedassets24.assets	35	material	invisible		lost material of 5 ParticleSystemRenderer
+sharedassets24.assets	36	material	invisible		lost material of 7 ParticleSystemRenderer
+sharedassets24.assets	37	material	invisible		lost material of 25 ParticleSystemRenderer
+sharedassets24.assets	38	material	invisible		lost material of 8 MeshRenderer
+sharedassets24.assets	39	material	invisible		lost material of 35 MeshRenderer, 2 SkinnedMeshRenderer
+sharedassets24.assets	40	material	invisible		lost material of 307 MeshRenderer
+sharedassets24.assets	41	material	invisible		lost material of 232 MeshRenderer, 10 SkinnedMeshRenderer
+sharedassets24.assets	95	shader	surface	HunterGeneral/TMDShader SC S RF	name from mainData's ScriptMapper; 2 materials use it
+sharedassets24.assets	96	shader	particles-additive	Hunter Particles/Additive +20 Low Res	name from mainData's ScriptMapper; 1 materials use it
+sharedassets25.assets	2	material	invisible		lost material of 92 ParticleSystemRenderer
+sharedassets26.assets	3	material	invisible		lost material of 69 ParticleSystemRenderer
+sharedassets26.assets	4	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets26.assets	5	material	invisible		lost material of 63 ParticleSystemRenderer
+sharedassets26.assets	6	material	invisible		lost material of 10 ParticleSystemRenderer
+sharedassets26.assets	7	material	invisible		lost material of 18 ParticleSystemRenderer
+sharedassets26.assets	8	material	invisible		lost material of 14 ParticleSystemRenderer
+sharedassets26.assets	9	material	invisible		lost material of 8 ParticleSystemRenderer
+sharedassets26.assets	10	material	invisible		lost material of 68 ParticleSystemRenderer
+sharedassets26.assets	11	material	invisible		lost material of 5 ParticleSystemRenderer
+sharedassets26.assets	12	material	invisible		lost material of 30 ParticleSystemRenderer
+sharedassets26.assets	13	material	invisible		lost material of 62 ParticleSystemRenderer
+sharedassets26.assets	14	material	invisible		lost material of 86 ParticleSystemRenderer
+sharedassets26.assets	15	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets26.assets	16	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets26.assets	17	material	invisible		lost material of 21 ParticleSystemRenderer
+sharedassets26.assets	18	material	invisible		lost material of 31 ParticleSystemRenderer
+sharedassets26.assets	19	material	invisible		lost material of 4 ParticleSystemRenderer
+sharedassets26.assets	20	material	invisible		lost material of 16 ParticleSystemRenderer
+sharedassets26.assets	21	material	invisible		lost material of 9 ParticleSystemRenderer
+sharedassets26.assets	22	material	invisible		lost material of 13 ParticleSystemRenderer
+sharedassets26.assets	23	material	invisible		lost material of 14 ParticleSystemRenderer
+sharedassets26.assets	24	material	invisible		lost material of 64 ParticleSystemRenderer
+sharedassets26.assets	25	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets26.assets	26	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets26.assets	27	material	invisible		lost material of 12 SkinnedMeshRenderer
+sharedassets26.assets	28	material	invisible		lost material of 115 MeshRenderer, 1 SkinnedMeshRenderer
+sharedassets26.assets	29	material	invisible		lost material of 20 MeshRenderer
+sharedassets26.assets	30	material	invisible		lost material of 25 MeshRenderer
+sharedassets26.assets	31	material	invisible		lost material of 129 MeshRenderer, 3 SkinnedMeshRenderer
+sharedassets26.assets	32	material	invisible		lost material of 91 MeshRenderer, 2 SkinnedMeshRenderer
+sharedassets26.assets	33	material	invisible		lost material of 16 MeshRenderer
+sharedassets26.assets	34	material	invisible		lost material of 56 MeshRenderer
+sharedassets26.assets	35	material	invisible		lost material of 71 MeshRenderer
+sharedassets26.assets	36	material	invisible		lost material of 3 MeshRenderer
+sharedassets26.assets	37	material	invisible		lost material of 44 MeshRenderer
+sharedassets26.assets	38	material	invisible		lost material of 2 MeshRenderer, 1 SkinnedMeshRenderer
+sharedassets26.assets	39	material	invisible		lost material of 22 MeshRenderer
+sharedassets26.assets	40	material	invisible		lost material of 158 MeshRenderer
+sharedassets26.assets	41	material	invisible		lost material of 675 MeshRenderer
+sharedassets26.assets	42	material	invisible		lost material of 338 MeshRenderer
+sharedassets26.assets	43	material	invisible		lost material of 18 MeshRenderer, 34 SkinnedMeshRenderer
+sharedassets26.assets	44	material	invisible		lost material of 697 MeshRenderer
+sharedassets26.assets	45	material	invisible		lost material of 218 MeshRenderer
+sharedassets26.assets	46	material	invisible		lost material of 30 MeshRenderer
+sharedassets26.assets	47	material	invisible		lost material of 154 MeshRenderer, 1 SkinnedMeshRenderer
+sharedassets26.assets	333	shader	skybox	RenderFX/Skybox	name from mainData's ScriptMapper; 2 materials use it
+sharedassets26.assets	334	shader	surface-cutout	Hunter Special/Tree Bumped Shader	name from mainData's ScriptMapper; 15 materials use it
+sharedassets26.assets	335	shader	surface	Hunter Basic/Diffuse	name from mainData's ScriptMapper; 1 materials use it
+sharedassets26.assets	336	shader	surface-cutout	HunterGeneral/TMDShader S EM RF AC	name from mainData's ScriptMapper; 12 materials use it
+sharedassets26.assets	337	shader	surface	HunterGeneral/TMDShader NM SC S	name from mainData's ScriptMapper; 4 materials use it
+sharedassets27.assets	2	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets27.assets	3	material	invisible		lost material of 16 ParticleSystemRenderer
+sharedassets27.assets	4	material	invisible		lost material of 14 ParticleSystemRenderer
+sharedassets27.assets	5	material	invisible		lost material of 21 ParticleSystemRenderer
+sharedassets27.assets	6	material	invisible		lost material of 6 ParticleSystemRenderer
+sharedassets27.assets	7	material	invisible		lost material of 23 MeshRenderer, 1 SkinnedMeshRenderer, 3 ParticleSystemRenderer
+sharedassets27.assets	8	material	invisible		lost material of 2 MeshRenderer, 1 SkinnedMeshRenderer
+sharedassets27.assets	9	material	invisible		lost material of 9 MeshRenderer
+sharedassets27.assets	10	material	invisible		lost material of 1 SkinnedMeshRenderer
+sharedassets27.assets	11	material	invisible		lost material of 29 MeshRenderer
+sharedassets27.assets	12	material	invisible		lost material of 37 MeshRenderer
+sharedassets27.assets	13	material	invisible		lost material of 17 MeshRenderer
+sharedassets27.assets	14	material	invisible		lost material of 28 MeshRenderer
+sharedassets27.assets	15	material	invisible		lost material of 1 MeshRenderer
+sharedassets27.assets	16	material	invisible		lost material of 34 MeshRenderer
+sharedassets27.assets	17	material	invisible		lost material of 6 MeshRenderer
+sharedassets27.assets	18	material	invisible		lost material of 219 MeshRenderer, 1 SkinnedMeshRenderer
+sharedassets27.assets	19	material	invisible		lost material of 262 MeshRenderer
+sharedassets27.assets	20	material	invisible		lost material of 16 MeshRenderer
+sharedassets27.assets	21	material	invisible		lost material of 692 MeshRenderer, 3 SkinnedMeshRenderer
+sharedassets27.assets	22	material	invisible		lost material of 22 MeshRenderer
+sharedassets32.assets	2	material	invisible		lost material of 6 ParticleSystemRenderer
+sharedassets32.assets	3	material	invisible		lost material of 3 ParticleSystemRenderer
+sharedassets32.assets	4	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets33.assets	2	material	invisible		lost material of 10 ParticleSystemRenderer
+sharedassets33.assets	3	material	invisible		lost material of 5 ParticleSystemRenderer
+sharedassets33.assets	5	material	invisible		lost material of 5 SkinnedMeshRenderer
+sharedassets35.assets	2	material	invisible		lost material of 42 SkinnedMeshRenderer, 4 MeshRenderer
+sharedassets37.assets	2	material	invisible		lost material of 2 ParticleSystemRenderer
+sharedassets37.assets	3	material	invisible		lost material of 215 SkinnedMeshRenderer
+sharedassets43.assets	2	material	invisible		lost material of 61 ParticleSystemRenderer
+sharedassets43.assets	3	material	invisible		lost material of 18 ParticleSystemRenderer
+sharedassets43.assets	4	material	invisible		lost material of 24 ParticleSystemRenderer
+sharedassets43.assets	7	shader	particles-additive	Hunter Particles/Additive +30	name from mainData's ScriptMapper; 6 materials use it
+sharedassets74.assets	2	material	invisible		lost material of 4 MeshRenderer
+sharedassets74.assets	3	material	invisible		lost material of 22 MeshRenderer
+sharedassets75.assets	2	material	invisible		lost material of 1 MeshRenderer
+sharedassets75.assets	3	material	invisible		lost material of 1 MeshRenderer
+sharedassets101.assets	2	material	invisible		lost material of 76 ParticleSystemRenderer
+sharedassets101.assets	3	material	invisible		lost material of 10 MeshRenderer
+sharedassets101.assets	4	material	invisible		lost material of 35 MeshRenderer
+sharedassets101.assets	5	material	invisible		lost material of 75 MeshRenderer, 1 ParticleSystemRenderer
+sharedassets101.assets	6	material	invisible		lost material of 4 SkinnedMeshRenderer
+sharedassets101.assets	7	material	invisible		lost material of 3 SkinnedMeshRenderer
+sharedassets101.assets	8	material	invisible		lost material of 4 SkinnedMeshRenderer
+sharedassets101.assets	9	material	invisible		lost material of 6 SkinnedMeshRenderer
+sharedassets103.assets	2	material	invisible		lost material of 20 ParticleSystemRenderer
+sharedassets103.assets	3	material	invisible		lost material of 10 SkinnedMeshRenderer
+sharedassets103.assets	4	material	invisible		lost material of 20 SkinnedMeshRenderer
+sharedassets103.assets	5	material	invisible		lost material of 5 SkinnedMeshRenderer
+sharedassets103.assets	6	material	invisible		lost material of 29 SkinnedMeshRenderer
+sharedassets103.assets	7	material	invisible		lost material of 11 SkinnedMeshRenderer
+sharedassets103.assets	8	material	invisible		lost material of 11 SkinnedMeshRenderer
+sharedassets103.assets	9	material	invisible		lost material of 5 MeshRenderer
+sharedassets104.assets	2	material	invisible		lost material of 15 MeshRenderer, 1 SkinnedMeshRenderer
+sharedassets109.assets	2	material	invisible		lost material of 5 MeshRenderer
+sharedassets109.assets	3	material	invisible		lost material of 5 MeshRenderer
+sharedassets113.assets	2	material	invisible		lost material of 13 ParticleSystemRenderer, 52 MeshRenderer
+sharedassets113.assets	3	material	invisible		lost material of 8 ParticleSystemRenderer
+sharedassets113.assets	4	material	invisible		lost material of 6 ParticleSystemRenderer
+sharedassets113.assets	5	material	invisible		lost material of 4 SkinnedMeshRenderer
+sharedassets113.assets	6	material	invisible		lost material of 34 MeshRenderer
+sharedassets116.assets	2	material	invisible		lost material of 6 ParticleSystemRenderer
+sharedassets116.assets	3	material	invisible		lost material of 3 SkinnedMeshRenderer
+sharedassets118.assets	2	material	invisible		lost material of 22 ParticleSystemRenderer
+sharedassets118.assets	3	material	invisible		lost material of 22 ParticleSystemRenderer
+sharedassets118.assets	4	material	invisible		lost material of 22 ParticleSystemRenderer
+sharedassets118.assets	5	material	invisible		lost material of 18 ParticleSystemRenderer
+sharedassets118.assets	6	material	invisible		lost material of 22 ParticleSystemRenderer
+sharedassets118.assets	7	material	invisible		lost material of 22 ParticleSystemRenderer
+sharedassets119.assets	2	material	invisible		lost material of 12 MeshRenderer
+sharedassets119.assets	3	material	invisible		lost material of 34 MeshRenderer
+sharedassets119.assets	4	material	invisible		lost material of 5 MeshRenderer
+sharedassets119.assets	5	material	invisible		lost material of 134 MeshRenderer
+sharedassets119.assets	6	material	invisible		lost material of 9 MeshRenderer
+sharedassets119.assets	7	material	invisible		lost material of 26 MeshRenderer
+sharedassets119.assets	8	material	invisible		lost material of 2 MeshRenderer
+sharedassets119.assets	9	material	invisible		lost material of 2 MeshRenderer
+sharedassets119.assets	10	material	invisible		lost material of 2 MeshRenderer
+sharedassets119.assets	11	material	invisible		lost material of 25 MeshRenderer
+sharedassets119.assets	12	material	invisible		lost material of 136 MeshRenderer
+sharedassets121.assets	2	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets121.assets	3	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets121.assets	4	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets121.assets	5	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets125.assets	2	material	invisible		lost material of 5 MeshRenderer
+sharedassets126.assets	2	material	invisible		lost material of 3 MeshRenderer
+sharedassets129.assets	25	shader	transparent	Lost/sharedassets129.assets 25	its materials are UI pictures (GameOver_Dead, Loading), _MainTex and alpha adjusts
+sharedassets129.assets	28	shader	transparent	Lost/sharedassets129.assets 28	its materials are UI pictures (GameOver, HardwareInfo), _MainTex only
+sharedassets130.assets	67	shader	transparent	Lost/sharedassets130.assets 67	its material is the Chinese subtitle shadow, _MainTex only
+sharedassets131.assets	2	material	invisible		lost material of 1 ParticleSystemRenderer
+sharedassets131.assets	3	material	invisible		lost material of 8 ParticleSystemRenderer

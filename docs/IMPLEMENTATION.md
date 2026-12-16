@@ -8213,6 +8213,116 @@ player's `WebPlayer.ocx`, `webplayerconfig.exe`, its manifest and `virtoolsview.
   (player 1: 1, player 2: 2, a start spending one), the operator menu (opened, moved).
 - The user: OK (2026-12-11, desktop: picture scaled, pointer hidden).
 
+#### Monster Eye 5D (IGS, `monstereye.rs`, work in progress)
+
+IGS Unity 4.6.6f2 lightgun (2017), 32-bit stock player. The cabinet disk was copied without
+IGS's decryption: 20 DLLs and 66 asset files are encrypted. The cipher works on 16-byte blocks
+and does not depend on the block's position (the zero block always encrypts to `b7231ecd...`).
+The clusters of the protected files hold leftovers of an older, fully encrypted install of
+another build, so their own data is not on the disk. The MBR and the system volume's boot
+sectors use the same cipher, with no decryptor in plain x86 code. A BIOS needs `55AA` in plain
+text, so decryption happens below the BIOS (disk bridge, controller or IGS firmware), and the key
+is not on the image. The playable copy is rebuilt from what is readable:
+
+- `tools/monster-eye/prepare.sh <extraction> <candidates> <UnitySetup-4.6.6.exe> <dest>`:
+  reflink copy; the encrypted engine and .NET DLLs replaced by the SDK's (SHA-256 checked),
+  I18N/I18N.CJK cross-copied inside the dump, DecalSystem.Runtime, OpenNI.Net, pthreadVC2 and
+  LFHHelper carved from the disk image (checked); HunterIO, LightBoardIO and A36Controller
+  removed (the payload answers them). `MANIFEST.monster-eye` lists every replaced file and its
+  source (recovered, SDK, reconstructed).
+- `tools/monster-eye/MonsterEyeRebuild.cs` (mono, `mcs`): writes `sharedassets0.assets` (all the
+  MonoScripts were there, encrypted) from `monoscripts.tsv`, and empty scenes for the lost
+  `level0` (root `Empty`) and `level10` (root `Cut13_battle`, `SceneManager` finds the root by
+  name). Its serialized-file reader/writer round-trips the readable files byte for byte.
+  Reconstructed objects (rerunning it changes nothing):
+  - an `AutoPlay` component on `mainData`'s `Root`, beside `IdleStagesResources`. `AwaitPageBase`
+    (every attract page) uses the `AutoPlay` singleton, whose scene is lost; it has no
+    serialized field.
+  - the movie planes' lost mesh (sharedassets0 id 3, Resources' `builtin models/quad_center`)
+    and material (id 2, where `AVProWindowsMediaMaterialApply` puts the movie). The mesh is a
+    unit quad facing -Z, cloned from a readable 4-vertex mesh of the build (sharedassets17's
+    `EffectPlane_2`); the material uses the `Unlit/Texture` stand-in.
+  `tools/monster-eye/build.sh <game folder>` compiles and runs it.
+- `tools/monster-eye/shaders/*.shader` (reconstructed): stand-ins for lost shaders that the code
+  asks `Shader.Find` for, or that the AVPro manager references. Most are fixed-function
+  ShaderLab (Unity 4 parses it at load). The AVPro video converters (ids 5, 7..10, 12, 13) are
+  Direct3D 9 assembly (`vs_2_0`/`ps_2_0`, stored as text like the build's own compiled shaders):
+  the packed 4:2:2 formats (YUY2, UYVY, YVYU, HDYC; BT.601 or BT.709 video range, bytes in
+  BGRA order in the half-width raw texture) and BGRA/Hap copies. They are written into
+  `sharedassets0.assets` at each file's `path id` comment (`Unlit/Texture` and the AVPro
+  converters at their own ids 4..13; the others, lost in sharedassets2/129/130 or never in the
+  build, at 100001+). `mainData`'s ScriptMapper (Shader.Find's name -> PPtr table; its other
+  lost entries point at encrypted files or nothing) is patched to point those names at them.
+  Without `Unlit/Texture`, `new Material(null)` threw in `UIMovieLogic.CreatePlane`: the movie
+  plane kept no material and covered the screen in magenta. Materials of readable files that
+  use a shader of an encrypted file still have none (magenta). NV12 and YCoCg (Hap HQ)
+  converters are not written: the movies decode as YUY2.
+- `tools/monster-eye/lost-objects.tsv` and `standins/*.shader` (reconstructed): the encrypted
+  asset files that readable files reference (30) are replaced in the game copy by stand-in
+  files. Each holds objects at the referenced path IDs:
+  - the 23 lost shaders that 358 readable materials use: an unlit version of the base texture
+    for the game's lit surface shaders (alpha-tested where the name says cutout, hair or
+    tree), Unity's particle shaders, alpha blending for UI pictures, water and glass, Unity's
+    skybox. Names come from `mainData`'s ScriptMapper; for the 6 unnamed ones, the template
+    is chosen from their materials' properties;
+  - the 235 materials that renderers reference there (112 particle systems, 143 meshes): they
+    are lost with their textures, so their stand-in draws nothing. Without a material, Unity
+    draws the renderer in magenta (the coin page's fire and smoke effects).
+  The materials' invisible shader sits at path ID 2^31-1, which no file references (at the
+  highest listed ID + 1 it took a lost mesh's ID in sharedassets25 and 125: MeshFilters linked
+  their renderers into a shader, a crash). The other 31 encrypted asset files become empty
+  files and the encrypted level111 and level113 empty scenes: Unity does not reject an
+  encrypted file cleanly. The rebuild refuses to replace a readable file. Its own stand-ins
+  carry a marker in the file's user information, so rerunning it is safe.
+- Lost camera paths (not reconstructible): each cut's `CutInfo` (resources.assets, levels
+  122-127) lists its camera `AnimationClip`s, stored once, in the cut scene's own sharedassets.
+  228 references point into encrypted files: nearly all of Stage 1-1 (sharedassets11), Stage
+  1-2's Scene01B battle cuts (33/35/36/37/39), Stage 3's cuts in sharedassets126, part of
+  Stage 5, one cut of Stage 4-1. Those cuts keep the camera where it is (`CutInfo.
+  get_CameraClipName` null): the scene seen from below the sea floor. Stage 4-1 is nearly
+  intact.
+- `tools/monster-eye/monoscripts.tsv`: script path id -> class (970 rows). The 497 ids that
+  readable components use were solved from evidence: every class's serialization layout
+  (type trees from the assemblies) parsed against all 93,139 readable components (exact size),
+  the components' typed references (a field `PPtr<T>` must point at a component whose class
+  derives from T: Unity 4 does not check, a wrong class crashes in JIT code), MonoBehaviour vs
+  ScriptableObject, GameObject names; one assignment (integer program) with every reference a
+  hard constraint (0 violations over all instances), and `[RequireComponent]` (a class only
+  where its required components are beside it). UnityPy's type tree generator is fixed for
+  Unity 4.6 (`string[]` fields, `AnimationCurve` without Unity 5's `m_RotationOrder`). NGUI's
+  runtime-only `UpdateManager` (it destroys its object) and `AutoPlay` (added by the rebuild)
+  are never placed on a component. `pins.tsv` fixes, with the reason for each, ids the layout
+  cannot tell: empty-layout singletons, same-layout tweens, the first scene's movie players and
+  their `MaterialApply`, and one guess (835). Solving again reshuffles tied ids: the table is
+  edited by hand from the version tested in game. A bool field (`UInt8` in the generated
+  trees) must read 0 or 1 in every component: the first stage start crashed in
+  `AnimationPlayingTriggerCondition.Update` on id 934, really `PlayerEPTriggerCondition`
+  (objects `Condition_1P_Energy>=100`, value 100 read as a bool, a file asset as an
+  `Animation`). That check moved 62 (`Hitframe`, monster bones), 358, 746 and 175, and left
+  nine low-confidence ids empty rather than give them a class with behaviour (OpenNI texture
+  generators on attack objects, camera actions on `onDie`). Unity reads a component with its
+  class's layout and no bounds check on array counts: 747, given the weakness-group condition,
+  is `AudioSourceController` (393 objects `Sound/<clip>`), whose fade-in 3.0 read as an array
+  count overflowed a buffer while Stage 1-2's first cut loaded; `DebugTriggerAction` (1127)
+  read a reference id as a count and is left empty. Every component must decode without running
+  past its bytes (UnityPy fails on `string[]` fields: those are checked by hand). Ids with components but no fitting
+  class are left out (Unity: "missing script", the component skipped); ids with no readable
+  component get the remaining classes (`AddComponent` needs a MonoScript).
+- Payload (`WAL_ARCADEPC_BOARD=monstereye`): HunterIO (both guns' VR position from the
+  launcher's gun, trigger, action, coins with ACK, service/test/up/down, outputs), LightBoardIO
+  (exact stdcall arities), A36Controller (the game's fake-A36 mode, `rewrite/fake36.txt`),
+  motionlib (dual camera: found, a motion QTE is the action button). `IOEX.csv` calibration
+  linearised (100..4000).
+- Status (2026-12-16, headless): the attract loop runs: copyright, warning, sponsor logo
+  (`data/movies/*.avi` through AVPro), opening movie, coin page, how to play, score ranking,
+  coin page. The IGS logo (a `MovieTexture` in encrypted sharedassets131) is skipped; no
+  magenta left. Open: a black score ranking (assets in encrypted files), a game
+  start, the 2 ids left empty, `Screen.SetResolution(1920,1080)` (any-resolution rule), free
+  play.
+- Debugging: `WAL_MONO_INVOKE_TRACE=1` logs each managed method Unity invokes once; the crash
+  reporter names JIT-compiled managed methods (`[managed] Class:Method`) and the allocation of
+  code outside modules.
+
 ### 6.3j UNIS (`crates/payload-unis`)
 
 UNIS's PC-based arcade games. System `unis`, payload `wal_unis.dll` (64-bit; `wal_unis32.dll`

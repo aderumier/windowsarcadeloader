@@ -1,0 +1,837 @@
+//! IGS's Monster Eye 5D (Unity 4.6.6f2, Mono, 32-bit) (`WAL_ARCADEPC_BOARD=monstereye`): the
+//! cabinet's three I/O DLLs, whose files the dump holds encrypted (no copy anywhere on the disk),
+//! answered from the game's `DllImport`s (`mono_imports.rs`, Mono's default `StdCall`: each
+//! function takes its exact argument size).
+//!
+//! - **`HunterIO`** (the gun and seat board on COM1, the payload installed under its name):
+//!   `CreateHunterIO` true; `AcquireKeyStates` fills the game's `HunterKeyStateBuffer` (per player
+//!   the gun's two potentiometers `m_VR_X`/`m_VR_Y`, then the trigger's and the action button's
+//!   four state bytes: held, not held, pressed and released since the last call; then the
+//!   operator's service, test, up and down keys); `AcquireCoinStates` a coin per player until the
+//!   game's `SendCoinACK`. The lamps, the gun motors, the air springs and the air blasts
+//!   (`Set*`) go to the network outputs; every reading of the seat and motors is "fine".
+//! - **`LightBoardIO`** (the cabinet's light board): every setter accepted (lamps to the outputs).
+//! - **`A36Controller`** (IGS's A36 security board): the game runs it in its own fake mode
+//!   (`rewrite/fake36.txt`: the players' life stays in the game); the board's answers are the
+//!   fake mode's: initialised, no interrupt, its info read, the FPGA cipher a pass-through.
+//!
+//! Aim: the profile's `rewrite/IOEX.csv` calibrates both guns 1000 km from a 2 km wide screen
+//! (the game's gun model is angular: at that distance the screen is linear in the angle), the
+//! potentiometer 4000 at the left (top: 100) and 100 at the right (bottom: 4000); see
+//! [`vr`].
+//!
+//! Natives: `trigger action coin` (each player), `service test up down` (the operator's).
+
+use std::sync::OnceLock;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use wal_payload_common::mapping::ButtonMap;
+use wal_payload_common::{gun, input, log, mono_imports, outputs};
+
+const PLAYERS: usize = 2;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Native {
+    Trigger,
+    Action,
+    Coin,
+    Service,
+    Test,
+    Up,
+    Down,
+}
+
+const NATIVES: &[(&str, Native)] = &[
+    ("trigger", Native::Trigger),
+    ("action", Native::Action),
+    ("coin", Native::Coin),
+    ("service", Native::Service),
+    ("test", Native::Test),
+    ("up", Native::Up),
+    ("down", Native::Down),
+];
+
+const DEFAULTS: &[(&str, &str)] = &[
+    ("b1", "trigger"),
+    ("b2", "action"),
+    ("start", "action"),
+    ("coin", "coin"),
+    ("service", "service"),
+    ("test", "test"),
+    ("up", "up"),
+    ("down", "down"),
+];
+
+fn map() -> &'static ButtonMap<Native> {
+    static MAP: OnceLock<ButtonMap<Native>> = OnceLock::new();
+    MAP.get_or_init(|| ButtonMap::new(NATIVES, DEFAULTS))
+}
+
+fn held(player: usize, native: Native) -> bool {
+    let mut on = false;
+    map().for_each_pressed(&input(player), |n| on |= n == native);
+    on
+}
+
+/// The potentiometers of the profile's calibration for a place on the picture (fractions from
+/// its top left): x 4000 at the left to 100 at the right, y 100 at the top to 4000 at the bottom.
+fn vr((x, y): (f32, f32)) -> (i32, i32) {
+    let x = 4000.0 - 3900.0 * x.clamp(0.0, 1.0);
+    let y = 100.0 + 3900.0 * y.clamp(0.0, 1.0);
+    (x.round() as i32, y.round() as i32)
+}
+
+/// A key's four state bytes (`KeyStateBuffer`): held, not held, pressed, released.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct KeyState {
+    down: u8,
+    up: u8,
+    pressed: u8,
+    released: u8,
+}
+
+impl KeyState {
+    fn update(&mut self, now: bool) {
+        let was = self.down != 0;
+        *self = KeyState { down: now as u8, up: !now as u8, pressed: (now && !was) as u8, released: (!now && was) as u8 };
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct PlayerState {
+    vr_x: i32,
+    vr_y: i32,
+    trigger: KeyState,
+    action: KeyState,
+}
+
+/// The game's `HunterKeyStateBuffer`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct KeyStates {
+    players: [PlayerState; PLAYERS],
+    service: KeyState,
+    test: KeyState,
+    up: KeyState,
+    down: KeyState,
+}
+
+static STATES: Mutex<KeyStates> = Mutex::new(KeyStates {
+    players: [PlayerState { vr_x: 2050, vr_y: 2050, trigger: KeyState { down: 0, up: 1, pressed: 0, released: 0 }, action: KeyState { down: 0, up: 1, pressed: 0, released: 0 } }; PLAYERS],
+    service: KeyState { down: 0, up: 1, pressed: 0, released: 0 },
+    test: KeyState { down: 0, up: 1, pressed: 0, released: 0 },
+    up: KeyState { down: 0, up: 1, pressed: 0, released: 0 },
+    down: KeyState { down: 0, up: 1, pressed: 0, released: 0 },
+});
+
+/// A coin per player inserted, until the game's acknowledgement.
+static COIN: [AtomicBool; PLAYERS] = [const { AtomicBool::new(false) }; PLAYERS];
+
+fn coin_thread() {
+    let mut was = [false; PLAYERS];
+    loop {
+        std::thread::sleep(Duration::from_millis(8));
+        for (player, was) in was.iter_mut().enumerate() {
+            let now = held(player, Native::Coin);
+            if now && !*was {
+                COIN[player].store(true, Ordering::Relaxed);
+            }
+            *was = now;
+        }
+    }
+}
+
+type Bool = i32;
+
+// --- HunterIO ---
+
+extern "system" fn create_hunter_io(com: i32, rate: f32) -> Bool {
+    log!("monstereye: CreateHunterIO(COM{com}, {rate} Hz)");
+    1
+}
+
+extern "system" fn acquire_key_states(buffer: *mut KeyStates) -> Bool {
+    if buffer.is_null() {
+        return 0;
+    }
+    let mut s = STATES.lock().unwrap();
+    for p in 0..PLAYERS {
+        if let Some(place) = gun::gun_of_player_in_picture(p) {
+            (s.players[p].vr_x, s.players[p].vr_y) = vr(place);
+        }
+        s.players[p].trigger.update(held(p, Native::Trigger));
+        s.players[p].action.update(held(p, Native::Action));
+    }
+    s.service.update(held(0, Native::Service));
+    s.test.update(held(0, Native::Test));
+    s.up.update(held(0, Native::Up));
+    s.down.update(held(0, Native::Down));
+    unsafe { buffer.write_unaligned(*s) };
+    1
+}
+
+extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
+    // Unity's main thread, Assembly-CSharp loaded: the stage select's countdown replaced once
+    static STAGE_ONCE: std::sync::Once = std::sync::Once::new();
+    STAGE_ONCE.call_once(|| {
+        if let Some(stage) = std::env::var("WAL_MONSTEREYE_STAGE").ok().and_then(|v| stage_number(&v)) {
+            choose_stage(stage);
+        }
+    });
+    if std::env::var("WAL_MONSTEREYE_DEBUG").is_ok_and(|v| v.trim() == "1") {
+        scene_probe();
+    }
+    if std::env::var("WAL_MONSTEREYE_NO_POSTFX").is_ok_and(|v| v.trim() == "1") {
+        no_postfx();
+    }
+    let (c1, c2) = (COIN[0].load(Ordering::Relaxed), COIN[1].load(Ordering::Relaxed));
+    unsafe {
+        if !p1.is_null() {
+            *p1 = c1 as Bool;
+        }
+        if !p2.is_null() {
+            *p2 = c2 as Bool;
+        }
+    }
+    1
+}
+
+extern "system" fn send_coin_ack(p1: Bool, p2: Bool) -> Bool {
+    if p1 != 0 {
+        COIN[0].store(false, Ordering::Relaxed);
+    }
+    if p2 != 0 {
+        COIN[1].store(false, Ordering::Relaxed);
+    }
+    1
+}
+
+/// `CheckMotorBroken`, `CheckMotorOverCurrent`: no fault on either gun.
+extern "system" fn motors_fine(p1: *mut Bool, p2: *mut Bool) -> Bool {
+    unsafe {
+        if !p1.is_null() {
+            *p1 = 0;
+        }
+        if !p2.is_null() {
+            *p2 = 0;
+        }
+    }
+    1
+}
+
+/// `AcquireAirSpringHeights(ref FR, ref FL, ref RR, ref RL)`: the seat at rest.
+extern "system" fn air_spring_heights(a: *mut i32, b: *mut i32, c: *mut i32, d: *mut i32) -> Bool {
+    for p in [a, b, c, d] {
+        if !p.is_null() {
+            unsafe { *p = 0 };
+        }
+    }
+    1
+}
+
+/// `AcquireGunState(index)`: the gun's trigger.
+extern "system" fn acquire_gun_state(index: i32) -> Bool {
+    (index >= 0 && (index as usize) < PLAYERS && held(index as usize, Native::Trigger)) as Bool
+}
+
+macro_rules! output_fns {
+    ($($f:ident($($a:ident),*) => $out:expr;)*) => {
+        $(extern "system" fn $f($($a: i32),*) -> Bool {
+            let values = [$($a),*];
+            for (i, v) in values.iter().enumerate() {
+                let name = $out;
+                if values.len() == 1 { outputs::set(name, *v) } else { outputs::set(&format!("{name}{}", i + 1), *v) }
+            }
+            1
+        })*
+    };
+}
+
+output_fns! {
+    set_emergency_led(on) => "LmpEmergency";
+    set_whiff(on) => "AirBlast";
+    set_exhaust(on) => "Exhaust";
+    set_air_spring(fr, fl, rr, rl) => "AirSpring";
+    set_pwm_leds(r, g, b) => "LmpRGB";
+}
+
+extern "system" fn set_gun_action_key_led(idx: i32, on: Bool) -> Bool {
+    outputs::set(&format!("P{}_LmpAction", idx + 1), on);
+    1
+}
+
+extern "system" fn set_gun_shake_mode(idx: i32, mode: i32) -> Bool {
+    outputs::set(&format!("P{}_GunRecoil", idx + 1), mode);
+    1
+}
+
+extern "system" fn set_gun_led_pattern(idx: i32, pos: i32, pattern: i32) -> Bool {
+    outputs::set(&format!("P{}_LmpGun{}", idx + 1, pos + 1), pattern);
+    1
+}
+
+extern "system" fn set_vibration(on: Bool, kind: i32) -> Bool {
+    outputs::set("SeatVibration", if on != 0 { kind.max(1) } else { 0 });
+    1
+}
+
+// stdcall functions by argument size, for the rest: true (the board fine) or 0 / false
+extern "system" fn true0() -> Bool {
+    1
+}
+extern "system" fn true1(_: i32) -> Bool {
+    1
+}
+extern "system" fn true2(_: i32, _: i32) -> Bool {
+    1
+}
+extern "system" fn true3(_: i32, _: i32, _: i32) -> Bool {
+    1
+}
+extern "system" fn true4(_: i32, _: i32, _: i32, _: i32) -> Bool {
+    1
+}
+extern "system" fn true7(_: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) -> Bool {
+    1
+}
+extern "system" fn true11(_: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) -> Bool {
+    1
+}
+extern "system" fn zero0() -> i32 {
+    0
+}
+extern "system" fn zero1(_: i32) -> i32 {
+    0
+}
+extern "system" fn zero_float0() -> f32 {
+    0.0
+}
+extern "system" fn void0() {}
+extern "system" fn void1(_: i32) {}
+extern "system" fn void2(_: i32, _: i32) {}
+
+/// `AcquireAmaStates(ref bool x6)`: the seat's three actuators ready, their sensors fine.
+extern "system" fn ama_states(a: *mut Bool, b: *mut Bool, c: *mut Bool, d: *mut Bool, e: *mut Bool, f: *mut Bool) -> Bool {
+    for p in [a, b, c, d, e, f] {
+        if !p.is_null() {
+            unsafe { *p = 1 };
+        }
+    }
+    1
+}
+
+/// `AcquireAma*Value(ref int x3)`: 0.
+extern "system" fn ama_values(a: *mut i32, b: *mut i32, c: *mut i32) -> Bool {
+    air_spring_heights(a, b, c, std::ptr::null_mut())
+}
+
+/// `GetIOLastErrorMessage`: a `BSTR`, none (the marshaller takes null as a null string).
+extern "system" fn no_message() -> usize {
+    0
+}
+
+// --- A36Controller (the fake mode) ---
+
+/// The game's `A36Info` (sequential, 4-byte `BOOL`).
+#[repr(C)]
+struct A36Info {
+    bios: [i32; 4],
+    fuse0: u8,
+    fuse1: u8,
+    fpga_fuse: u8,
+    fpga_major: i32,
+    fpga_minor: i32,
+    burning: Bool,
+}
+
+extern "system" fn a36_initialize(fake: Bool, _rom: *const u8) -> i32 {
+    log!("monstereye: a36ctrl_Initialize (fake {fake})");
+    0
+}
+
+extern "system" fn a36_get_info(info: *mut A36Info) -> Bool {
+    if !info.is_null() {
+        unsafe { info.write_unaligned(A36Info { bios: [1, 0, 9, 0], fuse0: 1, fuse1: 1, fpga_fuse: 1, fpga_major: 1, fpga_minor: 0, burning: 0 }) };
+    }
+    1
+}
+
+static A36_NAME: &[u8] = b"MonsterEye\0";
+static EMPTY: &[u8] = b"\0";
+
+extern "system" fn a36_project_name() -> *const u8 {
+    A36_NAME.as_ptr()
+}
+
+extern "system" fn a36_empty_string0() -> *const u8 {
+    EMPTY.as_ptr()
+}
+
+extern "system" fn a36_empty_string1(_: i32) -> *const u8 {
+    EMPTY.as_ptr()
+}
+
+/// The FPGA cipher's 16-byte block: a pass-through (the game's own files are plain).
+static AES: Mutex<[u8; 16]> = Mutex::new([0; 16]);
+
+extern "system" fn a36_aes_ready() -> i32 {
+    1
+}
+
+extern "system" fn a36_aes_set(byte: i32, id: i32) {
+    if let Ok(i) = usize::try_from(id) {
+        if i < 16 {
+            AES.lock().unwrap()[i] = byte as u8;
+        }
+    }
+}
+
+extern "system" fn a36_aes_get(byte: *mut u8, id: i32) {
+    if let Ok(i) = usize::try_from(id) {
+        if i < 16 && !byte.is_null() {
+            unsafe { *byte = AES.lock().unwrap()[i] };
+        }
+    }
+}
+
+fn hunter_io(name: &str) -> Option<usize> {
+    let f = |p: *const ()| Some(p as usize);
+    match name {
+        "CreateHunterIO" => f(create_hunter_io as *const ()),
+        "ReleaseHunterIO" | "SendEmergencyACK" => f(true0 as *const ()),
+        // the emergency stop never pressed
+        "AcquireEmergencyState" => f(zero0 as *const ()),
+        "AcquireKeyStates" => f(acquire_key_states as *const ()),
+        "AcquireCoinStates" => f(acquire_coin_states as *const ()),
+        "SendCoinACK" => f(send_coin_ack as *const ()),
+        "GetIOLastErrorMessage" => f(no_message as *const ()),
+        "GetRS232HasIOError" => f(zero0 as *const ()),
+        "SetGunLEDPattern" => f(set_gun_led_pattern as *const ()),
+        "SetGunActionKeyLED" => f(set_gun_action_key_led as *const ()),
+        "SetEmergencyLED" => f(set_emergency_led as *const ()),
+        "SetPWMLEDs" => f(set_pwm_leds as *const ()),
+        "SetWhiff" => f(set_whiff as *const ()),
+        "SetExhaust" => f(set_exhaust as *const ()),
+        "SetGunShakeMode" => f(set_gun_shake_mode as *const ()),
+        "SetMotorReset" => f(true2 as *const ()),
+        "CheckMotorBroken" | "CheckMotorOverCurrent" => f(motors_fine as *const ()),
+        "SetAirSpring" => f(set_air_spring as *const ()),
+        "AcquireAirSpringHeights" => f(air_spring_heights as *const ()),
+        "AcquireAirSpringHeight" => f(zero1 as *const ()),
+        "AcquireGunState" => f(acquire_gun_state as *const ()),
+        "SetVibration" => f(set_vibration as *const ()),
+        // the seat's actuators (AmaTestIO, HunterMechanicalMotionPlatform)
+        "InitailAma" => f(true7 as *const ()),
+        "AcquireAmaState" => f(zero0 as *const ()),
+        "AcquireAmaStates" => f(ama_states as *const ()),
+        "AcquireAmaMaxHeight" | "AcquireAmaHorizonHeight" => f(zero_float0 as *const ()),
+        "AcquireAmaValue" | "AcquireAmaSettingValue" | "AcquireAmaMaxValue" | "AcquireAmaHorizonValue" => f(ama_values as *const ()),
+        "SetAmaHeight" => f(true3 as *const ()),
+        _ => None,
+    }
+}
+
+fn light_board_io(name: &str) -> Option<usize> {
+    let f = |p: *const ()| Some(p as usize);
+    match name {
+        "CreateLightBoardIO" => f(true2 as *const ()),
+        "SetAllLightOff" | "ReleaseLightBoardIO" => f(true0 as *const ()),
+        "SetEyeLight" => f(true2 as *const ()),
+        // (stdcall: each function takes exactly its arguments' size)
+        "SetIconsLight" | "SetTiTleLight" | "SetSkinLight" | "StopLightPattern" => f(true1 as *const ()),
+        "SetBackBottomLight" | "SetSideBottomLight" | "SetSeatLight" | "SetWindowLight" => f(true3 as *const ()),
+        // the colour read back: the ref arguments left as the game set them
+        "GetSideBottomLight" => f(true3 as *const ()),
+        "IsPatternPlaying" | "GetInputRawData" | "GetOutputRawData" => f(zero1 as *const ()),
+        "SetLightPattern" => f(true11 as *const ()),
+        "GetIOLastErrorMessage" => f(no_message as *const ()),
+        "ClearIOErrorMessage" => f(void0 as *const ()),
+        _ => None,
+    }
+}
+
+fn a36_controller(name: &str) -> Option<usize> {
+    let f = |p: *const ()| Some(p as usize);
+    match name {
+        "a36ctrl_Initialize" => f(a36_initialize as *const ()),
+        "a36ctrl_End" => f(zero0 as *const ()),
+        "a36ctrl_GetA36Info" => f(a36_get_info as *const ()),
+        "a36ctrl_GetA36ProjectName" => f(a36_project_name as *const ()),
+        "a36ctrl_getState" => f(a36_empty_string0 as *const ()),
+        "a36ctrl_GetDebugString" => f(a36_empty_string1 as *const ()),
+        "a36ctrl_FPGA_AES_ready" => f(a36_aes_ready as *const ()),
+        "a36ctrl_FPGA_AES_SetData" => f(a36_aes_set as *const ()),
+        "a36ctrl_FPGA_AES_GetData" => f(a36_aes_get as *const ()),
+        "a36ctrl_FPGA_AES_Encrypt" => f(true1 as *const ()),
+        "a36ctrl_Update" | "a36ctrl_SendInterrupt" | "a36ctrl_ResetIsInterrupted" | "a36ctrl_SendDataTo36" | "gamepc_Initialize"
+        | "a36ctrl_36peer_change_rc4_key_test" => f(void0 as *const ()),
+        "a36ctrl_send_cmd_test" => f(void2 as *const ()),
+        "a36ctrl_send_rc4_key_test" | "a36ctrl_send_cmd_blood" | "a36ctrl_send_cmd_blood_2" | "a36ctrl_send_cmd_power"
+        | "a36ctrl_send_cmd_power_2" | "a36ctrl_send_cmd_state" => f(void1 as *const ()),
+        // counts, flags and values: none (the fake mode keeps them in the game)
+        "a36ctrl_GetDebugStringCount" | "a36ctrl_GetInterruptCount" | "a36ctrl_IsInterrupted" | "a36ctrl_isBloodUpdated"
+        | "a36ctrl_getBlood" | "a36ctrl_isBloodUpdated_2" | "a36ctrl_getBlood_2" | "a36ctrl_isPowerUpdated" | "a36ctrl_getPower"
+        | "a36ctrl_isPowerUpdated_2" | "a36ctrl_getPower_2" | "a36ctrl_isStateUpdated" => f(zero0 as *const ()),
+        _ => None,
+    }
+}
+
+fn resolve(name: &str, module: &str) -> Option<usize> {
+    let found = match module {
+        "hunterio.dll" => hunter_io(name),
+        "lightboardio.dll" => light_board_io(name),
+        "a36controller.dll" => a36_controller(name),
+        "motionlib.dll" => motion_lib(name),
+        _ => return None,
+    };
+    if found.is_none() {
+        log!("monstereye: {module}!{name} not emulated");
+    }
+    found
+}
+
+pub fn init() {
+    mono_imports::stand_in(&["hunterio.dll", "lightboardio.dll", "a36controller.dll", "motionlib.dll"]);
+    mono_imports::hook(resolve);
+    std::thread::spawn(coin_thread);
+    if std::env::var("WAL_MONO_INVOKE_TRACE").is_ok_and(|v| v.trim() == "1") {
+        std::thread::spawn(invoke_trace);
+    }
+    log!("monstereye: HunterIO, LightBoardIO and A36Controller answered by the payload");
+}
+
+// --- stage select: its pictures (NGUI atlases, fonts) are in encrypted files, so the screen
+// stays black and its 25 s countdown ends in `UISelectStageLogic.ChooseStageRandomly()`. With
+// `WAL_MONSTEREYE_STAGE` the countdown's end enters that stage (`Enter(StageNumber)`) instead:
+// the stages whose camera paths survived can be chosen (docs §6.3i, lost camera paths).
+
+static STAGE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static ENTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// `StageNumber`: NONE, STAGE_1_1, STAGE_1_2, STAGE_2, STAGE_3, STAGE_4_1, STAGE_5.
+fn stage_number(value: &str) -> Option<i32> {
+    match value.trim() {
+        "1-1" => Some(1),
+        "1-2" => Some(2),
+        "3" => Some(4),
+        "4-1" => Some(5),
+        "5" => Some(6),
+        _ => None,
+    }
+}
+
+extern "C" fn choose_stage_at_timeout(this: *mut std::ffi::c_void) {
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let mut stage = STAGE.load(Ordering::Relaxed);
+    let mut args = [(&mut stage as *mut i32).cast()];
+    let ok = m.invoke(ENTER.load(Ordering::Relaxed) as *mut _, this, &mut args).is_some();
+    log!("monstereye: stage select timed out, stage {stage} entered ({ok})");
+}
+
+fn choose_stage(stage: i32) {
+    STAGE.store(stage, Ordering::Relaxed);
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let class = m.class(m.image("Assembly-CSharp"), "", "UISelectStageLogic");
+    let (enter, random) = (m.method(class, "Enter", 1), m.method(class, "ChooseStageRandomly", 0));
+    if enter.is_null() || random.is_null() {
+        log!("monstereye: UISelectStageLogic's Enter/ChooseStageRandomly not found");
+        return;
+    }
+    ENTER.store(enter as usize, Ordering::Relaxed);
+    let ok = m.replace(random, choose_stage_at_timeout as *const () as usize);
+    log!("monstereye: stage select countdown enters stage {stage} ({ok})");
+}
+
+// --- debug (WAL_MONSTEREYE_DEBUG=1): every 3 s on Unity's main thread, the stage's scenery roots
+// (active or not found) and every camera (position, culling mask, clip planes, clear flags).
+
+/// Debug: the cameras' DeluxeEffect (the post-processing chain) disabled, every second.
+fn no_postfx() {
+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let ue = m.image("UnityEngine");
+    let (obj, beh) = (m.class(ue, "UnityEngine", "Object"), m.class(ue, "UnityEngine", "Behaviour"));
+    let fx = m.class(m.image("Assembly-CSharp"), "", "DeluxeEffect");
+    if fx.is_null() {
+        return;
+    }
+    let mut args = [m.type_object(fx)];
+    let Some(all) = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args) else { return };
+    if all.is_null() {
+        return;
+    }
+    let n = unsafe { *all.cast::<u8>().add(12).cast::<u32>() } as usize;
+    for i in 0..n {
+        let e = unsafe { *all.cast::<u8>().add(16).cast::<*mut std::ffi::c_void>().add(i) };
+        let mut off = false;
+        let mut a = [(&mut off as *mut bool).cast()];
+        m.invoke(m.method(beh, "set_enabled", 1), e, &mut a);
+    }
+    // debug: the cameras cleared to magenta (nothing drawn there) instead of their sky
+    if std::env::var("WAL_MONSTEREYE_MAGENTA").is_ok_and(|v| v.trim() == "1") {
+        let cam = m.class(ue, "UnityEngine", "Camera");
+        let Some(cams) = m.invoke(m.method(cam, "get_allCameras", 0), std::ptr::null_mut(), &mut []) else { return };
+        let n = unsafe { *cams.cast::<u8>().add(12).cast::<u32>() } as usize;
+        for i in 0..n {
+            let c = unsafe { *cams.cast::<u8>().add(16).cast::<*mut std::ffi::c_void>().add(i) };
+            let depth = m.invoke(m.method(cam, "get_depth", 0), c, &mut []).map(|d| unsafe { *d.cast::<u8>().add(8).cast::<f32>() });
+            if depth != Some(0.0) {
+                continue;
+            }
+            let mut flags = 2i32;
+            let mut a = [(&mut flags as *mut i32).cast()];
+            m.invoke(m.method(cam, "set_clearFlags", 1), c, &mut a);
+            let mut colour = [1.0f32, 0.0, 1.0, 1.0];
+            let mut a = [colour.as_mut_ptr().cast()];
+            m.invoke(m.method(cam, "set_backgroundColor", 1), c, &mut a);
+        }
+    }
+}
+
+fn scene_probe() {
+    use std::ffi::c_void;
+    type P = *mut c_void;
+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < Duration::from_secs(10)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let ue = m.image("UnityEngine");
+    let (go, cam, comp, tr, obj, beh) = (
+        m.class(ue, "UnityEngine", "GameObject"),
+        m.class(ue, "UnityEngine", "Camera"),
+        m.class(ue, "UnityEngine", "Component"),
+        m.class(ue, "UnityEngine", "Transform"),
+        m.class(ue, "UnityEngine", "Object"),
+        m.class(ue, "UnityEngine", "Behaviour"),
+    );
+    let call = |class: P, name: &str, this: P| -> P {
+        m.invoke(m.method(class, name, 0), this, &mut []).unwrap_or(std::ptr::null_mut())
+    };
+    // boxed value types and strings: the data after MonoObject's two pointers
+    let unboxed = |o: P| unsafe { o.cast::<u8>().add(8) };
+    let text = |o: P| -> String {
+        if o.is_null() {
+            return "?".into();
+        }
+        unsafe {
+            let n = *o.cast::<u8>().add(8).cast::<i32>();
+            let chars = std::slice::from_raw_parts(o.cast::<u8>().add(12).cast::<u16>(), n.max(0) as usize);
+            String::from_utf16_lossy(chars)
+        }
+    };
+    let vec3 = |o: P| -> (f32, f32, f32) {
+        if o.is_null() {
+            return (f32::NAN, f32::NAN, f32::NAN);
+        }
+        let v = unboxed(o).cast::<f32>();
+        unsafe { (*v, *v.add(1), *v.add(2)) }
+    };
+    let int = |o: P| if o.is_null() { -1 } else { unsafe { *unboxed(o).cast::<i32>() } };
+    let float = |o: P| if o.is_null() { f32::NAN } else { unsafe { *unboxed(o).cast::<f32>() } };
+    let mut line = String::new();
+    for name in ["Scene01", "Scene02", "Scene03"] {
+        let mut args = [m.string(name)];
+        let found = m.invoke(m.method(go, "Find", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+        line += &format!("{name}={} ", if found.is_null() { "absent/inactive" } else { "active" });
+    }
+    log!("monstereye probe: {line}cameras {}", int(call(cam, "get_allCamerasCount", std::ptr::null_mut())));
+    // the renderers: enabled, visible (drawn by a camera last frame), their shaders
+    {
+        let mr = m.class(ue, "UnityEngine", "MeshRenderer");
+        let (ren, mat, sh) = (m.class(ue, "UnityEngine", "Renderer"), m.class(ue, "UnityEngine", "Material"), m.class(ue, "UnityEngine", "Shader"));
+        let mut args = [m.type_object(mr)];
+        let all = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+        if !all.is_null() {
+            let n = unsafe { *all.cast::<u8>().add(12).cast::<u32>() } as usize;
+            let (mut enabled, mut visible) = (0, 0);
+            let mut shaders: std::collections::BTreeMap<String, (u32, u32)> = Default::default();
+            for i in 0..n {
+                let r = unsafe { *all.cast::<u8>().add(16).cast::<P>().add(i) };
+                enabled += int(call(ren, "get_enabled", r)) & 0xff;
+                let v = int(call(ren, "get_isVisible", r)) & 0xff;
+                visible += v;
+                let mt = call(ren, "get_sharedMaterial", r);
+                let key = if mt.is_null() {
+                    "<no material>".to_string()
+                } else {
+                    let s = call(mat, "get_shader", mt);
+                    if s.is_null() { "<no shader>".into() } else { format!("{} supported {}", text(call(obj, "get_name", s)), int(call(sh, "get_isSupported", s)) & 0xff) }
+                };
+                let e = shaders.entry(key).or_default();
+                e.0 += 1;
+                e.1 += v as u32;
+            }
+            log!("monstereye probe: {n} MeshRenderers, {enabled} enabled, {visible} visible; global max LOD {}", int(call(sh, "get_globalMaximumLOD", std::ptr::null_mut())));
+            for (k, (c, v)) in shaders.iter().filter(|(_, (c, _))| *c >= 5) {
+                log!("monstereye probe:   {c:5} ({v:4} visible) {k}");
+            }
+        }
+    }
+    let cams = call(cam, "get_allCameras", std::ptr::null_mut());
+    if cams.is_null() {
+        return;
+    }
+    let n = unsafe { *cams.cast::<u8>().add(12).cast::<u32>() } as usize;
+    for i in 0..n.min(8) {
+        let c = unsafe { *cams.cast::<u8>().add(16).cast::<P>().add(i) };
+        let t = call(comp, "get_transform", c);
+        let (x, y, z) = vec3(call(tr, "get_position", t));
+        let (rx, ry, rz) = vec3(call(tr, "get_eulerAngles", t));
+        log!(
+            "monstereye probe:   camera '{}' enabled {} pos ({x:.1} {y:.1} {z:.1}) rot ({rx:.0} {ry:.0} {rz:.0}) mask {:#x} near {} far {} clear {} depth {} fov {}",
+            text(call(obj, "get_name", c)),
+            int(call(beh, "get_enabled", c)) & 0xff,
+            int(call(cam, "get_cullingMask", c)),
+            float(call(cam, "get_nearClipPlane", c)),
+            float(call(cam, "get_farClipPlane", c)),
+            int(call(cam, "get_clearFlags", c)),
+            float(call(cam, "get_depth", c)),
+            float(call(cam, "get_fieldOfView", c)),
+        );
+        if i == 0 {
+            let mut t = t;
+            for _ in 0..12 {
+                if t.is_null() {
+                    break;
+                }
+                let (x, y, z) = vec3(call(tr, "get_localPosition", t));
+                let (rx, ry, rz) = vec3(call(tr, "get_localEulerAngles", t));
+                let (sx, sy, sz) = vec3(call(tr, "get_localScale", t));
+                log!(
+                    "monstereye probe:     '{}' local ({x:.1} {y:.1} {z:.1}) rot ({rx:.0} {ry:.0} {rz:.0}) scale ({sx:.2} {sy:.2} {sz:.2})",
+                    text(call(obj, "get_name", t))
+                );
+                t = call(tr, "get_parent", t);
+            }
+        }
+    }
+}
+
+// --- motionlib: the cabinet's dual (depth + infrared) camera, read for the body-motion QTEs
+// (hands up, head left/right, swim, slap). No camera: both report fine, and a motion is the
+// player's action button held (DetectAction(player, mode)).
+
+extern "system" fn detect_action(player: i32, mode: i32) -> Bool {
+    let p = usize::try_from(player).unwrap_or(0).min(PLAYERS - 1);
+    let _ = mode;
+    held(p, Native::Action) as Bool
+}
+
+extern "system" fn depth_threshold() -> i32 {
+    1000
+}
+
+extern "system" fn void4(_: i32, _: i32, _: i32, _: i32) {}
+
+fn motion_lib(name: &str) -> Option<usize> {
+    let f = |p: *const ()| Some(p as usize);
+    match name {
+        "Init" | "ReadFrame" | "CheckCameraPosition" | "Calibration" | "DepthFrameQuality" => f(true0 as *const ()),
+        "SetAction" | "CalibrationInit" | "CalibrationReadFrame" => f(true1 as *const ()),
+        // 0: both cameras found
+        "CheckTwoCamera" => f(zero0 as *const ()),
+        "DetectAction" => f(detect_action as *const ()),
+        "GetDepthThreshold" => f(depth_threshold as *const ()),
+        "ResetAction" | "ResetFrame" | "Stop" | "CalibrationStop" | "DisableOpticalFlow" | "EnableOpticalFlow" => f(void0 as *const ()),
+        "PrintResult" | "SaveDepthThreshold" | "CalibrationGetFrame" => f(void1 as *const ()),
+        // the camera picture (operator test page): left as the game cleared it
+        "GetCameraFrame" => f(void4 as *const ()),
+        _ => None,
+    }
+}
+
+// --- debugging: the managed methods Unity invokes (WAL_MONO_INVOKE_TRACE=1), each once
+static INVOKE_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static INVOKED: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+fn mono_fn(name: &std::ffi::CStr) -> Option<usize> {
+    let mono = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(windows_sys::w!("mono.dll")) };
+    (!mono.is_null())
+        .then(|| unsafe { windows_sys::Win32::System::LibraryLoader::GetProcAddress(mono, name.as_ptr().cast()) })
+        .flatten()
+        .map(|f| f as usize)
+}
+
+extern "C" fn traced_invoke(method: usize, obj: usize, params: usize, exc: usize) -> usize {
+    let first = {
+        let mut seen = INVOKED.lock().unwrap();
+        !seen.contains(&method) && {
+            seen.push(method);
+            true
+        }
+    };
+    if first {
+        if let Some(f) = mono_fn(c"mono_method_full_name") {
+            let full: extern "C" fn(usize, i32) -> *const std::ffi::c_char = unsafe { std::mem::transmute(f) };
+            let n = full(method, 1);
+            if !n.is_null() {
+                log!("invoke: {}", unsafe { std::ffi::CStr::from_ptr(n) }.to_string_lossy());
+            }
+        }
+    }
+    let orig: extern "C" fn(usize, usize, usize, usize) -> usize = unsafe { std::mem::transmute(INVOKE_ORIG.load(Ordering::Relaxed)) };
+    orig(method, obj, params, exc)
+}
+
+fn invoke_trace() {
+    let at = loop {
+        if let Some(f) = mono_fn(c"mono_runtime_invoke") {
+            break f;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    };
+    match unsafe { wal_payload_common::patches::detour(at, &[0x55, 0x8b, 0xec, 0x53, 0x56, 0x57], traced_invoke as *const () as usize) } {
+        Some(o) => {
+            INVOKE_ORIG.store(o, Ordering::Relaxed);
+            log!("monstereye: mono_runtime_invoke traced");
+        }
+        None => log!("monstereye: mono_runtime_invoke not traced (other prologue)"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layout() {
+        // the game's HunterKeyStateBuffer: 2 x (2 ints + 2 x 4 bytes) + 4 x 4 bytes
+        assert_eq!(std::mem::size_of::<KeyStates>(), 48);
+        // A36Info: 4 ints, 3 bytes (padded), 2 ints, a BOOL
+        assert_eq!(std::mem::size_of::<A36Info>(), 32);
+    }
+
+    #[test]
+    fn edges() {
+        let mut k = KeyState::default();
+        k.update(true);
+        assert_eq!((k.down, k.up, k.pressed, k.released), (1, 0, 1, 0));
+        k.update(true);
+        assert_eq!((k.down, k.up, k.pressed, k.released), (1, 0, 0, 0));
+        k.update(false);
+        assert_eq!((k.down, k.up, k.pressed, k.released), (0, 1, 0, 1));
+    }
+
+    #[test]
+    fn calibration() {
+        assert_eq!(vr((0.0, 0.0)), (4000, 100));
+        assert_eq!(vr((1.0, 1.0)), (100, 4000));
+        assert_eq!(vr((0.5, 0.5)), (2050, 2050));
+    }
+}
