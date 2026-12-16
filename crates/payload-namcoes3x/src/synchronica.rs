@@ -57,9 +57,13 @@ pub(crate) fn init() {
     // The shop's hours, in the ALL.Net answer's time zone (Japan): its closing (0x550dc0, the
     // test mode's close schedule, minutes before it: the announce and the close) and ALL.Net's
     // maintenance (0x550d90, 2:00-7:00) turn the network and the cards off; never.
+    // The last auth's check (0x457cf0, the PC's local clock between 2:00 and 7:00) is another
+    // one: at those hours the boot's last auth went offline, "first auth failed", and the game
+    // stopped on 5-1 NETWORK ERROR before any request to its server.
     unsafe {
         patch(0x55_0dc0, &[0x55, 0x8b, 0xec, 0x83, 0xe4], &[0x32, 0xc0, 0xc2, 0x04, 0x00], "shop closing time");
         patch(0x55_0d90, &[0x51, 0x83, 0x3d], &[0x32, 0xc0, 0xc3], "ALL.Net maintenance time");
+        patch(LOCAL_MAINTENANCE, &LOCAL_MAINTENANCE_CODE, &NEVER, "last auth's maintenance time");
     }
     wal_payload_common::input_filter::init(game_base(), |_| false);
     wal_payload_common::input_filter::own_mouse(game_base());
@@ -316,6 +320,13 @@ unsafe extern "C" fn usb_key_enum(_index: i32, out: *mut u8) -> i32 {
     1
 }
 
+/// The last auth's maintenance hours (`now` between 2:00 and 7:00 on the local clock, its
+/// `[last_auth] (check_start) maintenace time`): `push ebp; mov ebp, esp; and esp, -8`.
+const LOCAL_MAINTENANCE: usize = 0x45_7cf0;
+const LOCAL_MAINTENANCE_CODE: [u8; 6] = [0x55, 0x8b, 0xec, 0x83, 0xe4, 0xf8];
+/// `xor al, al; ret`: never.
+const NEVER: [u8; 3] = [0x32, 0xc0, 0xc3];
+
 /// Writes `replacement` at virtual address `va` when the code there is `expected`.
 unsafe fn patch(va: usize, expected: &[u8], replacement: &[u8], name: &str) {
     let address = at(va) as *mut u8;
@@ -331,4 +342,17 @@ unsafe fn patch(va: usize, expected: &[u8], replacement: &[u8], name: &str) {
         FlushInstructionCache(GetCurrentProcess(), address.cast(), replacement.len());
     }
     log!("synchronica: {name} patched");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn last_auth_maintenance_never() {
+        // the replacement fits in the checked prologue and answers false (al = 0) at once
+        assert!(NEVER.len() <= LOCAL_MAINTENANCE_CODE.len());
+        assert_eq!(NEVER, [0x32, 0xc0, 0xc3]);
+        assert_eq!(LOCAL_MAINTENANCE_CODE[..3], [0x55, 0x8b, 0xec]);
+    }
 }
