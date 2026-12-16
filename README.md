@@ -395,7 +395,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `fantasy-soccer` | Fantasy Soccer | unis | user 100% (2026-11-05), 4 players | runs: attract mode / title screen | attract mode (2026-12-16) |  |  | not in the test |  |
 | `mighty-moto` | Mighty Moto | unis | user 100% (2026-11-05) | runs: attract mode / title screen | attract mode (2026-12-16) |  |  | not in the test |  |
 | `big-foot-crush` | Big Foot Crush | unis | user 100% (2026-11-06) | runs: attract mode / title screen | runs: attract mode (2026-12-16; the black headless capture is the WAL_BEZEL window in gamescope) |  |  | not in the test |  |
-| `veggie-blast` | Veggie Blast | unis | headless (2026-11-18) | fails: black screen, stalls loading (after its UART runtime) | attract mode (2026-12-16) |  |  | not in the test |  |
+| `veggie-blast` | Veggie Blast | unis | headless (2026-11-18) | runs: attract mode | attract mode (2026-12-16) |  |  | not in the test |  |
 | `skylanders-cloud-patrol` | Skylanders Cloud Patrol | adrenaline | user 100% (2026-11-02), guns as touches | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `rabbids-hollywood` | Rabbids Hollywood | adrenaline | user 100% (2026-11-02), 4 guns (Sixense trackers emulated) | runs: attract mode / title screen | attract mode (2026-12-15) |  | start lamps, recoil motors | not in the test |  |
 | `tomb-raider` | Tomb Raider | adrenaline | user 100% (2026-11-03), 4 guns (Sixense trackers emulated), operator settings saved | runs: attract mode / title screen | attract mode (2026-12-15) |  | start lamps, recoil motors | not in the test |  |
