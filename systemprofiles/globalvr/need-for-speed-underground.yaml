@@ -73,6 +73,8 @@ env:
   WAL_WINDOW_SIZE: aspect
   WAL_D3D9_ASPECT: "4:3"
   WAL_D3D9_WINDOWED_SIZE: 800x600
+  # the sides black where nothing paints them (native Windows, no gamescope: the desktop showed)
+  WAL_BEZEL: black
 
 input:
   # the wheel must not press the d-pad

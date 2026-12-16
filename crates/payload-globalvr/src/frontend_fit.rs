@@ -3,7 +3,8 @@
 //! `UniverShell2.exe` is a .NET program: Windows Forms creates its framed window through
 //! P/Invoke, past the import hooks of `WAL_WINDOW_POPUP` / `WAL_WINDOW_SIZE`, and renders into an
 //! 800x694 panel child window (its Direct3D back buffer is the panel's size: the 800x600
-//! picture and the button bar below). The payload arrives later, with the input library
+//! picture and the button bar below; 800x600 on Windows 11, whose wider frame leaves less of the
+//! fixed-size form). The payload arrives later, with the input library
 //! (`NFSControl.dll` loads `GVRInputRaw.dll`): from the input updates, the frontend's top-level
 //! window is made a borderless popup over the largest centered rectangle of the panel's aspect,
 //! the panel filling it (the whole screen with `WAL_KEEP_ASPECT_RATIO=0`), Direct3D stretching
@@ -113,8 +114,8 @@ unsafe extern "system" fn fit_panel(hwnd: HWND, data: LPARAM) -> i32 {
     if std::env::var("WAL_GVR_FIT_TRACE").is_ok() {
         log!("frontend: child {hwnd:?} client {}x{}", size.0, size.1);
     }
-    // the render panel, or already fitted
-    if size == PANEL || size == (w, h) {
+    // the render panel, or already fitted (not the payload's letterbox window, its child)
+    if (is_panel(size) || size == (w, h)) && !is_letterbox(hwnd) {
         if size != (w, h) {
             unsafe { SetWindowPos(hwnd, std::ptr::null_mut(), x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE) };
             log!("frontend: render panel {hwnd:?} {}x{} at {x},{y}", w, h);
@@ -123,6 +124,18 @@ unsafe extern "system" fn fit_panel(hwnd: HWND, data: LPARAM) -> i32 {
         return 0;
     }
     1
+}
+
+/// The render panel's size: 800x694 on Wine; on Windows 11 the frontend's fixed 810x653 form
+/// keeps a smaller client area (its wider frame), the panel 800x600.
+fn is_panel(size: (i32, i32)) -> bool {
+    size.0 == PANEL.0 && (480..=PANEL.1).contains(&size.1)
+}
+
+fn is_letterbox(hwnd: HWND) -> bool {
+    let mut class = [0u16; 32];
+    let n = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32) } as usize;
+    String::from_utf16_lossy(&class[..n]) == "WalLetterbox"
 }
 
 #[cfg(test)]
@@ -135,5 +148,13 @@ mod tests {
         assert_eq!(panel_rect(1600, 1200), [108, 0, 1383, 1200]);
         assert_eq!(four_three(1920, 1080), [240, 0, 1440, 1080]);
         assert_eq!(four_three(1600, 1200), [0, 0, 1600, 1200]);
+    }
+
+    #[test]
+    fn panel_on_wine_and_windows() {
+        assert!(is_panel((800, 694)));
+        assert!(is_panel((800, 600)));
+        assert!(!is_panel((1440, 1080)));
+        assert!(!is_panel((800, 300)));
     }
 }
