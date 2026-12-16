@@ -47,6 +47,8 @@ env:
   WAL_D3D9_ASPECT: "4:3"
   # the game's fullscreen device made windowed (same size), so it fits the window as well
   WAL_D3D9_WINDOWED_SIZE: 800x600
+  # black beside the 4:3 window (native Windows, no gamescope: the desktop showed there)
+  WAL_BEZEL: black
 
 input:
   # the wheel must not press the d-pad
