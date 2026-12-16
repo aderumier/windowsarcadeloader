@@ -275,15 +275,45 @@ fn fix_page(page: &[u8]) -> Option<Vec<u8>> {
     fixed
 }
 
+/// Native Windows: the shell's 640x480 pages zoomed to the window (gamescope scaled the whole
+/// 640x480 window on Linux): a style block before the head's end, the page's background black.
+/// `None` when the zoom is 1 or less.
+fn zoom_page(page: &[u8], zoom: f32) -> Option<Vec<u8>> {
+    if zoom <= 1.0 {
+        return None;
+    }
+    let style = format!("<style>html{{background:#000}} body{{zoom:{:.0}%}}</style>", zoom * 100.0);
+    let lower = page.to_ascii_lowercase();
+    let at = lower.windows(7).position(|w| w == b"</head>").or_else(|| lower.windows(5).position(|w| w == b"<body"))?;
+    let mut fixed = page[..at].to_vec();
+    fixed.extend_from_slice(style.as_bytes());
+    fixed.extend_from_slice(&page[at..]);
+    Some(fixed)
+}
+
+/// The zoom of the shell's 640x480 pages in its window: the window sizing's picture (the
+/// `aspect` window of the launcher's gamescope rule), else the screen.
+fn shell_zoom() -> f32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+    let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN) as f32, GetSystemMetrics(SM_CYSCREEN) as f32) };
+    (sw / 640.0).min(sh / 480.0)
+}
+
+/// Native Windows' page fix: [`zoom_page`] at [`shell_zoom`].
+fn zoom_shell_page(page: &[u8]) -> Option<Vec<u8>> {
+    zoom_page(page, shell_zoom())
+}
+
 /// urlmon's `CreateFileW`: a shell page [`fix_page`] changes, or script [`fix_script`] changes, is
-/// served from a fixed copy.
+/// served from a fixed copy (native Windows: a page [`zoom_shell_page`] zooms).
 unsafe extern "system" fn create_file(name: *const u16, access: u32, share: u32, sa: usize, disposition: u32, flags: u32, template: usize) -> usize {
     let orig: CreateFileW = unsafe { std::mem::transmute(ORIG_CREATE_FILE.load(Ordering::Relaxed)) };
     let path = wide_str(name);
     let lower = path.to_ascii_lowercase();
+    let wine = wal_payload_common::registry::under_wine();
     let fix: Option<fn(&[u8]) -> Option<Vec<u8>>> = if lower.ends_with(".html") || lower.ends_with(".htm") {
-        Some(fix_page)
-    } else if lower.ends_with(".js") {
+        Some(if wine { fix_page } else { zoom_shell_page })
+    } else if lower.ends_with(".js") && wine {
         Some(fix_script)
     } else {
         None
@@ -447,9 +477,12 @@ unsafe extern "system" fn ole_initialize(reserved: usize) -> i32 {
     crate::beachhead_save::init();
     crate::amovie::register();
     crate::gvrnet::register();
+    // urlmon's file reads (Windows 10/11's urlmon imports them from the api set)
     let urlmon = unsafe { LoadLibraryW(wide("urlmon.dll").as_ptr()) } as usize;
     if urlmon != 0
-        && let Some(o) = unsafe { iat::hook_module(urlmon, "kernel32.dll", "CreateFileW", create_file as *const () as usize) }
+        && let Some(o) = ["kernel32.dll", "api-ms-win-core-file-l1-1-0.dll"]
+            .into_iter()
+            .find_map(|dll| unsafe { iat::hook_module(urlmon, dll, "CreateFileW", create_file as *const () as usize) })
     {
         ORIG_CREATE_FILE.store(o, Ordering::Relaxed);
     }
@@ -548,6 +581,17 @@ mod tests {
             "<html><head>\n<script>x</script></head><body onload='f()'><object id=a><param></object>\n<style>s</style>\n-->\ntext</body>"
         );
         assert!(fix_page(b"<html><head><title>t</title></head>\n<body><object></object></body>").is_none());
+    }
+
+    #[test]
+    fn shell_pages_zoomed() {
+        let page = b"<html><head><title>t</title></head><body>x</body></html>";
+        let z = String::from_utf8(zoom_page(page, 2.25).unwrap()).unwrap();
+        assert_eq!(z, "<html><head><title>t</title><style>html{background:#000} body{zoom:225%}</style></head><body>x</body></html>");
+        let z = String::from_utf8(zoom_page(b"<BODY>x</BODY>", 1.5).unwrap()).unwrap();
+        assert!(z.starts_with("<style>") && z.ends_with("<BODY>x</BODY>"));
+        assert!(zoom_page(page, 1.0).is_none());
+        assert!(zoom_page(b"no tags", 2.0).is_none());
     }
 
     #[test]
