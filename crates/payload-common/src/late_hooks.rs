@@ -84,7 +84,13 @@ fn module_of(a: usize) -> usize {
 pub fn replacement(name: &[u8], found: usize) -> Option<usize> {
     let hooks = HOOKS.lock().ok()?.clone();
     let candidates: Vec<(&str, usize, usize, usize)> = hooks.iter().map(|&(dll, n, f, orig)| (n, f, orig.load(Ordering::Relaxed), export(dll, n))).collect();
-    pick(name, found, &candidates)
+    let hook = pick(name, found, &candidates)?;
+    // a hook made before its DLL was loaded (glview's glViewport, the .NET runtime's opengl32
+    // loaded later: Cut The Rope called address 0): `found` is its original
+    if let Some(&(_, _, _, orig)) = hooks.iter().find(|h| h.1.as_bytes() == name && h.2 == hook) {
+        let _ = orig.compare_exchange(0, found, Ordering::Relaxed, Ordering::Relaxed);
+    }
+    Some(hook)
 }
 
 /// [`replacement`] among (function, hook, original, export).
