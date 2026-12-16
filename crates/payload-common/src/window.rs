@@ -161,6 +161,11 @@ fn init_options() {
             };
             LEFT.store(l, Ordering::Relaxed);
             TOP.store(t, Ordering::Relaxed);
+            // native Windows: the screen beside that rectangle black, not the desktop (Cut The
+            // Rope's portrait window, the launcher's stand-in for its gamescope screen)
+            if (w, h) != (sw, sh) && !crate::registry::under_wine() {
+                crate::bezel::black_strips();
+            }
             return Some((w as u32, h as u32));
         }
         let (w, h) = v.split_once('x')?;
@@ -1030,9 +1035,32 @@ fn remember(hwnd: HWND, w: i32, h: i32) {
     if hwnd.is_null() || (crate::border::config().is_none() && !crate::screenshot::borderless() && !crate::glscale::auto()) {
         return;
     }
+    let (w, h) = screen_is_desktop((w, h), crate::desktop::screen_size(), crate::desktop::size());
     let mut requested = REQUESTED.lock().unwrap();
     requested.retain(|r| r.0 != hwnd as usize);
     requested.push((hwnd as usize, w, h));
+}
+
+/// A window asking for the whole real screen with a game desktop of another size
+/// (`WAL_DESKTOP_SIZE`): the whole desktop is what it asks for. Cut The Rope's OpenTK maximized
+/// its full screen window to the 1920x1080 monitor and drew its 1080x1920 picture in that much
+/// (its bottom cut off, in a portrait window).
+fn screen_is_desktop(asked: (i32, i32), screen: (i32, i32), desktop: Option<(i32, i32)>) -> (i32, i32) {
+    match desktop {
+        Some(d) if asked == screen && d != screen => d,
+        _ => asked,
+    }
+}
+
+#[cfg(test)]
+mod screen_is_desktop_tests {
+    #[test]
+    fn a_screen_sized_window_is_the_desktop() {
+        let screen = (1920, 1080);
+        assert_eq!(super::screen_is_desktop((1920, 1080), screen, Some((1080, 1920))), (1080, 1920));
+        assert_eq!(super::screen_is_desktop((800, 480), screen, Some((1080, 1920))), (800, 480));
+        assert_eq!(super::screen_is_desktop((1920, 1080), screen, None), (1920, 1080));
+    }
 }
 
 /// The size the top-level window `hwnd` asked for (Sinden frame, `WAL_D3D_BORDERLESS`: its real

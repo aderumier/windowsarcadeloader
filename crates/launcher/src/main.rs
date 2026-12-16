@@ -881,6 +881,14 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         }
         eprintln!("launcher: gamescope's {}x{} screen as a {aspect} window over the screen", profile.gamescope.width, profile.gamescope.height);
     }
+    // native Windows: a portrait gamescope screen is the game's desktop, fitted on the screen
+    if cfg!(windows) && profile.gamescope.enabled {
+        for (k, v) in portrait_gamescope((profile.gamescope.width, profile.gamescope.height)) {
+            if !profile.env.contains_key(k) {
+                wine.set_env(k, &v);
+            }
+        }
+    }
 
     wine.set_env("WAL_SINDEN_BORDER", if border.is_some() { "1" } else { "0" });
     if let Some(border) = border {
@@ -1216,6 +1224,41 @@ mod gamescope_window_tests {
         assert_eq!(super::gamescope_window(Some("screen"), (640, 480)), None);
         assert_eq!(super::gamescope_window(Some("800x600"), (640, 480)), None);
         assert_eq!(super::gamescope_window(None, (640, 480)), None);
+    }
+}
+
+/// Native Windows: the settings standing for a portrait gamescope screen (`<w>x<h>`, taller than
+/// wide), none for another. The game sees a `<w>x<h>` desktop (its window's client size in those
+/// units too), its window is the centered rectangle of that ratio, black beside it, and its OpenGL
+/// viewports of that size are fitted into it. Cut The Rope (MonoGame / OpenTK, 1080x1920 full
+/// screen) laid its portrait picture out in a 1920x1080 window: its top in the left part.
+fn portrait_gamescope((w, h): (u32, u32)) -> Vec<(&'static str, String)> {
+    if w == 0 || h <= w {
+        return Vec::new();
+    }
+    fn gcd(a: u32, b: u32) -> u32 {
+        if b == 0 { a } else { gcd(b, a % b) }
+    }
+    let g = gcd(w, h);
+    vec![
+        ("WAL_DESKTOP_SIZE", format!("{w}x{h}")),
+        ("WAL_DESKTOP_CLIENT", "1".into()),
+        ("WAL_WINDOW_SIZE", "aspect".into()),
+        ("WAL_D3D9_ASPECT", format!("{}:{}", w / g, h / g)),
+        ("WAL_GL_SIZE", format!("{w}x{h}")),
+    ]
+}
+
+#[cfg(test)]
+mod portrait_gamescope_tests {
+    #[test]
+    fn portrait_screens_only() {
+        let env = super::portrait_gamescope((1080, 1920));
+        assert!(env.contains(&("WAL_DESKTOP_SIZE", "1080x1920".into())));
+        assert!(env.contains(&("WAL_D3D9_ASPECT", "9:16".into())));
+        assert!(env.contains(&("WAL_WINDOW_SIZE", "aspect".into())));
+        assert!(super::portrait_gamescope((1920, 1080)).is_empty());
+        assert!(super::portrait_gamescope((0, 0)).is_empty());
     }
 }
 
