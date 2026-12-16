@@ -13,6 +13,12 @@
 //! * 24 valid bits in 32-bit words: opened as 32-bit PCM (winepulse plays them as s24-32le, the
 //!   low bits: loud and distorted; Windows' samples are in the high bits).
 //!
+//! `WAL_WASAPI_STEREO=1`: the device's mix format given to the game as stereo (`GetMixFormat`),
+//! its shared streams converted by Windows' engine (`AUTOCONVERTPCM`). Pokkén Tournament plays a
+//! movie's sound only on a device with the movie's channels (2): on a Windows PC with a 5.1 /
+//! 7.1 output it never started the sound, the movie's decoder waited for room in its full
+//! sound queue, the attract movies stayed black. winepulse's mix format is stereo already.
+//!
 //! `WAL_WASAPI_DEBUG=1`: the stream's calls (buffer size, render client, start, event) and each
 //! second's released frames in the payload log.
 //!
@@ -24,7 +30,7 @@
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
 
@@ -51,6 +57,11 @@ fn debug() -> bool {
     static DEBUG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *DEBUG.get_or_init(|| std::env::var("WAL_WASAPI_DEBUG").is_ok())
 }
+
+/// `WAL_WASAPI_SHARED`: exclusive streams redirected (set by [`init`]).
+static SHARED: AtomicBool = AtomicBool::new(false);
+/// `WAL_WASAPI_STEREO`: a stereo mix format (set by [`init`]).
+static STEREO: AtomicBool = AtomicBool::new(false);
 
 fn same(a: &Guid, b: &Guid) -> bool {
     (a.data1, a.data2, a.data3, a.data4) == (b.data1, b.data2, b.data3, b.data4)
@@ -146,9 +157,13 @@ unsafe fn patch(object: P, index: usize, f: usize, slot: usize) {
 }
 
 pub fn init() {
-    if !std::env::var("WAL_WASAPI_SHARED").is_ok_and(|v| v.trim() == "1") {
+    let on = |name| std::env::var(name).is_ok_and(|v| v.trim() == "1");
+    let (shared, stereo) = (on("WAL_WASAPI_SHARED"), on("WAL_WASAPI_STEREO"));
+    if !shared && !stereo {
         return;
     }
+    SHARED.store(shared, Ordering::Relaxed);
+    STEREO.store(stereo, Ordering::Relaxed);
     *STREAMS.lock().unwrap() = Some(HashMap::new());
     *RENDERS.lock().unwrap() = Some(HashMap::new());
     // combase.dll's: executables with rebuilt imports (SEGAguide's unpacked CHUNITHM CRYSTAL PLUS)
@@ -157,9 +172,14 @@ pub fn init() {
     match hooked {
         Some(o) => {
             ORIG[CO_CREATE].store(o, Ordering::Relaxed);
-            log!("wasapi: exclusive mode streams played in shared mode");
+            if shared {
+                log!("wasapi: exclusive mode streams played in shared mode");
+            }
+            if stereo {
+                log!("wasapi: stereo mix format");
+            }
         }
-        None => log!("wasapi: CoCreateInstance import not found, exclusive mode kept"),
+        None => log!("wasapi: CoCreateInstance import not found, streams kept"),
     }
 }
 
@@ -194,6 +214,9 @@ unsafe extern "system" fn activate(this: P, iid: *const Guid, ctx: u32, params: 
             patch(client, 6, get_current_padding as *const () as usize, CLIENT + 6);
             patch(client, 7, is_format_supported as *const () as usize, CLIENT + 7);
             patch(client, 14, get_service as *const () as usize, CLIENT + 14);
+            if STEREO.load(Ordering::Relaxed) {
+                patch(client, 8, get_mix_format as *const () as usize, CLIENT + 8);
+            }
             if debug() {
                 patch(client, 10, debug_start as *const () as usize, CLIENT + 10);
                 patch(client, 13, debug_set_event as *const () as usize, CLIENT + 13);
@@ -204,7 +227,9 @@ unsafe extern "system" fn activate(this: P, iid: *const Guid, ctx: u32, params: 
 }
 
 unsafe extern "system" fn is_format_supported(this: P, mode: i32, fmt: *const WaveFormat, closest: *mut P) -> i32 {
-    if mode == SHAREMODE_EXCLUSIVE && unsafe { pcm_or_float(fmt) } {
+    let redirected = mode == SHAREMODE_EXCLUSIVE && SHARED.load(Ordering::Relaxed);
+    let converted = mode == SHAREMODE_SHARED && STEREO.load(Ordering::Relaxed);
+    if (redirected || converted) && unsafe { pcm_or_float(fmt) } {
         if !closest.is_null() {
             unsafe { *closest = std::ptr::null_mut() };
         }
@@ -217,7 +242,15 @@ unsafe extern "system" fn is_format_supported(this: P, mode: i32, fmt: *const Wa
 unsafe extern "system" fn initialize(this: P, mode: i32, flags: u32, duration: i64, period: i64, fmt: *const WaveFormat, session: *const Guid) -> i32 {
     let original: unsafe extern "system" fn(P, i32, u32, i64, i64, *const WaveFormat, *const Guid) -> i32 =
         unsafe { std::mem::transmute(orig(CLIENT + 3)) };
-    if mode != SHAREMODE_EXCLUSIVE || !unsafe { pcm_or_float(fmt) } {
+    if mode == SHAREMODE_SHARED && STEREO.load(Ordering::Relaxed) && unsafe { pcm_or_float(fmt) } {
+        // the stereo mix format (or any other PCM / float one) converted to the device's
+        let flags = flags | STREAMFLAGS_AUTOCONVERTPCM | STREAMFLAGS_SRC_DEFAULT_QUALITY;
+        let hr = unsafe { original(this, mode, flags, duration, period, fmt, session) };
+        let f = unsafe { &*fmt };
+        log!("wasapi: shared stream ({} Hz, {} channels, {} bits) converted: {hr:#x}", f.rate, f.channels, f.bits);
+        return hr;
+    }
+    if mode != SHAREMODE_EXCLUSIVE || !SHARED.load(Ordering::Relaxed) || !unsafe { pcm_or_float(fmt) } {
         return unsafe { original(this, mode, flags, duration, period, fmt, session) };
     }
     let flags = flags | STREAMFLAGS_AUTOCONVERTPCM | STREAMFLAGS_SRC_DEFAULT_QUALITY;
@@ -265,6 +298,36 @@ unsafe extern "system" fn initialize(this: P, mode: i32, flags: u32, duration: i
         );
     }
     hr
+}
+
+/// `WAL_WASAPI_STEREO`: the device's mix format with 2 channels (front left / right).
+unsafe extern "system" fn get_mix_format(this: P, out: *mut *mut WaveFormat) -> i32 {
+    let original: unsafe extern "system" fn(P, *mut *mut WaveFormat) -> i32 = unsafe { std::mem::transmute(orig(CLIENT + 8)) };
+    let hr = unsafe { original(this, out) };
+    if hr >= 0 && !out.is_null() && unsafe { pcm_or_float(*out) } {
+        let fmt = unsafe { *out };
+        let channels = unsafe { (*fmt).channels };
+        unsafe { stereo(fmt) };
+        if channels != 2 {
+            log!("wasapi: mix format {channels} channels given as 2");
+        }
+    }
+    hr
+}
+
+/// A PCM / float format (the game's mix format copy) made 2-channel in place.
+unsafe fn stereo(fmt: *mut WaveFormat) {
+    let f = unsafe { &mut *fmt };
+    if f.channels == 2 {
+        return;
+    }
+    f.channels = 2;
+    f.block_align = f.bits / 8 * 2;
+    f.bytes_per_sec = f.rate * f.block_align as u32;
+    if f.tag == WAVE_FORMAT_EXTENSIBLE && f.extra >= 22 {
+        // dwChannelMask: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT
+        unsafe { ((fmt as *mut u8).add(20) as *mut u32).write_unaligned(3) };
+    }
 }
 
 /// One device period, in the stream's frames.
@@ -512,7 +575,23 @@ unsafe extern "system" fn release_buffer(this: P, frames: u32, flags: u32) -> i3
 
 #[cfg(test)]
 mod tests {
-    use super::{drain_once, in_drain};
+    use super::{WAVE_FORMAT_EXTENSIBLE, WaveFormat, drain_once, in_drain, stereo};
+
+    #[test]
+    fn mix_format_made_stereo() {
+        // a 7.1 float WAVEFORMATEXTENSIBLE at 48 kHz (Windows' HDMI output)
+        let mut raw = [0u8; 40];
+        let f = WaveFormat { tag: WAVE_FORMAT_EXTENSIBLE, channels: 8, rate: 48000, bytes_per_sec: 48000 * 32, block_align: 32, bits: 32, extra: 22 };
+        unsafe { std::ptr::write_unaligned(raw.as_mut_ptr().cast(), f) };
+        raw[18..20].copy_from_slice(&32u16.to_le_bytes());
+        raw[20..24].copy_from_slice(&0x63fu32.to_le_bytes());
+        raw[24..28].copy_from_slice(&3u32.to_le_bytes());
+        unsafe { stereo(raw.as_mut_ptr().cast()) };
+        let f: WaveFormat = unsafe { std::ptr::read_unaligned(raw.as_ptr().cast()) };
+        assert_eq!((f.channels, f.rate, f.block_align, f.bytes_per_sec, f.bits), (2, 48000, 8, 384000, 32));
+        assert_eq!(u32::from_le_bytes(raw[20..24].try_into().unwrap()), 3);
+        assert_eq!(u32::from_le_bytes(raw[24..28].try_into().unwrap()), 3);
+    }
 
     #[test]
     fn drain_not_entered_again_from_its_callbacks() {

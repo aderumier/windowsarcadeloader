@@ -770,7 +770,9 @@ static). Same dumps, profiles, payloads and run loop; the platform modules are s
   PCM / float, Initialize shared with `AUTOCONVERTPCM`, GetBufferSize one device period, the
   game's GetBuffer / ReleaseBuffer through a FIFO given to the device as it has room (spice2x's
   `-wasapishared`). Wine's IAudioClient / IAudioRenderClient vtables patched on the first device
-  (Bishi Bashi Channel).
+  (Bishi Bashi Channel). `WAL_WASAPI_STEREO=1`: `GetMixFormat` answers the device's format with
+  2 channels and the shared streams are opened with `AUTOCONVERTPCM` (Windows mixes them to the
+  device's channels): Pokkén Tournament's movies on a Windows PC with a 4 / 6 / 8-channel output.
 * `patches`: `WAL_PATCHES=<rva>:<hex>,...` game code patches from the profile (keeps game
   knowledge in profiles, e.g. known per-game patches). `WAL_PATCHES_EXE=<file>` limits
   them to one executable: test menus (`TestMode.exe`) load the payload too.
@@ -2829,6 +2831,12 @@ game imports (bound to HASP exports, rewritten in the import table at attach). T
   the archives from a translation memory; the English one is installed in the dumps (the
   originals as `*.orig`), 24.05 with the arcade resident archive of 26.02. The game takes 32
   tables at most in that archive (more: nothing drawn).
+- **Movie sound.** The movie player (`fr::movie`) starts a movie's sound only when its audio
+  player's WASAPI mix format has the movie's channels (2) and the movie 16 bits (26.02
+  0x1405c99a0); else it never takes the decoded sound, the decoder waits for room in its full
+  sound queue and the movie stops after its first half second (attract movies black, the
+  4-channel output of the Windows box). The profile's `WAL_WASAPI_STEREO=1` gives the game a
+  stereo mix format, Windows converts (winepulse's mix format is stereo already).
 - **Closing time.** The test menu's CLOSE TIME SETTING (the shop's): the game warns
   ("N min. until coins can no longer be inserted") and stops taking coins.
 
@@ -9638,9 +9646,9 @@ whole stack under the real amdaemon; here the payload replaces the library inste
   `SetCurrentMediaType` subtypes, `ReadSample` results: stream, flags, sample time and size, the
   first 40 then one in 300) and `WAL_D3D11_TRACE=1` the textures its Direct3D 11 device makes
   (size, DXGI format, usage, bind / CPU flags, result) and its failed `Map`s: where a movie stays
-  black (Pokkén Tournament on native Windows: its source reader decodes the first half second of
-  the opening movie, NV12 frames into R8 / R8G8 textures, then the player waits; its movie's
-  WASAPI stream gets only its first buffer). Mario Kart Arcade GP DX on native Windows: its DXUT tries a WARP device after
+  black (Pokkén Tournament on native Windows: its source reader decoded the first half second of
+  the opening movie, NV12 frames into R8 / R8G8 textures, then the player waited: the movie's
+  sound never started on the box's 4-channel output, `WAL_WASAPI_STEREO`). Mario Kart Arcade GP DX on native Windows: its DXUT tries a WARP device after
   the hardware one and keeps the WARP device's adapter (no output, "Could not find any compatible
   Direct3D devices") when D3D10WARP.dll loads, so the game's `LoadLibraryW` refuses that DLL there;
   its `cmd.exe /c ipconfig /release` and `/renew` while loading are not run (`shell.rs` skips the

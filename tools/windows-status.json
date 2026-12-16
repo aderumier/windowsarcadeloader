@@ -381,7 +381,7 @@
  "mobile-suit-gundam-uc-card-builder": "runs: attract mode / title screen",
  "pac-man-battle-royale-chompionship": "runs: attract mode / title screen",
  "point-blank-x": "runs: attract mode / title screen",
- "pokken-tournament": "runs: title screen (PRESS START); attract movies black (the movie player stops after its first half second)",
+ "pokken-tournament": "runs: attract mode with its movies (stereo mix format, WAL_WASAPI_STEREO)",
  "star-wars-battle-pod": "runs: attract mode / title screen",
  "super-dragon-ball-heroes": "runs: attract mode / title screen",
  "synchronica": "runs: attract mode / title screen",
