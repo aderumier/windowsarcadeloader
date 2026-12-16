@@ -321,9 +321,8 @@ fn resolve(name: &str, module: &str) -> Option<usize> {
     (module == "advapi32.dll" && name == "RegOpenKeyExW").then_some(reg_open_key_ex_w as *const () as usize)
 }
 
-/// `[Credit] Freeplay` of the shell's settings, set to `on`.
-fn write_free_play(on: bool) {
-    let shell_data = shell_data();
+/// `[Credit] Freeplay` of the shell's settings (`shell_data`), set to `on`.
+pub(crate) fn write_free_play(shell_data: &str, on: bool) {
     let Ok(text) = std::fs::read_to_string(shell_data) else {
         log!("mib: {shell_data} missing");
         return;
@@ -352,7 +351,7 @@ pub(crate) fn init(board: &str) {
     let board = if board == "mig" { Board::Mig } else { Board::Mib };
     let _ = BOARD.set(board);
     let free_play = wal_payload_common::free_play("WAL_EUROPAR_FREEPLAY").unwrap_or(false);
-    write_free_play(free_play);
+    write_free_play(shell_data(), free_play);
     // Mission: Impossible's free play needs no help
     FREE_PLAY.store(free_play && board == Board::Mib, Ordering::Relaxed);
     let unlock = board == Board::Mig && std::env::var("WAL_EUROPAR_UNLOCK").map_or(true, |v| v.trim() != "0");

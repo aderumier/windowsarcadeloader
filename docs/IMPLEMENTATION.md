@@ -3756,6 +3756,41 @@ System `europar` (also `segaeuropa-r`), payload `wal_europar.dll` installed as `
     (left, middle, right): `GameManager.SelectedStage` set (the stage played at the time's end,
     and the click animation `UISelectScreen` waits for), `UIStageSelectInteract.PlayerClickN`
     called (`Object.FindObjectOfType`).
+- **Drone Racing Genesis (2022).** `DroneRacing/DroneRacing.exe` (game 220726), Unity IL2CPP,
+  64-bit, a drone racing game with a joystick, a throttle lever and a big button: the same
+  payload (`WAL_EUROPAR_BOARD=drone`, `drone.rs`, `shell_mib.rs`'s `DRN` protocol), loaded at
+  the entry point by wal-loader64. The image holds the cabinet's files only: a community
+  launcher and hook (`drone_launcher.exe`, `drone_hook.dll`, `drone.ini`, its readme) removed.
+  - *Shell.* `sega.CommandShell` connects to 127.0.0.1:18888: header `"DRN"`, the operation
+    (u16 big-endian), the length (u16 big-endian), 4 bytes ignored, the data; one message per
+    TCP read (the payload pauses 40 ms after each). Game -> shell: 0 keepalive, 1 launched, 2
+    assets loaded, 3 attract, 4 / 5 attract picture / video, 6 credit used (the game takes it
+    itself), 7-31 the race's progress, 48 security challenge, 49 shut down; shell -> game: 64
+    cabinet configuration (`SET_SKU`: cabinet type, first view; sent at launch: `[0, 0]`, the
+    races' first view being the test menu's INITIAL PERSPECTIVE whatever is sent), 65 credits
+    (count, part credit, credits a game), 68 the answer, 69 reset, 70 exit. A game needs
+    `CreditValue` >= `GameSettings.ini`'s cost. The answers are checked by
+    `Sega.Sequrity.SecurityChallengeSuccessful`, replaced through IL2CPP (its compiled code
+    starts with a jump to the payload's, true): the payload echoes the challenge.
+  - *Settings.* `C:\Sega\ShellData\ShellData.ini` (the profile's copy: the joystick and
+    throttle calibration over the whole 0..4095 range, no link play) and `GameSettings.ini`
+    (the dump's); `[Credit] Freeplay` written by the payload. Scores and the operator's settings
+    in `C:\Sega\GameData` (`score.bin`, `system.bin`, made with the defaults when missing).
+  - *Board.* UnityPlayer registers Unity's input functions with `il2cpp_add_internal_call`
+    (taken from its `GetProcAddress`): the payload registers its own. `IOManager.init` picks its
+    buttons from the first `Input.GetJoystickNames()` entry: the payload's list is one empty
+    name, the cabinet's board (`segaJoystick`): `Button8` start / decide / boost (B1), `Button9`
+    view / shot (B2), `Button6` roll (B3), `Button2` SERVICE. The stick's axes are crossed:
+    `GetAxis("Vertical")` is its X (+1 left), `"Horizontal"` its Y (+1 pushed forward: up in
+    menus, a dive), `"ZAxis"` the lever (+1 released, -1 full); `ShellData.ini`'s calibration
+    keeps -1..1. Keyboard (`GetKey*`) and mouse report nothing.
+  - *Test mode.* TEST and the coins are the shell's: `IOManager.update` never sets the TEST
+    bit and `RootScene` clears `_enableTestSW` once the shell is connected. The payload replaces
+    `IOManager.getRawInputPadOn` (`raw_pad_old.buttons_on`, TEST added for one frame a press,
+    from `Time.frameCount`) and sets `_enableTestSW` again while TEST is held (from `GetButton`,
+    before `RootScene.Update2` checks it): the game's test mode opens from attract (not during
+    its video, `_bValidTestSW`). In it the stick moves, the trigger enters, TEST goes back.
+  - *Memory.* A headless run (attract, a race) stays near 200 MB of GTT and 4.5 GB of RAM.
 
 ### 6.3h Konami e-Amusement PC (`crates/payload-konami`)
 
@@ -11412,6 +11447,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump; scripte
 | `daytona-championship-usa-new-season-edition` | Daytona Championship USA New Season Edition | europar | works (user: 100%); the manual gearbox not engaged (the race in automatic); cabinet link across PCs | cabinet link across PCs (§6.8); `Sega/Daytona/Daytona.exe`, as the first edition; the shell's cabinet SKU (else NETWORK DISCOVERY) |
 | `men-in-black` | Men In Black | europar | works (headless test: attract, coins and free play, both players, guns aimed and shooting; user played on the desktop) | `MIB.exe` (Unity 2020 Mono, 64-bit), wal-loader64: Unity's input functions answered with the guns, the shell over TCP 18888 (credits, free play, security answers), `ShellData` settings from the profile, no lamp board |
 | `mission-impossible-arcade` | Mission: Impossible Arcade | europar | works (user: 100%; headless test: attract, coins and free play, both players, guns aimed, both triggers shooting in a mission, mission 3 and a later stage chosen) | `Sega/MissionImpossible/MissionImpossible.exe` (Unity 2018.4 Mono, 64-bit), wal-loader64: Unity's joystick keys and axes answered with the guns (two triggers each), the shell over TCP 18888 ("MIG": credits, free play, security answers), `ShellData.ini` from the profile, every mission and stage selectable (option), Sinden cameras hidden from the lobby photo |
+| `drone-racing-genesis` | Drone Racing Genesis | europar | works (headless test: attract, free play, a quick race with stick, throttle, boost and view, the test mode's menus and I/O test) | `DroneRacing/DroneRacing.exe` (Unity IL2CPP, 64-bit), wal-loader64: Unity's input functions answered as the cabinet's board (stick, throttle lever, buttons), the shell over TCP 18888 ("DRN": credits, free play, security answers), `ShellData.ini` from the profile, TEST opens the game's test mode |
 | `nobiteke-byon-byon` | Nobiteke! Byon Byon Daisakusen | konami | works (user: 100%) | `bin/byy.exe ..\ ..\` (§6.3h), `libacio.dll` replaced: HBHI board (switches, coins, two positional guns scaled onto the default calibration, security plugs), ICCA card reader, cabinet IP setup answered, e-Amusement offline (local mode), picture at the screen resolution in a borderless window |
 | `gashaaaan` | Gashaaaan | konami | works (user: 100%; headless test) | `bin/ballshooting.exe` (§6.3h), `iob.dll` replaced: I/O board (buttons, coins, ball supply, plugs), ballio's camera board answered (ball hits from the guns), the two overlapping screens shown as one picture, E:/F: save drives, OpenGL crosshairs |
 | `gashaaaan-refill` | Gashaaaan Refill! | konami | works (user: 100%) | `IG2/exec_root/gasya.exe` (§6.3h), `libbms.dll` replaced: BM-System (credits, e-Amusement offline), ig2ACLib's boards without hardware and its inputs answered (buttons, coins, ball hits from the guns), two screens in one window, E:/F: save drives, crosshairs |

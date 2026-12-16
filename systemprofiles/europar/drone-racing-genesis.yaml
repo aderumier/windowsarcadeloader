@@ -1,0 +1,62 @@
+# Drone Racing Genesis (SEGA Amusements, 2022, game 220726, DroneRacing/DroneRacing.exe, Unity
+# IL2CPP, 64-bit), a drone racing game with a joystick and a throttle lever - template, override
+# values in userprofiles/europar/drone-racing-genesis.yaml.
+# The payload is the cabinet's hardware (WAL_EUROPAR_BOARD=drone, docs §6.3g): its control board
+# (Unity's joystick functions answered from the virtual stick), the shell the game connects to
+# (coins, credits, its cabinet configuration, its security challenges). The dump: the cabinet's
+# files only (no community launcher or hook).
+system: europar
+name: Drone Racing Genesis
+
+# Unity's own log beside the game
+args: [-logFile, Player.log]
+
+# loaded at the entry point (64-bit: wal-loader64): Unity's input functions wrapped before
+# IL2CPP registers them
+payload_loader: true
+
+# The shell's settings, read from C:\Sega\ShellData (installed at each start): the dump's, the
+# board's calibration over its whole range (the payload's stick and lever are exact), free play
+# from the common option (written by the payload); the scores and settings in C:\Sega\GameData.
+c_folders:
+  Sega/ShellData: ShellData
+  Sega/GameData: GameData
+files:
+  ShellData/ShellData.ini: systemprofiles/europar/files/drone-racing-genesis/ShellData.ini
+
+env:
+  WAL_EUROPAR_BOARD: drone
+
+input:
+  # the stick flies the drone, the right trigger is the throttle lever
+  stick_as_dpad: false
+  gamepad:
+    a: b1
+    b: b2
+    x: b3
+    y: none
+    r1: none
+    l1: none
+    r2: accel
+    l2: none
+  keyboard_ramp_ms: 300
+  keyboard:
+    p1:
+      KEY_UP: -ly
+      KEY_DOWN: ly
+      KEY_LEFT: -lx
+      KEY_RIGHT: lx
+      KEY_LEFTSHIFT: accel
+
+controls:
+  up: none
+  down: none
+  left: none
+  right: none
+  lx: Stick (left / right)
+  ly: Stick (up / down)
+  accel: Throttle
+  start: Start
+  b1: Start / Boost
+  b2: View
+  b3: Roll

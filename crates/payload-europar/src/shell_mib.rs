@@ -61,6 +61,11 @@ pub(crate) struct Protocol {
     recoil: Option<u16>,
     /// The stage select entered, its stage chosen ([`STAGE_SELECT`]).
     stage_select: Option<(u16, u16)>,
+    /// The answer to a security challenge.
+    answer: fn([u8; 4]) -> [u8; 4],
+    /// The game's launched message, answered with the cabinet's configuration: (launched,
+    /// configuration message, its data).
+    sku: Option<(u16, u16, fn() -> Vec<u8>)>,
 }
 
 /// When the game's stage select was entered (milliseconds since the shell started), 0 when
@@ -85,6 +90,8 @@ pub(crate) const MIB: Protocol = Protocol {
     quiet: &[0, 1, 504, 505, 506, 508, 511, 513],
     recoil: Some(511),
     stage_select: None,
+    answer,
+    sku: None,
 };
 
 pub(crate) const MIG: Protocol = Protocol {
@@ -99,6 +106,35 @@ pub(crate) const MIG: Protocol = Protocol {
     quiet: &[0, 11, 12, 13, 14, 15, 29, 38],
     recoil: None,
     stage_select: Some((33, 34)),
+    answer,
+    sku: None,
+};
+
+/// Drone Racing Genesis (`sega.CommandShell`): header `"DRN"`, the sequence number 0, nothing
+/// acknowledged. Game -> shell: 0 keepalive, 1 launched, 2 assets loaded, 3 attract, 6 credit
+/// used (the game takes it from its count itself), 7-31 the game's progress (modes, track and
+/// drone select, race status, view, position, laps, results, continue, high scores, game over),
+/// 48 security challenge (4 bytes), 49 shutdown. Shell -> game: 64 the cabinet's configuration
+/// (`RootScene.SKU_CabinetType`, `SKU_ViewDefault`), 65 credits (count, part credit, the
+/// credits a game costs: `RootScene.CreditValue`, `PartCreditCount`, `RequiredCreditCount`; a
+/// game starts when the count reaches `ShellData.ini`'s `GameCost`), 66 a simulated button
+/// event, 67 the view, 68 the challenge's answer, 69 reset, 70 exit. The answer is checked by
+/// `Sega.Sequrity.SecurityChallengeSuccessful`, which the payload makes accept any (`drone.rs`):
+/// the challenge goes back as it came.
+pub(crate) const DRN: Protocol = Protocol {
+    header: b"DRN",
+    ack: None,
+    challenge: 48,
+    authenticate: 68,
+    set_credits: 65,
+    credits_data: |c| vec![c, 0, 1],
+    ready: 1,
+    start_pressed: 6,
+    quiet: &[0, 17, 18, 19, 20, 21, 22],
+    recoil: None,
+    stage_select: None,
+    answer: |challenge| challenge,
+    sku: Some((1, 64, crate::drone::sku)),
 };
 
 static PROTOCOL: std::sync::OnceLock<&Protocol> = std::sync::OnceLock::new();
@@ -194,10 +230,15 @@ fn send(op: u16, data: &[u8]) {
     msg.extend((data.len() as u16).to_be_bytes());
     msg.extend((SEQ.fetch_add(1, Ordering::Relaxed) + 1).to_be_bytes());
     msg.extend(data);
-    if let Some(game) = GAME.lock().unwrap().as_mut()
+    let mut game = GAME.lock().unwrap();
+    if let Some(game) = game.as_mut()
         && let Err(e) = game.write_all(&msg)
     {
         log!("shell: operation {op} to the game: {e}");
+    }
+    // Drone Racing parses one message per read: the next one sent apart (the lock held)
+    if protocol().header == DRN.header {
+        std::thread::sleep(Duration::from_millis(40));
     }
 }
 
@@ -234,10 +275,15 @@ fn serve(mut game: TcpStream) {
         }
         match op {
             _ if op == p.challenge => match <[u8; 4]>::try_from(data.as_slice()) {
-                Ok(challenge) => send(p.authenticate, &answer(challenge)),
+                Ok(challenge) => send(p.authenticate, &(p.answer)(challenge)),
                 Err(_) => log!("shell: challenge of {} bytes", data.len()),
             },
             _ if op == p.ready => {
+                if let Some((_, configuration, data)) = p.sku.filter(|&(launched, ..)| launched == op) {
+                    let data = data();
+                    log!("shell: cabinet configuration {data:02x?}");
+                    send(configuration, &data);
+                }
                 log!("shell: game ready ({op}), free play {}", FREE_PLAY.load(Ordering::Relaxed));
                 send_credits();
             }

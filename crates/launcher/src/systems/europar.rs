@@ -1,5 +1,6 @@
 //! Sega Europa-R / Sega Amusements Europe PC cabinets (Ford Racing Full Blown, SEGA Rally 3, GRID,
-//! Daytona Championship USA and its New Season Edition, Men In Black).
+//! Daytona Championship USA and its New Season Edition, Men In Black, Mission: Impossible Arcade,
+//! Drone Racing Genesis).
 //!
 //! Ford Racing imports `inpout32.dll` statically (the force feedback board on the parallel
 //! port): our payload replaces it and, loaded before the game code, also plays its USB I/O
@@ -21,7 +22,11 @@
 //!   Daytona Championship USA's Sega Shell over TCP and InpWrapper force feedback (the game run by
 //!   `wal-loader`, profile `payload_loader`)
 //! - `WAL_EUROPAR_BOARD=mib`: Men In Black (64-bit Unity: `wal_europar64.dll`, profile
-//!   `payload_loader`): its guns, its shell over TCP (coins, credits, security), free play
+//!   `payload_loader`): its guns, its shell over TCP (coins, credits, security), free play;
+//!   `WAL_EUROPAR_BOARD=mig`: Mission: Impossible Arcade, the same way
+//! - `WAL_EUROPAR_BOARD=drone`: Drone Racing Genesis (64-bit Unity IL2CPP, `payload_loader`):
+//!   its control board (stick, throttle lever, buttons), its shell over TCP, TEST into the
+//!   game's own test mode
 //! - `WAL_PATCHES`: game code patches `<rva>:<hex bytes>,...`
 //!
 //! Native inputs for `native_map`: the board's buttons `shift_up shift_down start view`.
@@ -40,7 +45,8 @@ impl System for EuropaR {
     }
 
     fn payloads64(&self) -> Option<&'static [Payload]> {
-        // Men In Black (Unity): loaded by wal-loader (profile `payload_loader`)
+        // Men In Black, Mission: Impossible Arcade, Drone Racing Genesis (Unity): loaded by
+        // wal-loader (profile `payload_loader`)
         Some(&[Payload { file: "wal_europar64.dll", install_as: "inpout32.dll" }])
     }
 

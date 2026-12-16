@@ -107,6 +107,7 @@
 - {game: drakon-realm-keepers, exe: Game.exe, size: 650752, md5: 566a80087807f8081b652076a8a47362, marker: baselib.dll, marker_size: 405016}
 - {game: dream-hunting, exe: DreamGun.exe, size: 389120, md5: e7ba08cfcb683f15fba73c302a0468b4}
 - {game: dream-raiders, exe: prg/Game.exe, size: 4658688, md5: 4264540b2a24f3359a3deb5f1e95e392}
+- {game: drone-racing-genesis, exe: DroneRacing/DroneRacing.exe, size: 650752, md5: 9b90d2efc6d2043f304fc3358178e5e2}
 - {game: duo-drive, exe: SysStart/Game/Straight Racing_Ver1.1/DuoDrive.player.exe, size: 315392, md5: 1ef2ac5e65078e34ea06c5f5549cef1d}
 - {game: eiketsu-taisen, exe: App/exe/ekt.exe, size: 1003520, md5: affae9b45aed6abd4c000713d60fa7ca}
 - {game: elevator-action, exe: game.exe, size: 372736, md5: ba5b238507a507d7397727f2027e0d2b}

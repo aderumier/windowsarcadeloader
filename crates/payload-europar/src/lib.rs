@@ -1,5 +1,5 @@
 //! Sega Europa-R payload (Ford Racing Full Blown, SEGA Rally 3, GRID, Daytona Championship USA,
-//! Men In Black, Mission: Impossible).
+//! Men In Black, Mission: Impossible, Drone Racing Genesis).
 //!
 //! Ford Racing imports `inpout32.dll` (parallel port access, the force feedback board)
 //! statically: this DLL takes its place in the run directory, so it loads before the game code
@@ -17,6 +17,8 @@
 //! * `mib.rs`, `shell_mib.rs`: Men In Black and Mission: Impossible (64-bit Unity, loaded by
 //!   `wal-loader`): their guns (Unity's input functions), their shell over TCP (coins, credits,
 //!   security).
+//! * `drone.rs`: Drone Racing Genesis (64-bit Unity IL2CPP): its control board (Unity's input
+//!   functions), the shell over TCP (`shell_mib.rs`), its security check.
 //! * Force feedback: the bytes the game writes to the parallel port (`Out32`, payload-common's
 //!   `port_ffb`).
 //! * `settings.rs`: operator settings (resolution, free play) from profile options.
@@ -32,6 +34,7 @@
 mod daytona;
 #[cfg(target_arch = "x86")]
 mod grid;
+mod drone;
 mod happ;
 mod inpwrapper;
 mod mib;
@@ -94,6 +97,8 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         let board = std::env::var("WAL_EUROPAR_BOARD").unwrap_or_default();
         if matches!(board.trim(), "mib" | "mig") {
             mib::init(board.trim());
+        } else if board.trim() == "drone" {
+            drone::init();
         } else if testmenu::is_test_menu() {
             // the GameShell's test menu (loaded by wal-loader)
             happ::init(true);

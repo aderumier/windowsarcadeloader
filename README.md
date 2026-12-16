@@ -30,7 +30,7 @@ emulating each cabinet's I/O, dongle and network services in the game process.
 * Documentation: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) (implementation),
   [DESIGN.md](DESIGN.md) (research notes)
 
-## Games (439)
+## Games (440)
 
 Status: as verified by hand (docs/IMPLEMENTATION.md). Regression test: the game's latest
 automated run (started, still running, a window, a picture, sound; attract mode, coin and start
@@ -331,6 +331,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `daytona-championship-usa-new-season-edition` | Daytona Championship USA New Season Edition | europar | works (user: 100%); the manual gearbox not engaged (the race in automatic); cabinet link across PCs | runs: attract mode / title screen | attract mode (GPU memory watchdog raised to 12 GB) (2026-12-16) | cabinet link |  | not in the test |  |
 | `men-in-black` | Men In Black | europar | works (headless test: attract, coins and free play, both players, guns aimed and shooting; user played on the desktop) | runs: attract mode / title screen | attract mode (2026-12-15) |  | recoil | not in the test |  |
 | `mission-impossible-arcade` | Mission: Impossible Arcade | europar | works (user: 100%; headless test: attract, coins and free play, both players, guns aimed, both triggers shooting in a mission, mission 3 and a later stage chosen) | runs: attract mode / title screen | attract mode (2026-12-15) |  | recoil | not in the test |  |
+| `drone-racing-genesis` | Drone Racing Genesis | europar | works (headless test: attract, free play, a quick race with stick, throttle, boost and view, the test mode's menus and I/O test) | not tested | not tested yet |  |  | not in the test |  |
 | `nobiteke-byon-byon` | Nobiteke! Byon Byon Daisakusen | konami | works (user: 100%) | not tested | not tested yet |  |  | not in the test |  |
 | `gashaaaan` | Gashaaaan | konami | works (user: 100%; headless test) | runs: attract mode / title screen | attract mode (2026-12-15) |  | lamps (not seen) | not in the test |  |
 | `gashaaaan-refill` | Gashaaaan Refill! | konami | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
