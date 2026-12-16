@@ -8,6 +8,9 @@
 //! (`IVMRFilterConfig[9]::SetRenderingMode`), the renderer made through `CoCreateInstance`.
 //! A graph's video window (`IVideoWindow::SetWindowPosition`, its owner from `put_Owner`) too:
 //! Half-Life 2 Survivor's attract movies, the default renderer its `RenderFile` adds.
+//!
+//! `WAL_DSHOW_TRACE=1`: a renderless VMR-9's surface allocations and the game's allocator and
+//! presenter calls logged.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -38,12 +41,17 @@ const SET_WINDOW_POSITION: usize = 39;
 
 /// `IVMRFilterConfig[9]::SetRenderingMode`
 const SET_RENDERING_MODE: usize = 8;
+
 /// `IVMRWindowlessControl[9]::SetVideoPosition`
 const SET_VIDEO_POSITION: usize = 6;
 /// `IVMRWindowlessControl[9]::SetVideoClippingWindow`
 const SET_CLIPPING_WINDOW: usize = 10;
 /// VMRMode_Windowless / VMR9Mode_Windowless
 const WINDOWLESS: u32 = 2;
+/// VMR9Mode_Renderless
+const RENDERLESS: u32 = 4;
+const IID_ALLOCATOR_NOTIFY9: GUID = GUID::from_u128(0xdca3f5df_bb3a_4d03_bd81_84614bfbfa0c);
+const IID_IMAGE_PRESENTER9: GUID = GUID::from_u128(0x69188c61_12a3_40f0_8ffc_342e7b433fd7);
 
 static ORIG_CO_CREATE: AtomicUsize = AtomicUsize::new(0);
 /// [VMR-7, VMR-9]
@@ -136,6 +144,7 @@ unsafe extern "system" fn co_create_instance(clsid: *const GUID, outer: P, ctx: 
     if let Some(config) = unsafe { query(*out, config_iid) } {
         let f = [set_rendering_mode7 as *const () as usize, set_rendering_mode9 as *const () as usize][kind];
         unsafe { patch(config, SET_RENDERING_MODE, f, &ORIG_MODE[kind]) };
+
         unsafe { release(config) };
         log!("vmr: VMR-{} made: its windowless video placed in the screen-sized window", [7, 9][kind]);
     }
@@ -153,6 +162,10 @@ unsafe extern "system" fn set_rendering_mode9(config: P, mode: u32) -> HRESULT {
 unsafe fn set_rendering_mode(kind: usize, config: P, mode: u32) -> HRESULT {
     let orig: unsafe extern "system" fn(P, u32) -> HRESULT = unsafe { std::mem::transmute(ORIG_MODE[kind].load(Ordering::Relaxed)) };
     let hr = unsafe { orig(config, mode) };
+    log!("vmr: VMR-{} rendering mode {mode} -> {hr:#x}", [7, 9][kind]);
+    if kind == 1 && mode == RENDERLESS && hr >= 0 {
+        unsafe { renderless(config) };
+    }
     if hr >= 0
         && mode == WINDOWLESS
         && let Some(control) = unsafe { query(config, [&IID_WINDOWLESS7, &IID_WINDOWLESS9][kind]) }
@@ -245,6 +258,89 @@ unsafe fn set_video_position(kind: usize, control: P, src: *const RECT, dst: *co
         Some(rect) => unsafe { orig(control, src, &rect) },
         None => unsafe { orig(control, src, dst) },
     }
+}
+
+/// `WAL_DSHOW_TRACE`: a renderless VMR-9's calls to the game's allocator and presenter logged
+/// (its surfaces made, its frames presented).
+static ORIG_ADVISE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_ALLOC_HELPER: AtomicUsize = AtomicUsize::new(0);
+static ORIG_INIT_DEVICE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_PRESENT_IMAGE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_START: AtomicUsize = AtomicUsize::new(0);
+static IMAGES: AtomicUsize = AtomicUsize::new(0);
+
+fn tracing() -> bool {
+    std::env::var("WAL_DSHOW_TRACE").is_ok_and(|v| v.trim() == "1")
+}
+
+/// `WAL_DSHOW_TRACE`: a renderless VMR-9's allocations, the game's allocator and presenter
+/// traced.
+unsafe fn renderless(config: P) {
+    if !tracing() {
+        return;
+    }
+    if let Some(notify) = unsafe { query(config, &IID_ALLOCATOR_NOTIFY9) } {
+        unsafe {
+            patch(notify, 3, advise as *const () as usize, &ORIG_ADVISE);
+            patch(notify, 6, allocate_helper as *const () as usize, &ORIG_ALLOC_HELPER);
+            release(notify);
+        }
+    }
+}
+
+unsafe extern "system" fn advise(notify: P, id: usize, allocator: P) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, usize, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_ADVISE.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(notify, id, allocator) };
+    log!("vmr: AdviseSurfaceAllocator -> {hr:#x}");
+    if !allocator.is_null() {
+        unsafe { patch(allocator, 3, init_device as *const () as usize, &ORIG_INIT_DEVICE) };
+        if let Some(presenter) = unsafe { query(allocator, &IID_IMAGE_PRESENTER9) } {
+            unsafe {
+                patch(presenter, 3, start_presenting as *const () as usize, &ORIG_START);
+                patch(presenter, 5, present_image as *const () as usize, &ORIG_PRESENT_IMAGE);
+                release(presenter);
+            }
+        }
+    }
+    hr
+}
+
+unsafe extern "system" fn allocate_helper(notify: P, info: *const u32, count: *mut u32, surfaces: P) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, *const u32, *mut u32, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_ALLOC_HELPER.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(notify, info, count, surfaces) };
+    // VMR9AllocationInfo: flags, width, height, format, pool, min buffers
+    if !info.is_null() {
+        let i = unsafe { std::slice::from_raw_parts(info, 6) };
+        log!("vmr: AllocateSurfaceHelper flags {:#x} {}x{} format {:#x} pool {} buffers {} -> {hr:#x}", i[0], i[1], i[2], i[3], i[4], i[5]);
+    }
+    hr
+}
+
+unsafe extern "system" fn init_device(allocator: P, id: usize, info: *const u32, count: *mut u32) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, usize, *const u32, *mut u32) -> HRESULT = unsafe { std::mem::transmute(ORIG_INIT_DEVICE.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(allocator, id, info, count) };
+    if !info.is_null() {
+        let i = unsafe { std::slice::from_raw_parts(info, 6) };
+        log!("vmr: game's InitializeDevice flags {:#x} {}x{} format {:#x} pool {} -> {hr:#x}", i[0], i[1], i[2], i[3], i[4]);
+    }
+    hr
+}
+
+unsafe extern "system" fn start_presenting(presenter: P, id: usize) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, usize) -> HRESULT = unsafe { std::mem::transmute(ORIG_START.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(presenter, id) };
+    log!("vmr: game's StartPresenting -> {hr:#x}");
+    hr
+}
+
+unsafe extern "system" fn present_image(presenter: P, id: usize, info: P) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, usize, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_PRESENT_IMAGE.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(presenter, id, info) };
+    let n = IMAGES.fetch_add(1, Ordering::Relaxed);
+    if n.is_power_of_two() || n == 0 {
+        log!("vmr: game's PresentImage #{n} -> {hr:#x}");
+    }
+    hr
 }
 
 #[cfg(test)]
