@@ -176,10 +176,12 @@ fn hook_loads(modules: &[usize]) {
     for &base in modules {
         for (i, (name, f)) in hooks.into_iter().enumerate() {
             if let Some(o) = unsafe { iat::hook_module(base, "kernel32.dll", name, f) } {
-                if o != f && o != export("kernel32.dll", name) && module_of(o) == crate::workarea::this_module() {
+                if o != f && o != export("kernel32.dll", name) && crate::workarea::is_payload(module_of(o)) {
                     // another hook of the payload (the Unity runtime's LoadLibrary, Mono's
                     // stand-ins for the emulated libraries of the other architecture: replaced,
-                    // Disney Crossy Road's board never started, no coins): kept
+                    // Disney Crossy Road's board never started, no coins), or of its other copy
+                    // (PGA TOUR Golf Team Challenge's card reader wrapper: its dongle module
+                    // loaded, "NO PLAYERS' CARD READER"): kept
                     unsafe { iat::hook_module(base, "kernel32.dll", name, o) };
                     continue;
                 }

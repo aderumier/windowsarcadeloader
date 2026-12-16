@@ -63,6 +63,22 @@ pub(crate) fn this_module() -> usize {
     module as usize
 }
 
+/// Whether `module` is the payload: this copy, or another copy of the same image loaded under
+/// another name (PGA TOUR Golf Team Challenge's frontend loads `GvrIO.dll` and `GvrIOd.dll`,
+/// both the payload): the same PE header's timestamp and image size.
+pub(crate) fn is_payload(module: usize) -> bool {
+    let this = this_module();
+    if module == 0 || module == this {
+        return module != 0;
+    }
+    // (timestamp, SizeOfImage) of a loaded module's header
+    let stamp = |base: usize| unsafe {
+        let nt = base + (base as *const u8).add(0x3c).cast::<u32>().read_unaligned() as usize;
+        ((nt as *const u8).add(8).cast::<u32>().read_unaligned(), (nt as *const u8).add(24 + 56).cast::<u32>().read_unaligned())
+    };
+    stamp(module) == stamp(this)
+}
+
 /// The game executable and the DLLs of its directory (the payload's excluded).
 pub(crate) fn game_modules(exe: usize) -> Vec<usize> {
     let mut found: Vec<(usize, String)> = Vec::new();
@@ -240,4 +256,17 @@ unsafe extern "system" fn monitor_w(monitor: P, info: *mut u8) -> i32 {
         fix_rect(unsafe { info.add(20) }.cast());
     }
     r
+}
+
+#[cfg(test)]
+mod payload_copy_tests {
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
+
+    #[test]
+    fn payload_copies_recognized() {
+        assert!(super::is_payload(super::this_module()));
+        let kernel32 = unsafe { GetModuleHandleA(c"kernel32.dll".as_ptr().cast()) } as usize;
+        assert!(!super::is_payload(kernel32));
+        assert!(!super::is_payload(0));
+    }
 }

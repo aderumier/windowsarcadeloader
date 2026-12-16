@@ -58,13 +58,46 @@ pub fn apply_list(spec: &str) {
 }
 
 unsafe fn write(at: usize, bytes: &[u8]) {
+    unsafe { try_write(at, bytes) };
+}
+
+/// `bytes` written at `at` when its pages can be made writable: false (nothing written)
+/// otherwise (a module found by name before it is ready).
+///
+/// One write at a time in the process, whichever copy of the payload makes it: PGA TOUR Golf
+/// Team Challenge's frontend loads the payload twice (`GvrIO.dll`, `GvrIOd.dll`), both copies
+/// patched its plug-in at once, one restored the page's protection under the other's write
+/// (crash on .NET 1.1). Bytes already there are left as they are.
+unsafe fn try_write(at: usize, bytes: &[u8]) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, WAIT_ABANDONED, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{CreateMutexW, GetCurrentProcessId, INFINITE, ReleaseMutex, WaitForSingleObject};
     let addr = at as *mut u8;
-    let mut old = 0;
-    unsafe {
-        VirtualProtect(addr.cast(), bytes.len(), PAGE_EXECUTE_READWRITE, &mut old);
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), addr, bytes.len());
-        VirtualProtect(addr.cast(), bytes.len(), old, &mut old);
+    let name: Vec<u16> = format!("Local\\wal-patches-{}", unsafe { GetCurrentProcessId() }).encode_utf16().chain(Some(0)).collect();
+    let mutex = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+    let locked = !mutex.is_null() && matches!(unsafe { WaitForSingleObject(mutex, INFINITE) }, WAIT_OBJECT_0 | WAIT_ABANDONED);
+    let written = unsafe {
+        if !crate::crash::readable(at, bytes.len()) {
+            false
+        } else if std::slice::from_raw_parts(addr, bytes.len()) == bytes {
+            true
+        } else {
+            let mut old = 0;
+            if VirtualProtect(addr.cast(), bytes.len(), PAGE_EXECUTE_READWRITE, &mut old) == 0 {
+                false
+            } else {
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), addr, bytes.len());
+                VirtualProtect(addr.cast(), bytes.len(), old, &mut old);
+                true
+            }
+        }
+    };
+    if locked {
+        unsafe { ReleaseMutex(mutex) };
     }
+    if !mutex.is_null() {
+        unsafe { CloseHandle(mutex) };
+    }
+    written
 }
 
 /// A jump from the game's code at `at` to `hook`, once its first bytes are `prologue` (whole,
@@ -135,7 +168,10 @@ fn patch_modules(mut pending: Vec<(String, String)>) {
             });
             match parsed {
                 Some((rva, bytes)) => {
-                    unsafe { write(base + rva, &bytes) };
+                    // not ready yet: tried again later
+                    if !unsafe { try_write(base + rva, &bytes) } {
+                        return true;
+                    }
                     log!("patches: {} bytes at {module}+{rva:#x}", bytes.len());
                 }
                 None => log!("patches: ignoring malformed '{module}!{patch}'"),
@@ -158,4 +194,23 @@ pub fn exe_name() -> String {
     let n = unsafe { GetModuleFileNameW(std::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
     let path = String::from_utf16_lossy(&buf[..n]);
     path.rsplit(['\\', '/']).next().unwrap_or_default().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use windows_sys::Win32::System::Memory::{MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree};
+
+    #[test]
+    fn writes_only_where_pages_allow() {
+        let mut code = vec![0x90u8; 16];
+        assert!(unsafe { super::try_write(code.as_mut_ptr() as usize + 4, &[0x31, 0xc0, 0xc3]) });
+        assert_eq!(&code[3..8], &[0x90, 0x31, 0xc0, 0xc3, 0x90]);
+        // already there: nothing to write
+        assert!(unsafe { super::try_write(code.as_mut_ptr() as usize + 4, &[0x31, 0xc0, 0xc3]) });
+        // reserved, not committed: not written, no crash
+        let reserved = unsafe { VirtualAlloc(std::ptr::null(), 0x1000, MEM_RESERVE, PAGE_READWRITE) } as usize;
+        assert_ne!(reserved, 0);
+        assert!(!unsafe { super::try_write(reserved + 0x10, &[0xc3]) });
+        unsafe { VirtualFree(reserved as *mut _, 0, MEM_RELEASE) };
+    }
 }
