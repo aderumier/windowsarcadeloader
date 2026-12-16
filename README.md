@@ -449,7 +449,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `pull-the-trigger` | Pull The Trigger | arcadepc | user 100% (2026-11-10), 1 gun | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `the-house-of-the-dead-3` | The House of the Dead 3 | arcadepc | user 100% (2026-11-10), 2 guns | runs: attract mode / title screen | attract mode (2026-12-15) |  | start lamps, recoil, damage, life, ammo | not in the test |  |
 | `the-house-of-the-dead-remake` | The House of the Dead: Remake | arcadepc | user 100% (2026-11-10), 2 guns | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
-| `plants-vs-zombies-the-last-stand` | Plants vs. Zombies: The Last Stand | arcadepc | user 100% (2026-11-10), 1 gun | runs, portrait window larger than the screen | attract mode (2026-12-15) |  | lamps, recoil, ticket motor | not in the test |  |
+| `plants-vs-zombies-the-last-stand` | Plants vs. Zombies: The Last Stand | arcadepc | user 100% (2026-11-10), 1 gun | runs: attract mode (portrait, fitted) | attract mode (2026-12-15) |  | lamps, recoil, ticket motor | not in the test |  |
 | `savage-quest` | Savage Quest | arcadepc | user 100% (2026-11-10), 1 player | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `pop-moto` | Pop Moto | arcadepc | user 100% (2026-11-10), 1 player (handlebar, throttle, item) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `powerboat-gt` | Powerboat GT | arcadepc | works (headless 2026-11-24), 1 player (wheel, throttle, nitro) | runs: attract mode / title screen | attract mode (2026-12-15) |  | motion seat, lamps | not in the test |  |
