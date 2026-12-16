@@ -25,6 +25,9 @@ prefix_tricks: [dotnet48]
 
 env:
   WAL_UNIS_BOARD: veggieblast
+  # its texture plugin creates a Direct3D 8 object in its DllMain: loaded at start, not while
+  # the WPF render thread creates its device (native Windows: NVIDIA's driver deadlocked)
+  WAL_PRELOAD_DLLS: 'plugins\ddsreader.dll'
   # the game draws its own reticle
   WAL_CROSSHAIR: "0"
   # the host's easy mode (slower targets, 90 s rounds), the dump's setting

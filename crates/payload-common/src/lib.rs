@@ -110,6 +110,8 @@ pub mod peek;
 pub mod dshow;
 pub mod vmr_position;
 #[cfg(windows)]
+pub mod preload;
+#[cfg(windows)]
 pub mod mfcamera;
 #[cfg(windows)]
 pub mod mfcamera_dshow;
@@ -373,6 +375,8 @@ pub fn start(name: &'static str) {
             mf_trace::init();
             d3d11_trace::init();
             volume::init();
+            // last: the hooks above already in place for the DLLs it loads
+            preload::init();
         }
         std::thread::spawn(move || connection_loop(name, port));
     });
