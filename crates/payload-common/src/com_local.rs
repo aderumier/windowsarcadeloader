@@ -157,6 +157,16 @@ fn preload_imported_directplay() {
                 wanted.push(stem);
             }
         }
+        // loaded by name (`LoadLibrary("dpnhpast.dll")`): Virtools' dx7soundmanager.dll probes
+        // the DirectX version with it (Veggie Blast: Windows' stub, its DirectPlay install
+        // window over the game, the game stalled). A module of that name already loaded is the
+        // one a bare-name load gets.
+        for stem in directplay_names(&data) {
+            if !wanted.contains(&stem) {
+                log!("com: {} names {stem}.dll", file.display());
+                wanted.push(stem);
+            }
+        }
     }
     for stem in wanted {
         if let Some(path) = directplay_path(stem) {
@@ -198,6 +208,19 @@ fn directplay_imports(imports: &[String]) -> Vec<&'static str> {
         .iter()
         .copied()
         .filter(|stem| imports.iter().any(|i| i.to_ascii_lowercase().strip_suffix(".dll") == Some(stem)))
+        .collect()
+}
+
+/// The DirectPlay DLLs a file names as text (`dpnhpast.dll`, any case, ANSI).
+fn directplay_names(data: &[u8]) -> Vec<&'static str> {
+    let lower: Vec<u8> = data.iter().map(u8::to_ascii_lowercase).collect();
+    DIRECTPLAY_DLLS
+        .iter()
+        .copied()
+        .filter(|stem| {
+            let name = format!("{stem}.dll");
+            lower.windows(name.len()).any(|w| w == name.as_bytes())
+        })
         .collect()
 }
 
@@ -244,6 +267,12 @@ mod preload_tests {
         let imports = ["KERNEL32.dll".to_string(), "DPLAYX.dll".to_string(), "WSOCK32.dll".to_string()];
         assert_eq!(super::directplay_imports(&imports), vec!["dplayx"]);
         assert!(super::directplay_imports(&["user32.dll".to_string()]).is_empty());
+    }
+
+    #[test]
+    fn directplay_names_found() {
+        assert_eq!(super::directplay_names(b"Couldn't LoadLibrary\0DPNHPAST.DLL\0D3D8.DLL"), vec!["dpnhpast"]);
+        assert!(super::directplay_names(b"dsound.dll").is_empty());
     }
 
     #[test]
