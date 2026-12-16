@@ -10,7 +10,8 @@
 //! Half-Life 2 Survivor's attract movies, the default renderer its `RenderFile` adds.
 //!
 //! `WAL_DSHOW_TRACE=1`: a renderless VMR-9's surface allocations and the game's allocator and
-//! presenter calls logged.
+//! presenter calls logged (each frame's format and mean byte: whether the decoder's frames are
+//! black), and the graph's playback calls (Run, GetState, position, duration, events).
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -131,6 +132,9 @@ unsafe extern "system" fn co_create_instance(clsid: *const GUID, outer: P, ctx: 
             patch(video, PUT_OWNER, put_owner as *const () as usize, &ORIG_PUT_OWNER);
             patch(video, SET_WINDOW_POSITION, set_window_position as *const () as usize, &ORIG_WINDOW_POSITION);
             release(video);
+        }
+        if tracing() {
+            unsafe { trace_graph(*out) };
         }
         return hr;
     }
@@ -305,6 +309,98 @@ unsafe extern "system" fn advise(notify: P, id: usize, allocator: P) -> HRESULT 
     hr
 }
 
+/// `WAL_DSHOW_TRACE`: the graph's playback queries (position, duration, state, events) logged,
+/// the first ones and then at powers of two.
+unsafe fn trace_graph(graph: P) {
+    const IID_SEEKING: GUID = GUID::from_u128(0x36b73880_c2c8_11cf_8b46_00805f6cef60);
+    const IID_POSITION: GUID = GUID::from_u128(0x56a868b2_0ad4_11ce_b03a_0020af0ba770);
+    const IID_EVENT: GUID = GUID::from_u128(0x56a868b6_0ad4_11ce_b03a_0020af0ba770);
+    const IID_CONTROL: GUID = GUID::from_u128(0x56a868b1_0ad4_11ce_b03a_0020af0ba770);
+    unsafe {
+        if let Some(i) = query(graph, &IID_SEEKING) {
+            patch(i, 10, seek_duration as *const () as usize, &TRACED[0]);
+            patch(i, 12, seek_current as *const () as usize, &TRACED[1]);
+            release(i);
+        }
+        if let Some(i) = query(graph, &IID_POSITION) {
+            patch(i, 7, pos_duration as *const () as usize, &TRACED[2]);
+            patch(i, 9, pos_current as *const () as usize, &TRACED[3]);
+            release(i);
+        }
+        if let Some(i) = query(graph, &IID_EVENT) {
+            patch(i, 8, get_event as *const () as usize, &TRACED[4]);
+            release(i);
+        }
+        if let Some(i) = query(graph, &IID_CONTROL) {
+            patch(i, 10, get_state as *const () as usize, &TRACED[5]);
+            patch(i, 7, run as *const () as usize, &TRACED[6]);
+            release(i);
+        }
+    }
+    log!("vmr: graph playback queries traced");
+}
+
+static TRACED: [AtomicUsize; 7] = [const { AtomicUsize::new(0) }; 7];
+static TRACE_COUNTS: [AtomicUsize; 7] = [const { AtomicUsize::new(0) }; 7];
+
+fn traced(i: usize, what: std::fmt::Arguments) {
+    let n = TRACE_COUNTS[i].fetch_add(1, Ordering::Relaxed);
+    if n < 4 || n.is_power_of_two() {
+        log!("vmr: #{n} {what}");
+    }
+}
+
+unsafe extern "system" fn seek_duration(this: P, out: *mut i64) -> HRESULT {
+    let f: unsafe extern "system" fn(P, *mut i64) -> HRESULT = unsafe { std::mem::transmute(TRACED[0].load(Ordering::Relaxed)) };
+    let hr = unsafe { f(this, out) };
+    traced(0, format_args!("IMediaSeeking::GetDuration -> {hr:#x} {}", if out.is_null() { 0 } else { unsafe { *out } }));
+    hr
+}
+
+unsafe extern "system" fn seek_current(this: P, out: *mut i64) -> HRESULT {
+    let f: unsafe extern "system" fn(P, *mut i64) -> HRESULT = unsafe { std::mem::transmute(TRACED[1].load(Ordering::Relaxed)) };
+    let hr = unsafe { f(this, out) };
+    traced(1, format_args!("IMediaSeeking::GetCurrentPosition -> {hr:#x} {}", if out.is_null() { 0 } else { unsafe { *out } }));
+    hr
+}
+
+unsafe extern "system" fn pos_duration(this: P, out: *mut f64) -> HRESULT {
+    let f: unsafe extern "system" fn(P, *mut f64) -> HRESULT = unsafe { std::mem::transmute(TRACED[2].load(Ordering::Relaxed)) };
+    let hr = unsafe { f(this, out) };
+    traced(2, format_args!("IMediaPosition::get_Duration -> {hr:#x} {}", if out.is_null() { 0.0 } else { unsafe { *out } }));
+    hr
+}
+
+unsafe extern "system" fn pos_current(this: P, out: *mut f64) -> HRESULT {
+    let f: unsafe extern "system" fn(P, *mut f64) -> HRESULT = unsafe { std::mem::transmute(TRACED[3].load(Ordering::Relaxed)) };
+    let hr = unsafe { f(this, out) };
+    traced(3, format_args!("IMediaPosition::get_CurrentPosition -> {hr:#x} {}", if out.is_null() { 0.0 } else { unsafe { *out } }));
+    hr
+}
+
+unsafe extern "system" fn get_event(this: P, code: *mut i32, p1: *mut isize, p2: *mut isize, timeout: i32) -> HRESULT {
+    let f: unsafe extern "system" fn(P, *mut i32, *mut isize, *mut isize, i32) -> HRESULT = unsafe { std::mem::transmute(TRACED[4].load(Ordering::Relaxed)) };
+    let hr = unsafe { f(this, code, p1, p2, timeout) };
+    if hr >= 0 {
+        traced(4, format_args!("IMediaEvent::GetEvent -> {hr:#x} code {:#x}", if code.is_null() { 0 } else { unsafe { *code } }));
+    }
+    hr
+}
+
+unsafe extern "system" fn get_state(this: P, timeout: i32, state: *mut i32) -> HRESULT {
+    let f: unsafe extern "system" fn(P, i32, *mut i32) -> HRESULT = unsafe { std::mem::transmute(TRACED[5].load(Ordering::Relaxed)) };
+    let hr = unsafe { f(this, timeout, state) };
+    traced(5, format_args!("IMediaControl::GetState -> {hr:#x} {}", if state.is_null() { -1 } else { unsafe { *state } }));
+    hr
+}
+
+unsafe extern "system" fn run(this: P) -> HRESULT {
+    let f: unsafe extern "system" fn(P) -> HRESULT = unsafe { std::mem::transmute(TRACED[6].load(Ordering::Relaxed)) };
+    let hr = unsafe { f(this) };
+    traced(6, format_args!("IMediaControl::Run -> {hr:#x}"));
+    hr
+}
+
 unsafe extern "system" fn allocate_helper(notify: P, info: *const u32, count: *mut u32, surfaces: P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, *const u32, *mut u32, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_ALLOC_HELPER.load(Ordering::Relaxed)) };
     let hr = unsafe { orig(notify, info, count, surfaces) };
@@ -338,9 +434,47 @@ unsafe extern "system" fn present_image(presenter: P, id: usize, info: P) -> HRE
     let hr = unsafe { orig(presenter, id, info) };
     let n = IMAGES.fetch_add(1, Ordering::Relaxed);
     if n.is_power_of_two() || n == 0 {
-        log!("vmr: game's PresentImage #{n} -> {hr:#x}");
+        // VMR9PresentationInfo: flags, then the frame's surface
+        let surface = if info.is_null() { std::ptr::null_mut() } else { unsafe { *(info as *const P).add(1) } };
+        log!("vmr: game's PresentImage #{n} -> {hr:#x}, frame {}", unsafe { frame_brightness(surface) });
     }
     hr
+}
+
+/// A frame surface's format, size and mean byte value of its first plane (black: Y 16 or 0),
+/// read through a read-only lock.
+unsafe fn frame_brightness(surface: P) -> String {
+    if surface.is_null() {
+        return "none".into();
+    }
+    let mut desc = [0u32; 8];
+    let get_desc: unsafe extern "system" fn(P, *mut u32) -> HRESULT = unsafe { std::mem::transmute(method(surface, 12)) };
+    if unsafe { get_desc(surface, desc.as_mut_ptr()) } < 0 {
+        return "no description".into();
+    }
+    let (format, usage, pool, w, h) = (desc[0], desc[2], desc[3], desc[6], desc[7]);
+    #[repr(C)]
+    struct Locked {
+        pitch: i32,
+        bits: *const u8,
+    }
+    let mut locked = Locked { pitch: 0, bits: std::ptr::null() };
+    let lock: unsafe extern "system" fn(P, *mut Locked, *const RECT, u32) -> HRESULT = unsafe { std::mem::transmute(method(surface, 13)) };
+    let hr = unsafe { lock(surface, &mut locked, std::ptr::null(), 0x10) };
+    if hr < 0 || locked.bits.is_null() {
+        return format!("format {format:#x} usage {usage:#x} pool {pool} {w}x{h}, not lockable ({hr:#x})");
+    }
+    let (mut sum, mut count) = (0u64, 0u64);
+    for row in (0..h).step_by((h as usize / 32).max(1)) {
+        let line = unsafe { locked.bits.offset(row as isize * locked.pitch as isize) };
+        for x in (0..w.min(locked.pitch.unsigned_abs())).step_by(7) {
+            sum += unsafe { *line.add(x as usize) } as u64;
+            count += 1;
+        }
+    }
+    let unlock: unsafe extern "system" fn(P) -> HRESULT = unsafe { std::mem::transmute(method(surface, 14)) };
+    unsafe { unlock(surface) };
+    format!("format {format:#x} usage {usage:#x} pool {pool} {w}x{h}, mean byte {}", sum / count.max(1))
 }
 
 #[cfg(test)]
