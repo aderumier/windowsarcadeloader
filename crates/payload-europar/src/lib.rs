@@ -35,6 +35,7 @@ mod daytona;
 #[cfg(target_arch = "x86")]
 mod grid;
 mod drone;
+mod drone_shaker;
 mod happ;
 mod inpwrapper;
 mod mib;

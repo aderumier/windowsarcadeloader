@@ -198,6 +198,7 @@ fn security() {
         && i.replace(i.method(io, "getRawInputPadOn", 0), raw_input_pad_on as *const () as usize);
     log!("drone: frame counter {}", if FRAME_COUNT.load(Ordering::Relaxed) != 0 { "found" } else { "NOT found" });
     log!("drone: TEST {}", if ok { "opens the game's test mode" } else { "NOT wired (test mode not found)" });
+    crate::drone_shaker::init();
 }
 
 unsafe extern "C" fn add_internal_call(name: *const c_char, method: P) {

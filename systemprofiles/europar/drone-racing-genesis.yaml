@@ -3,7 +3,8 @@
 # values in userprofiles/europar/drone-racing-genesis.yaml.
 # The payload is the cabinet's hardware (WAL_EUROPAR_BOARD=drone, docs §6.3g): its control board
 # (Unity's joystick functions answered from the virtual stick), the shell the game connects to
-# (coins, credits, its cabinet configuration, its security challenges). The dump: the cabinet's
+# (coins, credits, its cabinet configuration, its security challenges), the seat shaker as
+# gamepad rumble. The dump: the cabinet's
 # files only (no community launcher or hook).
 system: europar
 name: Drone Racing Genesis
@@ -26,6 +27,20 @@ files:
 
 env:
   WAL_EUROPAR_BOARD: drone
+  # rumble from the race's sound effects (the cabinet's bass shaker), percent; 0: none
+  WAL_EUROPAR_FFB: "100"
+
+options:
+  - title: Force feedback
+    options:
+      - key: WAL_EUROPAR_FFB
+        label: Rumble strength (%)
+        kind: number
+        min: 0
+        max: 200
+        description: >-
+          Gamepad rumble on impacts, boosts, water and the race's start (the cabinet's seat
+          shaker), in percent; 0: none.
 
 input:
   # the stick flies the drone, the right trigger is the throttle lever
