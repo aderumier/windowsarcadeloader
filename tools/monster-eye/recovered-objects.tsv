@@ -1,0 +1,25 @@
+# Monster Eye 5D: encrypted asset files written back with the objects a partial decode knows
+# whole (MonsterEyeRebuild RecoveredObjects(); build.sh's partials folder; docs/IMPLEMENTATION.md).
+# Tested: stages 1-2, 4-1 and 5 play through headless with every file below (2026-12-16).
+# file	classes left out (Unity class IDs)	why
+sharedassets74.assets		complete decode, identical to a surviving plaintext copy
+sharedassets101.assets		partial decode, 26.82% of its blocks known
+sharedassets106.assets		partial decode, 99.61% of its blocks known
+sharedassets108.assets		partial decode, 100.00% of its blocks known
+sharedassets111.assets		complete decode
+sharedassets118.assets		partial decode, 99.24% of its blocks known
+sharedassets119.assets		partial decode, 65.83% of its blocks known
+sharedassets12.assets		partial decode, 100.00% of its blocks known
+sharedassets121.assets		partial decode, 87.51% of its blocks known
+sharedassets128.assets		partial decode, 99.68% of its blocks known
+sharedassets13.assets		partial decode, 100.00% of its blocks known
+sharedassets22.assets		partial decode, 100.00% of its blocks known
+sharedassets24.assets		partial decode, 58.31% of its blocks known
+sharedassets25.assets		partial decode, 100.00% of its blocks known
+sharedassets27.assets		partial decode, 59.76% of its blocks known
+sharedassets32.assets		partial decode, 99.98% of its blocks known
+sharedassets33.assets		partial decode, 98.55% of its blocks known
+sharedassets34.assets		partial decode, 99.09% of its blocks known
+sharedassets36.assets		partial decode, 100.00% of its blocks known
+sharedassets37.assets		partial decode, 99.24% of its blocks known
+sharedassets42.assets		partial decode, 99.99% of its blocks known

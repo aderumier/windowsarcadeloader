@@ -154,10 +154,13 @@ extern "system" fn create_hunter_io(com: i32, rate: f32) -> Bool {
     1
 }
 
+static KEY_READS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 extern "system" fn acquire_key_states(buffer: *mut KeyStates) -> Bool {
     if buffer.is_null() {
         return 0;
     }
+    KEY_READS.fetch_add(1, Ordering::Relaxed);
     let mut s = STATES.lock().unwrap();
     for p in 0..PLAYERS {
         if let Some(place) = gun::gun_of_player_in_picture(p) {
@@ -719,6 +722,197 @@ fn scene_probe() {
                 );
                 t = call(tr, "get_parent", t);
             }
+        }
+    }
+    // the guns: each weapon's sight (screen position, radius), whether it can shoot, and the
+    // hitframes registered for hits
+    {
+        let acs = m.image("Assembly-CSharp");
+        let wc = m.class(acs, "", "WeaponController");
+        let mut args = [m.type_object(wc)];
+        let all = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+        let screen = m.class(ue, "UnityEngine", "Screen");
+        let (sw, sh) = (int(call(screen, "get_width", std::ptr::null_mut())), int(call(screen, "get_height", std::ptr::null_mut())));
+        let n = if all.is_null() { 0 } else { (unsafe { *all.cast::<u8>().add(12).cast::<u32>() }) as usize };
+        let hfm = m.class(acs, "", "BaseHitframeManager");
+        let at = m.static_addr(hfm, m.field(hfm, "s_hitframesRemap"));
+        let remap = if at.is_null() { std::ptr::null_mut() } else { unsafe { *at.cast::<P>() } };
+        let hitframes = if remap.is_null() { -1 } else { int(call(m.class_of(remap), "get_Count", remap)) };
+        log!("monstereye probe: screen {sw}x{sh}, {n} weapons, {hitframes} hitframes registered");
+        {
+            let st = STATES.lock().unwrap();
+            log!(
+                "monstereye probe: key reads {}, P1 trigger down {} VR ({} {}), launcher trigger held {}",
+                KEY_READS.load(Ordering::Relaxed),
+                st.players[0].trigger.down,
+                st.players[0].vr_x,
+                st.players[0].vr_y,
+                held(0, Native::Trigger)
+            );
+        }
+        // the hit search itself (Camera.main's projection of the hitframes): over a grid of
+        // sight positions, from weapon 0's fire position
+        let main = call(cam, "get_main", std::ptr::null_mut());
+        let active = {
+            let at = m.static_addr(hfm, m.field(hfm, "s_activeHitframeList"));
+            let list = if at.is_null() { std::ptr::null_mut() } else { unsafe { *at.cast::<P>() } };
+            if list.is_null() { -1 } else { int(call(m.class_of(list), "get_Count", list)) }
+        };
+        let mut grid = String::new();
+        if n > 0 && !main.is_null() {
+            let w = unsafe { *all.cast::<u8>().add(16).cast::<P>() };
+            let (fx, fy, fz) = vec3(call(wc, "get_FirePosition", w));
+            let mut fire = [fx, fy, fz];
+            let range = float(call(wc, "get_ShotRange", w));
+            let mut sq = range * range;
+            let search = m.method(hfm, "ComputeNearestIntersectionHitframe", 3);
+            let mut hits = 0;
+            for gy in 0..9 {
+                for gx in 0..16 {
+                    let mut circle = [(gx as f32 + 0.5) * sw as f32 / 16.0, (gy as f32 + 0.5) * sh as f32 / 9.0, 60.0f32];
+                    let mut args = [fire.as_mut_ptr() as P, circle.as_mut_ptr() as P, &mut sq as *mut f32 as P];
+                    let h = m.invoke(search, std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+                    if !h.is_null() {
+                        hits += 1;
+                        if hits <= 3 {
+                            grid += &format!(" ({gx},{gy})={}", text(call(obj, "get_name", h)));
+                        }
+                    }
+                }
+            }
+            grid = format!("{hits}/144 grid cells hit{grid}");
+        }
+        // the cut's kind (MONSTER_BATTLE lets the guns shoot) and the main camera's components
+        // (CameraEvent answers its clips' events: _ChangeCutType)
+        {
+            let sm = m.class(acs, "", "StageManager");
+            let gps = m.class(acs, "", "GamePlayStage");
+            let mut args = [m.type_object(gps)];
+            let stages = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+            let mut sub = -1;
+            if !stages.is_null() && unsafe { *stages.cast::<u8>().add(12).cast::<u32>() } > 0 {
+                let g = unsafe { *stages.cast::<u8>().add(16).cast::<P>() };
+                let off = m.offset(m.field(gps, "m_stageManager"));
+                let mgr = if off == 0 { std::ptr::null_mut() } else { unsafe { *g.cast::<u8>().add(off).cast::<P>() } };
+                if !mgr.is_null() {
+                    sub = int(call(sm, "get_CurrentGameSubStage", mgr));
+                }
+            }
+            log!("monstereye probe: game sub-stage {sub} (MONSTER_BATTLE lets the guns shoot)");
+            let mut stage = String::from("?");
+            if !main.is_null() {
+                let mut args = [m.type_object(comp)];
+                let list = m.invoke(m.method(go, "GetComponents", 1), call(comp, "get_gameObject", main), &mut args).unwrap_or(std::ptr::null_mut());
+                if !list.is_null() {
+                    let k = (unsafe { *list.cast::<u8>().add(12).cast::<u32>() }) as usize;
+                    stage = (0..k).map(|i| text(call(obj, "ToString", unsafe { *list.cast::<u8>().add(16).cast::<P>().add(i) }))).collect::<Vec<_>>().join(", ");
+                }
+            }
+            log!("monstereye probe: main camera components: {stage}");
+        }
+        log!(
+            "monstereye probe: Camera.main '{}', {active} active hitframe groups, {grid}",
+            if main.is_null() { "none".into() } else { text(call(obj, "get_name", main)) }
+        );
+        // what the hits reached: hitframes hit (m_lastHitTime set), damage receivers that took
+        // damage (m_lastReceiveFrameCount set), by class
+        {
+            let count_by = |base: &str, field: &str, unset: f32| -> String {
+                let class = m.class(acs, "", base);
+                let off = m.offset(m.field(class, field));
+                let mut args = [m.type_object(class)];
+                let all = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+                if all.is_null() || off == 0 {
+                    return format!("{base}: ?");
+                }
+                let n = (unsafe { *all.cast::<u8>().add(12).cast::<u32>() }) as usize;
+                let mut by: std::collections::BTreeMap<String, (u32, u32)> = Default::default();
+                for i in 0..n {
+                    let o = unsafe { *all.cast::<u8>().add(16).cast::<P>().add(i) };
+                    let v = unsafe { *o.cast::<u8>().add(off).cast::<f32>() };
+                    let name = text(call(obj, "ToString", o));
+                    let class_name = name.rsplit('(').next().unwrap_or("").trim_end_matches(')').to_string();
+                    let e = by.entry(class_name).or_default();
+                    e.0 += 1;
+                    if v != unset {
+                        e.1 += 1;
+                    }
+                }
+                format!("{base}: {}", by.iter().map(|(k, (t, h))| format!("{k} {h}/{t}")).collect::<Vec<_>>().join(", "))
+            };
+            log!("monstereye probe: hit {}", count_by("BaseHitframe", "m_lastHitTime", 0.0));
+            log!("monstereye probe: damaged {}", count_by("BaseDamageReceiver", "m_lastReceiveTime", f32::NEG_INFINITY));
+        }
+        // the weapon manager: the shots' hit search runs in its Update, from the frame its
+        // weapons' FireOneShot events marked
+        {
+            let wm = m.class(acs, "", "WeaponManager");
+            let mut args = [m.type_object(wm)];
+            let all = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+            let k = if all.is_null() { 0 } else { (unsafe { *all.cast::<u8>().add(12).cast::<u32>() }) as usize };
+            for i in 0..k {
+                let w = unsafe { *all.cast::<u8>().add(16).cast::<P>().add(i) };
+                let fld = |n: &str| m.offset(m.field(wm, n));
+                let ctrls = unsafe { *w.cast::<u8>().add(fld("m_controllers")).cast::<P>() };
+                let names = if ctrls.is_null() {
+                    "null".to_string()
+                } else {
+                    (0..2)
+                        .map(|j| {
+                            let c = unsafe { *ctrls.cast::<u8>().add(16).cast::<P>().add(j) };
+                            if c.is_null() { "null".to_string() } else { text(call(obj, "get_name", c)) }
+                        })
+                        .collect::<Vec<_>>()
+                        .join("/")
+                };
+                log!(
+                    "monstereye probe: WeaponManager '{}' enabled {} active {} controllers {names} lastShotFrame {} flags {} frame {}",
+                    text(call(obj, "get_name", w)),
+                    int(call(m.class(ue, "UnityEngine", "Behaviour"), "get_enabled", w)),
+                    int(call(go, "get_activeInHierarchy", call(comp, "get_gameObject", w))),
+                    unsafe { *w.cast::<u8>().add(fld("m_lastHitFrameCount")).cast::<i32>() },
+                    unsafe { *w.cast::<u8>().add(fld("m_lastHitFrameFlags")).cast::<i32>() },
+                    int(call(m.class(ue, "UnityEngine", "Time"), "get_renderedFrameCount", std::ptr::null_mut()))
+                );
+            }
+            if k == 0 {
+                log!("monstereye probe: no WeaponManager");
+            }
+        }
+        // the players (PlayerManager's): a hit counts only for a live player
+        let pc = m.class(acs, "", "PlayerController");
+        let pm = m.class(acs, "", "PlayerManager");
+        for i in 0..2i32 {
+            let mut idx = [&i as *const i32 as P];
+            let p = m.invoke(m.method(pm, "GetPlayer", 1), std::ptr::null_mut(), &mut idx).unwrap_or(std::ptr::null_mut());
+            if p.is_null() {
+                log!("monstereye probe:   player {i}: none (no PlayerManager?)");
+                continue;
+            }
+            log!(
+                "monstereye probe:   player {i}: state {} alive {} inGame {} EP {:.0}",
+                int(call(pc, "get_CurrentState", p)),
+                int(call(pc, "get_IsAlive", p)) & 0xff,
+                int(call(pc, "get_IsInGame", p)) & 0xff,
+                float(call(pc, "get_EP", p)),
+            );
+        }
+        for i in 0..n {
+            let w = unsafe { *all.cast::<u8>().add(16).cast::<P>().add(i) };
+            let pos = call(wc, "get_SightScreenPosition", w);
+            let (px, py) = if pos.is_null() { (f32::NAN, f32::NAN) } else { let v = unboxed(pos).cast::<f32>(); unsafe { (*v, *v.add(1)) } };
+            let (fx, fy, fz) = vec3(call(wc, "get_FirePosition", w));
+            log!(
+                "monstereye probe:   weapon {} controller {} enabled {} canShot {} shotting {} state {} sight ({px:.0} {py:.0}) r {:.1} range {:.1} fire ({fx:.1} {fy:.1} {fz:.1})",
+                text(call(obj, "get_name", w)),
+                int(call(wc, "get_ControllerIndex", w)),
+                int(call(beh, "get_enabled", w)) & 0xff,
+                int(call(wc, "get_CanShot", w)) & 0xff,
+                int(call(wc, "get_IsShotting", w)) & 0xff,
+                int(call(wc, "get_CurrentState", w)),
+                float(call(wc, "get_SightScreenRadius", w)),
+                float(call(wc, "get_ShotRange", w)),
+            );
         }
     }
 }

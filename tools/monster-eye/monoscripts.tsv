@@ -278,7 +278,7 @@
 389	Assembly-CSharp.dll		UIButtonTween	no readable component: a remaining class
 390	Assembly-CSharp.dll		MegaTwist	no readable component: a remaining class
 391	Assembly-CSharp.dll		MegaRadialSkew	no readable component: a remaining class
-392	Assembly-CSharp.dll		SceneDamageReceiver	layout+references 98 candidates, GameObject names; 1 components
+392	Assembly-CSharp.dll		HunterUISound	moved: HunterUISound (no fields; 1 component, on "infomation")
 393	Assembly-CSharp.dll		FPSLogger	no readable component: a remaining class
 394	Assembly-CSharp.dll		NISkeletonTracker	no readable component: a remaining class
 395	Assembly-CSharp.dll		QTEAttentionMessageTriggerAction	no readable component: a remaining class
@@ -306,7 +306,7 @@
 433	Assembly-CSharp.dll		AnyCombatAttackSuccessTriggerCondition	layout+references 4 candidates, GameObject names; 6 components
 434	Assembly-CSharp.dll		PlayIdleAnimations	no readable component: a remaining class
 435	Assembly-CSharp.dll		FaceAnimController	no readable component: a remaining class
-438	Assembly-CSharp.dll		Boid	layout+references 102 candidates, GameObject names; 1490 components
+438	Assembly-CSharp.dll		WeaknessHitframeDamageReceiver	pinned: WeaknessHitframeDamageReceiver (no fields; on 1490 "status" objects, nearly always with 1241)
 439	Assembly-CSharp-firstpass.dll		DS_Decals	no readable component: a remaining class
 440	Assembly-CSharp.dll		QTESequenceExitTriggerAction	layout+references 20 candidates, GameObject names; 11 components
 441	Assembly-CSharp.dll		SpringPosition	no readable component: a remaining class
@@ -348,7 +348,7 @@
 490	Assembly-CSharp.dll		TriggerCheck	layout+references 16 candidates, GameObject names; 16 components
 491	Assembly-UnityScript-firstpass.dll		Crease	no readable component: a remaining class
 492	Assembly-CSharp.dll		Ops_MotionTestingPage_Stand	layout+references 3 candidates, GameObject names; 1 components
-494	Assembly-CSharp.dll		CrystalHitframeDamageReceiver	no readable component: a remaining class
+494	Assembly-CSharp.dll		T4MPartSC	moved: T4MPartSC (no readable component: a remaining class)
 495	Assembly-CSharp.dll		LEDPattern	layout+references unique; 2 components
 497	Assembly-CSharp.dll		XtionUserStatusIcon	layout+references 71 candidates, GameObject names; 1 components
 498	Assembly-CSharp.dll		TriggerAndLogic	layout+references 21 candidates, GameObject names; 12 components
@@ -641,7 +641,7 @@
 922	Assembly-CSharp.dll		UIButton	no readable component: a remaining class
 924	Assembly-CSharp.dll		PlayerAddHPTriggerAction	layout+references 27 candidates, GameObject names; 21 components
 925	Assembly-CSharp.dll		TweenPositionOnlyY	layout+references 7 candidates, GameObject names; 4 components
-926	Assembly-CSharp.dll		T4MPartSC	layout+references 103 candidates, GameObject names; 210 components
+926	Assembly-CSharp.dll		CrystalHitframeDamageReceiver	pinned: CrystalHitframeDamageReceiver (no fields; on 210 "status" objects, only with 1241 and 438)
 927	Assembly-CSharp.dll		UIPanel	layout+references unique; 271 components
 928	Assembly-CSharp.dll		PlayerNeverDie	layout+references 12 candidates, GameObject names; 1 components
 929	Assembly-CSharp.dll		HeadLookController	layout+references unique; 230 components
@@ -665,8 +665,8 @@
 957	Assembly-CSharp.dll		AnimationEventTriggerCondition	layout+references 8 candidates, GameObject names; 903 components
 960	Assembly-UnityScript-firstpass.dll		Tonemapping	no readable component: a remaining class
 961	Assembly-CSharp.dll		AnimatedColor	no readable component: a remaining class
-962	Assembly-CSharp.dll		HunterUISound	layout+references 102 candidates, GameObject names; 266 components
-963	Assembly-CSharp.dll		WeaknessHitframeDamageReceiver	no readable component: a remaining class
+962	Assembly-CSharp.dll		SceneDamageReceiver	pinned: SceneDamageReceiver (no fields; on 266 "status" objects, mostly without the hitframe receivers)
+963	Assembly-CSharp.dll		Boid	moved: Boid (no readable component: a remaining class)
 964	Assembly-CSharp.dll		QualityTriggerAction	layout+references 21 candidates, GameObject names; 39 components
 965	Assembly-CSharp.dll		MegaShape	no readable component: a remaining class
 966	Assembly-CSharp.dll		Ops_IOTestingPage	layout+references unique; 2 components
@@ -863,7 +863,7 @@
 1236	Assembly-CSharp.dll		UILabel	layout+references unique; 812 components
 1238	Assembly-CSharp.dll		UIHardwareInfoLogic	layout+references 33 candidates, GameObject names; 1 components
 1240	Assembly-CSharp.dll		UITotalResultLogic	layout+references 25 candidates, GameObject names; 1 components
-1241	Assembly-CSharp.dll		WeaknessHitframeHUDTracker	layout+references 102 candidates, GameObject names; 1656 components
+1241	Assembly-CSharp.dll		HitframeDamageReceiver	pinned: HitframeDamageReceiver (no fields; on 1656 monster "status" objects beside CombatObject: hits did no damage without it)
 1242	Assembly-CSharp.dll		UIButtonSimpleCrossFadeAnimation	no readable component: a remaining class
 1243	Assembly-CSharp.dll		MegaTwistWarp	no readable component: a remaining class
 1244	Assembly-CSharp.dll		UIButtonKeys	no readable component: a remaining class
@@ -944,7 +944,7 @@
 1355	Assembly-CSharp.dll		MegaBend	no readable component: a remaining class
 1356	Assembly-CSharp.dll		HoverAndChange	no readable component: a remaining class
 1361	Assembly-UnityScript.dll		LuminanceEdgeBlur	no readable component: a remaining class
-1364	Assembly-CSharp.dll		HitframeDamageReceiver	no readable component: a remaining class
+1364	Assembly-CSharp.dll		WeaknessHitframeHUDTracker	moved: WeaknessHitframeHUDTracker (no readable component: a remaining class)
 1367	Assembly-CSharp.dll		Localization	no readable component: a remaining class
 1368	Assembly-CSharp.dll		MegaBendWarp	no readable component: a remaining class
 1369	Assembly-CSharp.dll		GunAnimationTest	no readable component: a remaining class

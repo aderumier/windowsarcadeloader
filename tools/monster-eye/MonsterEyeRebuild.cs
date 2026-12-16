@@ -2,7 +2,7 @@
 // tools/monster-eye/prepare.sh made (docs/IMPLEMENTATION.md, Monster Eye 5D).
 //
 //   MonsterEyeRebuild.exe <game folder> <monoscripts.tsv> <shaders folder> <lost-objects.tsv> <standins folder>
-//                         <damaged-objects.tsv>
+//                         <damaged-objects.tsv> [<recovered-objects.tsv> <partials folder>]
 //
 // - sharedassets0.assets: the build's MonoScripts (every script component's link to its class).
 //   Unity 4 keeps them with the first scene's assets: encrypted, so every component of every
@@ -29,6 +29,9 @@
 //   encrypted sharedassets34/36/39) crashed in MeshFilter's wake-up on a corrupt mesh.
 // - damaged-objects.tsv: objects of readable files that hold encrypted clusters (garbage to
 //   Unity: a length_error loading Stage 4-1's Jack clip), dropped (see DamagedObjects()).
+// - recovered-objects.tsv (with a partials folder): encrypted asset files written back with the
+//   objects a partial decode knows whole (prefabs only whole), beside their stand-ins (see
+//   RecoveredObjects(), WholePrefabs()).
 //
 // Unity 4.6's serialized files (version 9, type trees stripped, little-endian data).
 using System;
@@ -193,7 +196,7 @@ sealed class Writer
 
 public static class MonsterEyeRebuild
 {
-    const short GameObjectClass = 1, MaterialClass = 21, MeshClass = 43, ShaderClass = 48, ScriptMapperClass = 94, MonoScriptClass = 115;
+    const short GameObjectClass = 1, TransformClass = 4, MaterialClass = 21, MeshClass = 43, ShaderClass = 48, ScriptMapperClass = 94, MonoScriptClass = 115;
 
     sealed class StandIn
     {
@@ -368,13 +371,24 @@ public static class MonsterEyeRebuild
     {
         var file = new SerializedFile { DataAlign = 16 };
         int count = 0;
+        // the execution orders (lost with the file): the table's execution-order.tsv
+        var orders = new Dictionary<string, int>();
+        string orderTable = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(table)), "execution-order.tsv");
+        if (File.Exists(orderTable))
+            foreach (string line in File.ReadAllLines(orderTable))
+                if (line.Length > 0 && line[0] != '#')
+                {
+                    string[] c = line.Split('\t');
+                    orders[c[0]] = int.Parse(c[1]);
+                }
         foreach (string line in File.ReadAllLines(table))
         {
             if (line.Length == 0 || line[0] == '#')
                 continue;
             string[] c = line.Split('\t');
             string assembly = c[1], ns = c[2], cls = c[3];
-            var data = new Writer().Str(cls).Int(0).UInt(0).Str(cls).Str(ns).Str(assembly).Bool(false).Bytes();
+            // MonoScript: name, execution order, properties hash, class, namespace, assembly, is editor script
+            var data = new Writer().Str(cls).Int(orders.TryGetValue(cls, out int order) ? order : 0).UInt(0).Str(cls).Str(ns).Str(assembly).Bool(false).Bytes();
             file.Objects.Add(new SerializedFile.Obj { PathId = long.Parse(c[0]), TypeId = MonoScriptClass, ClassId = MonoScriptClass, Data = data });
             count++;
         }
@@ -468,6 +482,132 @@ public static class MonsterEyeRebuild
         }
     }
 
+    /// recovered-objects.tsv: encrypted asset files of which a partial decode (Codex's sharedassets
+    /// analysis: <file>.partial, zero placeholders, and <file>.known-blocks, one byte per 16-byte
+    /// block, 1 known) holds a known header and object table. Each is written back with its
+    /// objects whose every block is known, and the stand-ins LostFiles() made for the others.
+    static void RecoveredObjects(string folder, string table, string partials)
+    {
+        var rows = File.ReadAllLines(table).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t'));
+        foreach (var c in rows)
+        {
+            string name = c[0], path = Path.Combine(folder, name);
+            // the classes left out (Unity class IDs, comma separated): those its stages showed wrong
+            var leftOut = new HashSet<int>(c[1].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(int.Parse));
+            string partial = Path.Combine(partials, name + ".partial");
+            byte[] b = File.ReadAllBytes(partial), mask = File.ReadAllBytes(Path.Combine(partials, name + ".known-blocks"));
+            // the last, partial block: known when the decode's report.json says so (tail_known)
+            var tail = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(partials, "report.json")),
+                "\"name\": \"" + System.Text.RegularExpressions.Regex.Escape(name) + "\"[^}]*?\"tail_known\": (true|false)");
+            bool tailKnown = tail.Success && tail.Groups[1].Value == "true";
+            // a byte range known: every 16-byte block it touches
+            Func<long, long, bool> known = (at, size) =>
+            {
+                for (long k = at / 16; k <= (at + size - 1) / 16; k++)
+                    if (k < mask.Length ? mask[k] != 1 : !(tailKnown && k * 16 < b.Length))
+                        return false;
+                return true;
+            };
+            uint metaSize = BigEndian(b, 0), dataOffset = BigEndian(b, 12);
+            if (!known(0, 20 + metaSize))
+                throw new InvalidDataException(partial + ": header or object table not known");
+            var file = SerializedFile.Read(partial);
+            file.DataAlign = dataOffset;
+            var starts = new Dictionary<long, long>();
+            {
+                // each object's start in the file (SerializedFile keeps the data only)
+                var r = new BinaryReader(new MemoryStream(b, 20, (int)metaSize));
+                while (r.ReadByte() != 0) { }
+                r.ReadInt32(); r.ReadInt32(); r.ReadInt32();
+                int count = r.ReadInt32();
+                for (int i = 0; i < count; i++)
+                {
+                    long id = file.BigIds ? r.ReadInt64() : r.ReadInt32();
+                    starts[id] = dataOffset + r.ReadUInt32();
+                    r.ReadUInt32(); r.ReadInt32(); r.ReadInt16(); r.ReadUInt16();
+                }
+            }
+            int total = file.Objects.Count;
+            file.Objects.RemoveAll(o => !known(starts[o.PathId], o.Data.Length) || leftOut.Contains(o.ClassId));
+            int partialPrefabs = WholePrefabs(file);
+            var kept = new HashSet<long>(file.Objects.Select(o => o.PathId));
+            SerializedFile old = null;
+            try { old = SerializedFile.Read(path); } catch (InvalidDataException) { }
+            int standIns = 0;
+            if (old != null && old.UserInfo == StandInMarker)
+            {
+                var rest = old.Objects.Where(o => !kept.Contains(o.PathId)).ToList();
+                // the stand-in materials' shader (LostFiles()), when no stand-in material is left
+                if (!rest.Any(o => o.ClassId == MaterialClass))
+                    rest.RemoveAll(o => o.PathId == int.MaxValue);
+                file.Objects.AddRange(rest);
+                standIns = rest.Count;
+            }
+            file.Objects.Sort((x, y) => x.PathId.CompareTo(y.PathId));
+            file.UserInfo = StandInMarker;
+            Replace(path, p => File.WriteAllBytes(p, file.Write()));
+            Console.WriteLine("{0}: {1} of {2} objects recovered ({3} partly known prefabs left out), {4} stand-ins", name, kept.Count, total, partialPrefabs, standIns);
+        }
+    }
+
+    /// Drops the prefabs (game object hierarchies) of which an object is not in the file: a
+    /// game object, one of its components or a child transform. Unity crashed in its main loop on
+    /// Stage 1-2's partly known prefabs (sharedassets37: particle systems whose renderers were
+    /// unknown). Returns the number of hierarchies dropped.
+    static int WholePrefabs(SerializedFile file)
+    {
+        var byId = file.Objects.ToDictionary(o => o.PathId);
+        // a PPtr in this file (file ID 0): its path ID, else 0
+        Func<byte[], int, long> local = (d, at) => BitConverter.ToInt32(d, at) == 0 ? BitConverter.ToInt32(d, at + 4) : 0;
+        var root = new Dictionary<long, long>();
+        Func<long, long> find = null;
+        find = x => { long r; if (!root.TryGetValue(x, out r) || r == x) return x; return root[x] = find(r); };
+        Action<long, long> join = (a, b) => { root[find(a)] = find(b); };
+        var broken = new HashSet<long>();
+        foreach (var o in file.Objects.Where(o => o.ClassId == GameObjectClass))
+        {
+            // m_Component: count, then (class ID, PPtr) each
+            int n = BitConverter.ToInt32(o.Data, 0);
+            for (int i = 0; i < n; i++)
+            {
+                long c = local(o.Data, 4 + i * 12 + 4);
+                join(c, o.PathId);
+                if (c == 0 || !byId.ContainsKey(c))
+                    broken.Add(o.PathId);
+            }
+        }
+        foreach (var o in file.Objects.Where(o => o.ClassId != GameObjectClass && o.Data.Length >= 8 && local(o.Data, 0) != 0
+                                                 && byId.ContainsKey(local(o.Data, 0)) && byId[local(o.Data, 0)].ClassId == GameObjectClass))
+            join(o.PathId, local(o.Data, 0));
+        foreach (var o in file.Objects.Where(o => o.ClassId == TransformClass))
+        {
+            // m_GameObject, rotation, position, scale, m_Children (count, PPtrs), m_Father
+            int at = 8 + 16 + 12 + 12, n = BitConverter.ToInt32(o.Data, at);
+            var links = Enumerable.Range(0, n).Select(i => local(o.Data, at + 4 + i * 8)).ToList();
+            links.Add(local(o.Data, at + 4 + n * 8));
+            for (int i = 0; i < links.Count; i++)
+            {
+                bool father = i == links.Count - 1;
+                if (links[i] == 0 && father)
+                    continue; // a root
+                join(links[i], o.PathId);
+                if (!byId.ContainsKey(links[i]))
+                    broken.Add(o.PathId);
+            }
+            // a component whose game object is not in the file
+            long go = local(o.Data, 0);
+            if (!byId.ContainsKey(go))
+                broken.Add(o.PathId);
+        }
+        // components (their first field is m_GameObject) of game objects not in the file
+        var components = new HashSet<int> { 4, 20, 23, 33, 54, 59, 64, 65, 81, 82, 92, 95, 96, 108, 111, 114, 119, 120, 124, 135, 136, 137, 143, 144, 145, 146, 153, 154, 198, 199, 205, 212 };
+        var orphans = new HashSet<long>(file.Objects.Where(o => components.Contains(o.ClassId) && o.Data.Length >= 8
+                                                               && !byId.ContainsKey(local(o.Data, 0))).Select(o => o.PathId));
+        var dropRoots = new HashSet<long>(broken.Select(find));
+        file.Objects.RemoveAll(o => orphans.Contains(o.PathId) || (root.ContainsKey(o.PathId) && dropRoots.Contains(find(o.PathId))));
+        return dropRoots.Count + orphans.Count;
+    }
+
     static void EmptyFiles(string folder)
     {
         foreach (string path in Directory.GetFiles(folder, "sharedassets*.assets"))
@@ -501,9 +641,9 @@ public static class MonsterEyeRebuild
             Console.WriteLine("{0}: {1}", args[1], same ? "identical" : "DIFFERENT");
             return same ? 0 : 1;
         }
-        if (args.Length != 6)
+        if (args.Length != 6 && args.Length != 8)
         {
-            Console.Error.WriteLine("usage: MonsterEyeRebuild <game folder> <monoscripts.tsv> <shaders folder> <lost-objects.tsv> <standins folder> <damaged-objects.tsv>");
+            Console.Error.WriteLine("usage: MonsterEyeRebuild <game folder> <monoscripts.tsv> <shaders folder> <lost-objects.tsv> <standins folder> <damaged-objects.tsv> [<recovered-objects.tsv> <partials folder>]");
             return 2;
         }
         string data = Path.Combine(args[0], "MonsterEye_Data");
@@ -516,6 +656,8 @@ public static class MonsterEyeRebuild
         Replace(Path.Combine(data, "level111"), p => EmptyScene(empty, p, "Cut12"));
         Replace(Path.Combine(data, "level113"), p => EmptyScene(empty, p, "Cut14"));
         LostFiles(data, args[3], args[4]);
+        if (args.Length == 8)
+            RecoveredObjects(data, args[6], args[7]);
         EmptyFiles(data);
         DamagedObjects(data, args[5]);
         return 0;

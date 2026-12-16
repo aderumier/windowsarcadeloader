@@ -8391,9 +8391,32 @@ is not on the image. The playable copy is rebuilt from what is readable:
   - *HUD* (lost): the health bars, scores and sights are NGUI sprites from the encrypted
     atlases. The common crosshair option (`WAL_CROSSHAIR`, on) draws each gun's aim over the
     Direct3D 9 picture.
+  - *Stage 4-1's intro characters* (lost): Jack, Betty and Bruce (`Stage4-1/Cache`): their
+    meshes, skeletons and materials are in encrypted sharedassets2.
+  - *Recovered objects* (rebuild, `recovered-objects.tsv`, `build.sh`'s partials folder): a
+    separate analysis of the disk image (no key: a dictionary of observed 16-byte blocks)
+    made partial decodes of 25 encrypted asset files, each with a mask of its known blocks.
+    `RecoveredObjects()` writes each listed file back with its known header and object table
+    and the objects whose every block is known, beside the stand-ins `LostFiles()` made for the
+    rest (every material and shader of `lost-objects.tsv` in those files came back whole).
+    sharedassets74 and 111 are complete. A prefab (a game object hierarchy) is kept only whole
+    (`WholePrefabs()`): sharedassets37's prefabs whose particle renderers and scripts were
+    unknown crashed Unity in its main loop as Stage 1-2 played (`MonsterEye.exe+0x17c8b8`).
+    The table's second column leaves classes out of a file. Not used: sharedassets0 (3.9%
+    known, no object table), sharedassets26 (no object table), sharedassets124's `.resS`
+    (complete, but its `.assets` file is not), level0/10/111/113 (the rebuild's empty scenes
+    are what the readable code needs), the carved Ogg clips (no names: no owner).
+  - *Shots hit* (rebuild, `execution-order.tsv`): the MonoScripts' execution orders were lost
+    with sharedassets0 (every script at 0). `WeaponController.Update` raises `FireOneShot`;
+    `WeaponManager.Update` hit-tests only the shots of the same frame
+    (`m_lastHitFrameCount == Time.renderedFrameCount`), so running first it never hit anything
+    (the shot marked one frame late). `WeaponManager` runs at 100, after the weapons. The
+    damage receivers' slots (1241, 438, 926, 962: `pins.tsv`) were swapped with HUD tracker,
+    `Boid`, `T4MPartSC` and `HunterUISound` guesses. `WAL_MONSTEREYE_DEBUG=1` logs every 10 s
+    the weapons, `WeaponManager`'s last shot frame, the hitframes hit and the receivers damaged
+    by class, the players' states, and the game's own hit search over a 16x9 grid.
   - Open: `SurroundSoundTestController` and `Boid` on some ids (wrong guesses: errors each
-    frame), characters missing in Stage 4-1's intro, untextured stand-in effect materials
-    (cyan quads), the HUD.
+    frame), untextured stand-in effect materials (cyan quads), the HUD.
 - Debugging: `WAL_MONO_INVOKE_TRACE=1` logs each managed method Unity invokes once; the crash
   reporter names JIT-compiled managed methods (`[managed] Class:Method`) and the allocation of
   code outside modules.

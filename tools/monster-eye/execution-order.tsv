@@ -1,0 +1,5 @@
+# Monster Eye 5D: script execution orders (MonoScript m_ExecutionOrder), lost with sharedassets0.assets
+# class	order	why
+# WeaponController raises FireOneShot in its Update; WeaponManager's Update hit-tests the shots of the
+# same frame (m_lastHitFrameCount == Time.renderedFrameCount): it must run after, else no shot hits
+WeaponManager	100	hit test after the weapons' shots
