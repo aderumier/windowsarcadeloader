@@ -40,7 +40,146 @@ pub(crate) fn init() {
     own_mouse(exe);
     std::thread::spawn(touch_thread);
     crate::wontertainment_cards::init();
+    jvs_park::init();
     log!("wontertainment: card scanner on COM3, Idol Puppy on COM1, touch screen from the gun");
+}
+
+/// The JVS I/O thread's park without a lost wakeup.
+///
+/// The game's JVS I/O thread sets its state to 1 (waiting), clears RTS
+/// (`EscapeCommFunction(CLRRTS)`) and suspends itself (`SuspendThread`); the thread that queues a
+/// request resumes it when its state is 1. A `ResumeThread` between the state and the suspension
+/// does nothing (the thread not suspended yet): the I/O thread then stays suspended, the requests
+/// go unanswered and the game stops on error 100 (card dispenser), on native Windows (more cores,
+/// another scheduling than the cabinet's). Here the thread waits on an event from its RTS clear
+/// on, a resume in that time sets it: kept, not lost. A resume while the thread runs does nothing,
+/// as before.
+///
+/// The waker then waits for the I/O thread to start (its state no longer 1): the thread that
+/// queues a request takes state 1 for its completion, then queues its next request over the
+/// one not sent yet. The input poll (`20 02 02 21 02`), followed by the output packet each 16 ms,
+/// was overwritten: the inputs were read once every few seconds, the dispenser's gate sensor seen
+/// too late (error 100). On the cabinet's single core the resumed thread ran first.
+mod jvs_park {
+    use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+
+    use wal_payload_common::{iat, log};
+    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, GetThreadId, INFINITE, ResetEvent, SetEvent, WaitForSingleObject};
+
+    const CLRRTS: u32 = 4;
+    /// The I/O thread's state (the image at 0x400000): 1 waiting, 2 busy.
+    const STATE: usize = 0x426e04;
+    /// `0x41c4a0`, the game's resume, starts with `cmp dword [STATE], 1`.
+    const RESUME_CHECK: usize = 0x1c4a0;
+    static STATE_AT: AtomicUsize = AtomicUsize::new(0);
+
+    static ESCAPE: AtomicUsize = AtomicUsize::new(0);
+    static SUSPEND: AtomicUsize = AtomicUsize::new(0);
+    static RESUME: AtomicUsize = AtomicUsize::new(0);
+    static EVENT: AtomicUsize = AtomicUsize::new(0);
+    /// The thread between its RTS clear and its wake (0: none).
+    static PARKING: AtomicU32 = AtomicU32::new(0);
+    /// The I/O thread (the one that parks itself).
+    static IO_THREAD: AtomicU32 = AtomicU32::new(0);
+
+    /// What a resume of thread `target` does: the parking thread's event set, or the real
+    /// `ResumeThread`.
+    pub(super) fn resume_wakes(target: u32, parking: u32) -> bool {
+        target != 0 && target == parking
+    }
+
+    unsafe extern "system" fn escape(h: HANDLE, function: u32) -> i32 {
+        if function == CLRRTS {
+            unsafe { ResetEvent(EVENT.load(Ordering::Relaxed) as HANDLE) };
+            PARKING.store(unsafe { GetCurrentThreadId() }, Ordering::SeqCst);
+        }
+        let f: unsafe extern "system" fn(HANDLE, u32) -> i32 = unsafe { std::mem::transmute(ESCAPE.load(Ordering::Relaxed)) };
+        unsafe { f(h, function) }
+    }
+
+    unsafe extern "system" fn suspend(h: HANDLE) -> u32 {
+        let me = unsafe { GetCurrentThreadId() };
+        if unsafe { GetThreadId(h) } == me && PARKING.load(Ordering::SeqCst) == me {
+            IO_THREAD.store(me, Ordering::Relaxed);
+            unsafe { WaitForSingleObject(EVENT.load(Ordering::Relaxed) as HANDLE, INFINITE) };
+            PARKING.store(0, Ordering::SeqCst);
+            return 0;
+        }
+        let f: unsafe extern "system" fn(HANDLE) -> u32 = unsafe { std::mem::transmute(SUSPEND.load(Ordering::Relaxed)) };
+        unsafe { f(h) }
+    }
+
+    unsafe extern "system" fn resume(h: HANDLE) -> u32 {
+        let target = unsafe { GetThreadId(h) };
+        let r = if resume_wakes(target, PARKING.load(Ordering::SeqCst)) {
+            unsafe { SetEvent(EVENT.load(Ordering::Relaxed) as HANDLE) };
+            1
+        } else {
+            let f: unsafe extern "system" fn(HANDLE) -> u32 = unsafe { std::mem::transmute(RESUME.load(Ordering::Relaxed)) };
+            unsafe { f(h) }
+        };
+        let at = STATE_AT.load(Ordering::Relaxed);
+        if at != 0 && target != 0 && target == IO_THREAD.load(Ordering::Relaxed) {
+            let start = std::time::Instant::now();
+            while !started(unsafe { std::ptr::read_volatile(at as *const i32) }) && start.elapsed() < std::time::Duration::from_millis(20) {
+                std::thread::yield_now();
+            }
+        }
+        r
+    }
+
+    /// Whether the I/O thread has left its waiting state.
+    pub(super) fn started(state: i32) -> bool {
+        state != 1
+    }
+
+    pub(super) fn init() {
+        let event = unsafe { CreateEventW(std::ptr::null(), 0, 0, std::ptr::null()) };
+        if event.is_null() {
+            return;
+        }
+        EVENT.store(event as usize, Ordering::Relaxed);
+        let base = iat::game_module();
+        // `cmp dword ptr [0x826e04], 1`
+        if unsafe { std::slice::from_raw_parts((base + RESUME_CHECK) as *const u8, 7) } == [0x83, 0x3D, 0x04, 0x6E, 0x82, 0x00, 0x01] {
+            STATE_AT.store(base + STATE, Ordering::Relaxed);
+        } else {
+            log!("wontertainment: unknown executable, the JVS thread's resume not waited for");
+        }
+        let hooks: [(&str, usize, &AtomicUsize); 3] = [
+            ("EscapeCommFunction", escape as *const () as usize, &ESCAPE),
+            ("SuspendThread", suspend as *const () as usize, &SUSPEND),
+            ("ResumeThread", resume as *const () as usize, &RESUME),
+        ];
+        for (name, f, slot) in hooks {
+            match unsafe { iat::hook("kernel32.dll", name, f) } {
+                Some(o) => slot.store(o, Ordering::Relaxed),
+                None => {
+                    log!("wontertainment: {name} not imported, the JVS thread's park left as it is");
+                    return;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod park_tests {
+    #[test]
+    fn only_the_parking_thread_woken() {
+        assert!(super::jvs_park::resume_wakes(42, 42));
+        assert!(!super::jvs_park::resume_wakes(42, 0));
+        assert!(!super::jvs_park::resume_wakes(42, 7));
+        assert!(!super::jvs_park::resume_wakes(0, 0));
+    }
+
+    #[test]
+    fn io_thread_started_states() {
+        assert!(!super::jvs_park::started(1));
+        assert!(super::jvs_park::started(2));
+        assert!(super::jvs_park::started(-3));
+    }
 }
 
 /// The Idol Puppy's replies.
