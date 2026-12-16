@@ -481,7 +481,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `chrono-regalia` | Chrono Regalia | alls | user 100% (2026-11-10): guest and Aime card play | runs: attract mode / title screen | attract mode (after the ALLS first-start fix 890294b) (2026-12-16) |  | lamps (IO4) | not in the test |  |
 | `xtom-3d` | Xtom 3D | arcadepc | user 100% (2026-11-09) | runs: attract mode / title screen | not checked: this PC's Wine runners have no gxvk Glide (2026-12-15) |  |  | not in the test |  |
 | `sega-rally-2` | Sega Rally 2 | arcadepc | user 100% (2026-11-12), wheel | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
-| `cut-the-rope` | Cut The Rope | arcadepc | user 100% (2026-11-13) | runs, portrait picture not fitted (the game lays it out in the landscape window: needs a portrait window) | attract mode (2026-12-15) |  |  | not in the test |  |
+| `cut-the-rope` | Cut The Rope | arcadepc | user 100% (2026-11-13) | runs: attract mode (portrait, fitted) | attract mode (2026-12-15) |  |  | not in the test |  |
 | `go-go-drummer-babe` | Go Go Drummer Babe | arcadepc | user 100% (2026-11-13) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `radikal-bikers` | Radikal Bikers | arcadepc | user 100% (2026-11-14) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `red-gun` | Red Gun | arcadepc | user 100% (2026-11-22), 1 gun | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
