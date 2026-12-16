@@ -8319,6 +8319,26 @@ is not on the image. The playable copy is rebuilt from what is readable:
   magenta left. Open: a black score ranking (assets in encrypted files), a game
   start, the 2 ids left empty, `Screen.SetResolution(1920,1080)` (any-resolution rule), free
   play.
+- Status (2026-12-16, desktop): Stage 4-1 plays to its boss with monsters and shots.
+  - *Stage choice* (payload): the stage select's screen is lost (its NGUI atlases and fonts
+    are in encrypted sharedassets129..131: black). `UISelectStageLogic.ChooseStageRandomly`,
+    run when its countdown ends, enters `WAL_MONSTEREYE_STAGE` (`Enter(n)`: 1-1 1, 1-2 2,
+    3 4, 4-1 5, 5 6; `random` the game's own). The profile's default is 4-1.
+  - *Damaged objects* (rebuild, `damaged-objects.tsv`): readable files hold some objects
+    with encrypted blocks: sharedassets70's AnimationClips 76..79 and sharedassets88's 8
+    (`s4-1_12-1_Jack`) made Unity throw `length_error` in Stage 4-1's ninth cut. They are
+    dropped from their files (the cut plays without them).
+  - *Script table* (reconstructed): 589 was `UIOrthoCamera`, whose `Start` makes its camera
+    orthographic: every stage camera drew a few pixels of the scenery (the "camera out of
+    the map"). 449 was `CameraShakeExample` on the camera rig. Both are left empty. 1050 is
+    `LifeObject` (`m_maxHp`, 100 on the monsters), 1161 `CombatObjectPrefabRoot` (each
+    monster prefab's root): before, `CombatObject.get_MaxHP` threw and no monster spawned.
+  - *HUD* (lost): the health bars, scores and sights are NGUI sprites from the encrypted
+    atlases. The common crosshair option (`WAL_CROSSHAIR`, on) draws each gun's aim over the
+    Direct3D 9 picture.
+  - Open: `SurroundSoundTestController` and `Boid` on some ids (wrong guesses: errors each
+    frame), characters missing in Stage 4-1's intro, untextured stand-in effect materials
+    (cyan quads), the HUD.
 - Debugging: `WAL_MONO_INVOKE_TRACE=1` logs each managed method Unity invokes once; the crash
   reporter names JIT-compiled managed methods (`[managed] Class:Method`) and the allocation of
   code outside modules.

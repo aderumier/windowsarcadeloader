@@ -536,6 +536,8 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, reserved: *mut c
                 pads::disconnect();
                 let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
                 wal_payload_common::input_filter::init(exe, |_| false);
+                // the guns' crosshairs (the common option: the HUD's sights are in the lost files)
+                wal_payload_common::crosshair::init();
                 monstereye::init();
             }
             #[cfg(target_arch = "x86")]

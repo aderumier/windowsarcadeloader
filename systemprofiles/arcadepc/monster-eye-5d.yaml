@@ -28,6 +28,8 @@ env:
   WAL_ARCADEPC_BOARD: monstereye
   # the stage the stage select's countdown enters (its screen is lost: black)
   WAL_MONSTEREYE_STAGE: "4-1"
+  # the guns' crosshairs, drawn by the payload (the HUD's sights are in the lost files)
+  WAL_CROSSHAIR: "1"
 
 input:
   # each player's gun (or mouse) aims, its trigger shoots
@@ -45,6 +47,12 @@ options:
           The stage entered when the stage select's countdown ends. Its screen is lost (black);
           the encrypted files also took most camera paths of stages 1-1, 1-2, 3 and 5: 4-1 is
           the stage that plays nearly whole. random: the game's own choice.
+      - key: WAL_CROSSHAIR
+        label: Crosshairs
+        kind: bool
+        description: >-
+          Each gun's crosshair drawn over the picture (the game's HUD is in the lost files),
+          hidden after a few seconds without moving.
 
 controls:
   lx: Gun aim (x)
