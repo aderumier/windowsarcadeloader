@@ -1,0 +1,31 @@
+# Virtua Fighter 5 Final Showdown (Sega ALLS, APM3 edition; 64-bit, Direct3D 11). Runs
+# App\runtime\media\arashi.exe; its test mode is the same program (the dump's gametest.bat),
+# started again by the test switch.
+# Aime card: always on the reader (the game asks after START); the card input (F4, pad guide)
+# takes it off. The player's data in apms/gs-<aime id>.json of the game folder (the payload's
+# ABAAS game server).
+# Override values in userprofiles/apm3/virtua-fighter-3tb-online.yaml.
+system: apm3
+name: Virtua Fighter 5 Final Showdown
+
+env:
+  WAL_APM3_TEST: vfes.exe
+  WAL_APM3_TEST_ARGS: "-wal-test"
+  WAL_APM3_ONLINE: "1"
+  WAL_APM3_CARD_AUTO: "1"
+  WAL_APM3_GS_MODULE: vf5fs-pxd-w64-Retail_APM3.dll
+
+input:
+  gamepad:
+    guide: card
+
+controls:
+  b1: Guard
+  b2: Punch
+  b3: Kick
+  b4: Escape
+  b5: none
+  b6: none
+  b7: none
+  b8: none
+  card: Aime card (take off / put back)

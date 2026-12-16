@@ -1,0 +1,20 @@
+# Eiketsu Taisen (Sega, ALLS, 2022; game id SDGY, version 1.01.00): WIP
+system: alls
+name: Eiketsu Taisen
+payload_loader: true
+args: [-logfile, "Y:\\SDGY\\next\\DebugLog.log", -screen-fullscreen, "0", -screen-width, "1920", -screen-height, "1080", -screen-quality, Ultra, -silent-crashes]
+background:
+  - ..\PackageBase\amdaemon.exe -c ..\PackageBase\config_sate.json ..\PackageBase\config_wal.json
+background_wait_ms: 3000
+files:
+  App/PackageBase/config_wal.json: systemprofiles/alls/files/eiketsu-taisen/config_wal.json
+drives:
+  e: amfs
+  x: App
+  y: AppData
+env:
+  WAL_ALLS_GAME_ID: SDGY
+  WAL_ALLS_PLATFORM_ID: ACA2
+  WAL_ALLS_SUBNET: 192.168.155.0
+  WAL_ALLS_HOST: "2"
+  WAL_ALLS_AIME_PORT: COM3
