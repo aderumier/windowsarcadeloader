@@ -251,7 +251,7 @@
  "nascar-racing": "attract mode (scheduled restart screen fixed in 057acff) (2026-12-15)",
  "nascar-team-racing": "fails with the profile's DirectDraw (wined3d): white frontend window; attract mode with graphics: d7vk (profile not changed: d7vk also applies on native Windows) (2026-12-16)",
  "need-for-speed": "attract mode (2026-12-15)",
- "need-for-speed-carbon": "fails: white frontend window with wined3d; with graphics: d7vk the game ends at 37 s as its first movie starts (2026-12-16)",
+ "need-for-speed-carbon": "fails: white frontend window with wined3d and with dgVoodoo; with graphics: d7vk the game ends at 37 s as its first movie starts (2026-12-16)",
  "need-for-speed-gt": "attract mode (2026-12-15)",
  "need-for-speed-heat-takedown": "attract mode (2026-12-15)",
  "need-for-speed-underground": "attract mode (2026-12-15)",
