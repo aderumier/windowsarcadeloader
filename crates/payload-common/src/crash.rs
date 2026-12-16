@@ -656,6 +656,7 @@ pub fn dump_threads_at() {
                 std::thread::sleep(wait);
             }
             log!("hang: thread dump at {at} s");
+            log_loader_lock();
             // `WAL_DUMP_MAIN=1`: the process's first thread only (the game's main loop), its
             // waits included, a few stack scans showing what it waits on
             let main_only = std::env::var("WAL_DUMP_MAIN").is_ok_and(|v| v.trim() == "1");
@@ -830,6 +831,64 @@ fn dump_thread(id: u32, max: usize, unwind_frames: bool) {
     for (off, v, sym) in found {
         log!("hang:   [sp+{off:#06x}] {v:#x} {sym}");
     }
+    // the locks its stack names (a wait's critical section is among the words near its top),
+    // with their owner: who a deadlocked thread waits for
+    let mut locks: Vec<usize> = Vec::new();
+    for &v in words.iter().take(256) {
+        if !locks.contains(&v)
+            && let Some((owner, recursion)) = critical_section(v)
+        {
+            locks.push(v);
+            let place = symbolize(v).unwrap_or_else(|| "heap".into());
+            log!("hang:   lock {v:#x} ({place}) held by thread {owner} (x{recursion})");
+        }
+    }
+}
+
+/// The process's loader lock's owner thread logged (`hang:`), when one holds it.
+fn log_loader_lock() {
+    let peb = peb();
+    // PEB.LoaderLock: x86 +0xa0, x64 +0x110
+    let at = peb + if cfg!(target_pointer_width = "64") { 0x110 } else { 0xa0 };
+    if peb == 0 || !readable(at, std::mem::size_of::<usize>()) {
+        return;
+    }
+    let lock = unsafe { std::ptr::read_volatile(at as *const usize) };
+    match critical_section(lock) {
+        Some((owner, recursion)) => log!("hang: loader lock held by thread {owner} (x{recursion})"),
+        None => log!("hang: loader lock free"),
+    }
+}
+
+fn peb() -> usize {
+    let peb: usize;
+    #[cfg(target_arch = "x86")]
+    unsafe {
+        std::arch::asm!("mov {}, fs:[0x30]", out(reg) peb, options(nostack, readonly, preserves_flags));
+    }
+    #[cfg(target_arch = "x86_64")]
+    unsafe {
+        std::arch::asm!("mov {}, gs:[0x60]", out(reg) peb, options(nostack, readonly, preserves_flags));
+    }
+    peb
+}
+
+/// A held critical section at `at`: (its owner thread, its recursion count). Recognized by its
+/// debug record pointing back to it (`RTL_CRITICAL_SECTION_DEBUG.CriticalSection`).
+fn critical_section(at: usize) -> Option<(usize, i32)> {
+    let word = std::mem::size_of::<usize>();
+    if at < 0x10000 || at % 4 != 0 || !readable(at, 4 * word) {
+        return None;
+    }
+    let read = |a: usize| unsafe { std::ptr::read_volatile(a as *const usize) };
+    let debug = read(at);
+    if debug < 0x10000 || debug == usize::MAX || !readable(debug, 2 * word) || read(debug + word) != at {
+        return None;
+    }
+    // DebugInfo, LockCount (i32), RecursionCount (i32), OwningThread (a pointer-sized id)
+    let recursion = unsafe { std::ptr::read_volatile((at + word + 4) as *const i32) };
+    let owner = read(at + word + 8);
+    (owner != 0).then_some((owner, recursion))
 }
 
 /// The calling thread's frames logged (`prefix` and module+offset per frame), from its caller:
@@ -1105,5 +1164,24 @@ unsafe extern "system" fn hw_break_handler(info: *mut EXCEPTION_POINTERS) -> i32
         // an execution breakpoint: resume past it
         c.EFlags |= 0x10000;
         -1
+    }
+}
+
+#[cfg(test)]
+mod lock_tests {
+    #[test]
+    fn held_critical_section_found() {
+        use windows_sys::Win32::System::Threading::{
+            CRITICAL_SECTION, EnterCriticalSection, GetCurrentThreadId, InitializeCriticalSectionEx, LeaveCriticalSection,
+        };
+        let mut cs: Box<CRITICAL_SECTION> = Box::new(unsafe { std::mem::zeroed() });
+        // RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO: a debug record even on Windows 8+
+        unsafe { InitializeCriticalSectionEx(&mut *cs, 0, 0x1000_0000) };
+        let at = &*cs as *const CRITICAL_SECTION as usize;
+        assert_eq!(super::critical_section(at), None);
+        unsafe { EnterCriticalSection(&mut *cs) };
+        assert_eq!(super::critical_section(at), Some((unsafe { GetCurrentThreadId() } as usize, 1)));
+        unsafe { LeaveCriticalSection(&mut *cs) };
+        assert_eq!(super::critical_section(0x1234), None);
     }
 }
