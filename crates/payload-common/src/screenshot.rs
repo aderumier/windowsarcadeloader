@@ -1228,7 +1228,10 @@ pub(crate) fn cover_borderless(hwnd: P) {
 }
 
 fn cover_now(hwnd: P) {
-    if let Some((w, h)) = *BORDERLESS_PICTURE.lock().unwrap() {
+    // (the lock not held while the window is placed: its `WM_SIZE` makes Silent Hill: The
+    // Arcade reset its device, whose `Reset` takes it: the game hung before its first frame)
+    let picture = *BORDERLESS_PICTURE.lock().unwrap();
+    if let Some((w, h)) = picture {
         unsafe { cover_aspect(hwnd, w, h) };
     }
 }
