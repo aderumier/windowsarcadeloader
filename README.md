@@ -357,7 +357,7 @@ run to come; "not tested yet": not reached by the run yet.
 | `coopers-9` | Cooper's 9 | konami | works (user: 100%), 2 guns, test menu | runs: attract mode / title screen | attract mode (2026-12-15) |  | lamps, recoil, damage, life, ammo | not in the test |  |
 | `rainbow-bombergirl` | Rainbow Bomber Girl | konami | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `castlevania-the-arcade` | Castlevania: The Arcade | konami | works (user: 100%), Little Witch unlocked; attract movie black | runs: attract mode / title screen | attract mode (2026-12-15) |  | lamps, damage, life, ammo | not in the test |  |
-| `silent-hill-the-arcade` | Silent Hill: The Arcade | konami | works (user: 100%) | runs, 640x480 picture in a corner (fitted window: hangs before the first frame) | attract mode (2026-12-15) |  | lamps, recoil | not in the test |  |
+| `silent-hill-the-arcade` | Silent Hill: The Arcade | konami | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  | lamps, recoil | not in the test |  |
 | `action-deka` | Action Deka | konami | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  | lamps, hand controllers' RGB LEDs and vibration | not in the test |  |
 | `hyper-sports-2011-remake` | Hyper Sports 2011 Remake | konami | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `thrill-drive-4` | Thrill Drive 4: Crazy Streets | konami | works (user: 100%) | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
