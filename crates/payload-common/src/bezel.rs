@@ -211,19 +211,32 @@ fn is_strip(hwnd: HWND) -> bool {
 
 /// The game's window: a visible top-level window of this process, not a strip.
 pub(crate) fn game_window() -> HWND {
+    // (first visible window of the process, first one neither owned nor a dialog: PGA TOUR's
+    // HTML Help error box in front framed, the strips black over the whole page)
     unsafe extern "system" fn each(hwnd: HWND, found: LPARAM) -> i32 {
+        let found = unsafe { &mut *(found as *mut [HWND; 2]) };
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
         let ours = pid == unsafe { GetCurrentProcessId() };
-        if ours && !is_strip(hwnd) && unsafe { IsWindowVisible(hwnd) } != 0 {
-            unsafe { *(found as *mut HWND) = hwnd };
-            return 0;
+        if !ours || is_strip(hwnd) || unsafe { IsWindowVisible(hwnd) } == 0 {
+            return 1;
         }
-        1
+        if found[0].is_null() {
+            found[0] = hwnd;
+        }
+        let mut class = [0u16; 8];
+        let n = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW(hwnd, class.as_mut_ptr(), 8) }.max(0) as usize;
+        let dialog = String::from_utf16_lossy(&class[..n]) == "#32770";
+        let owned = !unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetWindow(hwnd, windows_sys::Win32::UI::WindowsAndMessaging::GW_OWNER) }.is_null();
+        if dialog || owned {
+            return 1;
+        }
+        found[1] = hwnd;
+        0
     }
-    let mut found: HWND = std::ptr::null_mut();
-    unsafe { EnumWindows(Some(each), &mut found as *mut HWND as LPARAM) };
-    found
+    let mut found: [HWND; 2] = [std::ptr::null_mut(); 2];
+    unsafe { EnumWindows(Some(each), found.as_mut_ptr() as LPARAM) };
+    if found[1].is_null() { found[0] } else { found[1] }
 }
 
 /// The strips around the game's window `game` (screen coordinates): left, right, top, bottom.
@@ -348,7 +361,7 @@ fn run(image: HBITMAP) {
 }
 /// Black strips around the game's window from now on (once; nothing when the profile has a
 /// bezel of its own): the borderless picture's bars (`WAL_D3D_BORDERLESS`, DXGI).
-pub(crate) fn black_strips() {
+pub fn black_strips() {
     static STARTED: std::sync::Once = std::sync::Once::new();
     if std::env::var("WAL_BEZEL").is_ok_and(|v| !v.trim().is_empty() && v.trim() != "0") || crate::border::config().is_some() {
         return;

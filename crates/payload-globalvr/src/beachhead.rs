@@ -31,6 +31,7 @@ use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect}
 
 static ORIG_OLE_INITIALIZE: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_FILE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_CREATE_FILE2: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_PROCESS: AtomicUsize = AtomicUsize::new(0);
 /// The payload's module (its folder holds `wal-loader.exe`).
 static PAYLOAD: AtomicUsize = AtomicUsize::new(0);
@@ -282,7 +283,8 @@ fn zoom_page(page: &[u8], zoom: f32) -> Option<Vec<u8>> {
     if zoom <= 1.0 {
         return None;
     }
-    let style = format!("<style>html{{background:#000}} body{{zoom:{:.0}%}}</style>", zoom * 100.0);
+    // (no scroll bars: the zoomed page and its margin a little larger than the window)
+    let style = format!("<style>html{{background:#000;overflow:hidden}} body{{zoom:{:.0}%;overflow:hidden}}</style>", zoom * 100.0);
     let lower = page.to_ascii_lowercase();
     let at = lower.windows(7).position(|w| w == b"</head>").or_else(|| lower.windows(5).position(|w| w == b"<body"))?;
     let mut fixed = page[..at].to_vec();
@@ -308,37 +310,62 @@ fn zoom_shell_page(page: &[u8]) -> Option<Vec<u8>> {
 /// served from a fixed copy (native Windows: a page [`zoom_shell_page`] zooms).
 unsafe extern "system" fn create_file(name: *const u16, access: u32, share: u32, sa: usize, disposition: u32, flags: u32, template: usize) -> usize {
     let orig: CreateFileW = unsafe { std::mem::transmute(ORIG_CREATE_FILE.load(Ordering::Relaxed)) };
-    let path = wide_str(name);
-    let lower = path.to_ascii_lowercase();
-    let wine = wal_payload_common::registry::under_wine();
-    let fix: Option<fn(&[u8]) -> Option<Vec<u8>>> = if lower.ends_with(".html") || lower.ends_with(".htm") {
-        Some(if wine { fix_page } else { zoom_shell_page })
-    } else if lower.ends_with(".js") && wine {
-        Some(fix_script)
-    } else {
-        None
-    };
-    if let Some(fix) = fix
-        && let Ok(page) = std::fs::read(&path)
-        && let Some(fixed) = fix(&page)
-    {
-        // a copy per read (the browser reads a page twice, the first copy still open), deleted
-        // once read
-        static COPIES: AtomicUsize = AtomicUsize::new(0);
-        let file = path.rsplit(['\\', '/']).next().unwrap_or("page.html");
-        let n = COPIES.fetch_add(1, Ordering::Relaxed);
-        let copy = std::env::temp_dir().join(format!("wal-shell-{}-{n}-{file}", std::process::id()));
-        if std::fs::write(&copy, fixed).is_ok() {
-            log!("beachhead: {path}: fixed");
-            let w = wide(&copy.to_string_lossy());
-            const FILE_SHARE_DELETE: u32 = 4;
-            const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
-            return unsafe {
-                orig(w.as_ptr(), access, share | FILE_SHARE_DELETE, sa, disposition, flags | FILE_FLAG_DELETE_ON_CLOSE, template)
-            };
-        }
+    if let Some(copy) = fixed_copy(&wide_str(name)) {
+        const FILE_SHARE_DELETE: u32 = 4;
+        const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
+        return unsafe {
+            orig(copy.as_ptr(), access, share | FILE_SHARE_DELETE, sa, disposition, flags | FILE_FLAG_DELETE_ON_CLOSE, template)
+        };
     }
     unsafe { orig(name, access, share, sa, disposition, flags, template) }
+}
+
+/// urlmon's `CreateFile2` (Windows 10/11's file protocol): [`create_file`]'s copies, opened
+/// with `CreateFileW` (deleted once read).
+unsafe extern "system" fn create_file2(name: *const u16, access: u32, share: u32, disposition: u32, params: usize) -> usize {
+    let orig: unsafe extern "system" fn(*const u16, u32, u32, u32, usize) -> usize =
+        unsafe { std::mem::transmute(ORIG_CREATE_FILE2.load(Ordering::Relaxed)) };
+    if let Some(copy) = fixed_copy(&wide_str(name)) {
+        const FILE_SHARE_DELETE: u32 = 4;
+        const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
+        const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
+        return unsafe {
+            windows_sys::Win32::Storage::FileSystem::CreateFileW(
+                copy.as_ptr(),
+                access,
+                share | FILE_SHARE_DELETE,
+                std::ptr::null(),
+                disposition,
+                FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE,
+                std::ptr::null_mut(),
+            )
+        } as usize;
+    }
+    unsafe { orig(name, access, share, disposition, params) }
+}
+
+/// A shell page [`fix_page`] changes, or script [`fix_script`] changes (native Windows: a page
+/// [`zoom_shell_page`] zooms): the path of its fixed copy (NUL-terminated).
+fn fixed_copy(path: &str) -> Option<Vec<u16>> {
+    let lower = path.to_ascii_lowercase();
+    let wine = wal_payload_common::registry::under_wine();
+    let fix: fn(&[u8]) -> Option<Vec<u8>> = if lower.ends_with(".html") || lower.ends_with(".htm") {
+        if wine { fix_page } else { zoom_shell_page }
+    } else if lower.ends_with(".js") && wine {
+        fix_script
+    } else {
+        return None;
+    };
+    let fixed = fix(&std::fs::read(path).ok()?)?;
+    // a copy per read (the browser reads a page twice, the first copy still open), deleted
+    // once read
+    static COPIES: AtomicUsize = AtomicUsize::new(0);
+    let file = path.rsplit(['\\', '/']).next().unwrap_or("page.html");
+    let n = COPIES.fetch_add(1, Ordering::Relaxed);
+    let copy = std::env::temp_dir().join(format!("wal-shell-{}-{n}-{file}", std::process::id()));
+    std::fs::write(&copy, fixed).ok()?;
+    log!("beachhead: {path}: fixed");
+    Some(wide(&copy.to_string_lossy()))
 }
 
 fn c_str(p: *const u8) -> String {
@@ -486,6 +513,12 @@ unsafe extern "system" fn ole_initialize(reserved: usize) -> i32 {
     {
         ORIG_CREATE_FILE.store(o, Ordering::Relaxed);
     }
+    // (and its CreateFile2: Windows 10/11's file protocol, the pages never zoomed otherwise)
+    if urlmon != 0
+        && let Some(o) = unsafe { iat::hook_module(urlmon, "api-ms-win-core-file-l1-2-0.dll", "CreateFile2", create_file2 as *const () as usize) }
+    {
+        ORIG_CREATE_FILE2.store(o, Ordering::Relaxed);
+    }
     // the control the pages create later (the same module)
     let control = unsafe { LoadLibraryW(wide(&wal_payload_common::drive::redirected("C:\\Orion\\ShellControl.ocx")).as_ptr()) } as usize;
     if control == 0 {
@@ -526,6 +559,11 @@ pub(crate) fn init(module: HINSTANCE) {
             }
             crate::beachhead_io::filter_messages();
             crate::beachhead_io::watch_coins();
+            if !wal_payload_common::registry::under_wine() {
+                std::thread::spawn(fit_browser);
+                // the 4:3 window's sides black, not the desktop (gamescope's on Linux)
+                wal_payload_common::bezel::black_strips();
+            }
             log!("beachhead: frontend");
         }
         "beach16.exe" | "bh2.exe" | "desertwar.exe" => {
@@ -535,6 +573,52 @@ pub(crate) fn init(module: HINSTANCE) {
             log!("beachhead: game");
         }
         _ => {}
+    }
+}
+
+/// Native Windows: the shell's browser (its `Shell Embedding`, `Shell DocObject View` and
+/// `Internet Explorer_Server` windows) kept over its window's whole client area, made
+/// screen-sized: it stayed at the shell's own size, the zoomed pages ([`zoom_shell_page`]) in
+/// it with scroll bars (Beach Head, PGA TOUR's course movies).
+fn fit_browser() {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumChildWindows, EnumWindows, GetClassNameW, GetClientRect, GetParent, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible,
+        SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+    };
+    unsafe extern "system" fn child(hwnd: HWND, top: LPARAM) -> i32 {
+        let mut class = [0u16; 64];
+        let n = unsafe { GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32) }.max(0) as usize;
+        let class = String::from_utf16_lossy(&class[..n]);
+        if !matches!(class.as_str(), "Shell Embedding" | "Shell DocObject View" | "Internet Explorer_Server") {
+            return 1;
+        }
+        // its parent's client: the top-level window's, then the embedding's own
+        let parent = unsafe { GetParent(hwnd) };
+        let parent = if parent.is_null() { top as HWND } else { parent };
+        let (mut area, mut now) = (RECT { left: 0, top: 0, right: 0, bottom: 0 }, RECT { left: 0, top: 0, right: 0, bottom: 0 });
+        unsafe {
+            GetClientRect(parent, &mut area);
+            GetWindowRect(hwnd, &mut now);
+        }
+        let (w, h) = (area.right, area.bottom);
+        if w > 0 && h > 0 && (now.right - now.left != w || now.bottom - now.top != h) {
+            unsafe { SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE) };
+            log!("beachhead: browser window {class} {}x{} -> {w}x{h}", now.right - now.left, now.bottom - now.top);
+        }
+        1
+    }
+    unsafe extern "system" fn top(hwnd: HWND, _: LPARAM) -> i32 {
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        if pid == std::process::id() && unsafe { IsWindowVisible(hwnd) } != 0 {
+            unsafe { EnumChildWindows(hwnd, Some(child), hwnd as LPARAM) };
+        }
+        1
+    }
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        unsafe { EnumWindows(Some(top), 0) };
     }
 }
 
@@ -587,7 +671,7 @@ mod tests {
     fn shell_pages_zoomed() {
         let page = b"<html><head><title>t</title></head><body>x</body></html>";
         let z = String::from_utf8(zoom_page(page, 2.25).unwrap()).unwrap();
-        assert_eq!(z, "<html><head><title>t</title><style>html{background:#000} body{zoom:225%}</style></head><body>x</body></html>");
+        assert_eq!(z, "<html><head><title>t</title><style>html{background:#000;overflow:hidden} body{zoom:225%;overflow:hidden}</style></head><body>x</body></html>");
         let z = String::from_utf8(zoom_page(b"<BODY>x</BODY>", 1.5).unwrap()).unwrap();
         assert!(z.starts_with("<style>") && z.ends_with("<BODY>x</BODY>"));
         assert!(zoom_page(page, 1.0).is_none());

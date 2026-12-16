@@ -1236,4 +1236,51 @@ pub(crate) fn register() {
         let hr = unsafe { CoRegisterClassObject(clsid, factory, CLSCTX_INPROC_SERVER, REGCLS_MULTIPLEUSE, &mut cookie) };
         log!("amovie: {name} control registered ({hr:#x})");
     }
+    // native Windows: the browser takes Windows' hhctrl.ocx all the same (its class lookups are
+    // delay-loaded, never through the registered factory), whose "Close" says "This operation
+    // can only function within HTML Help" over every page: its message boxes answered OK
+    if !wal_payload_common::registry::under_wine() {
+        quiet_html_help();
+    }
+}
+
+static ORIG_BOX_A: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ORIG_BOX_W: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+unsafe extern "system" fn message_box_a(_hwnd: HWND, text: *const u8, _caption: *const u8, _kind: u32) -> i32 {
+    let text = if text.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(text.cast()) }.to_string_lossy().into_owned() };
+    log!("amovie: HTML Help's message box answered OK: {text}");
+    1
+}
+
+unsafe extern "system" fn message_box_w(_hwnd: HWND, text: *const u16, _caption: *const u16, _kind: u32) -> i32 {
+    let text = if text.is_null() {
+        String::new()
+    } else {
+        let n = (0..).take_while(|&i| unsafe { *text.add(i) } != 0).count();
+        String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(text, n) })
+    };
+    log!("amovie: HTML Help's message box answered OK: {text}");
+    1
+}
+
+/// Windows' `hhctrl.ocx` loaded now (the same module the browser loads later), its message
+/// boxes answered OK without showing (IDOK).
+fn quiet_html_help() {
+    use std::sync::atomic::Ordering;
+    use wal_payload_common::iat;
+    let name: Vec<u16> = "hhctrl.ocx".encode_utf16().chain([0]).collect();
+    let module = unsafe { windows_sys::Win32::System::LibraryLoader::LoadLibraryW(name.as_ptr()) } as usize;
+    if module == 0 {
+        return;
+    }
+    for (function, f, orig) in [
+        ("MessageBoxA", message_box_a as *const () as usize, &ORIG_BOX_A),
+        ("MessageBoxW", message_box_w as *const () as usize, &ORIG_BOX_W),
+    ] {
+        if let Some(o) = unsafe { iat::hook_module(module, "user32.dll", function, f) } {
+            orig.store(o, Ordering::Relaxed);
+        }
+    }
+    log!("amovie: hhctrl.ocx's message boxes answered OK");
 }
