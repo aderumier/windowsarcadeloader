@@ -285,6 +285,7 @@
 396	Assembly-CSharp.dll		UIButtonTimeLintJump	layout+references 13 candidates, GameObject names; 10078 components
 399	Assembly-CSharp.dll		WeaknessHitframeDisplayConfig	layout+references unique; 1 components
 402	Assembly-CSharp.dll		MegaSkewWarp	no readable component: a remaining class
+403	Assembly-CSharp.dll		Jpn_SubtitleData	pinned: mainData's Resources binding Data/general/Subtitle/Jpn_SubtitleData names this MonoScript (plain data class, built in code)
 404	Assembly-CSharp.dll		MegaWorldPathDeform	no readable component: a remaining class
 405	Assembly-CSharp.dll		CombinationData	layout+references unique; 1 components
 406	Assembly-CSharp.dll		ShaderQuality	no readable component: a remaining class
@@ -346,7 +347,7 @@
 486	Assembly-CSharp.dll		CertainCrystalHitframeBreakTriggerCondition	no readable component: a remaining class
 489	Assembly-CSharp.dll		Ops_MotionSettingPage_Stand	layout+references 4 candidates, GameObject names; 1 components
 490	Assembly-CSharp.dll		TriggerCheck	layout+references 16 candidates, GameObject names; 16 components
-491	Assembly-UnityScript-firstpass.dll		Crease	no readable component: a remaining class
+491	Assembly-CSharp.dll		Chs_SubtitleData	pinned: mainData's Resources binding Data/general/Subtitle/Chs_SubtitleData names this MonoScript (plain data class, built in code)
 492	Assembly-CSharp.dll		Ops_MotionTestingPage_Stand	layout+references 3 candidates, GameObject names; 1 components
 494	Assembly-CSharp.dll		T4MPartSC	moved: T4MPartSC (no readable component: a remaining class)
 495	Assembly-CSharp.dll		LEDPattern	layout+references unique; 2 components
@@ -504,6 +505,7 @@
 725	Assembly-CSharp.dll		AVProWindowsMediaMeshApply	no readable component: a remaining class
 726	Assembly-CSharp.dll		MegaVolSelect	no readable component: a remaining class
 727	Assembly-CSharp.dll		Spin	no readable component: a remaining class
+730	Assembly-CSharp.dll		SurroundSoundTestPlayer	pinned: mainData's BGM/Roar/Environment/Snarl/Whoosh (68 bytes: enabled, AudioSource, tag, enduring, radius 50, speed, duration), the five players SurroundSoundTestController lists
 732	Assembly-CSharp.dll		PlayerParameters	layout+references unique; 5 components
 733	Assembly-CSharp.dll		Ops_MotionTestingPage	layout+references unique; 1 components
 734	Assembly-CSharp.dll		MegaTaper	no readable component: a remaining class
@@ -586,6 +588,7 @@
 843	Assembly-CSharp.dll		UIForePlayTutorialLogic	layout+references 17 candidates, GameObject names; 1 components
 845	Assembly-CSharp.dll		RendererObjectTriggerAction	layout+references 3 candidates, GameObject names; 162 components
 847	Assembly-CSharp.dll		NISkeletonLogPlayer	no readable component: a remaining class
+848	Assembly-CSharp.dll		Chin_DialogueData	pinned: mainData's Resources binding Data/general/Dialogue/Chin_DialogueData names this MonoScript (plain data class, built in code)
 849	Assembly-CSharp.dll		PunchController	no readable component: a remaining class
 852	Assembly-CSharp.dll		PlayQueueDemoUI	no readable component: a remaining class
 853	Assembly-UnityScript.dll		SelfDeactive	no readable component: a remaining class
@@ -814,7 +817,7 @@
 1169	Assembly-CSharp.dll		MegaShapeStar	no readable component: a remaining class
 1171	Assembly-CSharp.dll		MegaRopeDeform	no readable component: a remaining class
 1172	Assembly-CSharp.dll		NISkeletonControllerLineRenderer	no readable component: a remaining class
-1173	Assembly-CSharp.dll		OldTakeScreenshot	no readable component: a remaining class
+1173	Assembly-CSharp.dll		Eng_DialogueData	pinned: mainData's Resources binding Data/general/Dialogue/Eng_DialogueData names this MonoScript (plain data class, built in code)
 1174	Assembly-CSharp.dll		PlayersDamageReceiverInvincible	layout+references 23 candidates, GameObject names; 1 components
 1175	Assembly-UnityScript-firstpass.dll		WDITonemapping	no readable component: a remaining class
 1179	Assembly-CSharp.dll		AnimationTimeTriggerCondition	layout+references 23 candidates, GameObject names; 2 components
@@ -922,11 +925,12 @@
 1320	Assembly-CSharp.dll		CameraPropertiesSetter	no readable component: a remaining class
 1321	Assembly-CSharp.dll		CameraFocus	no readable component: a remaining class
 1322	Assembly-CSharp.dll		OnHitFlickerRimEffect	layout+references 4 candidates, GameObject names; 9 components
-1323	Assembly-CSharp.dll		WalkBridge	no readable component: a remaining class
+1323	Assembly-CSharp.dll		Eng_SubtitleData	pinned: mainData's Resources binding Data/general/Subtitle/Eng_SubtitleData names this MonoScript (plain data class, built in code)
 1324	Assembly-CSharp.dll		TweenPositionTo	layout+references 3 candidates, GameObject names; 176 components
 1327	Assembly-CSharp.dll		UIQteLogic	layout+references 8 candidates, GameObject names; 1 components
 1328	Assembly-CSharp.dll		NIUserImageMapViewerUtil	layout+references 8 candidates, GameObject names; 2 components
 1330	Assembly-UnityScript.dll		DepthOfField	no readable component: a remaining class
+1331	Assembly-CSharp.dll		Cht_SubtitleData	pinned: mainData's Resources binding Data/general/Subtitle/Cht_SubtitleData names this MonoScript (plain data class, built in code)
 1334	Assembly-CSharp.dll		ColliderTriggerAction	layout+references unique; 3 components
 1335	Assembly-UnityScript-firstpass.dll		ScreenOverlay	no readable component: a remaining class
 1336	Assembly-CSharp.dll		XtionDataObject	layout+references unique; 1 components

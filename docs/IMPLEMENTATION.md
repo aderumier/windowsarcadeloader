@@ -8449,8 +8449,13 @@ is not on the image. The playable copy is rebuilt from what is readable:
     mapping, about twice as bright as the cabinet. The surface stand-ins are lit now (vertex
     lights, ambient and lightmaps: fixed-function VertexLit passes) instead of unlit.
     Chinatown's lightmaps (sharedassets26/27) are lost.
-  - Open: `SurroundSoundTestController` and `Boid` on some ids (wrong guesses: errors each
-    frame), untextured stand-in effect materials (cyan quads), the HUD.
+  - *Speaker test* (slot 730, `pins.tsv`): mainData's five 68-byte sound players (BGM, Roar,
+    Environment, Snarl, Whoosh) are `SurroundSoundTestPlayer`s, the slot had no class:
+    `SurroundSoundTestController` (coin page) read null players and threw in `Start` and every
+    frame. MainData's Resources bindings also name the six language data scripts' ids (848,
+    1173, 491, 1331, 1323, 403); they are plain classes the game builds in code.
+  - Open: `Boid` on some ids (wrong guesses: errors each frame), untextured stand-in effect
+    materials (cyan quads).
 - Debugging: `WAL_MONO_INVOKE_TRACE=1` logs each managed method Unity invokes once; the crash
   reporter names JIT-compiled managed methods (`[managed] Class:Method`) and the allocation of
   code outside modules.

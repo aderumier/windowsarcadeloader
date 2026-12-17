@@ -24,3 +24,10 @@
 926	CrystalHitframeDamageReceiver	210 "status" objects, only beside 1241 and 438 (no fields)
 962	SceneDamageReceiver	266 "status" objects, mostly without the hitframe receivers (no fields)
 322	DeluxEffectTriggerAction	11 SceneEnter objects + MainCamera0, all 64 bytes: TriggerAction fields, preset and sun references, follow camera (Bouyancy there left every stage on default post effects)
+730	SurroundSoundTestPlayer	mainData's five 68-byte sound players (BGM, Roar, Environment, Snarl, Whoosh), listed by SurroundSoundTestController; the slot had no class
+848	Chin_DialogueData	mainData Resources binding data/general/dialogue/chin_dialoguedata
+1173	Eng_DialogueData	mainData Resources binding data/general/dialogue/eng_dialoguedata (was OldTakeScreenshot, a remaining class)
+491	Chs_SubtitleData	mainData Resources binding data/general/subtitle/chs_subtitledata (was Crease, a remaining class)
+1331	Cht_SubtitleData	mainData Resources binding data/general/subtitle/cht_subtitledata
+1323	Eng_SubtitleData	mainData Resources binding data/general/subtitle/eng_subtitledata (was WalkBridge, a remaining class)
+403	Jpn_SubtitleData	mainData Resources binding data/general/subtitle/jpn_subtitledata
