@@ -362,15 +362,25 @@ fn screen_size() -> Option<(u32, u32)> {
     (w > 0 && h > 0).then_some((w as u32, h as u32))
 }
 
-/// The X screen's size (`xrandr`'s current size), none without one.
+/// The X screen's size (`xrandr`'s current size, else the root window's size: desktops without
+/// xrandr installed, e.g. GNOME on Wayland), none without one.
 #[cfg(unix)]
 fn screen_size() -> Option<(u32, u32)> {
-    let out = Command::new("xrandr").arg("--current").output().ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    // "Screen 0: minimum 8 x 8, current 1600 x 1200, maximum ..."
-    let current = text.lines().next()?.split(", ").find_map(|p| p.strip_prefix("current "))?;
-    let (w, h) = current.split_once(" x ")?;
-    Some((w.trim().parse().ok()?, h.trim().parse().ok()?))
+    let xrandr = || {
+        let out = Command::new("xrandr").arg("--current").output().ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        // "Screen 0: minimum 8 x 8, current 1600 x 1200, maximum ..."
+        let current = text.lines().next()?.split(", ").find_map(|p| p.strip_prefix("current "))?;
+        let (w, h) = current.split_once(" x ")?;
+        Some((w.trim().parse().ok()?, h.trim().parse().ok()?))
+    };
+    let root = || {
+        use x11rb::connection::Connection;
+        let (conn, screen) = x11rb::connect(None).ok()?;
+        let s = conn.setup().roots.get(screen)?;
+        (s.width_in_pixels > 0 && s.height_in_pixels > 0).then_some((s.width_in_pixels as u32, s.height_in_pixels as u32))
+    };
+    xrandr().or_else(root)
 }
 
 /// `arg` with `{screen_width}` / `{screen_height}` (the screen's size), `{picture_width}` /
