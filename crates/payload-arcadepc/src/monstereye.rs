@@ -75,6 +75,11 @@ fn held(player: usize, native: Native) -> bool {
     on
 }
 
+/// Whether `player`'s trigger is held (the payload's stage select).
+pub(crate) fn trigger_held(player: usize) -> bool {
+    held(player, Native::Trigger)
+}
+
 /// The potentiometers of the profile's calibration for a place on the picture (fractions from
 /// its top left): x 4000 at the left to 100 at the right, y 100 at the top to 4000 at the bottom.
 fn vr((x, y): (f32, f32)) -> (i32, i32) {
@@ -185,6 +190,7 @@ extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
             choose_stage(stage);
         }
     });
+    crate::monstereye_hud::update();
     if std::env::var("WAL_MONSTEREYE_DEBUG").is_ok_and(|v| v.trim() == "1") {
         scene_probe();
     }

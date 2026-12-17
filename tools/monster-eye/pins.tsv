@@ -23,3 +23,4 @@
 438	WeaknessHitframeDamageReceiver	1490 "status" objects, nearly always beside 1241 (no fields)
 926	CrystalHitframeDamageReceiver	210 "status" objects, only beside 1241 and 438 (no fields)
 962	SceneDamageReceiver	266 "status" objects, mostly without the hitframe receivers (no fields)
+322	DeluxEffectTriggerAction	11 SceneEnter objects + MainCamera0, all 64 bytes: TriggerAction fields, preset and sun references, follow camera (Bouyancy there left every stage on default post effects)

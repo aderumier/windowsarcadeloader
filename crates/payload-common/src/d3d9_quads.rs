@@ -79,22 +79,32 @@ pub unsafe fn state_block(dev: P) -> P {
 
 /// A managed A8R8G8B8 texture of `image` (null: none).
 pub unsafe fn texture(dev: P, image: &Image) -> P {
-    #[repr(C)]
-    struct Locked {
-        pitch: i32,
-        bits: *mut u8,
-    }
     unsafe {
         let create: unsafe extern "system" fn(P, u32, u32, u32, u32, u32, u32, *mut P, P) -> i32 = std::mem::transmute(method(dev, DEV_CREATE_TEXTURE));
         let mut tex: P = std::ptr::null_mut();
         if create(dev, image.w, image.h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &mut tex, std::ptr::null_mut()) < 0 || tex.is_null() {
             return std::ptr::null_mut();
         }
+        if !update_texture(tex, image) {
+            release(tex);
+            return std::ptr::null_mut();
+        }
+        tex
+    }
+}
+
+/// Copies `image` into `tex`, a texture [`texture`] made of a picture of the same size.
+pub unsafe fn update_texture(tex: P, image: &Image) -> bool {
+    #[repr(C)]
+    struct Locked {
+        pitch: i32,
+        bits: *mut u8,
+    }
+    unsafe {
         let mut locked = Locked { pitch: 0, bits: std::ptr::null_mut() };
         let lock: unsafe extern "system" fn(P, u32, *mut Locked, P, u32) -> i32 = std::mem::transmute(method(tex, TEX_LOCK_RECT));
         if lock(tex, 0, &mut locked, std::ptr::null_mut(), 0) < 0 {
-            release(tex);
-            return std::ptr::null_mut();
+            return false;
         }
         let row = image.w as usize * 4;
         for y in 0..image.h as usize {
@@ -102,7 +112,7 @@ pub unsafe fn texture(dev: P, image: &Image) -> P {
         }
         let unlock: unsafe extern "system" fn(P, u32) -> i32 = std::mem::transmute(method(tex, TEX_UNLOCK_RECT));
         unlock(tex, 0);
-        tex
+        true
     }
 }
 

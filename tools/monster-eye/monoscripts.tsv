@@ -228,7 +228,7 @@
 319	Assembly-CSharp.dll		CombatObjectAnimationInterrupt	layout+references unique; 67 components
 320	Assembly-CSharp.dll		CertainCutTimeTriggerCondition	layout+references 17 candidates, GameObject names; 3 components
 321	Assembly-CSharp.dll		EZStateButtonTest	no readable component: a remaining class
-322	Assembly-CSharp.dll		Bouyancy	layout+references 17 candidates, GameObject names; 12 components
+322	Assembly-CSharp.dll		DeluxEffectTriggerAction	pinned: the scenes' SceneEnter triggers (64 bytes: TriggerAction's fields, preset and sun references, follow camera)
 323	Assembly-CSharp.dll		WeaponManager	layout+references 29 candidates, GameObject names; 1 components
 324	Assembly-CSharp.dll		TweenLabelNumber	layout+references 7 candidates, GameObject names; 23 components
 325	Assembly-CSharp.dll		DeluxeEffectPrefebListData	layout+references unique; 1 components
@@ -478,7 +478,7 @@
 691	Assembly-CSharp.dll		ScreenTextureBlending	layout+references 11 candidates, GameObject names; 2 components
 692	Assembly-CSharp.dll		BehaviourEnabledTriggerAction	layout+references unique; 123 components
 695	Assembly-UnityScript.dll		PPAssemblyLocatorJS	no readable component: a remaining class
-697	Assembly-CSharp.dll		DeluxEffectTriggerAction	no readable component: a remaining class
+697	Assembly-CSharp.dll		Bouyancy	no readable component: a remaining class (moved from 322)
 698	Assembly-CSharp.dll		ProjectileHitEffectGenerator	layout+references unique; 2 components
 699	Assembly-CSharp.dll		CombatObjectVisibleTriggerAction	layout+references 19 candidates, GameObject names; 2 components
 701	Assembly-CSharp.dll		UIStaffLogic	layout+references 13 candidates, GameObject names; 1 components

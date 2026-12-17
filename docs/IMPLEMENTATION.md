@@ -8430,6 +8430,25 @@ is not on the image. The playable copy is rebuilt from what is readable:
     `Boid`, `T4MPartSC` and `HunterUISound` guesses. `WAL_MONSTEREYE_DEBUG=1` logs every 10 s
     the weapons, `WeaponManager`'s last shot frame, the hitframes hit and the receivers damaged
     by class, the players' states, and the game's own hit search over a 16x9 grid.
+  - *HUD and stage select* (`monstereye_hud.rs`, `WAL_MONSTEREYE_HUD=0`: off): their NGUI
+    pictures are lost, so the payload draws them over the picture before each `Present`
+    (Direct3D 9, the common crosshair chained after), after photos of a cabinet: each joined
+    player's score plate at the top, life bar (HP of 1000, blue P1, pink P2) over the EP gauge
+    (a segment per 100 EP) at the bottom, hidden in cut scenes; the select screen's title,
+    countdown and cards (Ocean Park 1-2, Forest Train 3, Chinatown 1-1, Central Station 4-1,
+    the sealed letter that becomes Adam City 5), a cleared stage stamped with its boss, the
+    others dimmed. A trigger pulled on a choosable card calls `UISelectStageLogic.Enter`
+    (not with `WAL_MONSTEREYE_STAGE`, which the countdown's end enters). Values are read on
+    Unity's main thread (`AcquireCoinStates`): `StageManager`/`ScoreManager` through
+    `SingletonClass`1`'s static, `PlayerManager.GetPlayer`, `SelectStage.HasPlayedStage`.
+    Fonts: the prefix's Arial Bold and Times.
+  - *Darker scenes* (slot 322, `pins.tsv`): the stages' `SceneEnter` triggers are
+    `DeluxEffectTriggerAction`s (64 bytes, the guess there was `Bouyancy`); they apply the
+    scene's post-effect preset (`Resources/Common/DeluxeEffectPrefebListData`, by camera and
+    trigger names). Without them every stage ran on the camera's default bloom and tone
+    mapping, about twice as bright as the cabinet. The surface stand-ins are lit now (vertex
+    lights, ambient and lightmaps: fixed-function VertexLit passes) instead of unlit.
+    Chinatown's lightmaps (sharedassets26/27) are lost.
   - Open: `SurroundSoundTestController` and `Boid` on some ids (wrong guesses: errors each
     frame), untextured stand-in effect materials (cyan quads), the HUD.
 - Debugging: `WAL_MONO_INVOKE_TRACE=1` logs each managed method Unity invokes once; the crash

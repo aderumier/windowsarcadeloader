@@ -323,6 +323,8 @@ mod monsterous;
 #[cfg(target_arch = "x86")]
 mod monstereye;
 #[cfg(target_arch = "x86")]
+mod monstereye_hud;
+#[cfg(target_arch = "x86")]
 mod music;
 #[cfg(target_arch = "x86")]
 mod ngun;
@@ -536,8 +538,9 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, reserved: *mut c
                 pads::disconnect();
                 let exe = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
                 wal_payload_common::input_filter::init(exe, |_| false);
-                // the guns' crosshairs (the common option: the HUD's sights are in the lost files)
-                wal_payload_common::crosshair::init();
+                // the HUD and the stage select (their pictures are in the lost files), the
+                // guns' crosshairs (the common option) drawn after them
+                monstereye_hud::init();
                 monstereye::init();
             }
             #[cfg(target_arch = "x86")]
