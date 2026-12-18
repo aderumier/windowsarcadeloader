@@ -37,3 +37,18 @@ env:
   WAL_D3D9_FULLSCREEN: "1"
   # the keychip's challenge file: missing from the dump (empty fs/table), generated
   WAL_RINGEDGE_DS_FILE: ../fs/table/SBVE_Table.dat
+  # the language follows the main board's region (the EEPROM's static record): 02 (USA):
+  # English (ENG_ banks, the US parental advisory screen; the opening movie keeps its Chinese
+  # and English subtitles), the dump's default 01: Chinese; the keychip's region set to the same
+  WAL_RINGEDGE_REGION: "02"
+
+options:
+  - title: Game
+    options:
+      - key: WAL_RINGEDGE_REGION
+        label: Region
+        kind: choice
+        choices: ["02", "01"]
+        description: >-
+          The keychip's and main board's region, which sets the game's language. 02: USA,
+          English text. 01: Chinese text.
