@@ -140,8 +140,9 @@ pub fn update() {
         for p in 0..2 {
             let Some(card) = select.hover[p].filter(|_| pressed[p]) else { continue };
             let stage = CARDS[card].stage;
-            // a stage forced by the profile (`WAL_MONSTEREYE_STAGE`) is entered at the countdown's end
-            if select.open.contains(&stage) && !forced() {
+            // the profile's stage (`WAL_MONSTEREYE_STAGE`) is only the countdown's: a card shot
+            // first wins (a mouse click on a card did nothing with the profile's default 4-1)
+            if select.open.contains(&stage) {
                 enter(m, stage);
             }
         }
@@ -149,10 +150,6 @@ pub fn update() {
     *SHOWN.lock().unwrap() = Some(shown);
 }
 
-fn forced() -> bool {
-    static FORCED: OnceLock<bool> = OnceLock::new();
-    *FORCED.get_or_init(|| std::env::var("WAL_MONSTEREYE_STAGE").is_ok_and(|v| !v.trim().is_empty()))
-}
 
 fn read(m: &wal_payload_common::mono::Mono) -> Shown {
     let acs = m.image("Assembly-CSharp");

@@ -327,7 +327,6 @@
 459	Assembly-CSharp-firstpass.dll		NoiseEffect	no readable component: a remaining class
 460	Assembly-CSharp.dll		Ops_GunSettingPage	layout+references unique; 1 components
 461	Assembly-CSharp.dll		ParticleSystemTriggerAction	layout+references unique; 503 components
-463	Assembly-CSharp.dll		GameIOManagerTest	layout+references 100 candidates, GameObject names; 1 components
 464	Assembly-CSharp.dll		UIMaskLogic	layout+references 96 candidates, GameObject names; 1 components
 465	Assembly-CSharp.dll		AVProWindowsMediaMaterialMappingDemo	no readable component: a remaining class
 466	Assembly-UnityScript.dll		BloomAndFlares	no readable component: a remaining class

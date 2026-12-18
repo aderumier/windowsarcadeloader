@@ -8464,7 +8464,7 @@ is not on the image. The playable copy is rebuilt from what is readable:
     countdown and cards (Ocean Park 1-2, Forest Train 3, Chinatown 1-1, Central Station 4-1,
     the sealed letter that becomes Adam City 5), a cleared stage stamped with its boss, the
     others dimmed. A trigger pulled on a choosable card calls `UISelectStageLogic.Enter`
-    (not with `WAL_MONSTEREYE_STAGE`, which the countdown's end enters). Values are read on
+    (`WAL_MONSTEREYE_STAGE` is only the stage the countdown's end enters). Values are read on
     Unity's main thread (`AcquireCoinStates`): `StageManager`/`ScoreManager` through
     `SingletonClass`1`'s static, `PlayerManager.GetPlayer`, `SelectStage.HasPlayedStage`.
     Fonts: the prefix's Arial Bold and Times.
