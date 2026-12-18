@@ -8468,6 +8468,62 @@ is not on the image. The playable copy is rebuilt from what is readable:
     Unity's main thread (`AcquireCoinStates`): `StageManager`/`ScoreManager` through
     `SingletonClass`1`'s static, `PlayerManager.GetPlayer`, `SelectStage.HasPlayedStage`.
     Fonts: the prefix's Arial Bold and Times.
+  - *Weak points* (`monstereye_hud.rs`, slot 449): the big monsters' attacks are broken by
+    shooting their weak points (`WeaknessHitframe`), which the game marks with
+    `WeaknessHitframeHUDTracker`s (NGUI `HunterUIHitFrame` rings, lost: the player saw no target,
+    the shots tested against an invisible circle). Each frame of a battle the payload takes the
+    `WeaknessHitframeEnabler`s showing (`IsShowing`) whose hit frame has HP left and draws an
+    empty ring at the hit frame's `GetProjectCircle(Camera.main)` (the circle the shots are
+    tested against, Unity's screen from the bottom): green, yellow under 3 s left and red under
+    1 s (`RemainSeconds`, the game's thresholds). The log says when their number changes. The
+    groups open from scene triggers: the boss clips' `_TriggerConditionMeet` animation events
+    (`/cut03/Trigger11_ShowWP1st`) reach `TriggerEvent` (slot 449: 35 field-less components on
+    the bosses' paths and every MainCamera), which had no class: only the groups shown by the
+    monster's own `_ShowWeaknessHitframeGroup` events opened (one ring on the rat's hand, none
+    on the crab's crystals).
+  - *Script slots rechecked* (`monoscripts.tsv`): every used slot's components checked against
+    its class's serialized layout (Unity 4.6, 32-bit: 4-byte aligned bools, `[Serializable]`
+    nested classes inline, arrays of other classes not serialized, generic bases substituted,
+    nested types scoped by their outer class), and the slots that did not fit given the class
+    that fits their components and the objects they sit on, the class they had parked on the
+    other's slot. Among them: 980 `WeaknessHitframeDealyEnableCondition` (the enablers'
+    condition, was `WindowDragTilt`), 1127 `CertainWeaknessHitframeGroupIntervalBreakTriggerCondition`
+    (a group broken in time cancels the attack), 623
+    `CombatObjectInvincibleTriggerAction` and 1038 `BaseLifeObjectSetHPTriggerAction` (the low
+    HP events: read as the other, they set HP to NaN), 327 `CombatObjectLeaveController` (every
+    monster's status object, was `UITooltip`), 259 `CombatObjectModelReplaceTriggerAction`
+    (deaths, was `T4MLodObjSC`), 396 `OnHurtPlayerCameraShakeEffect` (every attack, was
+    `UIButtonTimeLintJump`: no shake on a hit), 1326 `PlayerAddEPTriggerAction` (kills charge
+    the EP gauge), 1289 `WeaknessHitframe` (the flytrap's petals), 357 `AnimationSequenceEx`
+    (flying monsters), 1120 `OnHurtPlayerMotionPlatformShakeEffect`, 1138
+    `CameraPropertiesTriggerAction` (far plane per cut), 482
+    `PlayerSpecialAttackSwitchTriggerAction`, 161 `SceneExplosionTriggerAction`, 894
+    `AntialiasingAsPostEffect`. `AnimationSequenceTriggerAction` is parked (no component fits
+    it). Left: the debug overlays (`GUIStyle` fields), the ranking screen's colliders (861,
+    1079) and `*Consume`'s condition (1205).
+  - *Continue and game over* (`monstereye_hud.rs`): when every player is dead the game pauses
+    on its continue screen (`GamePlayStage.m_continueTime`, through `StageManager
+    .m_stage_Internal`), then shows game over 3 s (`GameStage.GAME_OVER`): both pictures lost,
+    the paused picture looked frozen. Drawn: a band across the picture, `CONTINUE?`, the
+    seconds left (red from 3) and `PRESS START` (free play) or `INSERT COIN`; over the dead
+    player's half while the other plays; `GAME OVER`. The start button continues
+    (`StageManager.UpdateAfterStage`: a credit, `Revive`).
+  - *Hits*: the hurt pictures (`GetHurtUI.ShowPlayerHurtEffect`: claws, bites) are lost;
+    a player's HP going down flashes the picture's edges red for 0.6 s.
+  - *Free play* (`monstereye.rs`, `WAL_MONSTEREYE_FREEPLAY`, else `WAL_FREEPLAY`):
+    `CoinManager.CoinModeType` held at `FREE_PLAY` (every 500 ms: each `Initialize` takes the
+    operator setting again, 8 coins a game and 6 a continue on the dump); unset leaves the
+    operator's setting.
+  - *Effect textures* (`lost-objects.tsv`, kind `texture`, stand-in `dot`): 29 textures of the
+    hit, splash, smoke and spark effects are in encrypted files (sharedassets2, 16, 26 lost,
+    24 and 27 partly): Unity read them as null and each particle drew a white square. Each
+    gets a 64x64 RGBA32 soft white dot (`DotTexture`, premultiplied: right for the additive and
+    the alpha-blended effect shaders), the effect's own colours and motion kept. Character and
+    building textures are left out (a dot on a body).
+  - *Stage 4-1 losses*: 86 of its 355 monster path clips are in sharedassets82 (cut 5), 83
+    (cut 6) and 87 (cut 10), encrypted with no partial decode and not duplicated elsewhere:
+    those monsters never come (`CombatPath: Cant active path`). Hurt camera shakes whose
+    pattern is in sharedassets2, 11 or 37 are lost too.
   - *Darker scenes* (slot 322, `pins.tsv`): the stages' `SceneEnter` triggers are
     `DeluxEffectTriggerAction`s (64 bytes, the guess there was `Bouyancy`); they apply the
     scene's post-effect preset (`Resources/Common/DeluxeEffectPrefebListData`, by camera and

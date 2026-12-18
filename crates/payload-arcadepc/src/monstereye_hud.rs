@@ -13,6 +13,17 @@
 //! 50 ms): `StageManager`'s stage, `PlayerManager`'s players (HP out of 1000, EP, MaxEP),
 //! `ScoreManager`'s scores and `UISelectStageLogic`'s choosable stages and countdown. The drawing
 //! (Direct3D 9, before each `Present`) makes a picture of each part again when its values change.
+//!
+//! The big monsters' weak points (`WeaknessHitframe`, shot to break the monster's attack): the
+//! game shows them with `WeaknessHitframeHUDTracker`s (NGUI `HunterUIHitFrame`s, lost too).
+//! Drawn here in their place each frame, at the hit frame's circle on the screen
+//! (`GetProjectCircle`, the same circle the shots are tested against): an empty circle, green,
+//! yellow under 3 s left and red under 1 s.
+//!
+//! The continue screen and game over (lost too: the paused picture looked frozen): a band with
+//! `CONTINUE?`, the seconds left (`GamePlayStage.m_continueTime`) and `PRESS START` or `INSERT
+//! COIN`, over the dead player's half while the other plays; `GAME OVER`. A player's HP going down
+//! flashes the picture's edges red (the claws and bites pictures are lost).
 //! `WAL_MONSTEREYE_HUD=0`: none of it.
 
 use std::ffi::c_void;
@@ -29,6 +40,10 @@ type P = *mut c_void;
 /// `GameStage`.
 const SELECT_STAGE: i32 = 12;
 const GAME_PLAY: i32 = 14;
+const GAME_OVER: i32 = 16;
+/// `PlayerState.DEAD`, `CoinMode.FREE_PLAY`.
+const DEAD: i32 = 0x20;
+const FREE_PLAY: i32 = 1;
 /// `GameSubStage`: the cut scenes (no HUD) and the loading.
 const SUB_CUTSCENE: i32 = 1;
 const SUB_CUTSCENE_3RD: i32 = 2;
@@ -63,9 +78,34 @@ struct Shown {
     battle: bool,
     players: [Player; 2],
     select: Option<Select>,
+    /// Each dead player's continue countdown (seconds left).
+    cont: [Option<i32>; 2],
+    /// Free play: a continue is the start button's, not a coin's.
+    free_play: bool,
+    /// The game over screen (3 s after the countdown ran out).
+    game_over: bool,
 }
 
 static SHOWN: Mutex<Option<Shown>> = Mutex::new(None);
+
+/// A weak point open: its circle (a share of the picture's width and height, the radius of its
+/// height) and colour (`HitFrameColor`: 0 green, 1 yellow, 2 red).
+#[derive(Clone, Copy, PartialEq)]
+struct Weak {
+    x: f32,
+    y: f32,
+    r: f32,
+    color: u8,
+}
+/// The weak points drawn at most.
+const MAX_WEAK: usize = 8;
+
+static WEAK: Mutex<Vec<Weak>> = Mutex::new(Vec::new());
+/// The last hit taken (a player's HP down): the hurt flash's start.
+static HURT: Mutex<Option<Instant>> = Mutex::new(None);
+/// The hurt flash's length and its steps of fading.
+const HURT_TIME: f32 = 0.6;
+const HURT_STEPS: f32 = 8.0;
 static ON: AtomicBool = AtomicBool::new(false);
 static CROSSHAIR: AtomicBool = AtomicBool::new(false);
 
@@ -128,11 +168,29 @@ pub fn update() {
         }
         due
     };
+    let battle = SHOWN.lock().unwrap().as_ref().is_some_and(|s| s.battle);
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    // the weak points move with their monster: read every frame
+    let (weak, _) = if battle { weak_points(m, false) } else { Default::default() };
+    {
+        let mut shown = WEAK.lock().unwrap();
+        if shown.len() != weak.len() {
+            let (_, anchors) = weak_points(m, true);
+            let list: Vec<String> = weak.iter().zip(anchors.iter()).map(|(w, a)| format!("{a} ({:.3}, {:.3}) r {:.3}", w.x, w.y, w.r)).collect();
+            log!("monstereye: {} weak point(s) open: {}", weak.len(), list.join(", "));
+        }
+        *shown = weak;
+    }
     if !due && !pressed.iter().any(|&p| p) {
         return;
     }
-    let Some(m) = wal_payload_common::mono::mono() else { return };
     let mut shown = read(m);
+    // a hit taken: the game's hurt picture (`GetHurtUI.ShowPlayerHurtEffect`: claws, bites) is lost
+    if let Some(before) = SHOWN.lock().unwrap().as_ref() {
+        if (0..2).any(|i| before.players[i].joined && shown.players[i].joined && shown.players[i].hp < before.players[i].hp - 0.5) {
+            *HURT.lock().unwrap() = Some(Instant::now());
+        }
+    }
     if let Some(select) = shown.select.as_mut() {
         for (p, hover) in select.hover.iter_mut().enumerate() {
             *hover = gun::gun_of_player_in_picture(p).and_then(card_at);
@@ -199,7 +257,33 @@ fn read(m: &wal_payload_common::mono::Mono) -> Shown {
             };
         }
         shown.battle = shown.players.iter().any(|p| p.joined);
+        // the dead players' continue countdown (`GamePlayStage.m_continueTime`): the game pauses
+        // on the last death and its continue screen is lost with the other NGUI pictures
+        let state = |i: usize| -> i32 {
+            let mut index = i as i32;
+            let mut args = [(&mut index as *mut i32).cast()];
+            let p = m.invoke(m.method(pm, "GetPlayer", 1), null, &mut args).unwrap_or(null);
+            if p.is_null() { 0 } else { int(call(pc, "get_CurrentState", p)).unwrap_or(0) }
+        };
+        let dead: Vec<bool> = (0..2).map(|i| shown.players[i].joined && state(i) == DEAD).collect();
+        if dead.iter().any(|&d| d) {
+            let gps = m.class(acs, "", "GamePlayStage");
+            let current = unsafe { *stages.cast::<u8>().add(m.offset(m.field(sm, "m_stage_Internal"))).cast::<P>() };
+            if !current.is_null() && !gps.is_null() && m.class_of(current) == gps {
+                let left = unsafe { *current.cast::<u8>().add(m.offset(m.field(gps, "m_continueTime"))).cast::<f32>() };
+                for (i, d) in dead.iter().enumerate() {
+                    if *d && left >= 0.0 {
+                        shown.cont[i] = Some(left.ceil() as i32);
+                    }
+                }
+            }
+            let coins = singleton("CoinManager");
+            if !coins.is_null() {
+                shown.free_play = int(call(m.class(acs, "", "CoinManager"), "get_CoinModeType", coins)) == Some(FREE_PLAY);
+            }
+        }
     }
+    shown.game_over = stage == GAME_OVER;
     if stage != SELECT_STAGE {
         LOGIC.store(0, Ordering::Relaxed);
         return shown;
@@ -252,6 +336,78 @@ fn read(m: &wal_payload_common::mono::Mono) -> Shown {
     shown.select = Some(select);
     shown
 }
+
+/// The weak points open: the `WeaknessHitframeEnabler`s showing (`IsShowing`: their hit frame
+/// enabled; the game gives a HUD ring only to those of groups with `ShowHitframeHUD`, but every
+/// one is shot the same), with HP left, each at its hit frame's circle on the screen (Unity's:
+/// from the bottom). With `names`, each one's anchor (the hit frame transform's name).
+fn weak_points(m: &wal_payload_common::mono::Mono, names: bool) -> (Vec<Weak>, Vec<String>) {
+    use wal_payload_common::mono::{BOXED, array_items, read};
+    let (acs, ue) = (m.image("Assembly-CSharp"), m.image("UnityEngine"));
+    let null = std::ptr::null_mut();
+    let enabler_class = m.class(acs, "", "WeaknessHitframeEnabler");
+    if enabler_class.is_null() {
+        return Default::default();
+    }
+    let obj = m.class(ue, "UnityEngine", "Object");
+    let mut args = [m.type_object(enabler_class)];
+    let all = m.invoke(m.method(obj, "FindObjectsOfType", 1), null, &mut args).unwrap_or(null);
+    let enablers = unsafe { array_items(all.cast()) };
+    if enablers.is_empty() {
+        return Default::default();
+    }
+    let call = |class: P, name: &str, this: P| -> P { m.invoke(m.method(class, name, 0), this, &mut []).unwrap_or(null) };
+    let unboxed = |o: P| unsafe { o.cast::<u8>().add(BOXED) };
+    let float = |o: P| if o.is_null() { 0.0 } else { unsafe { *unboxed(o).cast::<f32>() } };
+    let int = |o: P| if o.is_null() { 0 } else { unsafe { *unboxed(o).cast::<i32>() } };
+    let camera = call(m.class(ue, "UnityEngine", "Camera"), "get_main", null);
+    let screen = m.class(ue, "UnityEngine", "Screen");
+    let (sw, sh) = (int(call(screen, "get_width", null)) as f32, int(call(screen, "get_height", null)) as f32);
+    if camera.is_null() || sw <= 0.0 || sh <= 0.0 {
+        return Default::default();
+    }
+    let frame_class = m.class(acs, "", "WeaknessHitframe");
+    let text = |o: P| -> String {
+        if o.is_null() {
+            return String::new();
+        }
+        let s = o.cast::<u8>();
+        let len = unsafe { read::<i32>(s, 2 * size_of::<usize>()) }.clamp(0, 256) as usize;
+        let chars: Vec<u16> = (0..len).map(|i| unsafe { read::<u16>(s, 2 * size_of::<usize>() + 4 + 2 * i) }).collect();
+        String::from_utf16_lossy(&chars)
+    };
+    let (mut weak, mut anchors) = (Vec::new(), Vec::new());
+    for e in enablers {
+        let e = e as P;
+        if weak.len() >= MAX_WEAK || int(call(enabler_class, "get_IsShowing", e)) & 0xff == 0 {
+            continue;
+        }
+        let frame = call(enabler_class, "get_Hitframe", e);
+        if frame.is_null() {
+            continue;
+        }
+        let hp = float(call(frame_class, "get_HP", frame));
+        if hp <= 0.0 {
+            continue;
+        }
+        let mut args = [camera];
+        // Circle: centre (x, y), radius
+        let circle = m.invoke(m.method(frame_class, "GetProjectCircle", 1), frame, &mut args).unwrap_or(null);
+        if circle.is_null() {
+            continue;
+        }
+        let c = unboxed(circle).cast::<f32>();
+        let (x, y, r) = unsafe { (*c, *c.add(1), *c.add(2)) };
+        let left = float(call(enabler_class, "get_RemainSeconds", e));
+        weak.push(Weak { x: x / sw, y: 1.0 - y / sh, r: r / sh, color: if left <= 1.0 { 2 } else if left <= 3.0 { 1 } else { 0 } });
+        if names {
+            let anchor = call(enabler_class, "get_HitframeTransform", e);
+            anchors.push(text(if anchor.is_null() { null } else { call(obj, "get_name", anchor) }));
+        }
+    }
+    (weak, anchors)
+}
+
 
 fn enter(m: &wal_payload_common::mono::Mono, stage: i32) {
     let logic = LOGIC.load(Ordering::Relaxed) as P;
@@ -672,6 +828,70 @@ fn draw_select(select: &Select, w: f32, h: f32) -> Canvas {
     c
 }
 
+/// The side of a weak point's ring picture (scaled to its circle on the screen).
+/// The hurt flash: red at the picture's edges, `level` of `HURT_STEPS` (a small picture stretched
+/// over the screen).
+fn draw_hurt(level: u8) -> Canvas {
+    let (w, h) = (240, 136);
+    let mut c = Canvas::new(w, h);
+    let share = level as f32 / HURT_STEPS;
+    let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
+    for y in 0..h {
+        for x in 0..w {
+            let (dx, dy) = ((x as f32 + 0.5 - cx) / cx, (y as f32 + 0.5 - cy) / cy);
+            let d = (dx * dx + dy * dy).sqrt();
+            let edge = ((d - 0.55) / 0.6).clamp(0.0, 1.0).powf(1.4);
+            c.px[(y * w + x) as usize] = fade(0xE0C00000, edge * share);
+        }
+    }
+    c
+}
+
+/// A banner's key: its title, countdown, line under it and size (px of 1080).
+type BannerKey = (&'static str, Option<i32>, &'static str, u32);
+
+/// A banner across the picture (the lost continue and game over screens): a dark band, the
+/// title, the countdown (red from 3 s) and a line under it; `size` its height in px.
+fn draw_banner(&(title, number, sub, size): &BannerKey, w: f32) -> Canvas {
+    let s = size as f32 / 360.0;
+    let (cw, ch) = (w.min(1400.0 * s).ceil(), size as f32);
+    let mut c = Canvas::new(cw as i32, ch as i32);
+    let f = fonts();
+    // the band: darkest in its middle, its ends faded out
+    c.rect(0.0, 0.0, cw, ch, |x, _| {
+        let edge = (x.min(cw - x) / (160.0 * s)).clamp(0.0, 1.0);
+        fade(0xC8000000, edge)
+    });
+    c.rect(0.0, 0.0, cw, 4.0 * s, |x, _| fade(0xFFE8B84A, (x.min(cw - x) / (160.0 * s)).clamp(0.0, 1.0)));
+    c.rect(0.0, ch - 4.0 * s, cw, ch, |x, _| fade(0xFFE8B84A, (x.min(cw - x) / (160.0 * s)).clamp(0.0, 1.0)));
+    let centred = |c: &mut Canvas, y: f32, size: f32, text: &str, color: u32| {
+        let tw = Canvas::measure(&f.bold, text, size);
+        c.text(&f.bold, (cw - tw) / 2.0, y, size, text, |_, _| color, Some((0xFF000000, 4.0 * s)));
+    };
+    match number {
+        Some(n) => {
+            centred(&mut c, 105.0 * s, 84.0 * s, title, 0xFFFFFFFF);
+            centred(&mut c, 250.0 * s, 150.0 * s, &n.to_string(), if n <= 3 { 0xFFFF3A2E } else { 0xFFFFD21E });
+            centred(&mut c, 325.0 * s, 48.0 * s, sub, 0xFFFFFFFF);
+        }
+        None => centred(&mut c, 225.0 * s, 130.0 * s, title, 0xFFFF3A2E),
+    }
+    c
+}
+
+const WEAK_SIZE: i32 = 256;
+
+/// A weak point's ring: an empty circle in its colour, a dark edge each side so it shows on any
+/// monster.
+fn draw_weak(color: u8) -> Canvas {
+    let mut c = Canvas::new(WEAK_SIZE, WEAK_SIZE);
+    let main = [0xFF48FF6C, 0xFFFFD21E, 0xFFFF3A2E][color.min(2) as usize];
+    let o = WEAK_SIZE as f32 / 2.0;
+    c.ring(o, o, o - 1.0, 14.0, 0x80000000);
+    c.ring(o, o, o - 4.0, 8.0, main);
+    c
+}
+
 // --- the Direct3D 9 overlay ---
 
 /// A part drawn: its texture and what it shows.
@@ -694,6 +914,9 @@ struct Res {
     scores: Part<([Player; 2], u32)>,
     bars: Part<([Player; 2], u32)>,
     select: Part<(Select, u32, u32)>,
+    weak: Vec<Part<u8>>,
+    banners: [Part<BannerKey>; 2],
+    hurt: Part<u8>,
 }
 
 unsafe impl Send for Res {}
@@ -714,6 +937,13 @@ unsafe fn reset(dev: P) {
             release_part(&mut res.scores);
             release_part(&mut res.bars);
             release_part(&mut res.select);
+            for part in &mut res.weak {
+                release_part(part);
+            }
+            for part in &mut res.banners {
+                release_part(part);
+            }
+            release_part(&mut res.hurt);
             release(res.states);
         }
     }
@@ -740,7 +970,7 @@ unsafe fn refresh<K: PartialEq + Clone>(dev: P, part: &mut Part<K>, key: &K, mak
 unsafe fn draw(dev: P, window: P) -> Option<P> {
     let shown = SHOWN.lock().unwrap().clone();
     unsafe {
-        if let Some(shown) = shown.filter(|s| s.battle || s.select.is_some()) {
+        if let Some(shown) = shown.filter(|s| s.battle || s.select.is_some() || s.game_over) {
             paint(dev, &shown);
         }
         if CROSSHAIR.load(Ordering::Relaxed) {
@@ -765,7 +995,7 @@ unsafe fn paint(dev: P, shown: &Shown) {
             if states.is_null() {
                 return;
             }
-            *guard = Some(Res { device: dev as usize, states, scores: Part::default(), bars: Part::default(), select: Part::default() });
+            *guard = Some(Res { device: dev as usize, states, scores: Part::default(), bars: Part::default(), select: Part::default(), weak: Vec::new(), banners: Default::default(), hurt: Part::default() });
         }
         let res = guard.as_mut().unwrap();
         let states = res.states;
@@ -774,6 +1004,26 @@ unsafe fn paint(dev: P, shown: &Shown) {
             let (wf, hf) = (w as f32, h as f32);
             let s = hf / 1080.0;
             if shown.battle {
+                let hurt = HURT.lock().unwrap().map(|t| t.elapsed().as_secs_f32()).filter(|&t| t < HURT_TIME);
+                if let Some(t) = hurt {
+                    let level = ((1.0 - t / HURT_TIME) * HURT_STEPS).ceil() as u8;
+                    let tex = refresh(dev, &mut res.hurt, &level, || draw_hurt(level));
+                    if !tex.is_null() {
+                        quad(dev, tex, (0.0, 0.0, wf, hf));
+                    }
+                }
+                let weak = WEAK.lock().unwrap().clone();
+                for (i, p) in weak.iter().enumerate() {
+                    if res.weak.len() <= i {
+                        res.weak.push(Part::default());
+                    }
+                    let tex = refresh(dev, &mut res.weak[i], &p.color, || draw_weak(p.color));
+                    if !tex.is_null() {
+                        // the circle the shots are tested against
+                        let r = p.r * hf;
+                        quad(dev, tex, (p.x * wf - r, p.y * hf - r, 2.0 * r, 2.0 * r));
+                    }
+                }
                 let tex = refresh(dev, &mut res.scores, &(shown.players, w), || draw_scores(&shown.players, wf, s));
                 if !tex.is_null() {
                     quad(dev, tex, (0.0, 0.0, res.scores.size.0 as f32, res.scores.size.1 as f32));
@@ -782,6 +1032,37 @@ unsafe fn paint(dev: P, shown: &Shown) {
                 if !tex.is_null() {
                     let bh = res.bars.size.1 as f32;
                     quad(dev, tex, (0.0, hf - bh, res.bars.size.0 as f32, bh));
+                }
+            }
+            // the continue countdown: across the picture once every player is dead (the game
+            // pauses), else over the dead player's half
+            let sub = if shown.free_play { "PRESS START" } else { "INSERT COIN" };
+            let joined = shown.players.iter().filter(|p| p.joined).count();
+            let dead = shown.cont.iter().filter(|c| c.is_some()).count();
+            let mut banners: Vec<(BannerKey, f32, f32)> = Vec::new();
+            if shown.game_over {
+                banners.push((("GAME OVER", None, "", (360.0 * s) as u32), wf, hf / 2.0));
+            } else if dead > 0 && dead == joined {
+                let n = shown.cont.iter().flatten().max().copied();
+                banners.push((("CONTINUE?", n, sub, (360.0 * s) as u32), wf, hf / 2.0));
+            } else {
+                for (i, c) in shown.cont.iter().enumerate() {
+                    if let Some(n) = c {
+                        let title = if i == 0 { "1P CONTINUE?" } else { "2P CONTINUE?" };
+                        banners.push(((title, Some(*n), sub, (230.0 * s) as u32), wf / 2.0, hf / 2.0));
+                    }
+                }
+            }
+            for (i, (key, bw, cy)) in banners.iter().enumerate().take(2) {
+                let tex = refresh(dev, &mut res.banners[i], key, || draw_banner(key, *bw));
+                if !tex.is_null() {
+                    let (tw, th) = (res.banners[i].size.0 as f32, res.banners[i].size.1 as f32);
+                    // a lone player's banner: centred on its half
+                    let cx = if banners.len() == 1 && *bw == wf { wf / 2.0 } else {
+                        let p = if key.0.starts_with('2') { 1 } else { 0 };
+                        if *bw == wf { wf / 2.0 } else { wf / 4.0 + p as f32 * wf / 2.0 }
+                    };
+                    quad(dev, tex, (cx - tw / 2.0, cy - th / 2.0, tw, th));
                 }
             }
             if let Some(select) = &shown.select {

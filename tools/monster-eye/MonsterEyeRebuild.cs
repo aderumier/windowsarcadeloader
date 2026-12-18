@@ -196,7 +196,7 @@ sealed class Writer
 
 public static class MonsterEyeRebuild
 {
-    const short GameObjectClass = 1, TransformClass = 4, MaterialClass = 21, MeshClass = 43, ShaderClass = 48, ScriptMapperClass = 94, MonoScriptClass = 115;
+    const short GameObjectClass = 1, TransformClass = 4, MaterialClass = 21, TextureClass = 28, MeshClass = 43, ShaderClass = 48, ScriptMapperClass = 94, MonoScriptClass = 115;
 
     sealed class StandIn
     {
@@ -449,7 +449,7 @@ public static class MonsterEyeRebuild
             // the materials' shader: a path ID no file references (max + 1 was a lost mesh's ID
             // in sharedassets25 and 125: MeshFilters linked their renderers into a shader, a crash)
             const long hidden = int.MaxValue;
-            int shaders = 0, materials = 0;
+            int shaders = 0, materials = 0, textures = 0;
             foreach (var c in group)
             {
                 long id = long.Parse(c[1]);
@@ -465,6 +465,11 @@ public static class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
                     materials++;
                 }
+                else if (c[2] == "texture" && c[3] == "dot")
+                {
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = TextureClass, ClassId = TextureClass, Data = DotTexture(c[4]) });
+                    textures++;
+                }
                 else
                     throw new InvalidDataException(table + ": unknown row " + string.Join(" ", c));
             }
@@ -477,8 +482,33 @@ public static class MonsterEyeRebuild
                 throw new InvalidDataException(group.Key + ": a path ID used twice");
             file.Objects.Sort((a, b) => a.PathId.CompareTo(b.PathId));
             Replace(path, p => File.WriteAllBytes(p, file.Write()));
-            Console.WriteLine("{0}: {1} stand-in shaders, {2} stand-in materials", group.Key, shaders, materials);
+            Console.WriteLine("{0}: {1} stand-in shaders, {2} stand-in materials, {3} stand-in textures", group.Key, shaders, materials, textures);
         }
+    }
+
+    /// A lost effect texture's stand-in: a soft white dot fading to nothing at its edge (RGBA32
+    /// 64x64, premultiplied: right for the alpha-blended and the additive effect shaders alike;
+    /// the null texture Unity read drew each particle as a white square).
+    static byte[] DotTexture(string name)
+    {
+        const int size = 64;
+        var pixels = new byte[size * size * 4];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1;
+                double a = Math.Max(0, 1 - Math.Sqrt(dx * dx + dy * dy));
+                byte v = (byte)Math.Round(255 * a * a);
+                int i = (y * size + x) * 4;
+                pixels[i] = pixels[i + 1] = pixels[i + 2] = pixels[i + 3] = v;
+            }
+        // Texture2D (4.6): name, width, height, image size, format (RGBA32), mipmaps, readable,
+        // read allowed, image count, dimension (2D), filter (bilinear), aniso, mip bias, wrap
+        // (clamp), lightmap format, colour space, the image
+        return new Writer().Str(name).Int(size).Int(size).Int(pixels.Length).Int(4)
+            .Bool(false).Bool(false).Bool(true).Align()
+            .Int(1).Int(2).Int(1).Int(1).Int(0).Int(1).Int(0).Int(1)
+            .Int(pixels.Length).Raw(pixels).Align().Bytes();
     }
 
     static void DamagedObjects(string folder, string table)

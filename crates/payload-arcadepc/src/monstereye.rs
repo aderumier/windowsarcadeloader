@@ -191,6 +191,7 @@ extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
         }
     });
     crate::monstereye_hud::update();
+    free_play();
     if std::env::var("WAL_MONSTEREYE_DEBUG").is_ok_and(|v| v.trim() == "1") {
         scene_probe();
     }
@@ -207,6 +208,45 @@ extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
         }
     }
     1
+}
+
+/// The common free play option (`WAL_MONSTEREYE_FREEPLAY`, else `WAL_FREEPLAY`; unset: the
+/// operator's setting): `CoinManager.CoinModeType` held at `FREE_PLAY` (each `Initialize` takes
+/// the operator's again), a game and a continue for the start button alone. Unity's main thread,
+/// every 500 ms.
+fn free_play() {
+    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    static OPTION: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    if *OPTION.get_or_init(|| wal_payload_common::free_play("WAL_MONSTEREYE_FREEPLAY")) != Some(true) {
+        return;
+    }
+    {
+        let mut last = LAST.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < Duration::from_millis(500)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let acs = m.image("Assembly-CSharp");
+    let holder = m.class_of_type_name(acs, "SingletonClass`1[[CoinManager, Assembly-CSharp]]");
+    let at = m.static_addr(holder, m.field(holder, "s_singleton"));
+    let coins = if at.is_null() { std::ptr::null_mut() } else { unsafe { *at.cast::<*mut std::ffi::c_void>() } };
+    if coins.is_null() {
+        return;
+    }
+    let class = m.class(acs, "", "CoinManager");
+    // `CoinMode`: NON, FREE_PLAY, NORMAL
+    const FREE_PLAY: i32 = 1;
+    let mode = m.invoke(m.method(class, "get_CoinModeType", 0), coins, &mut []).filter(|o| !o.is_null());
+    let mode = mode.map(|o| unsafe { *o.cast::<u8>().add(wal_payload_common::mono::BOXED).cast::<i32>() });
+    if mode.is_some_and(|v| v != FREE_PLAY) {
+        let mut value = FREE_PLAY;
+        let mut args = [(&mut value as *mut i32).cast()];
+        if m.invoke(m.method(class, "set_CoinModeType", 1), coins, &mut args).is_some() {
+            log!("monstereye: free play (coin mode {} before)", mode.unwrap_or(-1));
+        }
+    }
 }
 
 extern "system" fn send_coin_ack(p1: Bool, p2: Bool) -> Bool {

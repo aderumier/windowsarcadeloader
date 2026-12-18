@@ -257,6 +257,10 @@ impl Mono {
     /// Calls `method` on `obj` (null: a static method); `args` point to the values (objects
     /// are passed as the object pointer itself). `None`: the method threw.
     pub fn invoke(&self, method: P, obj: P, args: &mut [P]) -> Option<P> {
+        // mono_runtime_invoke dereferences the method: a failed lookup crashes the game
+        if method.is_null() {
+            return None;
+        }
         let mut exc: P = std::ptr::null_mut();
         let r = unsafe { (self.runtime_invoke)(method, obj, args.as_mut_ptr(), &mut exc) };
         exc.is_null().then_some(r)
