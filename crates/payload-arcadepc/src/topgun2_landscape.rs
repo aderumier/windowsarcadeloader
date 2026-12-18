@@ -1,4 +1,5 @@
-//! Top Gun 2 on a 16:9 screen: `WAL_UNITY_LANDSCAPE=1`.
+//! Top Gun 2 (and Master Sniper, `mastersniper.rs`: its own UI changes) on a 16:9 screen:
+//! `WAL_UNITY_LANDSCAPE=1`.
 //!
 //! The game asks its cabinet's 1080x1920 (`Screen.SetResolution(1080, 1920, true)`) and lays
 //! its UI out on it (constant pixel size canvases, around the screen's center). In landscape:
@@ -8,7 +9,7 @@
 //! - **Resolution.** `Screen.SetResolution(int, int, bool)` replaced: the screen's size, full
 //!   screen (the 4-argument overload's compiled code). The cameras keep their vertical field of
 //!   view: the 3D scenes take the wider aspect, not stretched.
-//! - **UI.** `CanvasScaler.HandleConstantPixelSize` (UnityEngine.UI, compiled at its first call:
+//! - **UI** (Top Gun 2's constant pixel size canvases). `CanvasScaler.HandleConstantPixelSize` (UnityEngine.UI, compiled at its first call:
 //!   its IL patched before) passes `Screen.height / 1920` to `SetScaleFactor` instead of
 //!   `m_ScaleFactor` (1; its `SetReferencePixelsPerUnit` call dropped: 100, the canvas's
 //!   default): the portrait layout whole in the screen's middle (at 1080 high its top and
@@ -31,7 +32,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN,
 
 /// `WAL_UNITY_LANDSCAPE=1`.
 pub fn enabled() -> bool {
-    std::env::var("WAL_ARCADEPC_BOARD").is_ok_and(|v| v.trim() == "jxcamera")
+    std::env::var("WAL_ARCADEPC_BOARD").is_ok_and(|v| matches!(v.trim(), "jxcamera" | "mastersniper"))
         && std::env::var("WAL_UNITY_LANDSCAPE").is_ok_and(|v| v.trim() == "1")
 }
 
@@ -56,13 +57,17 @@ pub fn prepare() {
 /// The game's level test (the bezel hidden while it says so).
 static IN_LEVEL: OnceLock<fn() -> bool> = OnceLock::new();
 
-/// Starts the landscape changes; `in_level`: whether a level plays now (called at each frame).
-pub fn start(in_level: fn() -> bool) {
+/// Starts the landscape changes; `in_level`: whether a level plays now (called at each frame);
+/// `constant_pixel_ui`: the constant pixel size canvases scaled by the screen's height (a game
+/// whose canvases scale with the screen's size does its own).
+pub fn start(in_level: fn() -> bool, constant_pixel_ui: bool) {
     if !enabled() {
         return;
     }
     let _ = IN_LEVEL.set(in_level);
-    std::thread::spawn(ui_by_height);
+    if constant_pixel_ui {
+        std::thread::spawn(ui_by_height);
+    }
     std::thread::spawn(resolution);
     bezel();
 }
@@ -163,7 +168,7 @@ static GEOMETRY: OnceLock<(f32, f32)> = OnceLock::new();
 fn bezel() {
     let Some(path) = BEZEL.get().filter(|p| !p.is_empty()) else { return };
     let base = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())).unwrap_or_default();
-    let image = match images_d3d11::read_png(&base.join(path)) {
+    let image = match images_d3d11::read_image(&base.join(path)) {
         Ok(i) => i,
         Err(e) => return log!("landscape: bezel {e}"),
     };

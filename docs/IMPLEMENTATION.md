@@ -5658,6 +5658,32 @@ hides the mod's files (`MSMod`, `DesktopControls`, `NativeGunFeed`, `MasterSnipe
 - **Display.** `WAL_DESKTOP_SIZE=1080x1920` (its UI is laid out for it), the dump's bezel art
   (`Bezel/MasterSniper-Bezel-2160p.bmp`, its opening fitted to the window), the payload's
   crosshairs (Direct3D 11).
+- **Landscape** (`WAL_UNITY_LANDSCAPE=1`, the profile's default, `mastersniper_wide.rs`): the
+  portrait setup undone (`topgun2_landscape::prepare`), the game full screen at the desktop's
+  size. The bezel's parts are drawn beside a 9:16 column while no stage is shown; a stage is
+  the current `GameUIView` in place (the game moves hidden views to `Screen.width * 5`).
+  - `CanvasScaler.HandleScaleWithScreenSize` reads `m_ScreenMatchMode` as `Expand`: every canvas
+    keeps 1920 units high, so the whole 1080 wide portrait layout fits, centred, in a wider
+    canvas (`screen_w / screen_h * 1920`).
+  - The HUD is moved once per frame from `Main`3.Update`: the mod's former `DesktopControls.Tick`
+    call (a `nop` above) is made a `call` to `WindowsUtils.SetNoTitle` (static, unused), which
+    `Mono::replace` points to the payload. Its table (paths under `Canvas_03` / `Canvas_3D_Text`
+    / `Canvas_05`):
+    - the top frames (BULLET, TIME, their light effects) shifted to the canvas's sides;
+    - the tips and credits shifted to the sides;
+    - the dark backdrops (the HUD's, and those of the continue / game over / boss / ready /
+      round / tip screens) stretched to the canvas's width.
+    - The 3D numbers (`Canvas_3D_Text`, a perspective camera's canvas) are placed on the screen:
+      bullets and time, each 2P player's bullets, and the hit counter. Their roots' Animators
+      reset their transforms each frame, so each is put under a new `RectTransform` (same
+      parent and sibling index). That wrapper is turned around the camera onto the screen point,
+      x moved by a part of the extra width, and scaled by `(cos after / cos before)^1.5` around
+      the element, so it keeps the same size on screen.
+    - The game sets each value it owns again (a value other than the last one set is taken as
+      new).
+  - The scopes (`Canvas_02/p1_sight`, `p2_sight`): `ZoomFunc.ZoomIn` places them in screen
+    pixels on a canvas that is now scaled `screen_h / 1920`. Their position is divided by that
+    scale, so each scope circle is centred on its gun.
 
 The attract movies (H.264 in `sharedassets0.resource`, Unity's `VideoPlayer` through Media
 Foundation) need two runner fixes, not in GE-Proton11-17 (black screen there):

@@ -144,7 +144,13 @@ fn remove_mod_calls(m: &wal_payload_common::mono::Mono, image: P) {
     }
 }
 
+/// A class name's namespace and name (`UnityEngine.UI.CanvasScaler`; `Outer/Inner` nested).
+fn split(name: &str) -> (&str, &str) {
+    name.rsplit_once('.').unwrap_or(("", name))
+}
+
 /// Each `ldfld <field>` of a method's IL made a constant: `pop; ldc.i4.<value>; nop; nop; nop`.
+/// Classes by full name (`UnityEngine.UI.CanvasScaler`).
 fn constant_field(m: &wal_payload_common::mono::Mono, image: P, class: &str, method: &str, field_class: &str, field: &str, value: u8) {
     type FieldToken = unsafe extern "C" fn(P) -> u32;
     static TOKEN: OnceLock<Option<FieldToken>> = OnceLock::new();
@@ -152,13 +158,15 @@ fn constant_field(m: &wal_payload_common::mono::Mono, image: P, class: &str, met
         let module = unsafe { GetModuleHandleW(windows_sys::w!("mono-2.0-bdwgc.dll")) };
         unsafe { GetProcAddress(module, c"mono_class_get_field_token".as_ptr().cast()) }.map(|f| unsafe { std::mem::transmute::<_, FieldToken>(f) })
     });
-    let f = m.field(m.class(image, "", field_class), field);
+    let (namespace, name) = split(field_class);
+    let f = m.field(m.class(image, namespace, name), field);
     let (Some(token), false) = (token, f.is_null()) else {
         log!("mastersniper: {field_class}.{field} not found: {class}.{method} left");
         return;
     };
     let token = unsafe { token(f) }.to_le_bytes();
-    let Some(il) = m.il_code(m.method(m.class(image, "", class), method, 0)) else {
+    let (namespace, name) = split(class);
+    let Some(il) = m.il_code(m.method(m.class(image, namespace, name), method, 0)) else {
         log!("mastersniper: {class}.{method} not found: {field} left");
         return;
     };
@@ -399,6 +407,26 @@ fn language() -> u8 {
     }
 }
 
+/// The game's canvases (laid out for 1080x1920, scaled to the screen's width: cut at the top and
+/// bottom of a landscape screen) fitted to the screen whole: `CanvasScaler`'s match mode read as
+/// `Expand` (the smaller of the two scales), `WAL_UNITY_LANDSCAPE=1` (`mastersniper_wide.rs`).
+fn landscape_ui(m: &wal_payload_common::mono::Mono) {
+    let start = Instant::now();
+    let ui = loop {
+        let ui = m.image("UnityEngine.UI");
+        if !ui.is_null() {
+            break ui;
+        }
+        if start.elapsed() > Duration::from_secs(60) {
+            log!("mastersniper: UnityEngine.UI not loaded: the UI keeps its portrait layout");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    };
+    // ScreenMatchMode.Expand
+    constant_field(m, ui, "UnityEngine.UI.CanvasScaler", "HandleScaleWithScreenSize", "UnityEngine.UI.CanvasScaler", "m_ScreenMatchMode", 1);
+}
+
 /// Once Mono has loaded the game: its IL patched, then the board.
 fn mono_hooks() {
     let start = Instant::now();
@@ -428,6 +456,10 @@ fn mono_hooks() {
         constant_field(m, image, "MSFlowLogin", "On", "AssetGameSettingsData/GameSettingsData", "useLicence", 0);
         constant_field(m, image, "MSMain", "InitGameSettingsData", "AssetGameSettingsData/GameSettingsData", "setDefaultLanguage", 1);
         constant_field(m, image, "MSMain", "InitGameSettingsData", "AssetGameSettingsData/GameSettingsData", "language", language());
+        if crate::mastersniper_wide::enabled() {
+            landscape_ui(m);
+            crate::mastersniper_wide::setup(m, image);
+        }
         // the generic singleton's statics exist once Unity has started the game's scripts
         let mut tries = 0;
         let game = loop {
@@ -446,6 +478,7 @@ fn mono_hooks() {
 }
 
 pub fn init() {
+    crate::topgun2_landscape::start(crate::mastersniper_wide::in_level, false);
     std::thread::spawn(mono_hooks);
     log!("mastersniper: two guns into the game's I/O, the mod's calls removed");
 }

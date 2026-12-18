@@ -215,7 +215,7 @@ fn game_state(m: &wal_payload_common::mono::Mono) {
 }
 
 pub fn init() {
-    crate::topgun2_landscape::start(in_level);
+    crate::topgun2_landscape::start(in_level, true);
     std::thread::spawn(replace);
 }
 

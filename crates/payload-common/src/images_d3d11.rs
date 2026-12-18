@@ -51,6 +51,49 @@ pub fn read_png(path: &std::path::Path) -> Result<Image, String> {
     Ok(Image { w: info.width, h: info.height, bgra })
 }
 
+/// Reads an uncompressed 24- or 32-bit BMP file (bottom-up or top-down rows).
+pub fn read_bmp(path: &std::path::Path) -> Result<Image, String> {
+    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    parse_bmp(&data).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn parse_bmp(data: &[u8]) -> Result<Image, String> {
+    let u16_at = |o: usize| data.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let u32_at = |o: usize| data.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    if data.get(..2) != Some(b"BM") {
+        return Err("not a BMP".into());
+    }
+    let (Some(offset), Some(w), Some(h), Some(bits), Some(compression)) = (u32_at(10), u32_at(18), u32_at(22), u16_at(28), u32_at(30)) else {
+        return Err("truncated header".into());
+    };
+    let (h, top_down) = (h as i32, (h as i32) < 0);
+    let (w, h) = (w as usize, h.unsigned_abs() as usize);
+    // BI_RGB; BI_BITFIELDS for a 32-bit BGRA one
+    if !(bits == 24 && compression == 0 || bits == 32 && (compression == 0 || compression == 3)) {
+        return Err(format!("{bits}-bit, compression {compression}: unsupported"));
+    }
+    let bytes = bits as usize / 8;
+    let stride = (w * bytes).div_ceil(4) * 4;
+    let pixels = data.get(offset as usize..offset as usize + stride * h).ok_or("truncated pixels")?;
+    let mut bgra = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        let row = &pixels[if top_down { y } else { h - 1 - y } * stride..][..w * bytes];
+        for p in row.chunks_exact(bytes) {
+            // a 32-bit BI_RGB's fourth byte is unused: opaque
+            bgra.extend_from_slice(&[p[0], p[1], p[2], if bytes == 4 && compression == 3 { p[3] } else { 0xFF }]);
+        }
+    }
+    Ok(Image { w: w as u32, h: h as u32, bgra })
+}
+
+/// Reads a PNG or BMP file (by its content).
+pub fn read_image(path: &std::path::Path) -> Result<Image, String> {
+    let mut magic = [0u8; 2];
+    use std::io::Read;
+    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut magic)).map_err(|e| format!("{}: {e}", path.display()))?;
+    if &magic == b"BM" { read_bmp(path) } else { read_png(path) }
+}
+
 /// One quad: an image (its index) over `rect` (left, top, width, height: fractions of the back
 /// buffer, parts outside it clipped).
 pub struct Quad {
@@ -301,4 +344,29 @@ fn draw(r: &Resources, context: P, back: P, (w, h): (f32, f32), quads: &[Quad]) 
     com!(r.context1, 131, fn(P, *mut P) -> (), previous, std::ptr::null_mut());
     release(previous);
     release(rtv);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bmp_24_bottom_up() {
+        // 2x2, 24-bit: rows padded to 8 bytes, the bottom row first
+        let mut bmp = b"BM".to_vec();
+        bmp.extend_from_slice(&[0; 8]);
+        bmp.extend_from_slice(&54u32.to_le_bytes());
+        bmp.extend_from_slice(&40u32.to_le_bytes());
+        bmp.extend_from_slice(&2u32.to_le_bytes());
+        bmp.extend_from_slice(&2u32.to_le_bytes());
+        bmp.extend_from_slice(&1u16.to_le_bytes());
+        bmp.extend_from_slice(&24u16.to_le_bytes());
+        bmp.extend_from_slice(&[0; 24]);
+        bmp.extend_from_slice(&[1, 2, 3, 4, 5, 6, 0, 0]);
+        bmp.extend_from_slice(&[7, 8, 9, 10, 11, 12, 0, 0]);
+        let image = parse_bmp(&bmp).unwrap();
+        assert_eq!((image.w, image.h), (2, 2));
+        assert_eq!(&image.bgra[..8], &[7, 8, 9, 255, 10, 11, 12, 255]);
+        assert_eq!(&image.bgra[8..], &[1, 2, 3, 255, 4, 5, 6, 255]);
+    }
 }

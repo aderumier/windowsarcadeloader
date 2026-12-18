@@ -319,6 +319,8 @@ mod marssortie;
 #[cfg(target_arch = "x86")]
 mod mastersniper;
 #[cfg(target_arch = "x86")]
+mod mastersniper_wide;
+#[cfg(target_arch = "x86")]
 mod monsterous;
 #[cfg(target_arch = "x86")]
 mod monstereye;
@@ -412,9 +414,10 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, reserved: *mut c
         return 1;
     }
     if reason == DLL_PROCESS_ATTACH {
-        // Only Top Gun 2 changes its portrait setup and draws a dynamic landscape bezel.
+        // Top Gun 2 and Master Sniper change their portrait setup and draw a dynamic landscape
+        // bezel.
         let board = std::env::var("WAL_ARCADEPC_BOARD").unwrap_or_default();
-        if board.trim() == "jxcamera" {
+        if matches!(board.trim(), "jxcamera" | "mastersniper") {
             topgun2_landscape::prepare();
         }
         // DCOP on a screen other than 1920x1080: its 1920x1080 desktop

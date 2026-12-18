@@ -41,6 +41,10 @@ env:
   WAL_BEZEL_FIT: "1"
   # the game's language (its operator setting, at each start)
   WAL_MASTERSNIPER_LANGUAGE: english
+  # "1": a 16:9 screen, the stages full screen with their HUD spread to the corners, the menus,
+  # attract and loading in the bezel (the portrait setup above undone by the payload); "0": the
+  # cabinet's portrait picture
+  WAL_UNITY_LANDSCAPE: "1"
 
 input:
   # each gun (or mouse) aims, its trigger shoots
@@ -50,6 +54,14 @@ input:
     offscreen: b6
 
 options:
+  - title: Display
+    options:
+      - key: WAL_UNITY_LANDSCAPE
+        label: Landscape
+        kind: bool
+        description: >-
+          On: the stages full screen on a 16:9 screen, the HUD spread to the corners; the menus,
+          attract and loading screens in the bezel. Off: the cabinet's portrait picture.
   - title: Game
     options:
       - key: WAL_MASTERSNIPER_LANGUAGE
