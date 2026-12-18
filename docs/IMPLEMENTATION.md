@@ -8520,6 +8520,22 @@ is not on the image. The playable copy is rebuilt from what is readable:
     gets a 64x64 RGBA32 soft white dot (`DotTexture`, premultiplied: right for the additive and
     the alpha-blended effect shaders), the effect's own colours and motion kept. Character and
     building textures are left out (a dot on a body).
+  - *Unbound textures* (`lost-objects.tsv`, `retarget.tsv`, `LightmapIndexes()`): a texture a
+    shader samples with nothing bound reads black under Wine, stale video memory on native
+    Windows. Lost reflection cube maps (9, 247 materials) get a copy of the readable Blurry Cube
+    (kind `cubemap`); the materials whose `_CubeMap`/`_Cube` is empty (the T4M terrains: Stage
+    3's mountains, the aquarium's sea bed) are given it too (`(empty)` rows); the two lost
+    skyboxes (sharedassets67:2, Stage 3's first scenes; sharedassets26:48, the loading scene)
+    become sky materials on the generated faces (kind `material`, stand-in `sky`); renderers
+    still marked lightmapped in a scene whose lightmaps are lost (or that has none, no scene of
+    its stage having one: Unity 4 keeps one table, a cut scene may index its stage scene's) are
+    unmarked (Stage 3's hillside plants drew the lightmap pass with unity_Lightmap unbound).
+  - *Native Windows: DXVK*: on Windows' own Direct3D 9 (NVIDIA) the game's TMD terrain shaders
+    drew blinking green, magenta and white specks over Stage 3's hills and the aquarium's sea
+    bed (Unity's Diffuse on the same meshes, or forward rendering, were clean: the TMD programs'
+    math through the deferred light buffer); DXVK, as under Wine, draws them right. The launcher
+    uses DXVK on Windows when the runner folder holds it: the standalone Monster Eye folder ships
+    `wine-runners/<runner>/lib/wine/dxvk/i386-windows` (the runner's), no other install does.
   - *Wanted decodes* (fully encrypted, no partial decode: what a decode of each would bring back,
     the rebuild restoring the whole objects on its own, `recovered-objects.tsv`):
     - sharedassets35: Stage 1-2 cut 06-08's second camera clip, the king crab and small crabs

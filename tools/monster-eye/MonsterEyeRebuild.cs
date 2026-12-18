@@ -196,7 +196,7 @@ sealed class Writer
 
 public static class MonsterEyeRebuild
 {
-    const short GameObjectClass = 1, TransformClass = 4, MaterialClass = 21, TextureClass = 28, MeshClass = 43, ShaderClass = 48, ScriptMapperClass = 94, MonoScriptClass = 115;
+    const short GameObjectClass = 1, TransformClass = 4, MaterialClass = 21, TextureClass = 28, CubemapClass = 89, MeshClass = 43, ShaderClass = 48, ScriptMapperClass = 94, MonoScriptClass = 115;
 
     sealed class StandIn
     {
@@ -448,8 +448,10 @@ public static class MonsterEyeRebuild
             var file = new SerializedFile { DataAlign = 16, UserInfo = StandInMarker };
             // the materials' shader: a path ID no file references (max + 1 was a lost mesh's ID
             // in sharedassets25 and 125: MeshFilters linked their renderers into a shader, a crash)
-            const long hidden = int.MaxValue, lit = int.MaxValue - 1;
-            int litMaterials = 0;
+            const long hidden = int.MaxValue, lit = int.MaxValue - 1, sky = int.MaxValue - 2;
+            int litMaterials = 0, skyMaterials = 0;
+            // a sky material's faces (path IDs below its shader's), in m_TexEnvs' order (by name)
+            string[] faces = { "back", "down", "front", "left", "right", "up" };
             int shaders = 0, materials = 0, textures = 0, meshes = 0;
             foreach (var c in group)
             {
@@ -466,6 +468,17 @@ public static class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
                     materials++;
                 }
+                else if (c[2] == "material" && c[3] == "sky")
+                {
+                    // Material: name, the sky stand-in shader, keywords, render queue, the six faces
+                    // (generated, in this file), no float, _Tint grey (RenderFX/Skybox's default)
+                    var w = new Writer().Str(c[4].Length > 0 ? c[4] : "Lost sky").Int(0).Int((int)sky).Int(0).Int(-1).Int(faces.Length);
+                    for (int f = 0; f < faces.Length; f++)
+                        w.Str("_" + char.ToUpper(faces[f][0]) + faces[f].Substring(1) + "Tex").Int(0).Int((int)(sky - 1 - f)).Float(1).Float(1).Float(0).Float(0);
+                    var data = w.Int(0).Int(1).Str("_Tint").Float(0.5f).Float(0.5f).Float(0.5f).Float(0.5f).Bytes();
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
+                    skyMaterials++;
+                }
                 else if (c[2] == "material" && c[3].StartsWith("lit:"))
                 {
                     // Material: name, shader, keywords, render queue, _MainTex (a texture of this
@@ -475,6 +488,19 @@ public static class MonsterEyeRebuild
                         .Int(0).Int(1).Str("_Color").Float(1).Float(1).Float(1).Float(1).Bytes();
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
                     litMaterials++;
+                }
+                else if (c[2] == "cubemap")
+                {
+                    // a readable cube map's copy (Cubemap: Texture2D's fields, its six faces, the
+                    // source textures), under the lost name
+                    int colon = c[3].IndexOf(':');
+                    long from = long.Parse(c[3].Substring(colon + 1));
+                    var copy = SerializedFile.Read(Path.Combine(folder, c[3].Substring(0, colon))).Objects
+                        .Single(o => o.PathId == from && o.ClassId == CubemapClass).Data;
+                    int rest = 4 + (BitConverter.ToInt32(copy, 0) + 3) / 4 * 4;
+                    var data = new Writer().Str(c[4]).Bytes().Concat(copy.Skip(rest)).ToArray();
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = CubemapClass, ClassId = CubemapClass, Data = data });
+                    textures++;
                 }
                 else if (c[2] == "texture")
                 {
@@ -490,13 +516,22 @@ public static class MonsterEyeRebuild
                 else
                     throw new InvalidDataException(table + ": unknown row " + string.Join(" ", c));
             }
+            if (skyMaterials > 0)
+            {
+                const string name = "Hidden/MonsterEye/Sky stand-in";
+                file.Objects.Add(new SerializedFile.Obj { PathId = sky, TypeId = ShaderClass, ClassId = ShaderClass, Data = shader(name, template("skybox", name)) });
+                for (int f = 0; f < faces.Length; f++)
+                    file.Objects.Add(new SerializedFile.Obj { PathId = sky - 1 - f, TypeId = TextureClass, ClassId = TextureClass, Data = SkyTexture("Sky_" + faces[f], faces[f]) });
+                materials += skyMaterials;
+                textures += faces.Length;
+            }
             if (litMaterials > 0)
             {
                 const string name = "Hidden/MonsterEye/Lit stand-in";
                 file.Objects.Add(new SerializedFile.Obj { PathId = lit, TypeId = ShaderClass, ClassId = ShaderClass, Data = shader(name, template("surface", name)) });
                 materials += litMaterials;
             }
-            if (materials - litMaterials > 0)
+            if (materials - litMaterials - skyMaterials > 0)
             {
                 const string name = "Hidden/MonsterEye/Lost material";
                 file.Objects.Add(new SerializedFile.Obj { PathId = hidden, TypeId = ShaderClass, ClassId = ShaderClass, Data = shader(name, template("invisible", name)) });
@@ -970,8 +1005,10 @@ public static class MonsterEyeRebuild
     {
         if (!File.Exists(table))
             return;
-        var rows = File.ReadAllLines(table).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t'))
-            .ToDictionary(c => c[0] + ":" + c[1], c => new { File = c[2], Id = long.Parse(c[3]) });
+        var all = File.ReadAllLines(table).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t')).ToList();
+        var rows = all.Where(c => c[0] != "(empty)").ToDictionary(c => c[0] + ":" + c[1], c => new { File = c[2], Id = long.Parse(c[3]) });
+        // "(empty)" rows: a texture property left empty in materials, given a readable texture
+        var empty = all.Where(c => c[0] == "(empty)").ToDictionary(c => c[1], c => new { File = c[2], Id = long.Parse(c[3]) });
         const short MonoBehaviourClass = 114;
         const int EffectObjectSlot = 1279;
         foreach (string path in Directory.GetFiles(folder).Where(p => { var n = Path.GetFileName(p); return n.StartsWith("level") || n.EndsWith(".assets"); }).OrderBy(p => p))
@@ -980,11 +1017,44 @@ public static class MonsterEyeRebuild
             try { file = SerializedFile.Read(path); } catch (InvalidDataException) { continue; }
             if (file.UserInfo == StandInMarker)
                 continue;
+            // the script components' MonoScripts (sharedassets0): none in a file of materials only
             int shared0 = file.Externals.FindIndex(e => e.Path == "sharedassets0.assets") + 1;
-            if (shared0 == 0)
-                continue;
             int changed = 0;
-            foreach (var o in file.Objects.Where(o => o.ClassId == MonoBehaviourClass && o.Data.Length >= 28))
+            Func<string, int> external = name =>
+            {
+                int at = file.Externals.FindIndex(e => e.Path == name) + 1;
+                if (at == 0)
+                {
+                    file.Externals.Add(new SerializedFile.External { Guid = new byte[16], Type = 0, Path = name });
+                    at = file.Externals.Count;
+                }
+                return at;
+            };
+            foreach (var o in file.Objects.Where(o => o.ClassId == MaterialClass && empty.Count > 0))
+            {
+                // Material (4.6): name, shader, keywords, render queue, then the texture
+                // properties: name, texture, scale, offset each
+                var d = o.Data;
+                Func<int, int> skip = at => at + 4 + (BitConverter.ToInt32(d, at) + 3) / 4 * 4;
+                int p = skip(0) + 8;
+                p = skip(p) + 4;
+                int count = BitConverter.ToInt32(d, p);
+                p += 4;
+                for (int i = 0; i < count && p + 4 <= d.Length; i++)
+                {
+                    string prop = Encoding.UTF8.GetString(d, p + 4, BitConverter.ToInt32(d, p));
+                    p = skip(p);
+                    if (empty.ContainsKey(prop) && BitConverter.ToInt32(d, p) == 0 && BitConverter.ToInt32(d, p + 4) == 0)
+                    {
+                        var to = empty[prop];
+                        Array.Copy(BitConverter.GetBytes(external(to.File)), 0, d, p, 4);
+                        Array.Copy(BitConverter.GetBytes((int)to.Id), 0, d, p + 4, 4);
+                        changed++;
+                    }
+                    p += 8 + 16;
+                }
+            }
+            foreach (var o in file.Objects.Where(o => shared0 > 0 && o.ClassId == MonoBehaviourClass && o.Data.Length >= 28))
             {
                 var d = o.Data;
                 // MonoBehaviour: game object, enabled, script, name
@@ -1003,12 +1073,7 @@ public static class MonsterEyeRebuild
                     var to = rows.ContainsKey(file.Externals[fileId - 1].Path + ":" + id) ? rows[file.Externals[fileId - 1].Path + ":" + id] : null;
                     if (to == null)
                         continue;
-                    int target = file.Externals.FindIndex(e => e.Path == to.File) + 1;
-                    if (target == 0)
-                    {
-                        file.Externals.Add(new SerializedFile.External { Guid = new byte[16], Type = 0, Path = to.File });
-                        target = file.Externals.Count;
-                    }
+                    int target = external(to.File);
                     Array.Copy(BitConverter.GetBytes(target), 0, d, pptr, 4);
                     Array.Copy(BitConverter.GetBytes((int)to.Id), 0, d, pptr + 4, 4);
                     changed++;
@@ -1018,7 +1083,94 @@ public static class MonsterEyeRebuild
                 continue;
             file.DataAlign = BigEndian(File.ReadAllBytes(path), 12);
             Replace(path, p => File.WriteAllBytes(p, file.Write()));
-            Console.WriteLine("{0}: {1} lost prefab references retargeted", Path.GetFileName(path), changed);
+            Console.WriteLine("{0}: {1} lost or empty references retargeted", Path.GetFileName(path), changed);
+        }
+    }
+
+    /// Scenes whose lightmaps are lost keep renderers marked as lightmapped (Stage 3's hillside
+    /// plants: index 0 and 2 of a table of none): Unity draws them with the lightmap pass and
+    /// unity_Lightmap unbound, black under Wine, stale video memory on native Windows (green and
+    /// magenta specks). Their lightmap index set to 255 (none), in place, in a scene whose own
+    /// lightmaps are all lost, or that has none of its own when no scene of its stage (the scene
+    /// name's StageN-N, BuildSettings) has a readable one (Unity 4 keeps one lightmap table: a cut
+    /// scene's renderers may index its stage scene's).
+    static void LightmapIndexes(string folder)
+    {
+        const short LightmapSettingsClass = 157, MeshRendererClass = 23, SkinnedMeshRendererClass = 137, BuildSettingsClass = 141;
+        // BuildSettings: the scenes' paths, level N's at N
+        var build = SerializedFile.Read(Path.Combine(folder, "mainData")).Objects.Single(o => o.ClassId == BuildSettingsClass).Data;
+        var scenes = new List<string>();
+        for (int i = 0, n = BitConverter.ToInt32(build, 0), at = 4; i < n; i++)
+        {
+            int len = BitConverter.ToInt32(build, at);
+            scenes.Add(Encoding.UTF8.GetString(build, at + 4, len));
+            at += 4 + (len + 3) / 4 * 4;
+        }
+        Func<int, string> stage = level =>
+        {
+            string[] parts = Path.GetFileNameWithoutExtension(scenes[level]).Split('_');
+            return parts[0] == "Stage" && parts.Length > 1 ? parts[1] : parts[0];
+        };
+        var cache = new Dictionary<string, HashSet<long>>();
+        Func<string, long, bool> exists = (name, id) =>
+        {
+            HashSet<long> ids;
+            if (!cache.TryGetValue(name, out ids))
+            {
+                ids = new HashSet<long>();
+                try { ids = new HashSet<long>(SerializedFile.Read(Path.Combine(folder, name)).Objects.Where(o => o.ClassId == TextureClass).Select(o => o.PathId)); }
+                catch (Exception) { }
+                cache[name] = ids;
+            }
+            return ids.Contains(id);
+        };
+        // each scene's lightmaps: readable, lost, or none of its own (empty table, null entries)
+        var state = new Dictionary<int, string>();
+        var files = new Dictionary<int, SerializedFile>();
+        for (int level = 0; level < scenes.Count; level++)
+        {
+            string path = Path.Combine(folder, "level" + level);
+            SerializedFile file;
+            try { file = SerializedFile.Read(path); } catch (Exception) { continue; }
+            var settings = file.Objects.FirstOrDefault(o => o.ClassId == LightmapSettingsClass);
+            if (settings == null)
+                continue;
+            // LightmapSettings: light probes, then the lightmaps (far, near references each)
+            var d = settings.Data;
+            int count = BitConverter.ToInt32(d, 8);
+            bool readable = false, lost = false;
+            for (int i = 0; i < count; i++)
+            {
+                int fileId = BitConverter.ToInt32(d, 12 + i * 16);
+                long id = BitConverter.ToInt32(d, 16 + i * 16);
+                if (id == 0)
+                    continue;
+                bool ok = fileId == 0 ? file.Objects.Any(o => o.PathId == id && o.ClassId == TextureClass)
+                    : fileId <= file.Externals.Count && exists(file.Externals[fileId - 1].Path, id);
+                if (ok) readable = true; else lost = true;
+            }
+            state[level] = readable ? "readable" : lost ? "lost" : "none";
+            files[level] = file;
+        }
+        var lit = new HashSet<string>(state.Where(kv => kv.Value == "readable").Select(kv => stage(kv.Key)));
+        foreach (var kv in state.OrderBy(kv => kv.Key))
+        {
+            if (kv.Value == "readable" || (kv.Value == "none" && lit.Contains(stage(kv.Key))))
+                continue;
+            var file = files[kv.Key];
+            // Renderer: game object, enabled, cast shadows, receive shadows, lightmap index
+            int changed = 0;
+            foreach (var o in file.Objects.Where(o => (o.ClassId == MeshRendererClass || o.ClassId == SkinnedMeshRendererClass) && o.Data.Length > 11 && o.Data[11] != 0xFF))
+            {
+                o.Data[11] = 0xFF;
+                changed++;
+            }
+            if (changed == 0)
+                continue;
+            string path = Path.Combine(folder, "level" + kv.Key);
+            file.DataAlign = BigEndian(File.ReadAllBytes(path), 12);
+            Replace(path, p => File.WriteAllBytes(p, file.Write()));
+            Console.WriteLine("level{0} ({1}): {2} renderers no longer lightmapped (lightmaps {3})", kv.Key, Path.GetFileNameWithoutExtension(scenes[kv.Key]), changed, kv.Value);
         }
     }
 
@@ -1218,6 +1370,7 @@ public static class MonsterEyeRebuild
         EmptyFiles(data);
         DamagedObjects(data, args[5]);
         Retarget(data, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[3])), "retarget.tsv"));
+        LightmapIndexes(data);
         return 0;
     }
 }

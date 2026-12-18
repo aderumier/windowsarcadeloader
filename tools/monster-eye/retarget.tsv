@@ -2,3 +2,6 @@
 # burst), pointed at a readable prefab of the same kind (MonsterEyeRebuild Retarget()).
 # lost file	path id	replacement file	path id	why
 sharedassets37.assets	68	sharedassets46.assets	56	the flying fish's death burst (215 onDie, lost with sharedassets37's partial prefabs): Ef_Die_Puffer, a fish's
+# (empty) rows: a material texture property left empty, given a readable texture
+(empty)	_CubeMap	sharedassets27.assets	185	T4M and TMD materials with no reflection cube (the Stage 3 mountains TerrainB004, stage3_scene3_floor, the aquarium's Scene01A_Seabed_01): unbound, native Windows sampled stale video memory (blinking specks), Wine black; Blurry Cube
+(empty)	_Cube	sharedassets27.assets	185	the same for Monster Shader and HardSurface's _Cube

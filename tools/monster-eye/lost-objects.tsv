@@ -1,6 +1,6 @@
 # Monster Eye 5D: objects of encrypted asset files that readable files reference, and their
 # stand-ins (MonsterEyeRebuild replaces each listed file with them; docs/IMPLEMENTATION.md).
-# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, sky:<face>, color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object>, for a material invisible or lit:<texture path id>)	shader or texture name	why
+# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, sky:<face>, color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object>, for a material invisible, sky or lit:<texture path id>, for a cubemap <file>:<path id> of a readable one)	shader or texture name	why
 sharedassets2.assets	2	material	invisible		lost material of 434 ParticleSystemRenderer
 sharedassets2.assets	3	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets2.assets	4	material	invisible		lost material of 30 ParticleSystemRenderer
@@ -315,3 +315,14 @@ sharedassets27.assets	34	texture	sky:front	Sunny1_front	lost face of Sunny1 Skyb
 sharedassets27.assets	58	texture	sky:left	Sunny1_left	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
 sharedassets27.assets	32	texture	sky:right	Sunny1_right	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
 sharedassets27.assets	65	texture	sky:up	Sunny1_up	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
+sharedassets67.assets	2	material	sky	Lost sky	lost skybox of Stage 3's Scene01, Scene03 and Cut06 (the train's start): no skybox, the native Windows driver left old pixels behind the scenery (pixelated, blinking); the generated sunny sky
+sharedassets26.assets	48	material	sky	Lost sky	lost skybox of Stage_Load and Stage 1-1's Cut34: as sharedassets67's
+sharedassets2.assets	410	cubemap	sharedassets27.assets:185	Lost cube 410	lost reflection cube map of 159 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
+sharedassets2.assets	411	cubemap	sharedassets27.assets:185	Lost cube 411	lost reflection cube map of 25 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
+sharedassets2.assets	412	cubemap	sharedassets27.assets:185	Lost cube 412	lost reflection cube map of 10 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
+sharedassets16.assets	171	cubemap	sharedassets27.assets:185	Lost cube 171	lost reflection cube map of 3 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
+sharedassets16.assets	172	cubemap	sharedassets27.assets:185	Lost cube 172	lost reflection cube map of 5 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
+sharedassets16.assets	173	cubemap	sharedassets27.assets:185	Lost cube 173	lost reflection cube map of 17 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
+sharedassets16.assets	174	cubemap	sharedassets27.assets:185	Lost cube 174	lost reflection cube map of 15 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
+sharedassets15.assets	32	cubemap	sharedassets27.assets:185	Lost cube 32	lost reflection cube map of 10 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
+sharedassets26.assets	350	cubemap	sharedassets27.assets:185	Lost cube 350	lost reflection cube map of 3 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
