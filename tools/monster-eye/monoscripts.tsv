@@ -718,7 +718,6 @@
 1032	Assembly-CSharp.dll		CameraTarget	layout+references unique; 9 components
 1034	Assembly-CSharp.dll		CombatObjectExternalDataImporter	no readable component: a remaining class
 1035	Assembly-CSharp-firstpass.dll		ContrastStretchEffect	no readable component: a remaining class
-1036	Assembly-CSharp.dll		MemoryInfo	layout+references 98 candidates, GameObject names; 1 components
 1037	Assembly-CSharp.dll		UISelectStageLogic	layout+references unique; 1 components
 1038	Assembly-CSharp.dll		OnHitFlickerEffect	layout+references 10 candidates, GameObject names; 65 components
 1040	Assembly-CSharp.dll		UISafetyWarningLogic	layout+references 25 candidates, GameObject names; 1 components

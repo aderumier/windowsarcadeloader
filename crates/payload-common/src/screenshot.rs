@@ -1584,6 +1584,21 @@ unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window:
         }
     }
     let mut hr = unsafe { orig(d3d, adapter, kind, window, flags, params, out) };
+    // D3DERR_DEVICELOST: native Windows' Direct3D 9 refuses devices for a while (the screen
+    // not ready); tried again for up to 10 s. Monster Eye 5D's Unity got it on the box twice
+    // in a row, then fell back to Direct3D 11 for good: its rebuilt shaders are Direct3D 9
+    // only (black screen). Wine never answers it.
+    if hr as u32 == 0x8876_0868 {
+        log!("d3d9: CreateDevice: device lost, tried again for up to 10 s");
+        for attempt in 1..=40 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            hr = unsafe { orig(d3d, adapter, kind, window, flags, params, out) };
+            if hr as u32 != 0x8876_0868 {
+                log!("d3d9: CreateDevice after {attempt} more attempt(s): {hr:#x}");
+                break;
+            }
+        }
+    }
     if hr < 0 {
         log!("d3d9: CreateDevice adapter {adapter} type {kind} focus window {window:?} refused {hr:#x}");
         unsafe { log_failure(hr, params, flags) };
