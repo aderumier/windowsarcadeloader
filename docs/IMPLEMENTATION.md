@@ -8474,6 +8474,15 @@ is not on the image. The playable copy is rebuilt from what is readable:
     trigger names). Without them every stage ran on the camera's default bloom and tone
     mapping, about twice as bright as the cabinet. The surface stand-ins are lit now (vertex
     lights, ambient and lightmaps: fixed-function VertexLit passes) instead of unlit.
+  - *Monsters too bright* (`lost-objects.tsv`): the rat, crabs, scorpion and flies use 6 lost
+    `HunterGeneral/TMDShader` variants. The VertexLit stand-in added every scene light at
+    double strength; the game's shader takes ambient (SH) per pixel and weights the direct
+    light low, with normal, specular and reflection maps, so the monsters came out white. Each
+    lost variant now gets the compiled script of a readable sibling for the same features
+    (stand-in column `<file>:<path id>`, under the lost name): NM SC S RF and (No Alpha
+    Cutoff) <- NM SC S RF CS, NM SC S EM RF AC <- NM SC S EM RF CS AC, S EM RF AC <- NM S EM
+    RF AC, NM SC S <- NM SC S EM PL (the extra maps' defaults do nothing), NM SC S EM RF <-
+    SC S EM RF (no normal map: no sibling with S, EM and RF that does not alpha-test).
     Chinatown's lightmaps (sharedassets26/27) are lost.
   - *Speaker test* (slot 730, `pins.tsv`): mainData's five 68-byte sound players (BGM, Roar,
     Environment, Snarl, Whoosh) are `SurroundSoundTestPlayer`s, the slot had no class:

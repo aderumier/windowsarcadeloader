@@ -413,12 +413,28 @@ public static class MonsterEyeRebuild
     /// readable files reference in them: shaders (standins/<template>.shader, the shader's name
     /// in place of %NAME%) and materials (lost with their textures: a material of a shader that
     /// draws nothing, instead of Unity's magenta for a renderer without one). Their other objects
-    /// stay lost, as they were.
+    /// stay lost, as they were. A shader's template "<file>:<path id>" is instead a readable
+    /// shader of the game, compiled for the same features (the lost TMDShader variants: a
+    /// sibling with the same programs and properties), under the lost shader's name.
     static void LostFiles(string folder, string table, string standins)
     {
         Func<string, string, string> template = (name, shaderName) =>
-            string.Join("\n", File.ReadAllLines(Path.Combine(standins, name + ".shader"))
-                .Where(l => !l.TrimStart().StartsWith("//"))).Replace("%NAME%", shaderName) + "\n";
+        {
+            int colon = name.IndexOf(':');
+            if (colon < 0)
+                return string.Join("\n", File.ReadAllLines(Path.Combine(standins, name + ".shader"))
+                    .Where(l => !l.TrimStart().StartsWith("//"))).Replace("%NAME%", shaderName) + "\n";
+            long id = long.Parse(name.Substring(colon + 1));
+            var data = SerializedFile.Read(Path.Combine(folder, name.Substring(0, colon))).Objects
+                .Single(o => o.PathId == id && o.ClassId == ShaderClass).Data;
+            // Shader: name, then the script (both 4-byte aligned strings)
+            int at = 4 + (BitConverter.ToInt32(data, 0) + 3) / 4 * 4;
+            string script = System.Text.Encoding.UTF8.GetString(data, at + 4, BitConverter.ToInt32(data, at));
+            int line = script.IndexOf('\n');
+            if (!script.StartsWith("Shader \"") || line < 0)
+                throw new InvalidDataException(name + ": not a shader script");
+            return "Shader \"" + shaderName + "\" {" + script.Substring(line);
+        };
         Func<string, string, byte[]> shader = (name, script) =>
             new Writer().Str(name.Replace("/", " - ")).Str(script).Str("").Int(0).Bool(true).Align().Bytes();
         var rows = File.ReadAllLines(table).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t'));
