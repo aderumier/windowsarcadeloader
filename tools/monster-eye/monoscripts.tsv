@@ -182,7 +182,7 @@
 261	Assembly-CSharp-firstpass.dll		WaterTile	layout+references 26 candidates, GameObject names; 1 components
 262	Assembly-CSharp.dll		UICamera	layout+references unique; 2 components
 263	Assembly-CSharp.dll		WeaponStateGameDataSwitcher	layout+references 100 candidates, GameObject names; 1 components
-265	Assembly-CSharp.dll		CombatObjectEffectTagTriggerAction	layout+references 33 candidates, GameObject names; 332 components
+265	Assembly-CSharp.dll		CombatObjectAudioPlayTriggerAction	layout recheck: a combat object and an AudioPlayData array (sound id, weight: boss_big_hurt 1.0, empty in 63); was CombatObjectEffectTagTriggerAction, whose empty tag threw in the weak points' death chain (Stage 1-2 boss never died)
 266	Assembly-CSharp.dll		BulletHolePool	no readable component: a remaining class
 267	Assembly-CSharp.dll		LightmapSettingAddTriggerAction	layout recheck: scene4_11-2 beside a RendererTriggerAction: lightmap records; 1 component
 268	Assembly-CSharp-firstpass.dll		DS_SkinnedDecalProjectorGroup	layout+references 96 candidates, GameObject names; 1 components
@@ -306,7 +306,7 @@
 433	Assembly-CSharp.dll		AnyCombatAttackSuccessTriggerCondition	layout+references 4 candidates, GameObject names; 6 components
 434	Assembly-CSharp.dll		PlayIdleAnimations	no readable component: a remaining class
 435	Assembly-CSharp.dll		FaceAnimController	no readable component: a remaining class
-438	Assembly-CSharp.dll		WeaknessHitframeDamageReceiver	pinned: WeaknessHitframeDamageReceiver (no fields; on 1490 "status" objects, nearly always with 1241)
+438	Assembly-CSharp.dll		SceneDamageReceiver	pinned: SceneDamageReceiver (no fields; on 1490 "status" objects, nearly always with 1241: monsters an explosion can hurt; was WeaknessHitframeDamageReceiver, swapped with 962 by the weak point groups that damage their monster)
 439	Assembly-CSharp-firstpass.dll		DS_Decals	no readable component: a remaining class
 440	Assembly-CSharp.dll		QTESequenceExitTriggerAction	layout+references 20 candidates, GameObject names; 11 components
 441	Assembly-CSharp.dll		SpringPosition	no readable component: a remaining class
@@ -331,7 +331,7 @@
 465	Assembly-CSharp.dll		AVProWindowsMediaMaterialMappingDemo	no readable component: a remaining class
 466	Assembly-UnityScript.dll		BloomAndFlares	no readable component: a remaining class
 467	Assembly-CSharp.dll		NIGenerateImageMaterial	no readable component: a remaining class
-468	Assembly-CSharp.dll		CombatObjectAudioPlayTriggerAction	no readable component: a remaining class
+468	Assembly-CSharp.dll		CombatObjectEffectTagTriggerAction	no readable component: a remaining class
 470	Assembly-CSharp.dll		lineChart3D	no readable component: a remaining class
 471	Assembly-CSharp.dll		Ops_DayReportPage	no readable component: a remaining class
 472	Assembly-CSharp.dll		AttachGround	no readable component: a remaining class
@@ -457,7 +457,7 @@
 661	Assembly-CSharp.dll		TweenPanelSoft	layout+references 6 candidates, GameObject names; 2 components
 662	UnityEngine.dll	UnityEngine	UserAuthorizationDialog	layout+references 99 candidates, GameObject names; 1 components
 664	Assembly-CSharp.dll		Cut	no readable component: a remaining class
-665	Assembly-CSharp.dll		UIImageButton	layout+references 19 candidates, GameObject names; 34 components
+665	Assembly-CSharp.dll		PlayerSpecialAttackSwitchFromSettingsTriggerAction	layout recheck: 34 components on monsters' onDie, the PlayerAddTriggerAction base alone (players 3, alive only); the only subclass without fields of its own (was UIImageButton)
 667	Assembly-CSharp.dll		HunterUIHitFrame	layout+references unique; 1 components
 670	Assembly-CSharp.dll		UIBattleScoreLogic	layout+references 25 candidates, GameObject names; 1 components
 671	UnityEngine.UI.dll	UnityEngine.UI	Mask	no readable component: a remaining class
@@ -668,7 +668,7 @@
 957	Assembly-CSharp.dll		AnimationEventTriggerCondition	layout+references 8 candidates, GameObject names; 903 components
 960	Assembly-UnityScript-firstpass.dll		Tonemapping	no readable component: a remaining class
 961	Assembly-CSharp.dll		AnimatedColor	no readable component: a remaining class
-962	Assembly-CSharp.dll		SceneDamageReceiver	pinned: SceneDamageReceiver (no fields; on 266 "status" objects, mostly without the hitframe receivers)
+962	Assembly-CSharp.dll		WeaknessHitframeDamageReceiver	pinned: WeaknessHitframeDamageReceiver (no fields; on 260 of the 261 "status" objects whose weak point groups damage their monster on break, 438 on 72: the flying rocks have only this one; read as SceneDamageReceiver, a broken weak point did no damage: Stage 1-2's boss fight never left its loop)
 963	Assembly-CSharp.dll		Boid	moved: Boid (no readable component: a remaining class)
 964	Assembly-CSharp.dll		QualityTriggerAction	layout+references 21 candidates, GameObject names; 39 components
 965	Assembly-CSharp.dll		MegaShape	no readable component: a remaining class

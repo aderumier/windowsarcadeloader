@@ -1,0 +1,4 @@
+# Monster Eye 5D: lost prefabs that readable EffectObjectTriggerActions name (a monster's death
+# burst), pointed at a readable prefab of the same kind (MonsterEyeRebuild Retarget()).
+# lost file	path id	replacement file	path id	why
+sharedassets37.assets	68	sharedassets46.assets	56	the flying fish's death burst (215 onDie, lost with sharedassets37's partial prefabs): Ef_Die_Puffer, a fish's

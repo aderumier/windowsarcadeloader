@@ -8520,6 +8520,22 @@ is not on the image. The playable copy is rebuilt from what is readable:
     gets a 64x64 RGBA32 soft white dot (`DotTexture`, premultiplied: right for the additive and
     the alpha-blended effect shaders), the effect's own colours and motion kept. Character and
     building textures are left out (a dot on a body).
+  - *Wanted decodes* (fully encrypted, no partial decode: what a decode of each would bring back,
+    the rebuild restoring the whole objects on its own, `recovered-objects.tsv`):
+    - sharedassets35: Stage 1-2 cut 06-08's second camera clip, the king crab and small crabs
+      on the cafe deck (their paths, 41 death effects): the cut ends after its first clip.
+    - sharedassets39: Stage 1-2 cut 12-1's only camera clip (before the QTE cuts 12-2/12-3):
+      skipped.
+    - sharedassets82, 83, 87: Stage 4-1 cuts 5, 6 and 10's monster path clips (86 of 355): those
+      monsters never come; cut 5's camera clip too.
+    - sharedassets126: Stage 3 cuts 02, 03-2, 05 and 07's camera clips (skipped), cuts 08 and
+      09's first clips.
+    - sharedassets2: Jack, Betty and Bruce's models, faces and hair (mannequins stand in), their
+      materials, 7 effect textures (dots stand in).
+    - sharedassets37 (partial): the flying fish's death burst and broken model (prefabs 68, 58:
+      partly known, left out; Ef_Die_Puffer stands in, `retarget.tsv`).
+    - sharedassets27 (partial): Sunny1 Skybox's six faces (a generated sky stands in), the cafe
+      props' atlas s_4in1_004 (a red-brown stands in).
   - *Stage 4-1 losses*: 86 of its 355 monster path clips are in sharedassets82 (cut 5), 83
     (cut 6) and 87 (cut 10), encrypted with no partial decode and not duplicated elsewhere:
     those monsters never come (`CombatPath: Cant active path`). Hurt camera shakes whose

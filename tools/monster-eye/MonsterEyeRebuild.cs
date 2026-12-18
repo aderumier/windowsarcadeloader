@@ -448,8 +448,9 @@ public static class MonsterEyeRebuild
             var file = new SerializedFile { DataAlign = 16, UserInfo = StandInMarker };
             // the materials' shader: a path ID no file references (max + 1 was a lost mesh's ID
             // in sharedassets25 and 125: MeshFilters linked their renderers into a shader, a crash)
-            const long hidden = int.MaxValue;
-            int shaders = 0, materials = 0, textures = 0;
+            const long hidden = int.MaxValue, lit = int.MaxValue - 1;
+            int litMaterials = 0;
+            int shaders = 0, materials = 0, textures = 0, meshes = 0;
             foreach (var c in group)
             {
                 long id = long.Parse(c[1]);
@@ -465,15 +466,37 @@ public static class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
                     materials++;
                 }
-                else if (c[2] == "texture" && c[3] == "dot")
+                else if (c[2] == "material" && c[3].StartsWith("lit:"))
                 {
-                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = TextureClass, ClassId = TextureClass, Data = DotTexture(c[4]) });
+                    // Material: name, shader, keywords, render queue, _MainTex (a texture of this
+                    // file), no float, _Color white
+                    var data = new Writer().Str(c[4].Length > 0 ? c[4] : "Lost").Int(0).Int((int)lit).Int(0).Int(-1)
+                        .Int(1).Str("_MainTex").Int(0).Int(int.Parse(c[3].Substring(4))).Float(1).Float(1).Float(0).Float(0)
+                        .Int(0).Int(1).Str("_Color").Float(1).Float(1).Float(1).Float(1).Bytes();
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
+                    litMaterials++;
+                }
+                else if (c[2] == "texture")
+                {
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = TextureClass, ClassId = TextureClass, Data = StandInTexture(folder, c[3], c[4]) });
                     textures++;
+                }
+                else if (c[2] == "mesh" && c[3].StartsWith("body:"))
+                {
+                    string[] at = c[3].Split(':');
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = BodyMesh(folder, at[1], at[2], id, c[4]) });
+                    meshes++;
                 }
                 else
                     throw new InvalidDataException(table + ": unknown row " + string.Join(" ", c));
             }
-            if (materials > 0)
+            if (litMaterials > 0)
+            {
+                const string name = "Hidden/MonsterEye/Lit stand-in";
+                file.Objects.Add(new SerializedFile.Obj { PathId = lit, TypeId = ShaderClass, ClassId = ShaderClass, Data = shader(name, template("surface", name)) });
+                materials += litMaterials;
+            }
+            if (materials - litMaterials > 0)
             {
                 const string name = "Hidden/MonsterEye/Lost material";
                 file.Objects.Add(new SerializedFile.Obj { PathId = hidden, TypeId = ShaderClass, ClassId = ShaderClass, Data = shader(name, template("invisible", name)) });
@@ -482,8 +505,431 @@ public static class MonsterEyeRebuild
                 throw new InvalidDataException(group.Key + ": a path ID used twice");
             file.Objects.Sort((a, b) => a.PathId.CompareTo(b.PathId));
             Replace(path, p => File.WriteAllBytes(p, file.Write()));
-            Console.WriteLine("{0}: {1} stand-in shaders, {2} stand-in materials, {3} stand-in textures", group.Key, shaders, materials, textures);
+            Console.WriteLine("{0}: {1} stand-in shaders, {2} stand-in materials, {3} stand-in textures, {4} stand-in meshes", group.Key, shaders, materials, textures, meshes);
         }
+    }
+
+    // ---- invented bodies: a lost character mesh replaced by a mannequin over its skeleton ----
+
+    /// A 4x4 matrix, row-major (as Unity serializes Matrix4x4f: e00 e01 e02 e03 e10 ...).
+    static double[] Mul(double[] a, double[] b)
+    {
+        var r = new double[16];
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++)
+                for (int k = 0; k < 4; k++)
+                    r[i * 4 + j] += a[i * 4 + k] * b[k * 4 + j];
+        return r;
+    }
+
+    static double[] Trs(float[] q, float[] t, float[] sc)
+    {
+        double x = q[0], y = q[1], z = q[2], w = q[3];
+        return new double[] {
+            (1 - 2 * (y * y + z * z)) * sc[0], (2 * (x * y - z * w)) * sc[1], (2 * (x * z + y * w)) * sc[2], t[0],
+            (2 * (x * y + z * w)) * sc[0], (1 - 2 * (x * x + z * z)) * sc[1], (2 * (y * z - x * w)) * sc[2], t[1],
+            (2 * (x * z - y * w)) * sc[0], (2 * (y * z + x * w)) * sc[1], (1 - 2 * (x * x + y * y)) * sc[2], t[2],
+            0, 0, 0, 1 };
+    }
+
+    static double[] Inverse(double[] m)
+    {
+        // general 4x4 inverse (Gauss-Jordan)
+        var a = new double[4, 8];
+        for (int i = 0; i < 4; i++)
+        {
+            for (int j = 0; j < 4; j++) a[i, j] = m[i * 4 + j];
+            a[i, 4 + i] = 1;
+        }
+        for (int c = 0; c < 4; c++)
+        {
+            int p = c;
+            for (int r = c + 1; r < 4; r++) if (Math.Abs(a[r, c]) > Math.Abs(a[p, c])) p = r;
+            for (int j = 0; j < 8; j++) { double t = a[c, j]; a[c, j] = a[p, j]; a[p, j] = t; }
+            double d = a[c, c];
+            for (int j = 0; j < 8; j++) a[c, j] /= d;
+            for (int r = 0; r < 4; r++)
+                if (r != c)
+                {
+                    double f = a[r, c];
+                    for (int j = 0; j < 8; j++) a[r, j] -= f * a[c, j];
+                }
+        }
+        var inv = new double[16];
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) inv[i * 4 + j] = a[i, 4 + j];
+        return inv;
+    }
+
+    static double[] Point(double[] m, double[] v)
+    {
+        return new double[] { m[0] * v[0] + m[1] * v[1] + m[2] * v[2] + m[3], m[4] * v[0] + m[5] * v[1] + m[6] * v[2] + m[7], m[8] * v[0] + m[9] * v[1] + m[10] * v[2] + m[11] };
+    }
+
+    static double[] Dir(double[] m, double[] v)
+    {
+        var r = new double[] { m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[4] * v[0] + m[5] * v[1] + m[6] * v[2], m[8] * v[0] + m[9] * v[1] + m[10] * v[2] };
+        double l = Math.Sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+        return l > 0 ? new[] { r[0] / l, r[1] / l, r[2] / l } : r;
+    }
+
+    static double[] Sub(double[] a, double[] b) { return new[] { a[0] - b[0], a[1] - b[1], a[2] - b[2] }; }
+    static double Len(double[] a) { return Math.Sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
+    static double[] Scale(double[] a, double k) { return new[] { a[0] * k, a[1] * k, a[2] * k }; }
+    static double[] Add(double[] a, double[] b) { return new[] { a[0] + b[0], a[1] + b[1], a[2] + b[2] }; }
+    static double[] Cross(double[] a, double[] b) { return new[] { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] }; }
+
+    /// A segment's radius, as a part of the character's height, by its bone's name.
+    static double PartRadius(string from, string to)
+    {
+        Func<string, string, bool> has = (n, w) => n.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0;
+        if (has(to, "Thigh")) return 0.085;   // the hips
+        if (has(from, "Pelvis")) return 0.12;
+        if (has(from, "Spine")) return has(to, "Neck") || has(to, "Clavicle") ? 0.125 : 0.13;
+        if (has(from, "Neck")) return 0.05;
+        if (has(from, "Clavicle")) return 0.05;
+        if (has(from, "UpperArm")) return 0.05;
+        if (has(from, "Forearm")) return 0.04;
+        if (has(from, "Hand")) return 0.035;
+        if (has(from, "Thigh")) return 0.075;
+        if (has(from, "Calf")) return 0.055;
+        if (has(from, "Foot")) return 0.045;
+        return 0.04;
+    }
+
+    /// A lost skinned character mesh's stand-in: a mannequin made over the skeleton of the
+    /// character's `SkinnedMeshRenderer` (the GameObject `objectName` in `scene`, whose mesh is
+    /// `meshId`): a rounded segment from each bone to each of its child bones (no fingers, twist
+    /// bones or the face's markers), a ball for the head, each held whole by its bone. Bind poses
+    /// from the scene's pose, the mesh in the renderer's space; the rest of the mesh (the empty
+    /// compressed mesh) is a readable mesh's (sharedassets61's Jack arm).
+    static byte[] BodyMesh(string folder, string scene, string objectName, long meshId, string name)
+    {
+        var file = SerializedFile.Read(Path.Combine(folder, scene));
+        var byId = file.Objects.ToDictionary(o => o.PathId);
+        Func<byte[], int, long> pid = (d, at) => BitConverter.ToInt32(d, at + 4);
+        Func<long, string> goName = g =>
+        {
+            var d = byId[g].Data;
+            int n = BitConverter.ToInt32(d, 0), at = 4 + n * 12 + 4;
+            return Encoding.UTF8.GetString(d, at + 4, BitConverter.ToInt32(d, at));
+        };
+        // Transform: game object, rotation, position, scale, children, father
+        Func<long, double[]> world = null;
+        world = t =>
+        {
+            var d = byId[t].Data;
+            Func<int, int, float[]> fl = (at, n) => Enumerable.Range(0, n).Select(i => BitConverter.ToSingle(d, at + 4 * i)).ToArray();
+            var own = Trs(fl(8, 4), fl(24, 3), fl(36, 3));
+            int children = BitConverter.ToInt32(d, 48);
+            long father = pid(d, 52 + 8 * children);
+            return father == 0 ? own : Mul(world(father), own);
+        };
+        Func<long, long> fatherOf = t => { var d = byId[t].Data; return pid(d, 52 + 8 * BitConverter.ToInt32(d, 48)); };
+        // the renderer: its game object's SkinnedMeshRenderer (class 137), the mesh reference then the bones
+        var go = file.Objects.Single(o => o.ClassId == GameObjectClass && goName(o.PathId) == objectName
+            && Enumerable.Range(0, BitConverter.ToInt32(o.Data, 0)).Any(i => BitConverter.ToInt32(o.Data, 4 + i * 12) == 137));
+        var comps = Enumerable.Range(0, BitConverter.ToInt32(go.Data, 0)).Select(i => new { Class = BitConverter.ToInt32(go.Data, 4 + i * 12), Id = pid(go.Data, 8 + i * 12) }).ToList();
+        long transform = comps.Single(x => x.Class == TransformClass).Id;
+        var smr = byId[comps.Single(x => x.Class == 137).Id].Data;
+        List<long> bones = null;
+        for (int at = 0; at + 12 <= smr.Length && bones == null; at += 4)
+        {
+            if (BitConverter.ToInt32(smr, at) == 0 || pid(smr, at) != meshId) continue;
+            int n = BitConverter.ToInt32(smr, at + 8);
+            if (n <= 0 || at + 12 + 8 * n > smr.Length) continue;
+            var ids = Enumerable.Range(0, n).Select(i => pid(smr, at + 12 + 8 * i)).ToList();
+            if (ids.All(i => byId.ContainsKey(i) && byId[i].ClassId == TransformClass)) bones = ids;
+        }
+        if (bones == null)
+            throw new InvalidDataException(scene + " " + objectName + ": no bones after mesh " + meshId);
+        var names = bones.Select(b => goName(pid(byId[b].Data, 0))).ToList();
+        var worlds = bones.Select(world).ToList();
+        var pos = worlds.Select(w => new[] { w[3], w[7], w[11] }).ToList();
+        var rendererWorld = world(transform);
+        var toRenderer = Inverse(rendererWorld);
+        Func<string, int> find = w => names.FindIndex(n => n.Equals(w.Trim(), StringComparison.OrdinalIgnoreCase) || n.EndsWith(w, StringComparison.OrdinalIgnoreCase));
+        int head = find(" Head"), pelvis = find(" Pelvis"), neck = find(" Neck");
+        if (head < 0 || pelvis < 0)
+            throw new InvalidDataException(objectName + ": no head or pelvis bone");
+        // the height: pelvis to head is about 0.62 of it
+        double height = Len(Sub(pos[head], pos[pelvis])) / 0.62;
+        // the whole skeleton under the pelvis (bones the mesh does not use too: Bruce's forearms)
+        var childrenOf = file.Objects.Where(o => o.ClassId == TransformClass).GroupBy(o => fatherOf(o.PathId)).ToDictionary(g => g.Key, g => g.Select(o => o.PathId).ToList());
+        Func<long, string> tName = t => goName(pid(byId[t].Data, 0));
+        Func<string, bool> skipped = n => new[] { "Finger", "Twist", "Nub", "chest", "hair", "Marker", "face", "Ponytail", "bag", "hat", "Bone_", "Footsteps" }
+            .Any(w => n.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
+        // a transform's bone in the mesh: itself, a used child (a twist bone) or the nearest used father
+        Func<long, int> weightBone = t =>
+        {
+            int i = bones.IndexOf(t);
+            if (i >= 0) return i;
+            List<long> kids0;
+            if (childrenOf.TryGetValue(t, out kids0))
+                foreach (long k in kids0) if (bones.Contains(k)) return bones.IndexOf(k);
+            for (long f = fatherOf(t); f != 0; f = fatherOf(f))
+                if (bones.Contains(f)) return bones.IndexOf(f);
+            return pelvis;
+        };
+        var verts = new List<double[]>(); var normals = new List<double[]>(); var uvs = new List<float[]>(); var weights = new List<int>(); var tris = new List<int>();
+        Action<double[], double[], double, double, int, float[]> ellipsoid = (a, b, r, extra, bone, uv) =>
+        {
+            var axis = Sub(b, a); double l = Len(axis);
+            var u = l > 1e-6 ? Scale(axis, 1 / l) : new double[] { 0, 1, 0 };
+            var c = Scale(Add(a, b), 0.5);
+            double half = l / 2 + extra;
+            var p = Math.Abs(u[1]) < 0.9 ? Cross(u, new double[] { 0, 1, 0 }) : Cross(u, new double[] { 1, 0, 0 });
+            p = Scale(p, 1 / Len(p)); var q = Cross(u, p);
+            const int rings = 8, sides = 10;
+            int first = verts.Count;
+            for (int i = 0; i <= rings; i++)
+            {
+                double th = Math.PI * i / rings, along = -Math.Cos(th), around = Math.Sin(th);
+                for (int j = 0; j <= sides; j++)
+                {
+                    double ph = 2 * Math.PI * j / sides;
+                    var radial = Add(Scale(p, Math.Cos(ph)), Scale(q, Math.Sin(ph)));
+                    verts.Add(Add(c, Add(Scale(u, along * half), Scale(radial, around * r))));
+                    var n = Add(Scale(u, along / half), Scale(radial, around / r));
+                    normals.Add(Scale(n, 1 / Len(n)));
+                    uvs.Add(uv); weights.Add(bone);
+                }
+            }
+            for (int i = 0; i < rings; i++)
+                for (int j = 0; j < sides; j++)
+                {
+                    int a0 = first + i * (sides + 1) + j, a1 = a0 + 1, b0 = a0 + sides + 1, b1 = b0 + 1;
+                    tris.AddRange(new[] { a0, b0, a1, a1, b0, b1 });
+                }
+        };
+        Func<long, double[]> at3 = t => { var w = world(t); return new[] { w[3], w[7], w[11] }; };
+        Func<string, string, bool> has = (n, w) => n.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0;
+        // where on the character's texture each part looks (Jack's atlas: face top left, vest, trousers)
+        float[] skin = { 0.08f, 0.84f }, top = { 0.59f, 0.61f }, legs = { 0.75f, 0.2f };
+        var walk = new Stack<long>();
+        walk.Push(bones[pelvis]);
+        while (walk.Count > 0)
+        {
+            long t = walk.Pop();
+            string n = tName(t);
+            List<long> all;
+            if (!childrenOf.TryGetValue(t, out all)) all = new List<long>();
+            var kids = all.Where(k => !skipped(tName(k))).ToList();
+            foreach (long k in kids) walk.Push(k);
+            if (has(n, "Head") && !has(n, "Point")) continue;   // the ball below
+            bool leg = has(n, "Thigh") || has(n, "Calf") || has(n, "Foot") || has(n, "Toe");
+            bool hand = has(n, "Hand");
+            int bone = weightBone(t);
+            var from = at3(t);
+            if (hand)
+            {
+                // the fingers' first bones give the hand's direction
+                var fingers = all.Where(k => has(tName(k), "Finger")).ToList();
+                if (fingers.Count > 0)
+                {
+                    var end = Scale(fingers.Select(at3).Aggregate(new double[3], Add), 1.0 / fingers.Count);
+                    ellipsoid(from, Add(from, Scale(Sub(end, from), 1.6)), 0.035 * height, 0.02 * height, bone, skin);
+                }
+                continue;
+            }
+            if (has(n, "Toe")) continue;
+            foreach (long k in kids)
+            {
+                double r = PartRadius(n, tName(k)) * height;
+                ellipsoid(from, at3(k), r, r * 0.4, bone, leg ? legs : top);
+            }
+            if (kids.Count == 0 && has(n, "Foot"))
+            {
+                // no toe bone: the foot forward along the bone's own axis
+                var fwd = Dir(world(t), new double[] { 0, 1, 0 });
+                ellipsoid(from, Add(from, Scale(fwd, 0.14 * height)), 0.045 * height, 0.02 * height, bone, legs);
+            }
+        }
+        {
+            // the head: a ball above the head bone, away from the neck
+            var up = neck >= 0 ? Sub(pos[head], pos[neck]) : new double[] { 0, 1, 0 };
+            up = Scale(up, 1 / Len(up));
+            var c = Add(pos[head], Scale(up, 0.06 * height));
+            ellipsoid(Sub(c, Scale(up, 0.03 * height)), Add(c, Scale(up, 0.03 * height)), 0.065 * height, 0.045 * height, head, skin);
+        }
+        if (verts.Count > 65535)
+            throw new InvalidDataException(objectName + ": too many vertices");
+        // into the renderer's space; bind poses: bone from the renderer's space
+        var normalMatrix = Inverse(toRenderer); // its transpose is used below (inverse transpose of toRenderer)
+        var bind = worlds.Select(w => Mul(Inverse(w), rendererWorld)).ToList();
+        var local = verts.Select(v => Point(toRenderer, v)).ToList();
+        var localNormals = normals.Select(n =>
+        {
+            var t = new[] { normalMatrix[0] * n[0] + normalMatrix[4] * n[1] + normalMatrix[8] * n[2], normalMatrix[1] * n[0] + normalMatrix[5] * n[1] + normalMatrix[9] * n[2], normalMatrix[2] * n[0] + normalMatrix[6] * n[1] + normalMatrix[10] * n[2] };
+            return Scale(t, 1 / Len(t));
+        }).ToList();
+        var min = new double[3]; var max = new double[3];
+        for (int a = 0; a < 3; a++) { min[a] = local.Min(v => v[a]); max[a] = local.Max(v => v[a]); }
+        Func<Writer, Writer> aabb = w => w.Float((float)((min[0] + max[0]) / 2)).Float((float)((min[1] + max[1]) / 2)).Float((float)((min[2] + max[2]) / 2))
+            .Float((float)((max[0] - min[0]) / 2)).Float((float)((max[1] - min[1]) / 2)).Float((float)((max[2] - min[2]) / 2));
+
+        // Mesh (4.6): name, sub-meshes, blend shapes, bind poses, bone name hashes, root bone hash,
+        // compression and keep flags, index buffer, skin, vertex data, compressed mesh, AABB, usage
+        var m = new Writer().Str(name).Int(1).Int(0).Int(tris.Count * 2).Int(0).Int(0).Int(verts.Count);
+        aabb(m);
+        m.Int(0).Int(0).Int(0).Int(0);
+        m.Int(bind.Count);
+        foreach (var b in bind) foreach (double e in b) m.Float((float)e);
+        m.Int(bones.Count);
+        foreach (var n in names) m.UInt(0);
+        m.UInt(0);
+        m.Raw(new byte[] { 0, 0, 1, 1, 1 }).Align();
+        m.Int(tris.Count * 2);
+        foreach (int t in tris) m.Raw(BitConverter.GetBytes((ushort)t));
+        m.Align();
+        m.Int(verts.Count);
+        foreach (int b in weights) m.Float(1).Float(0).Float(0).Float(0).Int(b).Int(0).Int(0).Int(0);
+        // one stream: position, normal, uv, tangent (48 bytes)
+        const int stride = 48;
+        m.UInt(1 | 2 | 8 | 32).UInt((uint)verts.Count);
+        m.Int(6);
+        foreach (var ch in new[] { new byte[] { 0, 0, 0, 3 }, new byte[] { 0, 12, 0, 3 }, new byte[4], new byte[] { 0, 24, 0, 2 }, new byte[4], new byte[] { 0, 32, 0, 4 } }) m.Raw(ch);
+        m.Int(4);
+        m.UInt(1 | 2 | 8 | 32).UInt(0).Raw(new byte[] { stride, 0, 0, 0 });
+        for (int i = 0; i < 3; i++) m.UInt(0).UInt(0).Raw(new byte[4]);
+        m.Int(verts.Count * stride);
+        for (int i = 0; i < verts.Count; i++)
+        {
+            var v = local[i]; var n = localNormals[i];
+            var t = Math.Abs(n[1]) < 0.9 ? Cross(n, new double[] { 0, 1, 0 }) : Cross(n, new double[] { 1, 0, 0 });
+            t = Scale(t, 1 / Len(t));
+            m.Float((float)v[0]).Float((float)v[1]).Float((float)v[2]).Float((float)n[0]).Float((float)n[1]).Float((float)n[2])
+                .Float(uvs[i][0]).Float(uvs[i][1]).Float((float)t[0]).Float((float)t[1]).Float((float)t[2]).Float(1);
+        }
+        m.Align();
+        var tail = MeshTail(SerializedFile.Read(Path.Combine(folder, "sharedassets61.assets")).Objects.Single(o => o.PathId == 16 && o.ClassId == MeshClass).Data);
+        // the template's compressed mesh (empty), then the AABB and usage flags
+        m.Raw(tail.Take(tail.Length - 28).ToArray());
+        aabb(m);
+        m.Int(BitConverter.ToInt32(tail, tail.Length - 4));
+        Console.WriteLine("{0}: a body of {1} vertices over {2} bones ({3} m tall, {4} {5})", name, verts.Count, bones.Count, height.ToString("0.00"), scene, objectName);
+        return m.Bytes();
+    }
+
+    /// An uncompressed mesh's bytes after its vertex data: the compressed mesh, AABB, usage flags.
+    static byte[] MeshTail(byte[] d)
+    {
+        int at = 4 + (BitConverter.ToInt32(d, 0) + 3) / 4 * 4;
+        at += 4 + BitConverter.ToInt32(d, at) * 44;                       // sub-meshes
+        for (int i = 0; i < 4; i++)
+        {
+            if (BitConverter.ToInt32(d, at) != 0) throw new InvalidDataException("template mesh has blend shapes");
+            at += 4;
+        }
+        at += 4 + BitConverter.ToInt32(d, at) * 64;                       // bind poses
+        at += 4 + BitConverter.ToInt32(d, at) * 4;                        // bone name hashes
+        at += 4 + 8;                                                      // root bone hash, flags
+        if (d[at - 8] != 0) throw new InvalidDataException("template mesh is compressed");
+        at += 4 + (BitConverter.ToInt32(d, at) + 3) / 4 * 4;             // index buffer
+        at += 4 + BitConverter.ToInt32(d, at) * 32;                       // skin
+        at += 8;                                                          // channels in use, vertex count
+        at += 4 + BitConverter.ToInt32(d, at) * 4;                        // channels
+        at += 4 + BitConverter.ToInt32(d, at) * 12;                       // streams
+        at += 4 + (BitConverter.ToInt32(d, at) + 3) / 4 * 4;              // data
+        return d.Skip(at).ToArray();
+    }
+
+    /// A lost texture's stand-in: `dot` (DotTexture), `color:RRGGBB` (a plain opaque colour) or
+    /// `<file>:<path id>`, a readable copy of the same picture (its data, under the lost name).
+    static byte[] StandInTexture(string folder, string standIn, string name)
+    {
+        if (standIn == "dot")
+            return DotTexture(name);
+        if (standIn.StartsWith("sky:"))
+            return SkyTexture(name, standIn.Substring(4));
+        if (standIn.StartsWith("color:"))
+        {
+            int rgb = Convert.ToInt32(standIn.Substring(6), 16);
+            const int size = 8;
+            var pixels = new byte[size * size * 4];
+            for (int i = 0; i < pixels.Length; i += 4)
+            {
+                pixels[i] = (byte)(rgb >> 16); pixels[i + 1] = (byte)(rgb >> 8); pixels[i + 2] = (byte)rgb; pixels[i + 3] = 255;
+            }
+            return Texture(name, size, pixels, 0);
+        }
+        int colon = standIn.IndexOf(':');
+        if (colon < 0)
+            throw new InvalidDataException(standIn + ": not a texture stand-in");
+        long id = long.Parse(standIn.Substring(colon + 1));
+        var data = SerializedFile.Read(Path.Combine(folder, standIn.Substring(0, colon))).Objects
+            .Single(o => o.PathId == id && o.ClassId == TextureClass).Data;
+        // the name (a 4-byte aligned string) replaced
+        int rest = 4 + (BitConverter.ToInt32(data, 0) + 3) / 4 * 4;
+        var head = new Writer().Str(name).Bytes();
+        return head.Concat(data.Skip(rest)).ToArray();
+    }
+
+    /// A lost skybox face's stand-in (RenderFX/Skybox: front +Z, back -Z, left +X, right -X, up +Y,
+    /// down -Y): a sunny sky by the view direction, blue from the zenith to a pale horizon, soft
+    /// clouds low over it (3D noise of the direction: they go on across the faces), haze below.
+    static byte[] SkyTexture(string name, string face)
+    {
+        const int size = 256;
+        var pixels = new byte[size * size * 4];
+        Func<int, int, int, double> hash = (x, y, z) =>
+        {
+            uint h = (uint)(x * 374761393 + y * 668265263 + z * 1274126177);
+            h = (h ^ (h >> 13)) * 1274126177;
+            return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0;
+        };
+        Func<double, double, double, double> noise = (x, y, z) =>
+        {
+            int x0 = (int)Math.Floor(x), y0 = (int)Math.Floor(y), z0 = (int)Math.Floor(z);
+            double fx = x - x0, fy = y - y0, fz = z - z0;
+            Func<double, double> fade = t => t * t * (3 - 2 * t);
+            double u = fade(fx), v = fade(fy), w = fade(fz), sum = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                int dx = i & 1, dy = (i >> 1) & 1, dz = (i >> 2) & 1;
+                sum += hash(x0 + dx, y0 + dy, z0 + dz) * (dx == 1 ? u : 1 - u) * (dy == 1 ? v : 1 - v) * (dz == 1 ? w : 1 - w);
+            }
+            return sum;
+        };
+        Func<double, double, double, double> fbm = (x, y, z) =>
+        {
+            double sum = 0, amp = 0.5, f = 1;
+            for (int o = 0; o < 5; o++, amp *= 0.5, f *= 2.03)
+                sum += amp * noise(x * f, y * f, z * f);
+            return sum;
+        };
+        Func<double, double, double, int, double> lerp = (a, b, t, _) => a + (b - a) * Math.Max(0, Math.Min(1, t));
+        double[] zenith = { 62, 120, 200 }, horizon = { 214, 226, 238 }, below = { 140, 154, 168 };
+        for (int py = 0; py < size; py++)
+            for (int px = 0; px < size; px++)
+            {
+                // rows from the bottom (Unity's), the face as seen from inside
+                double a = (px + 0.5) / size * 2 - 1, b = (py + 0.5) / size * 2 - 1;
+                double x, y, z;
+                switch (face)
+                {
+                    case "front": x = a; y = b; z = 1; break;
+                    case "back": x = -a; y = b; z = -1; break;
+                    case "left": x = 1; y = b; z = -a; break;
+                    case "right": x = -1; y = b; z = a; break;
+                    case "up": x = a; y = 1; z = -b; break;
+                    default: x = a; y = -1; z = b; break;
+                }
+                double len = Math.Sqrt(x * x + y * y + z * z);
+                double el = Math.Asin(y / len) / (Math.PI / 2); // -1 down, 1 up
+                var c = new double[3];
+                for (int k = 0; k < 3; k++)
+                    c[k] = el >= 0 ? lerp(horizon[k], zenith[k], Math.Pow(el, 0.6), 0) : lerp(horizon[k], below[k], -el * 4, 0);
+                // clouds: low over the horizon, fading out up high
+                double band = el < 0 ? 0 : Math.Min(1, el * 12) * Math.Max(0, 1 - el / 0.45);
+                double n = fbm(x / len * 3.2 + 7, y / len * 6.0, z / len * 3.2 + 3);
+                double cloud = Math.Max(0, Math.Min(1, (n - 0.48) * 4)) * band;
+                double shade = 0.82 + 0.18 * Math.Min(1, (n - 0.48) * 6);
+                int i = (py * size + px) * 4;
+                for (int k = 0; k < 3; k++)
+                    pixels[i + k] = (byte)Math.Round(Math.Min(255, c[k] * (1 - cloud) + 250 * shade * cloud));
+                pixels[i + 3] = 255;
+            }
+        return Texture(name, size, pixels, 1);
     }
 
     /// A lost effect texture's stand-in: a soft white dot fading to nothing at its edge (RGBA32
@@ -502,13 +948,78 @@ public static class MonsterEyeRebuild
                 int i = (y * size + x) * 4;
                 pixels[i] = pixels[i + 1] = pixels[i + 2] = pixels[i + 3] = v;
             }
+        return Texture(name, size, pixels, 1);
+    }
+
+    static byte[] Texture(string name, int size, byte[] pixels, int wrap)
+    {
         // Texture2D (4.6): name, width, height, image size, format (RGBA32), mipmaps, readable,
         // read allowed, image count, dimension (2D), filter (bilinear), aniso, mip bias, wrap
-        // (clamp), lightmap format, colour space, the image
+        // (0 repeat, 1 clamp), lightmap format, colour space, the image
         return new Writer().Str(name).Int(size).Int(size).Int(pixels.Length).Int(4)
             .Bool(false).Bool(false).Bool(true).Align()
-            .Int(1).Int(2).Int(1).Int(1).Int(0).Int(1).Int(0).Int(1)
+            .Int(1).Int(2).Int(1).Int(1).Int(0).Int(wrap).Int(0).Int(1)
             .Int(pixels.Length).Raw(pixels).Align().Bytes();
+    }
+
+    /// retarget.tsv: lost prefabs that readable components name (an EffectObjectTriggerAction's
+    /// effects: a monster's death burst), pointed at a readable prefab of the same kind instead.
+    /// The readable files are patched in place (a second run finds nothing left to change); the
+    /// replacement's file is added to a file's externals when it was not there.
+    static void Retarget(string folder, string table)
+    {
+        if (!File.Exists(table))
+            return;
+        var rows = File.ReadAllLines(table).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t'))
+            .ToDictionary(c => c[0] + ":" + c[1], c => new { File = c[2], Id = long.Parse(c[3]) });
+        const short MonoBehaviourClass = 114;
+        const int EffectObjectSlot = 1279;
+        foreach (string path in Directory.GetFiles(folder).Where(p => { var n = Path.GetFileName(p); return n.StartsWith("level") || n.EndsWith(".assets"); }).OrderBy(p => p))
+        {
+            SerializedFile file;
+            try { file = SerializedFile.Read(path); } catch (InvalidDataException) { continue; }
+            if (file.UserInfo == StandInMarker)
+                continue;
+            int shared0 = file.Externals.FindIndex(e => e.Path == "sharedassets0.assets") + 1;
+            if (shared0 == 0)
+                continue;
+            int changed = 0;
+            foreach (var o in file.Objects.Where(o => o.ClassId == MonoBehaviourClass && o.Data.Length >= 28))
+            {
+                var d = o.Data;
+                // MonoBehaviour: game object, enabled, script, name
+                if (BitConverter.ToInt32(d, 12) != shared0 || BitConverter.ToInt32(d, 16) != EffectObjectSlot)
+                    continue;
+                // TriggerAction's five fields (20 bytes), then EffectData[]: weight, prefab, attach, rotation
+                int at = 24 + (BitConverter.ToInt32(d, 20) + 3) / 4 * 4 + 20;
+                int count = BitConverter.ToInt32(d, at);
+                for (int i = 0; i < count && at + 4 + (i + 1) * 20 <= d.Length; i++)
+                {
+                    int pptr = at + 4 + i * 20 + 4;
+                    int fileId = BitConverter.ToInt32(d, pptr);
+                    long id = BitConverter.ToInt32(d, pptr + 4);
+                    if (fileId <= 0 || fileId > file.Externals.Count)
+                        continue;
+                    var to = rows.ContainsKey(file.Externals[fileId - 1].Path + ":" + id) ? rows[file.Externals[fileId - 1].Path + ":" + id] : null;
+                    if (to == null)
+                        continue;
+                    int target = file.Externals.FindIndex(e => e.Path == to.File) + 1;
+                    if (target == 0)
+                    {
+                        file.Externals.Add(new SerializedFile.External { Guid = new byte[16], Type = 0, Path = to.File });
+                        target = file.Externals.Count;
+                    }
+                    Array.Copy(BitConverter.GetBytes(target), 0, d, pptr, 4);
+                    Array.Copy(BitConverter.GetBytes((int)to.Id), 0, d, pptr + 4, 4);
+                    changed++;
+                }
+            }
+            if (changed == 0)
+                continue;
+            file.DataAlign = BigEndian(File.ReadAllBytes(path), 12);
+            Replace(path, p => File.WriteAllBytes(p, file.Write()));
+            Console.WriteLine("{0}: {1} lost prefab references retargeted", Path.GetFileName(path), changed);
+        }
     }
 
     static void DamagedObjects(string folder, string table)
@@ -706,6 +1217,7 @@ public static class MonsterEyeRebuild
             RecoveredObjects(data, args[6], args[7]);
         EmptyFiles(data);
         DamagedObjects(data, args[5]);
+        Retarget(data, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[3])), "retarget.tsv"));
         return 0;
     }
 }

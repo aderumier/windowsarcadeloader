@@ -20,9 +20,9 @@
 1050	LifeObject	1942 "status" objects beside CombatObject; its only field m_maxHp (100.0): CombatObject.get_MaxHP threw without it
 1161	CombatObjectPrefabRoot	the root of every monster prefab (flyingfish, Wasp, Bat...); its only field m_combatObject (8 bytes)
 1241	HitframeDamageReceiver	1656 "status" objects beside CombatObject (no fields): the damage receivers are not added by code (the hitframe collections are); hits did no damage
-438	WeaknessHitframeDamageReceiver	1490 "status" objects, nearly always beside 1241 (no fields)
+438	SceneDamageReceiver	1490 "status" objects, nearly always beside 1241 (no fields): explosions' damage (SceneExplosionTriggerAction, CombatObjectDamageTriggerAction)
 926	CrystalHitframeDamageReceiver	210 "status" objects, only beside 1241 and 438 (no fields)
-962	SceneDamageReceiver	266 "status" objects, mostly without the hitframe receivers (no fields)
+962	WeaknessHitframeDamageReceiver	266 "status" objects: on 260 of the 261 whose weak point groups damage their monster on break (no fields)
 322	DeluxEffectTriggerAction	11 SceneEnter objects + MainCamera0, all 64 bytes: TriggerAction fields, preset and sun references, follow camera (Bouyancy there left every stage on default post effects)
 730	SurroundSoundTestPlayer	mainData's five 68-byte sound players (BGM, Roar, Environment, Snarl, Whoosh), listed by SurroundSoundTestController; the slot had no class
 848	Chin_DialogueData	mainData Resources binding data/general/dialogue/chin_dialoguedata

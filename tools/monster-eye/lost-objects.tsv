@@ -1,6 +1,6 @@
 # Monster Eye 5D: objects of encrypted asset files that readable files reference, and their
 # stand-ins (MonsterEyeRebuild replaces each listed file with them; docs/IMPLEMENTATION.md).
-# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, or dot: a texture)	shader or texture name	why
+# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, sky:<face>, color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object>, for a material invisible or lit:<texture path id>)	shader or texture name	why
 sharedassets2.assets	2	material	invisible		lost material of 434 ParticleSystemRenderer
 sharedassets2.assets	3	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets2.assets	4	material	invisible		lost material of 30 ParticleSystemRenderer
@@ -15,12 +15,12 @@ sharedassets2.assets	12	material	invisible		lost material of 23 ParticleSystemRe
 sharedassets2.assets	13	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets2.assets	14	material	invisible		lost material of 2 MeshRenderer
 sharedassets2.assets	15	material	invisible		lost material of 2 MeshRenderer
-sharedassets2.assets	16	material	invisible		lost material of 495 SkinnedMeshRenderer
+sharedassets2.assets	16	material	lit:101	Betty_body	lost material of 495 SkinnedMeshRenderer (Betty's body): lit, Betty_diffuse's stand-in
 sharedassets2.assets	18	material	invisible		lost material of 55 SkinnedMeshRenderer
-sharedassets2.assets	19	material	invisible		lost material of 56 SkinnedMeshRenderer
-sharedassets2.assets	20	material	invisible		lost material of 112 SkinnedMeshRenderer
+sharedassets2.assets	19	material	lit:49	Bruce_hair	lost material of 56 SkinnedMeshRenderer (Bruce's body): lit, Bruce_Diffuse's stand-in
+sharedassets2.assets	20	material	lit:49	Bruce_skin	lost material of 112 SkinnedMeshRenderer (Bruce's body): lit, Bruce_Diffuse's stand-in
 sharedassets2.assets	21	material	invisible		lost material of 5 SkinnedMeshRenderer
-sharedassets2.assets	22	material	invisible		lost material of 552 SkinnedMeshRenderer
+sharedassets2.assets	22	material	lit:64	Jack_Diffuse	lost material of 552 SkinnedMeshRenderer (Jack's body): lit, Jack_Diffuse (sharedassets61's copy)
 sharedassets2.assets	23	material	invisible		lost material of 55 SkinnedMeshRenderer
 sharedassets2.assets	24	material	invisible		lost material of 21 SkinnedMeshRenderer
 sharedassets2.assets	25	material	invisible		lost material of 13 SkinnedMeshRenderer
@@ -288,3 +288,30 @@ sharedassets26.assets	80	texture	dot	Ef_water_05	lost effect texture (its materi
 sharedassets26.assets	84	texture	dot	Ef_Billboard_light_yellow	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets26.assets	90	texture	dot	EF_Smoke_05	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets27.assets	82	texture	dot	Ef_trail_11	lost effect texture (its materials' name): null, its particles were white squares
+sharedassets15.assets	4	texture	color:8C8A82	TourBus_Diff	lost texture of the tour bus: a grey
+sharedassets16.assets	24	texture	color:2F1A17	ScorpionBossPincer	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
+sharedassets16.assets	29	texture	color:2F1A17	ScorpionBossLegs	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
+sharedassets16.assets	35	texture	color:3C8CC8	ScorpionBossCrystals	lost scorpion boss texture: crystal blue
+sharedassets16.assets	38	texture	color:2F1A17	ScorpionBossBody	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
+sharedassets16.assets	55	texture	color:2F1A17	ScorpionBossHead	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
+sharedassets2.assets	49	texture	color:7A6A55	Bruce_Diffuse	lost character texture (Bruce's skin and hair): a warm cloth and skin tone (the mannequin bodies)
+sharedassets2.assets	64	texture	sharedassets61.assets:14	Jack_Diffuse	lost character texture: Jack_Diffuse is readable in sharedassets61
+sharedassets2.assets	69	texture	color:3C281E	Betty_hair	lost hair texture: a dark brown
+sharedassets2.assets	101	texture	color:9A7468	Betty_diffuse	lost character texture: a warm cloth and skin tone (the mannequin bodies)
+sharedassets2.assets	105	texture	color:32231A	Jack_hair	lost hair texture: a dark brown
+sharedassets2.assets	123	texture	color:37373C	GUN_03	lost gun texture: dark metal
+sharedassets26.assets	49	texture	color:6E6964	b_435_Diffuse	lost Chinatown building texture: a grey
+sharedassets26.assets	53	texture	color:5A5550	g_debris	lost debris texture: a grey
+sharedassets27.assets	24	texture	color:6E6964	b_433_1	lost Chinatown building texture: a grey
+sharedassets27.assets	25	texture	color:6E6964	Modular_Building	lost building texture: a grey
+sharedassets27.assets	70	texture	color:6E6964	e401	lost building texture: a grey
+sharedassets2.assets	157	mesh	body:level20:Jack_body	Jack_body	lost character mesh: a mannequin over its skeleton
+sharedassets2.assets	137	mesh	body:level20:Betty_body	Betty_body	lost character mesh: a mannequin over its skeleton
+sharedassets2.assets	129	mesh	body:level94:Bruce_Body	Bruce_Body	lost character mesh: a mannequin over its skeleton
+sharedassets27.assets	47	texture	color:7A3A30	s_4in1_004_diffuse	lost prop atlas (cafe chairs, tables, red-checkered umbrellas: 188 renderers of 4 stages, white): a muted red-brown between the cabinet's dark furniture and red umbrellas
+sharedassets27.assets	40	texture	sky:back	Sunny1_back	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
+sharedassets27.assets	41	texture	sky:down	Sunny1_down	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
+sharedassets27.assets	34	texture	sky:front	Sunny1_front	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
+sharedassets27.assets	58	texture	sky:left	Sunny1_left	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
+sharedassets27.assets	32	texture	sky:right	Sunny1_right	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
+sharedassets27.assets	65	texture	sky:up	Sunny1_up	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
