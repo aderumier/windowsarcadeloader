@@ -106,6 +106,24 @@ fn library_path(profile: &Profile, game: &Path, dump: &Path, inherited: Option<&
     dirs.join(":")
 }
 
+/// `{lib:NAME}` in a command: NAME's path in the first `library_path` folder holding it (a
+/// system library preloaded by its path, not found through the game's own RPATH first); NAME
+/// alone when none has it.
+fn library_files(v: &str, library_path: &str) -> String {
+    let mut out = String::new();
+    let mut rest = v;
+    while let Some(start) = rest.find("{lib:") {
+        let Some(len) = rest[start..].find('}') else { break };
+        let name = &rest[start + 5..start + len];
+        out.push_str(&rest[..start]);
+        let found = library_path.split(':').map(|d| Path::new(d).join(name)).find(|p| p.exists());
+        out.push_str(&found.map_or_else(|| name.to_string(), |p| p.to_string_lossy().into_owned()));
+        rest = &rest[start + len + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// The game's processes killed: its process group (Linux), its process tree (Windows).
 fn kill_tree(child: &Child, signal: &str) {
     #[cfg(unix)]
@@ -130,7 +148,8 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
     }
     let exe_dir = exe.parent().context("executable without directory")?;
     let bin = bin_path(profile);
-    if !bin.is_file() && !opts.dry_run {
+    let own_command = !profile.linuxloader.command.is_empty();
+    if !own_command && !bin.is_file() && !opts.dry_run {
         bail!("Linux loader not found: {} (linuxloader.bin)", bin.display());
     }
 
@@ -165,19 +184,44 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
         root
     };
     let library_path = library_path(profile, exe_dir, dump_root, game_env.get("LD_LIBRARY_PATH").map(String::as_str));
-    let mut cmd = Command::new(&bin);
-    cmd.args(&profile.linuxloader.args)
-        .args(profile.args.iter().map(|a| screen_placeholders(a, screen, &profile.env)))
-        .arg("-c")
-        .arg(&ini_file)
-        // the game's folder and its ELF there (as Batocera's generator, `-g`: the Linux loader's
-        // Windows build hands a Unity game over to its launcher from it); the name, not its own
-        // search among its known file names
-        .arg("-g")
-        .arg(exe_dir)
-        .arg(exe_name)
-        // from its own folder (as Batocera's generator): it finds linuxloader.so there
-        .current_dir(bin.parent().unwrap_or(exe_dir))
+    let mut cmd = if own_command {
+        // a game the Linux loader does not run: the profile's command
+        let loader_dir = bin.parent().unwrap_or(exe_dir);
+        let place = |v: &str| {
+            screen_placeholders(
+                &library_files(v, &library_path)
+                    .replace("{game}", &exe_dir.to_string_lossy())
+                    .replace("{dump}", &dump_root.to_string_lossy())
+                    .replace("{exe}", &exe.to_string_lossy())
+                    .replace("{loader}", &loader_dir.to_string_lossy())
+                    .replace("{library_path}", &library_path),
+                screen,
+                &profile.env,
+            )
+        };
+        let argv: Vec<String> = profile.linuxloader.command.iter().map(|a| place(a)).collect();
+        let mut cmd = Command::new(&argv[0]);
+        cmd.args(&argv[1..]).args(profile.args.iter().map(|a| screen_placeholders(a, screen, &profile.env)));
+        let dir = &profile.linuxloader.command_dir;
+        cmd.current_dir(if dir.is_empty() { exe_dir.to_path_buf() } else { PathBuf::from(place(dir)) });
+        cmd
+    } else {
+        let mut cmd = Command::new(&bin);
+        cmd.args(&profile.linuxloader.args)
+            .args(profile.args.iter().map(|a| screen_placeholders(a, screen, &profile.env)))
+            .arg("-c")
+            .arg(&ini_file)
+            // the game's folder and its ELF there (as Batocera's generator, `-g`: the Linux loader's
+            // Windows build hands a Unity game over to its launcher from it); the name, not its own
+            // search among its known file names
+            .arg("-g")
+            .arg(exe_dir)
+            .arg(exe_name)
+            // from its own folder (as Batocera's generator): it finds linuxloader.so there
+            .current_dir(bin.parent().unwrap_or(exe_dir));
+        cmd
+    };
+    cmd
         // the profile's environment, but the launcher's own options (WAL_*: in the ini)
         .envs(game_env.iter().filter(|(k, _)| !k.starts_with("WAL_")))
         .envs(&profile.linuxloader.env)
@@ -227,7 +271,7 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
     let _gamebar = crate::gamebar::GameBarOff::new();
     #[cfg(windows)]
     let _awake = crate::awake::Awake::new();
-    let child = cmd.spawn().with_context(|| format!("starting the Linux loader {}", bin.display()))?;
+    let child = cmd.spawn().with_context(|| format!("starting {}", cmd.get_program().to_string_lossy()))?;
     let host = session::Host {
         // the Linux loader's own exit first (its board files, eeprom and sram, saved)
         stop: Box::new(|child| kill_tree(child, "-TERM")),
@@ -257,6 +301,8 @@ mod tests {
             bin: "linuxloader/linuxloader".into(),
             run_dir: "run".into(),
             args: vec![],
+            command: vec![],
+            command_dir: String::new(),
             ini: yaml("Display: {WIDTH: '{screen_width}', FULLSCREEN: 0, HIDE_CURSOR: 1}"),
             windows_ini: yaml("Display: {WIDTH: null, FULLSCREEN: 1}"),
             library_path: vec![],
@@ -270,6 +316,15 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn library_file_placeholder() {
+        let dir = std::env::temp_dir().join("wal-lib-placeholder");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("libX.so.1"), b"").unwrap();
+        let path = format!("/nonexistent:{}", dir.display());
+        assert_eq!(library_files("a:{lib:libX.so.1}:{lib:libY.so}", &path), format!("a:{}:libY.so", dir.join("libX.so.1").display()));
+    }
 
     #[test]
     fn exe_from_wine_path() {

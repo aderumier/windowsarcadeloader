@@ -247,6 +247,14 @@ linuxloader:
   run_dir: linuxloader-run
   # More Linux loader arguments, before the game's own (-t: test mode).
   args: []
+  # A game the Linux loader does not run (its own program, a shim preloaded): this command
+  # instead ({game}: the ELF's folder, {dump}: the dump root, {exe}: the ELF, {loader}: the
+  # Linux loader's folder, {library_path}: the library path below, {lib:NAME}: NAME's path in
+  # its first folder holding it), from command_dir (the same
+  # placeholders; empty: the ELF's folder). Its TCP input as the Linux loader's (TCP_PORT,
+  # TCP_MAP). []: the Linux loader.
+  command: []
+  command_dir: ""
   # Folders first on its LD_LIBRARY_PATH, in order ({game}: the ELF's folder, {dump}: the
   # dump root; relative: from the root; missing ones left out): the loader's runtimes (the
   # system libraries the games need, runtimes/linux32 and linux64), then the game's lib/ (as

@@ -1,46 +1,134 @@
 # Counter Strike NEO (Namco N2, 2005) - template, override values in
 # userprofiles/linuxloader/csneo.yaml.
-# Run by the Linux loader (gun game, 640x480), its input and outputs through the launcher
-# (docs/LINUXLOADER-INTEGRATION.md).
+# Not run by the Linux loader: GoldSrc's hlds_amd from csneo2/linux under the dump's own glibc
+# (its csneo2/lib/ld-linux.so.2), the Linux loader's libcsneo_display.so preloaded (display,
+# store server, TCP input: the Linux loader's docs/csneo.md), its input through the launcher.
 system: linuxloader
 name: Counter Strike NEO
 
-env:
-  # the Linux loader's crosshairs (the games that draw them)
-  WAL_CROSSHAIR: "1"
-
 linuxloader:
-  ini:
-    Display:
-      # its own shape kept (black bars on a wide screen)
-      KEEP_ASPECT_RATIO: 1
-    CrossHairs:
-      ENABLE_CROSSHAIRS: "{WAL_CROSSHAIR}"
+  # The shim first (it and the SDL wrapper both define SDL_PollEvent and SDL_SetEventFilter:
+  # the shim's must win), the dump's SDL 1.2 wrapper (5-bit visuals), NVIDIA's Cg 3.1 runtime,
+  # a real GLU; the system's OpenAL Soft takes the engine's embedded Loki OpenAL calls over.
+  # The loader's own options, not LD_PRELOAD/LD_LIBRARY_PATH (the engine's RPATH glibc and its
+  # loader must match).
+  command:
+    - "{dump}/csneo2/lib/ld-linux.so.2"
+    - --preload
+    # (relative to csneo2/linux: ld.so splits the list on spaces too, a rom name has some)
+    # the system's GLU and OpenAL by their path: by name, hlds_amd's RPATH finds csneo2/lib's stub
+    # GLU first (no mipmaps built: "Cache_Alloc: decals/shot_all.tga is size 0")
+    - "{loader}/libcsneo_display.so:../lib/libSDL-1.2.so.0:../shim/libCg.so:../shim/libCgGL.so:{lib:libGLU.so.1}:{lib:libopenal.so.1}"
+    - --library-path
+    - "{library_path}"
+    - "{exe}"
+    - -game
+    - czero
+    - -console
+    - -norestart
+  # its libraries after the system's (a desktop's 32-bit ones in /usr/lib32)
+  library_path_last: ["{dump}/csneo2/lib", "{game}", "/usr/lib32"]
 
 input:
-  # each player's gun (or mouse) aims, its trigger shoots
+  # the buttons are the keyboard's and the mouse's: their physical place, no panel layout
+  pad_layout: false
+  # the left stick (or the d-pad) walks: W A S D
+  stick_as_dpad: true
+  # the mouse turns the view: its position wraps (a counter) on the pedal axes, the shim turns
+  # its motion into the engine's mouse look; the right stick turns too (CSNEO_STICK_SPEED)
   guns_enabled: true
-  stick_as_dpad: false
+  guns_mice: 1
+  mouse_screen: [32768, 32768]
+  mouse_wrap: true
+  gun:
+    x: accel
+    y: brake
+    BTN_LEFT: b1
+    BTN_RIGHT: b6
+    BTN_MIDDLE: b2
+  gamepad:
+    r2: b1
+    l2: b6
+    a: b3
+    b: b4
+    x: b2
+    y: b5
+    l1: b7
+    r1: b8
+    start: start
+    select: coin
+  keyboard:
+    p1:
+      KEY_W: up
+      KEY_S: down
+      KEY_A: left
+      KEY_D: right
+      KEY_R: b2
+      KEY_SPACE: b3
+      KEY_LEFTCTRL: b4
+      KEY_E: b5
+      KEY_Q: b7
+      KEY_B: b8
+      KEY_ENTER: start
+      # the weapon slots (KEY_5 stays the coin)
+      KEY_1: kp1
+      KEY_2: kp2
+      KEY_3: kp3
+      KEY_4: kp4
 
-# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
+env:
+  # the right stick's turn at full tilt, pixels of mouse a second
+  CSNEO_STICK_SPEED: "1500"
+
+# the virtual sticks' inputs -> the game's keys (the shim's TCP_MAP: X keysym names, Mouse1..3)
 native_map:
-  lx: GunX
-  ly: GunY
-  b1: Trigger
-  b2: Reload
-  b3: GunButton
-  up: none
-  down: none
-  left: none
-  right: none
+  up: Key_w
+  down: Key_s
+  left: Key_a
+  right: Key_d
+  b1: Key_Mouse1
+  b2: Key_r
+  b3: Key_space
+  b4: Key_Control_L
+  b5: Key_e
+  b6: Key_Mouse2
+  b7: Key_q
+  b8: Key_b
+  start: Key_Return
+  kp0: Key_0
+  kp1: Key_1
+  kp2: Key_2
+  kp3: Key_3
+  kp4: Key_4
+  kp5: Key_5
+  kp6: Key_6
+  kp7: Key_7
+  kp8: Key_8
+  kp9: Key_9
 
 controls:
-  lx: Gun aim (x)
-  ly: Gun aim (y)
-  b1: Trigger
+  up: Move forward
+  down: Move back
+  left: Move left
+  right: Move right
+  rx: Turn left / right
+  ry: Look up / down
+  accel: Turn left / right (the mouse)
+  brake: Look up / down (the mouse)
+  b1: Fire
   b2: Reload
-  b3: Gun button
-  up: none
-  down: none
-  left: none
-  right: none
+  b3: Jump
+  b4: Duck
+  b5: Use
+  b6: Secondary fire / zoom
+  b7: Previous weapon
+  b8: Buy menu
+  start: Start
+  coin: Coin
+  service: Service
+  test: Test
+  card: Member card
+  kp1: Weapon 1 (buy menu 1)
+  kp2: Weapon 2 (buy menu 2)
+  kp3: Weapon 3 (buy menu 3)
+  kp4: Weapon 4 (buy menu 4)

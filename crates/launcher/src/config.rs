@@ -158,6 +158,12 @@ pub struct LinuxLoaderConfig {
     pub run_dir: PathBuf,
     /// More Linux loader arguments, before the game's own (`-t`: test mode).
     pub args: Vec<String>,
+    /// A game the Linux loader does not run (its own program, a shim preloaded): this command
+    /// instead, `{game}` the ELF's folder, `{dump}` the dump root, `{exe}` the ELF, `{loader}`
+    /// the Linux loader's folder, `{library_path}` the library path. []: the Linux loader.
+    pub command: Vec<String>,
+    /// That command's folder (the same placeholders); empty: the ELF's.
+    pub command_dir: String,
     /// Its configuration file's sections, `KEY: value` (scalars), `{VAR}` from `env`; a `null`
     /// value leaves the key out.
     pub ini: BTreeMap<String, BTreeMap<String, Value>>,
