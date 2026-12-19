@@ -41,8 +41,10 @@ impl RuntimesWindow {
         // XInput 1.1-1.3: many games import it (Wine has it built in), listed in no profile
         // and LAV Filters, the DirectShow videos of every game
         let always = ["xinput".to_string(), "xact".to_string(), runtimes::LAVFILTERS.to_string()];
+        // (the Linux loader's games: no Wine, no runtime)
         let verbs: BTreeSet<&String> = profiles
             .iter()
+            .filter(|p| p.system != crate::linuxloader::SYSTEM)
             .flat_map(|p| p.prefix_tricks.iter().chain(&p.tricks))
             .chain(always.iter())
             .filter(|v| runtimes::local(v))

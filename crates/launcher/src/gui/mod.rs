@@ -850,14 +850,16 @@ impl App {
 
     fn launch(&mut self, game: usize) {
         let DumpState::Ready { target: file, .. } = self.dump_state(game) else { return };
+        // a Linux loader game uses no Wine prefix nor runtime: it starts anyway
+        let wine_game = self.games[game].system != crate::linuxloader::SYSTEM;
         #[cfg(unix)]
-        if self.prefixes.busy() {
+        if wine_game && self.prefixes.busy() {
             self.status = "a Wine prefix is being set up: launch when it is done".into();
             self.prefixes.open = true;
             return;
         }
         #[cfg(windows)]
-        if self.runtimes.busy() {
+        if wine_game && self.runtimes.busy() {
             self.status = "the games' runtimes are being downloaded: launch when it is done".into();
             self.runtimes.open = true;
             return;

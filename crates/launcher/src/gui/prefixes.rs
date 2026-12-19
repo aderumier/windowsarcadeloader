@@ -76,11 +76,12 @@ pub struct Prefixes {
 
 impl Prefixes {
     /// The prefixes of the games' profiles that have their own verbs (and no other prefix's
-    /// archive), opened when one is missing.
+    /// archive), opened when one is missing; none for the Linux loader's games.
     pub fn new(root: &Path, profiles: &[(String, &Profile)]) -> Prefixes {
         let mut found: BTreeMap<PathBuf, Entry> = BTreeMap::new();
         for (id, p) in profiles {
-            if p.prefix_tricks.is_empty() || !p.prefix_archive.as_os_str().is_empty() {
+            // (a Linux loader game: no prefix)
+            if p.prefix_tricks.is_empty() || !p.prefix_archive.as_os_str().is_empty() || p.system == crate::linuxloader::SYSTEM {
                 continue;
             }
             let prefix = p.path(&p.prefix);
