@@ -271,6 +271,12 @@ linuxloader:
     Emulation:
       # the common free play option
       FREEPLAY: "{WAL_FREEPLAY}"
+  # Windows, over ini (null: a key left out): the loader's full screen, scaled to the monitor
+  windows_ini:
+    Display:
+      FULLSCREEN: 1
+      WIDTH: null
+      HEIGHT: null
 
 # TCP port of the input server the payload connects to.
 port: 33700

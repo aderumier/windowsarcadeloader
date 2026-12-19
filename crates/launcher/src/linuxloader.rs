@@ -60,6 +60,9 @@ pub fn ini_text(
     for (section, keys) in ini {
         out.push_str(&format!("\n[{section}]\n"));
         for (key, value) in keys {
+            if value.is_null() {
+                continue;
+            }
             let value = ini_value(value, env, expand).with_context(|| format!("linuxloader.ini.{section}.{key}: not a scalar"))?;
             if let Some(start) = value.find('{')
                 && value[start..].contains('}')
@@ -70,6 +73,17 @@ pub fn ini_text(
         }
     }
     Ok(out)
+}
+
+/// The configuration's sections for this machine: on Windows, `windows_ini` over `ini`.
+fn platform_ini(config: &crate::config::LinuxLoaderConfig, windows: bool) -> BTreeMap<String, BTreeMap<String, Value>> {
+    let mut ini = config.ini.clone();
+    if windows {
+        for (section, keys) in &config.windows_ini {
+            ini.entry(section.clone()).or_default().extend(keys.iter().map(|(k, v)| (k.clone(), v.clone())));
+        }
+    }
+    ini
 }
 
 /// The Linux loader's LD_LIBRARY_PATH: the profile's `library_path` folders that exist
@@ -137,7 +151,7 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
     // its configuration, written at each start in the game's run directory
     let run_dir = profile.path(&profile.linuxloader.run_dir).join(profile.slug() + &split::suffix(opts.instance));
     let ini_file = run_dir.join(INI);
-    let ini = ini_text(&profile.linuxloader.ini, &game_env, &|v| screen_placeholders(v, screen, &profile.env))?;
+    let ini = ini_text(&platform_ini(&profile.linuxloader, cfg!(windows)), &game_env, &|v| screen_placeholders(v, screen, &profile.env))?;
 
     let exe_name = exe.file_name().context("executable without name")?;
     let dump_root = {
@@ -233,6 +247,23 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_ini_over_ini() {
+        let yaml = |t: &str| serde_yaml_ng::from_str::<BTreeMap<String, BTreeMap<String, Value>>>(t).unwrap();
+        let config = crate::config::LinuxLoaderConfig {
+            bin: "linuxloader/linuxloader".into(),
+            run_dir: "run".into(),
+            args: vec![],
+            ini: yaml("Display: {WIDTH: '{screen_width}', FULLSCREEN: 0, HIDE_CURSOR: 1}"),
+            windows_ini: yaml("Display: {WIDTH: null, FULLSCREEN: 1}"),
+            library_path: vec![],
+            env: BTreeMap::new(),
+        };
+        let text = |w| ini_text(&platform_ini(&config, w), &BTreeMap::new(), &|v| v.replace("{screen_width}", "1366")).unwrap();
+        assert!(text(false).contains("FULLSCREEN = 0\nHIDE_CURSOR = 1\nWIDTH = 1366\n"));
+        assert!(text(true).contains("[Display]\nFULLSCREEN = 1\nHIDE_CURSOR = 1\n") && !text(true).contains("WIDTH"));
+    }
+
     use super::*;
 
     #[test]
