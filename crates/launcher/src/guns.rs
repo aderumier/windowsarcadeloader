@@ -14,6 +14,11 @@
 //!   touchpad: ELAN i2c touchpads have one, it never moves) is skipped, so a laptop's single
 //!   mouse is its TrackPoint.
 //!
+//! * A virtual device that is also a keyboard (Batocera's `batocera hotkeys`, which declares
+//!   mouse motion and buttons) is no mouse. A streaming client's absolute pointer (Sunshine's
+//!   `Wolf mouse (abs) virtual device`: Moonlight's mouse when it does not capture it) aims as
+//!   its relative mouse's player (`Mouse passthrough`), else as the next one.
+//!
 //! * With `input.mouse_wrap` (games reading a trackball): every mouse and touchpad (a finger's
 //!   motion) rolls one position of player 1 that wraps around the virtual screen, the
 //!   trackball's counters.
@@ -133,6 +138,8 @@ pub fn start(use_mice: bool, max_mice: usize, mouse_screen: [u32; 2], wrap: bool
     let tagged = devices.iter().any(|(p, _)| is_tagged_gun(p));
     let is_gun = |p: &Path, d: &Device| if tagged { is_tagged_gun(p) } else { is_untagged_gun(p, d) };
     let (guns, others): (Vec<_>, Vec<_>) = devices.into_iter().partition(|(p, d)| is_gun(p, d));
+    let (streaming, others): (Vec<_>, Vec<_>) =
+        others.into_iter().partition(|(p, d)| use_mice && is_virtual(p) && !is_keyboard(p) && is_absolute_pointer(p, d));
     let mut mice: Vec<_> = others
         .into_iter()
         // `ID_INPUT_MOUSE=0`: a gun's raw node, not a mouse
@@ -140,6 +147,7 @@ pub fn start(use_mice: bool, max_mice: usize, mouse_screen: [u32; 2], wrap: bool
             use_mice
                 && is_mouse(d)
                 && udev_property(p, "ID_INPUT_MOUSE").as_deref() != Some("0")
+                && !(is_virtual(p) && is_keyboard(p))
                 && !hid_device(p).is_some_and(|h| touchpads.contains(&h))
         })
         .collect();
@@ -166,7 +174,33 @@ pub fn start(use_mice: bool, max_mice: usize, mouse_screen: [u32; 2], wrap: bool
         }
         pointers.push(pointer);
     }
+    // the streaming client's absolute pointer: its relative mouse's player (the same hand)
+    for (path, dev) in streaming {
+        let shared = pointers.iter().find(|p| !p.is_gun && is_virtual(&p.path)).map(|p| p.player);
+        let player = match shared {
+            Some(player) => player,
+            None if pointers.len() < MAX_PLAYERS => pointers.len(),
+            None => break,
+        };
+        let index = pointers.len();
+        let pointer = Pointer { path, name: dev.name().unwrap_or("?").to_string(), is_gun: false, player };
+        let tx = tx.clone();
+        std::thread::spawn(move || read_gun(index, dev, tx));
+        pointers.push(pointer);
+    }
     pointers
+}
+
+/// udev's keyboard (`ID_INPUT_KEYBOARD=1`).
+fn is_keyboard(path: &Path) -> bool {
+    udev_property(path, "ID_INPUT_KEYBOARD").as_deref() == Some("1")
+}
+
+/// An absolute pointer with a left button that is not a touchpad (a streaming client's mouse).
+fn is_absolute_pointer(path: &Path, dev: &Device) -> bool {
+    dev.supported_absolute_axes().is_some_and(|a| a.contains(AbsoluteAxisCode::ABS_X) && a.contains(AbsoluteAxisCode::ABS_Y))
+        && dev.supported_keys().is_some_and(|k| k.contains(KeyCode::BTN_LEFT))
+        && !is_touchpad(path, dev)
 }
 
 /// `v` in `min..=max` -> -32768..=32767, and whether it is on an edge.
