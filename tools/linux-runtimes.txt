@@ -1,0 +1,58 @@
+# The system libraries the Linux loader's games need beyond the host's glibc, libstdc++ and GL
+# driver (tools/linux-runtimes.sh copies them, and what they need, into runtimes/linux32 and
+# runtimes/linux64): every DT_NEEDED of the 96 Linux loader images' ELFs and libraries that
+# no file of the image provides (2026-12-19 scan), and the loader's own (SDL3, glut...).
+# <bits> <soname>; SDL 1.2's other names (libSDL-1.2.so.11, libSDL.so.11) are links to the
+# loader's libSDL-1.2.so.0.
+32 libGLU.so.1
+32 libICE.so.6
+32 libSDL2-2.0.so.0
+32 libSDL3.so.0
+32 libSDL3_image.so.0
+32 libSDL3_ttf.so.0
+32 libSM.so.6
+32 libX11.so.6
+32 libXau.so.6
+32 libXaw.so.7
+32 libXcursor.so.1
+32 libXdmcp.so.6
+32 libXext.so.6
+32 libXi.so.6
+32 libXinerama.so.1
+32 libXmu.so.6
+32 libXpm.so.4
+32 libXrandr.so.2
+32 libXt.so.6
+32 libXxf86vm.so.1
+32 libasound.so.2
+32 libatomic.so.1
+32 libcurl.so.4
+32 libfreetype.so.6
+32 libglut.so.3
+32 libogg.so.0
+32 libopenal.so.0
+32 libopenal.so.1
+32 libpulse-simple.so.0
+32 libpulse.so.0
+32 libudev.so.1
+32 libuuid.so.1
+32 libvorbis.so.0
+32 libvorbisfile.so.3
+32 libxcb.so.1
+32 libz.so.1
+32 libz.so.6
+64 libGLU.so.1
+64 libX11.so.6
+64 libXcursor.so.1
+64 libXi.so.6
+64 libXrandr.so.2
+64 libasound.so.2
+64 libbfd-2.28-system.so
+64 libgdk_pixbuf-2.0.so.0
+64 libglib-2.0.so.0
+64 libgobject-2.0.so.0
+64 libgtk-x11-2.0.so.0
+64 libpcsclite.so.1
+64 libpulse.so.0
+64 libudev.so.1
+64 libz.so.1

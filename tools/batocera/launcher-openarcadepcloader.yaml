@@ -1,0 +1,23 @@
+# Batocera machine settings of the Open Arcade PC loader (layer 2 of every game profile, see
+# systemprofiles/ and the launcher's defaults.yaml). Paths relative to this directory.
+
+# GE-Proton build with the loader's runner hotfixes, copied as
+# /userdata/system/wine/custom/GE-Proton11-19-x86_64.
+runners_dir: /userdata/system/wine/custom
+runner: GE-Proton11-19-x86_64
+payloads_dir: payloads
+
+# SquashFS images started by the launcher itself (GUI): their writes with those of the games
+# started from EmulationStation (configgen: /userdata/saves/<system>/<image name>).
+squashfs_saves: /userdata/saves
+
+# The Linux loader's games: its build in linuxloader/, Batocera's 32-bit libraries (/lib32)
+# before the game's own lib/, as the linuxloader generator had them; Mesa's and PipeWire's
+# 32-bit modules.
+linuxloader:
+  bin: linuxloader/linuxloader
+  library_path: ["/lib32/pulseaudio", "/lib32", "/lib32/extralibs", "{game}/lib", "/lib", "/usr/lib", "linuxloader"]
+  env:
+    LIBGL_DRIVERS_PATH: "/lib32/dri:/usr/lib/dri"
+    SPA_PLUGIN_DIR: "/lib32/spa-0.2:/usr/lib/spa-0.2"
+    PIPEWIRE_MODULE_DIR: "/lib32/pipewire-0.3:/usr/lib/pipewire-0.3"
