@@ -6,6 +6,8 @@ system: linuxloader
 name: Speed Driver
 
 linuxloader:
+  # its own libraries: IGS's SDL_mixer in lib_extra/
+  library_path_last: ["{game}/lib_extra"]
   ini:
     Display:
       # its own shape kept (black bars on a wide screen)

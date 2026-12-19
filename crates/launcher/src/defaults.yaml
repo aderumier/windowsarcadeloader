@@ -252,6 +252,10 @@ linuxloader:
   # system libraries the games need, runtimes/linux32 and linux64), then the game's lib/ (as
   # Batocera's generator: the system's first, a dump's own old copies after them).
   library_path: ["runtimes/linux32", "runtimes/linux64", "{game}/lib"]
+  # A game's own library folders (its profile's, the same placeholders), before and after
+  # library_path: a profile sets them, the system's list stays.
+  library_path_first: []
+  library_path_last: []
   # Its environment besides env: (the Linux loader's games only).
   env: {}
   # Its configuration: sections of KEY: value (scalars), {VAR} from env (the GUI's options) and

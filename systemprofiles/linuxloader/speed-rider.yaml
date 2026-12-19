@@ -10,6 +10,9 @@ env:
   WAL_KEEP_ASPECT_RATIO: "0"
 
 linuxloader:
+  # its own libraries: the disk dump's legacy ones (libstdc++.so.5, X11R6's) in ../lib, lib/, beside the ELF, libso/, lib_extra/
+  library_path_first: ["{game}/../lib", "{game}/lib"]
+  library_path_last: ["{game}", "{game}/libso", "{game}/lib_extra"]
   ini:
     Display:
       # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on

@@ -166,6 +166,11 @@ pub struct LinuxLoaderConfig {
     /// Folders first on its `LD_LIBRARY_PATH`, in order: `{game}` the ELF's folder, `{dump}`
     /// the dump root, relative paths from the root; the missing ones left out.
     pub library_path: Vec<String>,
+    /// A game's own library folders (the profile's), before `library_path` (the system's,
+    /// which a profile keeps), the same placeholders.
+    pub library_path_first: Vec<String>,
+    /// A game's own library folders searched after `library_path`.
+    pub library_path_last: Vec<String>,
     /// Its environment besides the profile's `env` (the Linux loader's games only: a system's
     /// Mesa and PipeWire paths).
     pub env: BTreeMap<String, String>,

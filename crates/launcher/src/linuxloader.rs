@@ -86,13 +86,16 @@ fn platform_ini(config: &crate::config::LinuxLoaderConfig, windows: bool) -> BTr
     ini
 }
 
-/// The Linux loader's LD_LIBRARY_PATH: the profile's `library_path` folders that exist
-/// (`{game}`, `{dump}`, relative to the root), then `inherited` (the profile's env).
+/// The Linux loader's LD_LIBRARY_PATH: the profile's `library_path_first`, `library_path` and
+/// `library_path_last` folders that exist (`{game}`, `{dump}`, relative to the root), then
+/// `inherited` (the profile's env).
 fn library_path(profile: &Profile, game: &Path, dump: &Path, inherited: Option<&str>) -> String {
-    let mut dirs: Vec<String> = profile
-        .linuxloader
-        .library_path
+    let l = &profile.linuxloader;
+    let mut dirs: Vec<String> = l
+        .library_path_first
         .iter()
+        .chain(&l.library_path)
+        .chain(&l.library_path_last)
         .map(|d| {
             let d = d.replace("{game}", &game.to_string_lossy()).replace("{dump}", &dump.to_string_lossy());
             profile.path(Path::new(&d)).to_string_lossy().into_owned()
@@ -257,6 +260,8 @@ mod tests {
             ini: yaml("Display: {WIDTH: '{screen_width}', FULLSCREEN: 0, HIDE_CURSOR: 1}"),
             windows_ini: yaml("Display: {WIDTH: null, FULLSCREEN: 1}"),
             library_path: vec![],
+            library_path_first: vec![],
+            library_path_last: vec![],
             env: BTreeMap::new(),
         };
         let text = |w| ini_text(&platform_ini(&config, w), &BTreeMap::new(), &|v| v.replace("{screen_width}", "1366")).unwrap();

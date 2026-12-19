@@ -6,6 +6,9 @@ system: linuxloader
 name: EZ Touch
 
 linuxloader:
+  # its own libraries first: lib/ (its uClibc stand-ins), libso/, runtime/, beside the ELF; not
+  # runtime/lib, the cabinet's uClibc root (its old libgcc_s and libz would replace the host's)
+  library_path_first: ["{game}/lib", "{game}/libso", "{game}/runtime", "{game}", "{game}/../lib", "{game}/../data/so"]
   ini:
     Display:
       # its Geode's picture, SDL 1.2's full screen scaling it (a window would stay at its size)

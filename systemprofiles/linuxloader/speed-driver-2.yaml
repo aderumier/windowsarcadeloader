@@ -6,6 +6,9 @@ system: linuxloader
 name: Speed Driver 2
 
 linuxloader:
+  # its own libraries: lib/ first (its libpcsclite.so.1, not the host's stub), beside the ELF, libso/, lib_extra/
+  library_path_first: ["{game}/lib"]
+  library_path_last: ["{game}", "{game}/libso", "{game}/lib_extra"]
   ini:
     Display:
       # its own shape kept (black bars on a wide screen)

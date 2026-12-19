@@ -21,3 +21,6 @@ linuxloader:
     LIBGL_DRIVERS_PATH: "/lib32/dri:/usr/lib/dri"
     SPA_PLUGIN_DIR: "/lib32/spa-0.2:/usr/lib/spa-0.2"
     PIPEWIRE_MODULE_DIR: "/lib32/pipewire-0.3:/usr/lib/pipewire-0.3"
+    # SDL's own pick fails to open the sound on Batocera (Speed Driver's SDL_mixer: silent);
+    # its PulseAudio driver (PipeWire's server) opens it
+    SDL_AUDIODRIVER: pulseaudio
