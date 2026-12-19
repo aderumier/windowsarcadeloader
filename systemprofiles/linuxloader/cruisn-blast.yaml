@@ -27,16 +27,18 @@ input:
       KEY_PAGEUP: up
       KEY_PAGEDOWN: down
 
-# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
+# the virtual sticks' inputs -> the Linux loader's actions: the Raw Thrills panel (rtIo.c's
+# cbIoInputs): the wheel and pedals on analogue 1 to 3, view BUTTON_2, tunes BUTTON_3, the
+# volume buttons up and down
 native_map:
   lx: Steer
   accel: Gas
   brake: Brake
-  up: GearUp
-  down: GearDown
-  b1: ViewChange
-  b2: MusicChange
-  b3: Boost
+  b1: Button2
+  b2: Button3
+  b3: none
+  up: Up
+  down: Down
   left: none
   right: none
 
@@ -44,10 +46,10 @@ controls:
   lx: Wheel
   accel: Gas
   brake: Brake
-  up: Gear up
-  down: Gear down
-  b1: View change
-  b2: Music change
-  b3: Boost
+  b1: View
+  b2: Music (tunes)
+  b3: none
+  up: Volume up
+  down: Volume down
   left: none
   right: none
