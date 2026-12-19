@@ -5,11 +5,15 @@
 system: linuxloader
 name: Virtua Tennis 3
 
+env:
+  # a wide picture stretched over a 4:3 screen (1: letterboxed; Batocera's KEEP ASPECT RATIO)
+  WAL_KEEP_ASPECT_RATIO: "0"
+
 linuxloader:
   ini:
     Display:
-      # a wide picture: stretched over a 4:3 screen
-      KEEP_ASPECT_RATIO: 0
+      # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on
+      KEEP_ASPECT_RATIO: "{WAL_KEEP_ASPECT_RATIO}"
 
 # the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
 native_map:

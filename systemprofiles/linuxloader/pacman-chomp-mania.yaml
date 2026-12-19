@@ -5,11 +5,15 @@
 system: linuxloader
 name: Pac-Man Chomp Mania
 
+env:
+  # a wide picture stretched over a 4:3 screen (1: letterboxed; Batocera's KEEP ASPECT RATIO)
+  WAL_KEEP_ASPECT_RATIO: "0"
+
 linuxloader:
   ini:
     Display:
-      # a wide picture: stretched over a 4:3 screen
-      KEEP_ASPECT_RATIO: 0
+      # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on
+      KEEP_ASPECT_RATIO: "{WAL_KEEP_ASPECT_RATIO}"
 
 controls:
   b1: Button 1

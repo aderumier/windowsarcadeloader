@@ -6,14 +6,16 @@ system: linuxloader
 name: "Let's Go Jungle! Lost on the Island of Spice!"
 
 env:
+  # a wide picture stretched over a 4:3 screen (1: letterboxed; Batocera's KEEP ASPECT RATIO)
+  WAL_KEEP_ASPECT_RATIO: "0"
   # the Linux loader's crosshairs (the games that draw them)
   WAL_CROSSHAIR: "1"
 
 linuxloader:
   ini:
     Display:
-      # a wide picture: stretched over a 4:3 screen
-      KEEP_ASPECT_RATIO: 0
+      # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on
+      KEEP_ASPECT_RATIO: "{WAL_KEEP_ASPECT_RATIO}"
     CrossHairs:
       ENABLE_CROSSHAIRS: "{WAL_CROSSHAIR}"
 
