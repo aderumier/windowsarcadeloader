@@ -14,7 +14,8 @@
 //!   flags: 0x20 trigger, 0x80 out of screen, 0x10 unknown), `1C` 10 bytes (10-bit x / y), `14`, `18`,
 //!   `0C`, `04` 1 byte; `10` asks a 31-byte version string starting with `R`.
 //! - launcher: Banapass reader on COM4, NEC projector on COM1, the status window as Lost Land
-//!   Adventure's; the game it starts gets a borderless window the size of the screen.
+//!   Adventure's, the loopback card when the PC has no network card; the game it starts gets a
+//!   borderless window the size of the screen.
 
 use std::ffi::c_void;
 use std::sync::Mutex;
@@ -403,6 +404,45 @@ unsafe extern "system" fn get_drive_type_a(root: *const u8) -> u32 {
     unsafe { real(root) }
 }
 
+static GET_ADAPTERS_INFO: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The launcher lists the PC's network cards at start (Poco's `NetworkInterface`,
+/// `GetAdaptersInfo`) and handles only success and "buffer too small": with no card at all
+/// (`ERROR_NO_DATA`, a PC or a sandbox without a network) it throws `NetException` "cannot get
+/// network adapter list" (0x1400a14c0) and exits. Then it gets the loopback card alone
+/// (64-bit `IP_ADAPTER_INFO`, 704 bytes); with a card, Windows' own answer.
+unsafe extern "system" fn get_adapters_info(out: *mut u8, size: *mut u32) -> u32 {
+    const ERROR_BUFFER_OVERFLOW: u32 = 111;
+    const ERROR_NO_DATA: u32 = 232;
+    const INFO_SIZE: usize = 704;
+    type F = unsafe extern "system" fn(*mut u8, *mut u32) -> u32;
+    let real: F = unsafe { std::mem::transmute(GET_ADAPTERS_INFO.load(Ordering::Relaxed)) };
+    let rc = unsafe { real(out, size) };
+    if rc != ERROR_NO_DATA || size.is_null() {
+        return rc;
+    }
+    let have = unsafe { *size } as usize;
+    unsafe { *size = INFO_SIZE as u32 };
+    if out.is_null() || have < INFO_SIZE {
+        return ERROR_BUFFER_OVERFLOW;
+    }
+    let put = |offset: usize, text: &[u8]| unsafe { std::ptr::copy_nonoverlapping(text.as_ptr(), out.add(offset), text.len()) };
+    unsafe { std::ptr::write_bytes(out, 0, INFO_SIZE) };
+    put(12, b"Loopback"); // AdapterName
+    put(272, b"Loopback"); // Description
+    put(416, &1u32.to_le_bytes()); // Index
+    put(420, &24u32.to_le_bytes()); // Type: MIB_IF_TYPE_LOOPBACK
+    put(448, b"127.0.0.1"); // IpAddressList
+    put(464, b"255.0.0.0");
+    put(496, b"0.0.0.0"); // GatewayList
+    put(512, b"0.0.0.0");
+    put(544, b"0.0.0.0"); // DhcpServer
+    put(560, b"0.0.0.0");
+    static LOGGED: std::sync::Once = std::sync::Once::new();
+    LOGGED.call_once(|| log!("tc5: no network card, the launcher gets the loopback card"));
+    0
+}
+
 static FOPEN_S: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// The operator menu's FREE PLAY is only shown by an offline build: the launcher reads its
@@ -447,6 +487,10 @@ pub(crate) fn attach(exe: &str, base: usize) {
         match unsafe { wal_payload_common::iat::hook_module(base, "kernel32.dll", "GetDriveTypeA", get_drive_type_a as *const () as usize) } {
             Some(o) => GET_DRIVE_TYPE_A.store(o, Ordering::Relaxed),
             None => log!("tc5: GetDriveTypeA not hooked"),
+        }
+        match unsafe { wal_payload_common::iat::hook_module(base, "iphlpapi.dll", "GetAdaptersInfo", get_adapters_info as *const () as usize) } {
+            Some(o) => GET_ADAPTERS_INFO.store(o, Ordering::Relaxed),
+            None => log!("tc5: GetAdaptersInfo not hooked"),
         }
         // the operator menu is this process' window (the game hides its own and hands it its
         // switches): the PC keyboard reached it too, two moves per arrow press. Its message loops
