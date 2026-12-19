@@ -11,10 +11,39 @@ linuxloader:
       # its own shape kept (black bars on a wide screen)
       KEEP_ASPECT_RATIO: 1
 
+# The trackball (rtJamma.c's, JammaPoll's counts): the left stick's tilt as its speed (a pad, the
+# arrow keys), and the mouse's moves (the launcher's pointer on rx / ry, wrapping at the screen's
+# edges). The panel's switches: b1 its button, Page Up / Down the volume.
+input:
+  stick_as_dpad: false
+  keyboard_ramp_ms: 250
+  guns_enabled: true
+  guns_mouse: true
+  mouse_wrap: true
+  gun:
+    x: rx
+    y: ry
+    BTN_LEFT: b1
+  keyboard:
+    p1:
+      KEY_LEFT: -lx
+      KEY_RIGHT: lx
+      KEY_UP: -ly
+      KEY_DOWN: ly
+      KEY_PAGEUP: up
+      KEY_PAGEDOWN: down
+
+native_map:
+  left: none
+  right: none
+
 controls:
-  b1: Button 1
-  b2: Button 2
-  b3: Button 3
-  b4: Button 4
-  b5: Button 5
-  b6: Button 6
+  lx: Trackball (x)
+  ly: Trackball (y)
+  rx: Trackball (mouse x)
+  ry: Trackball (mouse y)
+  b1: Button
+  up: Volume up
+  down: Volume down
+  left: none
+  right: none
