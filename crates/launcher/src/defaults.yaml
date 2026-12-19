@@ -261,22 +261,16 @@ linuxloader:
       # the launcher's input (TCP), no device of its own
       INPUT_MODE: 3
     Display:
-      # a window of the screen's size, the game's picture scaled into it (as Batocera's
-      # linuxloader generator): a game at its own size sat in the screen's corner
-      WIDTH: "{screen_width}"
-      HEIGHT: "{screen_height}"
-      FULLSCREEN: 0
+      # full screen without a size: the loader takes the screen's (Linux: a borderless window
+      # of the X screen's size, Windows: its resolution), the game scaled to it
+      FULLSCREEN: 1
       BORDER_ENABLED: "false"
       HIDE_CURSOR: 1
     Emulation:
       # the common free play option
       FREEPLAY: "{WAL_FREEPLAY}"
-  # Windows, over ini (null: a key left out): the loader's full screen, scaled to the monitor
-  windows_ini:
-    Display:
-      FULLSCREEN: 1
-      WIDTH: null
-      HEIGHT: null
+  # Windows only, over ini (its keys replaced, null: a key left out)
+  windows_ini: {}
 
 # TCP port of the input server the payload connects to.
 port: 33700

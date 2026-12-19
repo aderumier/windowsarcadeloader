@@ -161,8 +161,7 @@ pub struct LinuxLoaderConfig {
     /// Its configuration file's sections, `KEY: value` (scalars), `{VAR}` from `env`; a `null`
     /// value leaves the key out.
     pub ini: BTreeMap<String, BTreeMap<String, Value>>,
-    /// On Windows, over `ini` (its keys replaced, `null` removing one): the Windows loader scales
-    /// its full screen to the monitor, where the Linux one takes a window of the screen's size.
+    /// On Windows, over `ini` (its keys replaced, `null` removing one).
     pub windows_ini: BTreeMap<String, BTreeMap<String, Value>>,
     /// Folders first on its `LD_LIBRARY_PATH`, in order: `{game}` the ELF's folder, `{dump}`
     /// the dump root, relative paths from the root; the missing ones left out.

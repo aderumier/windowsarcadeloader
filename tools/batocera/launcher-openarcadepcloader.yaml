@@ -16,14 +16,6 @@ squashfs_saves: /userdata/saves
 # 32-bit modules.
 linuxloader:
   bin: linuxloader/linuxloader
-  # a window of the screen's size (as the linuxloader generator: the game's picture scaled into
-  # it); also the launcher's defaults
-  ini:
-    Display:
-      WIDTH: "{screen_width}"
-      HEIGHT: "{screen_height}"
-      FULLSCREEN: 0
-      BORDER_ENABLED: "false"
   library_path: ["/lib32/pulseaudio", "/lib32", "/lib32/extralibs", "{game}/lib", "/lib", "/usr/lib", "linuxloader"]
   env:
     LIBGL_DRIVERS_PATH: "/lib32/dri:/usr/lib/dri"
