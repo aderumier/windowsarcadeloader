@@ -8,41 +8,45 @@ name: Wheel of Fortune
 env:
   # a wide picture stretched over a 4:3 screen (1: letterboxed; Batocera's KEEP ASPECT RATIO)
   WAL_KEEP_ASPECT_RATIO: "0"
-  # the Linux loader's crosshairs (the games that draw them)
-  WAL_CROSSHAIR: "1"
 
 linuxloader:
   ini:
     Display:
       # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on
       KEEP_ASPECT_RATIO: "{WAL_KEEP_ASPECT_RATIO}"
-    CrossHairs:
-      ENABLE_CROSSHAIRS: "{WAL_CROSSHAIR}"
 
+# The spinner (rtWof.c): the arrows (left / right) turn it slowly, through the menus; the pads'
+# left stick (lx) spins it as fast as it is pushed, the mouse by its moves (the launcher's pointer
+# on rx / ry, wrapping at the screen's edges). b1 (or a click) is the PUSH button, Start too;
+# Page Up / Down the volume.
 input:
-  # each player's gun (or mouse) aims, its trigger shoots
-  guns_enabled: true
   stick_as_dpad: false
+  guns_enabled: true
+  guns_mouse: true
+  mouse_wrap: true
+  gun:
+    x: rx
+    y: ry
+    BTN_LEFT: b1
+  keyboard:
+    p1:
+      KEY_PAGEUP: up
+      KEY_PAGEDOWN: down
 
-# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
+# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names); the stick and
+# the mouse are read by the spinner itself
 native_map:
-  lx: GunX
-  ly: GunY
-  b1: Trigger
-  b2: Reload
-  b3: GunButton
-  up: none
-  down: none
-  left: none
-  right: none
+  b1: Button1
+  up: Up
+  down: Down
+  left: Left
+  right: Right
 
 controls:
-  lx: Gun aim (x)
-  ly: Gun aim (y)
-  b1: Trigger
-  b2: Reload
-  b3: Gun button
-  up: none
-  down: none
-  left: none
-  right: none
+  left: Spinner (slow, left)
+  right: Spinner (slow, right)
+  lx: Spinner (spin)
+  rx: Spinner (mouse)
+  b1: Push
+  up: Volume up
+  down: Volume down
