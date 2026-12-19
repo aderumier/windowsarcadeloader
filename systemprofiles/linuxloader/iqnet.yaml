@@ -8,6 +8,8 @@ name: IQnet
 linuxloader:
   ini:
     Display:
+      # its Geode's 800x600 picture, SDL 1.2's full screen scaling it
+      FULLSCREEN: 1
       # its own shape kept (black bars on a wide screen)
       KEEP_ASPECT_RATIO: 1
 

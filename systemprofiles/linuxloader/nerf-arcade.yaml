@@ -12,6 +12,8 @@ env:
 linuxloader:
   ini:
     Display:
+      # Unity's full screen at its cabinet's 1920x1080 (its shots need that size)
+      FULLSCREEN: 1
       # a wide picture: stretched over a 4:3 screen
       KEEP_ASPECT_RATIO: 0
     CrossHairs:

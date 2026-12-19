@@ -8,6 +8,8 @@ name: EZ Touch
 linuxloader:
   ini:
     Display:
+      # its Geode's picture, SDL 1.2's full screen scaling it (a window would stay at its size)
+      FULLSCREEN: 1
       # its own shape kept (black bars on a wide screen)
       KEEP_ASPECT_RATIO: 1
 

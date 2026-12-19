@@ -8,6 +8,9 @@ name: Go Go Strike
 linuxloader:
   ini:
     Display:
+      # Allegro's 640x480 screen, scaled to the full screen by the liballeg in its lib/
+      WIDTH: 640
+      HEIGHT: 480
       # its own shape kept (black bars on a wide screen)
       KEEP_ASPECT_RATIO: 1
 
