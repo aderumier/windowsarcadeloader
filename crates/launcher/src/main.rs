@@ -23,6 +23,7 @@ mod guns;
 mod gui;
 mod input;
 mod keys;
+mod linuxloader;
 #[cfg(windows)]
 #[path = "win/defender.rs"]
 mod defender;
@@ -48,6 +49,7 @@ mod process;
 mod rundir;
 mod script;
 mod server;
+mod session;
 mod sinden;
 mod split;
 mod squashfs;
@@ -62,7 +64,7 @@ use std::process::Command;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 
@@ -221,6 +223,9 @@ fn real_main() -> Result<()> {
         "prepare" => {
             // the game's prefix, ready (created, its winetricks verbs installed)
             let p = load()?;
+            if p.system == linuxloader::SYSTEM {
+                bail!("prepare: {} is a Linux loader game, without a Wine prefix", p.id);
+            }
             let wine = wine::Wine::new(&p, false)?;
             wine.prepare_prefix()?;
             wine.apply_tricks(&p.prefix_tricks)?;
@@ -547,6 +552,10 @@ struct RunOptions {
 }
 
 fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> Result<()> {
+    // a Linux loader game: no Wine
+    if profile.system == linuxloader::SYSTEM {
+        return linuxloader::run(profile, opts, script);
+    }
     let border = sinden::select(profile)?;
     let dry_run = opts.dry_run;
     if cfg!(windows) && opts.headless {
@@ -1009,11 +1018,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     let stop = stop_flag()?;
     let server = server::Server::start(profile.port)?;
     // network outputs (MAMEHooker, BackForceFeeder): the game's lamps, recoil and force
-    let net_outputs = profile.env.get(net_outputs::ENV).is_some_and(|v| matches!(v.trim(), "1" | "true" | "on")).then(|| {
-        let port = profile.env.get(net_outputs::PORT_ENV).and_then(|p| p.trim().parse().ok()).unwrap_or(8000);
-        let name = profile.env.get(net_outputs::NAME_ENV).map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| profile.slug());
-        net_outputs::NetOutputs::start(&name, port)
-    }).flatten();
+    let net_outputs = start_net_outputs(profile);
     let mut hub = input::Hub::new(profile)?;
     hub.border = border.map(|b| (b, [screen.0, screen.1]));
     for helper in &profile.pre_launch {
@@ -1073,133 +1078,53 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     // the display not blanked by its idle timeout during the game
     #[cfg(windows)]
     let _awake = awake::Awake::new();
-    let mut child = cmd.spawn().context("starting the game")?;
-    wine.adopt(&child);
-    // its window to the front (a frontend keeping the focus hid it)
-    let mut focus = if opts.headless || opts.instance.is_some() { None } else { focus::Focus::new(child.id()) };
-
-    let mut last = InputFrame::default();
-    let mut last_sent = Instant::now();
-    // the touch surface's fingers (`input.touch`)
-    let touches = (profile.input.touch && !opts.no_input).then(touch::start);
-    let mut last_touches: Vec<(u16, u16)> = Vec::new();
-    let mut killing = false;
-    // when the exit was asked, until the game's process group is killed itself
-    let mut kill_asked: Option<Instant> = None;
-    let mut last_check = Instant::now();
-    let status = loop {
-        hub.poll(Duration::from_millis(4));
-        if let Some(f) = &mut focus {
-            f.poll();
-        }
-        let mut frame = if opts.no_input { InputFrame::default() } else { hub.frame() };
-        if opts.no_input {
-            hub.exit_requested = false;
-        }
-        if let Some(script) = &script {
-            for (p, stick) in frame.players.iter_mut().enumerate() {
-                script.apply(p, stick);
-            }
-        }
-        // split screen: this instance's player
-        let frame = split::player_frame(frame, opts.instance);
-        // force feedback outputs of the game, to the players' devices
-        for o in server.outputs() {
-            if let Some(n) = &net_outputs {
-                n.output(&o);
-            }
-            hub.output(split::player_output(o, opts.instance));
-        }
-        for (name, value) in server.named_outputs() {
-            if let Some(n) = &net_outputs {
-                n.set(&name, value);
-            }
-        }
-        // on change, plus a periodic refresh
-        if frame != last || last_sent.elapsed() > Duration::from_millis(100) {
-            server.broadcast(&frame);
-            last = frame;
-            last_sent = Instant::now();
-            if touches.is_some() {
-                server.broadcast_touch(&last_touches);
-            }
-        }
-        if let Some(t) = &touches {
-            let points = t.get();
-            if points != last_touches {
-                server.broadcast_touch(&points);
-                last_touches = points;
-            }
-        }
-        if (hub.exit_requested || stop.load(Ordering::SeqCst)) && !killing {
-            eprintln!("launcher: stopping the game");
-            killing = true;
-            kill_asked = Some(Instant::now());
+    let child = cmd.spawn().context("starting the game")?;
+    let host = session::Host {
+        stop: Box::new(|_| {
             let _ = wine.wineserver("-k");
-        }
-        // the game still there: `wineserver -k` found another server (the prefix extracted
-        // again while the game ran: the server folder is named after the prefix directory's
-        // inode, the game's server stayed in the old one)
-        if kill_asked.is_some_and(|t| t.elapsed() > Duration::from_secs(5)) {
-            eprintln!("launcher: the game still runs 5 s after wineserver -k: its processes killed");
-            kill_asked = None;
-            kill_game(&wine, &child);
-        }
-        if let Some(status) = child.try_wait()? {
-            // a game ending to be started again with other arguments (The Swarm: each stage
-            // is a run of the game)
-            if let Some(args) = server.take_relaunch().filter(|_| !killing) {
-                eprintln!("launcher: game exited ({status}), started again: {args}");
-                kill_game(&wine, &child);
-                // `exe=<file> [cwd=<dir>] args`: that executable of the game directory, with only
-                // these arguments (the test menu program), run from that folder of the game
-                // directory (its batch file's pushd: Virtua Fighter eSports' vf5fs\vfes.exe);
-                // otherwise the game with its own plus these
-                let words: Vec<&str> = args.split(' ').filter(|a| !a.is_empty()).collect();
-                let (exe, cwd, args): (Option<&str>, Option<&str>, Vec<String>) = match words.first().and_then(|w| w.strip_prefix("exe=")) {
-                    Some(exe) => {
-                        let cwd = words.get(1).and_then(|w| w.strip_prefix("cwd="));
-                        (Some(exe), cwd, words[1 + cwd.is_some() as usize..].iter().map(|a| a.to_string()).collect())
-                    }
-                    None => (None, None, profile.args.iter().cloned().chain(words.iter().map(|a| a.to_string())).collect()),
-                };
-                let mut cmd = game_command(&args, true, exe);
-                if let Some(cwd) = cwd {
-                    cmd.current_dir(run_exe_dir.join(cwd));
+        }),
+        kill: Box::new(|child| kill_game(&wine, child)),
+        adopt: Box::new(|child| wine.adopt(child)),
+        // `exe=<file> [cwd=<dir>] args`: that executable of the game directory, with only these
+        // arguments (the test menu program), run from that folder of the game directory (its
+        // batch file's pushd: Virtua Fighter eSports' vf5fs\vfes.exe); otherwise the game with
+        // its own plus these
+        relaunch: Some(Box::new(|args: &str| {
+            let words: Vec<&str> = args.split(' ').filter(|a| !a.is_empty()).collect();
+            let (exe, cwd, args): (Option<&str>, Option<&str>, Vec<String>) = match words.first().and_then(|w| w.strip_prefix("exe=")) {
+                Some(exe) => {
+                    let cwd = words.get(1).and_then(|w| w.strip_prefix("cwd="));
+                    (Some(exe), cwd, words[1 + cwd.is_some() as usize..].iter().map(|a| a.to_string()).collect())
                 }
-                child = cmd.spawn().context("starting the game")?;
-                wine.adopt(&child);
-                focus = if opts.headless || opts.instance.is_some() { None } else { focus::Focus::new(child.id()) };
-                continue;
+                None => (None, None, profile.args.iter().cloned().chain(words.iter().map(|a| a.to_string())).collect()),
+            };
+            let mut cmd = game_command(&args, true, exe);
+            if let Some(cwd) = cwd {
+                cmd.current_dir(run_exe_dir.join(cwd));
             }
-            break status;
-        }
-        // a crash (e.g. a stack overflow under WoW64) can end the game's main thread only:
-        // the process stays a zombie leader with live threads, never reaped
-        if !killing && last_check.elapsed() > Duration::from_millis(500) {
-            last_check = Instant::now();
-            if main_thread_dead(child.id()) && server.relaunch_pending() {
-                // the game ending to start the next program (a Unity game's main thread ends
-                // first: Goonya Fighter's test menu): its leftover threads killed, the relaunch
-                // follows
-                eprintln!("launcher: the game's main thread is gone (relaunch asked): ending it");
-                kill_game(&wine, &child);
-            } else if main_thread_dead(child.id()) {
-                eprintln!("launcher: the game's main thread is gone (crash): stopping the game");
-                killing = true;
-                let _ = wine.wineserver("-k");
-                kill_game(&wine, &child);
-            }
-        }
+            Ok(cmd.spawn()?)
+        })),
     };
-    eprintln!("launcher: game exited ({status})");
-    if let Some(n) = &net_outputs {
-        n.stop();
-    }
-    // leftover processes of the game (helpers, services)
-    let _ = wine.wineserver("-k");
-    kill_game(&wine, &child);
+    let s = session::Session {
+        opts,
+        server: &server,
+        hub: &mut hub,
+        net_outputs: net_outputs.as_ref(),
+        script: script.as_ref(),
+        stop: &stop,
+        touch: profile.input.touch,
+    };
+    session::drive(s, &host, child)?;
     Ok(())
+}
+
+/// The network outputs (MAMEHooker, BackForceFeeder) when the profile turns them on.
+fn start_net_outputs(profile: &Profile) -> Option<net_outputs::NetOutputs> {
+    profile.env.get(net_outputs::ENV).is_some_and(|v| matches!(v.trim(), "1" | "true" | "on")).then(|| {
+        let port = profile.env.get(net_outputs::PORT_ENV).and_then(|p| p.trim().parse().ok()).unwrap_or(8000);
+        let name = profile.env.get(net_outputs::NAME_ENV).map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| profile.slug());
+        net_outputs::NetOutputs::start(&name, port)
+    })?
 }
 
 /// Whether a 32-bit game whose payload is one of its own DLLs (`payload_install`) gets it from

@@ -1,0 +1,206 @@
+//! The Linux loader's games (system `linuxloader`, `docs/LINUXLOADER-INTEGRATION.md`): Lindbergh,
+//! Raw Thrills, IGS... ELF games, run by the Linux loader program instead of Wine. The launcher
+//! keeps everything in front of the game (profile, GUI, image, input, outputs): the Linux loader
+//! connects to its TCP server as a payload does (`INPUT_MODE = 3`), reads the virtual sticks and
+//! sends its force feedback and lamps back.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::process::{Child, Command};
+
+use anyhow::{Context, Result, bail};
+use serde_yaml_ng::Value;
+use wal_protocol::env;
+
+use crate::config::{Profile, expand_env};
+use crate::{RunOptions, gamescope, headless_gamescope, input, own_group, screen_placeholders, screen_size, server, session, split, stretched};
+
+pub const SYSTEM: &str = "linuxloader";
+/// The configuration file the launcher writes in the game's run directory.
+const INI: &str = "linuxloader.ini";
+
+/// The dump's executable as a path of this machine (Linux: the profile's Wine `Z:` path).
+fn exe_path(exe: &str) -> PathBuf {
+    if cfg!(windows) {
+        PathBuf::from(exe)
+    } else {
+        PathBuf::from(exe.strip_prefix("Z:").unwrap_or(exe).replace('\\', "/"))
+    }
+}
+
+/// The Linux loader program (Windows: its `.exe`).
+fn bin_path(profile: &Profile) -> PathBuf {
+    let bin = profile.path(&profile.linuxloader.bin);
+    if cfg!(windows) && bin.extension().is_none() { bin.with_extension("exe") } else { bin }
+}
+
+/// A configuration value: a scalar, `{VAR}` expanded from `env`.
+fn ini_value(v: &Value, env: &BTreeMap<String, String>) -> Option<String> {
+    let text = match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        _ => return None,
+    };
+    Some(expand_env(&text, env))
+}
+
+/// The Linux loader's configuration file: `[Section]` then `KEY = value` lines.
+pub fn ini_text(ini: &BTreeMap<String, BTreeMap<String, Value>>, env: &BTreeMap<String, String>) -> Result<String> {
+    let mut out = String::from("# Written by the launcher at each start: change the game's profile instead.\n");
+    for (section, keys) in ini {
+        out.push_str(&format!("\n[{section}]\n"));
+        for (key, value) in keys {
+            let value = ini_value(value, env).with_context(|| format!("linuxloader.ini.{section}.{key}: not a scalar"))?;
+            out.push_str(&format!("{key} = {value}\n"));
+        }
+    }
+    Ok(out)
+}
+
+/// The game's processes killed: its process group (Linux), its process tree (Windows).
+fn kill_tree(child: &Child, signal: &str) {
+    #[cfg(unix)]
+    let _ = Command::new("kill").args([signal, "--", &format!("-{}", child.id())]).stderr(std::process::Stdio::null()).status();
+    #[cfg(windows)]
+    {
+        let _ = signal;
+        let _ = Command::new("taskkill").args(["/F", "/T", "/PID", &child.id().to_string()]).output();
+    }
+}
+
+pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::Script>) -> Result<()> {
+    if cfg!(windows) && opts.headless {
+        bail!("--headless needs gamescope: Linux only");
+    }
+    if profile.exe.is_empty() {
+        bail!("{}: launch a game from its dump (directory or <gameid>.windowsloader file)", profile.id);
+    }
+    let exe = exe_path(&profile.exe);
+    if !exe.is_file() {
+        bail!("game executable not found: {}", exe.display());
+    }
+    let exe_dir = exe.parent().context("executable without directory")?;
+    let bin = bin_path(profile);
+    if !bin.is_file() && !opts.dry_run {
+        bail!("Linux loader not found: {} (linuxloader.bin)", bin.display());
+    }
+
+    // the screen's size placeholders (headless: gamescope's screen)
+    let real_screen = screen_size();
+    let use_gamescope = cfg!(unix)
+        && profile.gamescope.enabled
+        && (!profile.gamescope.narrow_screen_only
+            || real_screen.is_some_and(|(w, h)| profile.gamescope.width > 0 && w * profile.gamescope.height < profile.gamescope.width * h));
+    let screen = if opts.headless {
+        let conf = headless_gamescope(&profile.gamescope);
+        (conf.width, conf.height)
+    } else if use_gamescope && profile.gamescope.width > 0 && profile.gamescope.height > 0 {
+        (profile.gamescope.width, profile.gamescope.height)
+    } else {
+        real_screen.unwrap_or((1920, 1080))
+    };
+    let game_env: BTreeMap<String, String> =
+        profile.env.iter().map(|(k, v)| (k.clone(), screen_placeholders(v, screen, &profile.env))).collect();
+
+    // its configuration, written at each start in the game's run directory
+    let run_dir = profile.path(&profile.linuxloader.run_dir).join(profile.slug() + &split::suffix(opts.instance));
+    let ini_file = run_dir.join(INI);
+    let ini = ini_text(&profile.linuxloader.ini, &game_env)?;
+
+    let mut cmd = Command::new(&bin);
+    cmd.args(&profile.linuxloader.args)
+        .args(profile.args.iter().map(|a| screen_placeholders(a, screen, &profile.env)))
+        .arg("-c")
+        .arg(&ini_file)
+        // the full path last: the Linux loader takes its last plain argument as the game (its
+        // `-g` folder refuses paths with spaces)
+        .arg(&exe)
+        .current_dir(exe_dir)
+        .envs(&game_env)
+        .env(env::PORT, profile.port.to_string())
+        .env(env::GAME_ID, profile.id.rsplit('/').next().unwrap_or(&profile.id))
+        .env(env::LOG, run_dir.join("wal-linuxloader.log"));
+    if profile.input.guns_enabled && !opts.no_input {
+        let count = crate::guns::count();
+        eprintln!("launcher: {count} lightgun(s) (WAL_GUN_COUNT)");
+        cmd.env("WAL_GUN_COUNT", count.to_string());
+    }
+    let stretch = profile.env.get("WAL_KEEP_ASPECT_RATIO").is_some_and(|v| v.trim() == "0");
+    if opts.headless {
+        cmd = gamescope(&stretched(&headless_gamescope(&profile.gamescope), stretch), cmd);
+    } else if use_gamescope {
+        cmd = gamescope(&stretched(&profile.gamescope, stretch), cmd);
+    }
+    // own process group: whatever the game leaves is killed with it at the end
+    own_group(&mut cmd);
+
+    eprintln!("game: {} ({}), Linux loader", profile.name.as_deref().unwrap_or(&profile.id), profile.id);
+    eprintln!("profile layers: {:?}", profile.sources);
+    eprintln!("game directory: {}", exe_dir.display());
+    eprintln!("run directory: {}", run_dir.display());
+    if opts.dry_run {
+        for (k, v) in cmd.get_envs() {
+            if let Some(v) = v {
+                println!("{}={}", k.to_string_lossy(), v.to_string_lossy());
+            }
+        }
+        println!("# {}\n{ini}", ini_file.display());
+        let argv: Vec<_> = std::iter::once(cmd.get_program()).chain(cmd.get_args()).collect();
+        println!("cd {:?} && {:?}", exe_dir, argv);
+        return Ok(());
+    }
+    std::fs::create_dir_all(&run_dir).with_context(|| format!("creating {}", run_dir.display()))?;
+    std::fs::write(&ini_file, ini).with_context(|| format!("writing {}", ini_file.display()))?;
+
+    let stop = crate::stop_flag()?;
+    let server = server::Server::start(profile.port)?;
+    let net_outputs = crate::start_net_outputs(profile);
+    let mut hub = input::Hub::new(profile)?;
+    #[cfg(windows)]
+    let _gamebar = crate::gamebar::GameBarOff::new();
+    #[cfg(windows)]
+    let _awake = crate::awake::Awake::new();
+    let child = cmd.spawn().with_context(|| format!("starting the Linux loader {}", bin.display()))?;
+    let host = session::Host {
+        // the Linux loader's own exit first (its board files, eeprom and sram, saved)
+        stop: Box::new(|child| kill_tree(child, "-TERM")),
+        kill: Box::new(|child| kill_tree(child, "-KILL")),
+        adopt: Box::new(|_| {}),
+        relaunch: None,
+    };
+    let s = session::Session {
+        opts,
+        server: &server,
+        hub: &mut hub,
+        net_outputs: net_outputs.as_ref(),
+        script: script.as_ref(),
+        stop: &stop,
+        touch: profile.input.touch,
+    };
+    session::drive(s, &host, child)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exe_from_wine_path() {
+        if cfg!(unix) {
+            assert_eq!(exe_path("Z:\\games\\Nerf Arcade\\nerf"), PathBuf::from("/games/Nerf Arcade/nerf"));
+        }
+    }
+
+    #[test]
+    fn ini() {
+        let yaml = "Input: {INPUT_MODE: 3}\nDisplay: {FULLSCREEN: true, WIDTH: '{WAL_W}'}\n";
+        let ini: BTreeMap<String, BTreeMap<String, Value>> = serde_yaml_ng::from_str(yaml).unwrap();
+        let env = BTreeMap::from([("WAL_W".to_string(), "1280".to_string())]);
+        let text = ini_text(&ini, &env).unwrap();
+        assert!(text.ends_with("\n[Display]\nFULLSCREEN = true\nWIDTH = 1280\n\n[Input]\nINPUT_MODE = 3\n"), "{text}");
+        let bad: BTreeMap<String, BTreeMap<String, Value>> = serde_yaml_ng::from_str("Input: {X: [1]}").unwrap();
+        assert!(ini_text(&bad, &env).is_err());
+    }
+}

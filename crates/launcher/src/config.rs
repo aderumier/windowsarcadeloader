@@ -114,6 +114,8 @@ pub struct Profile {
     pub squashfs_saves: PathBuf,
     pub port: u16,
     pub input: InputConfig,
+    /// The Linux loader's games (system `linuxloader`, [`crate::linuxloader`]).
+    pub linuxloader: LinuxLoaderConfig,
 
     /// Game executable, Windows path (`Z:\...`), from the dump's `.windowsloader` file.
     /// Empty when the profile was loaded by id (`show`, `input-test`).
@@ -144,6 +146,20 @@ pub struct GamescopeConfig {
     /// Gamescope only on a screen narrower than `width` x `height` (a 4:3 screen for a 16:9
     /// game), the game's own window on the others.
     pub narrow_screen_only: bool,
+}
+
+/// The Linux loader running a game of system `linuxloader` (no Wine).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LinuxLoaderConfig {
+    /// The Linux loader program, relative to the root (Windows: `.exe` added).
+    pub bin: PathBuf,
+    /// Where each game's generated configuration is written (`<run_dir>/<game>`).
+    pub run_dir: PathBuf,
+    /// More Linux loader arguments, before the game's own (`-t`: test mode).
+    pub args: Vec<String>,
+    /// Its configuration file's sections, `KEY: value` (scalars), `{VAR}` from `env`.
+    pub ini: BTreeMap<String, BTreeMap<String, Value>>,
 }
 
 #[derive(Debug, Deserialize)]

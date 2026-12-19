@@ -237,6 +237,21 @@ controls:
 # Batocera (/userdata/saves: the same save data as games started from EmulationStation).
 squashfs_saves: saves
 
+# The Linux loader's games (system: linuxloader, docs/LINUXLOADER-INTEGRATION.md): no Wine,
+# the Linux loader runs the dump's ELF (its .windowsloader file names it), its input and outputs
+# through the launcher's TCP server (INPUT_MODE 3).
+linuxloader:
+  # The Linux loader program (Windows: .exe added).
+  bin: linuxloader/linuxloader
+  # Where the launcher writes each game's linuxloader.ini: <run_dir>/<game>.
+  run_dir: linuxloader-run
+  # More Linux loader arguments, before the game's own (-t: test mode).
+  args: []
+  # Its configuration: sections of KEY: value (scalars), {VAR} from env (the GUI's options).
+  ini:
+    Input:
+      INPUT_MODE: 3
+
 # TCP port of the input server the payload connects to.
 port: 33700
 
