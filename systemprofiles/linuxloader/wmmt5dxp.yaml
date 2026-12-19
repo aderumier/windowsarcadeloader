@@ -10,6 +10,9 @@ env:
   WAL_KEEP_ASPECT_RATIO: "0"
 
 linuxloader:
+  # its lib/ (OpenSSL 0.9.8) before the system's: Batocera's /lib32/extralibs has an older
+  # libcrypto.so.0.9.8 (no CRYPTO_memcmp, EVP_idea_cbc for its libssl)
+  library_path_first: ["{game}/lib"]
   ini:
     Display:
       # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on

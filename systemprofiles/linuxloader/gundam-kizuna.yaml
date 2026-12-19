@@ -6,6 +6,9 @@ system: linuxloader
 name: "Mobile Suit Gundam: Bonds of the Battlefield"
 
 linuxloader:
+  # its lib/ (OpenSSL 0.9.8, libcrypt 2.7) before the system's: Batocera's /lib32/extralibs has an older
+  # libcrypto.so.0.9.8 (no CRYPTO_memcmp, EVP_idea_cbc for its libssl)
+  library_path_first: ["{game}/lib"]
   ini:
     Display:
       # its own shape kept (black bars on a wide screen)
