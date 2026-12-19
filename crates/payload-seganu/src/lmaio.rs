@@ -5,7 +5,8 @@
 //! ASCII packets. The game sends one every 28 ms:
 //! `/s\n\nCO:<T|F>,<n>\nSW:..\nSO:..\nMO:..\nST:..\n/e\n` (`CO:T,<n>`: the `n` coins counted
 //! taken off the board's counter, repeated until the board reports none; coins inserted
-//! meanwhile are reported after its `CO:F`). The board answers lines the game looks for in what it read
+//! meanwhile are reported after its `CO:F`, or its `CO:T,0`: with free play off it sends
+//! `CO:T,0` every packet, never `CO:F`). The board answers lines the game looks for in what it read
 //! (`strstr`, `sscanf`), up to an ETX byte (0x03):
 //! - `G1:<a1>,<b1>,<a2>,<b2>` (hex) the guns: `a` the x reading (12 bits) and the buttons
 //!   (0x1000 the player's start button, 0x2000 action, 0x4000 trigger, 0x8000 off the screen), `b` the y reading (12
@@ -76,11 +77,13 @@ fn packet(data: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(data);
     outputs(&text);
     match text.split("CO:T,").nth(1).and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next()).and_then(|n| n.parse::<u32>().ok()) {
-        Some(n) => {
+        Some(n) if n > 0 => {
             if !TAKING.swap(true, Ordering::Relaxed) {
                 let _ = COINS.try_update(Ordering::Relaxed, Ordering::Relaxed, |c| Some(c.saturating_sub(n)));
             }
         }
+        // `CO:T,0` (sent every packet with free play off: none taken) ends a take as `CO:F`
+        Some(_) => TAKING.store(false, Ordering::Relaxed),
         None if text.contains("CO:F") => TAKING.store(false, Ordering::Relaxed),
         None => {}
     }
