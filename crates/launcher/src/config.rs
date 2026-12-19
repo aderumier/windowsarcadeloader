@@ -32,7 +32,7 @@ pub const LINK_MASTER_ENV: &str = "WAL_LINK_MASTER";
 /// How many cabinets race, for the games that read it at their start (their profile sets it,
 /// its default).
 pub const LINK_CABINETS_ENV: &str = "WAL_LINK_CABINETS";
-pub const FREEPLAY_SYSTEMS: &[&str] = &["apm3", "konami", "segashell", "europar", "unis", "namcoes3", "seganu"];
+pub const FREEPLAY_SYSTEMS: &[&str] = &["apm3", "konami", "segashell", "europar", "unis", "namcoes3", "seganu", "linuxloader"];
 const DEFAULTS: &str = include_str!("defaults.yaml");
 
 /// Graphics stack for old DirectDraw/D3D games.
@@ -359,6 +359,26 @@ fn read_yaml(path: &Path) -> Result<Value> {
 /// Extension of the file at the root of a game dump: `<gameid>.windowsloader`, whose first line
 /// is the game executable's path relative to the dump root (`/` or `\\`).
 pub const DUMP_EXT: &str = "windowsloader";
+/// The Linux loader's games' file instead (system `linuxloader`): `<gameid>.linuxloader`, the
+/// game's ELF path relative to the dump root, the same way.
+pub const LINUX_DUMP_EXT: &str = "linuxloader";
+
+/// A dump file's extension (`windowsloader` or `linuxloader`).
+pub fn is_dump_ext(ext: &std::ffi::OsStr) -> bool {
+    ext.eq_ignore_ascii_case(DUMP_EXT) || ext.eq_ignore_ascii_case(LINUX_DUMP_EXT)
+}
+
+/// The dump file's extension of game `slug` (a game id without its system): `.linuxloader`
+/// when it is a Linux loader game (`systemprofiles/linuxloader/<slug>.yaml`).
+pub fn game_dump_ext(root: &Path, slug: &str) -> &'static str {
+    let linux = root.join(SYSTEM_PROFILES).join(crate::linuxloader::SYSTEM).join(format!("{slug}.yaml"));
+    if linux.is_file() { LINUX_DUMP_EXT } else { DUMP_EXT }
+}
+
+/// The dump file's extension of a game of `system`.
+pub fn dump_ext(system: &str) -> &'static str {
+    if system == crate::linuxloader::SYSTEM { LINUX_DUMP_EXT } else { DUMP_EXT }
+}
 
 /// A game dump, found from its directory or its `.windowsloader` file.
 #[derive(Debug)]
@@ -369,6 +389,8 @@ pub struct Dump {
     pub root: PathBuf,
     /// Executable path relative to the root.
     pub exe: PathBuf,
+    /// From a `.linuxloader` file (a Linux loader game).
+    pub linux: bool,
 }
 
 impl Dump {
@@ -381,14 +403,14 @@ impl Dump {
                 .with_context(|| format!("reading {arg}"))?
                 .flatten()
                 .map(|e| e.path())
-                .filter(|p| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case(DUMP_EXT)))
+                .filter(|p| p.is_file() && p.extension().is_some_and(is_dump_ext))
                 .collect();
             match found.len() {
                 1 => found.remove(0),
-                0 => bail!("{arg}: no <gameid>.{DUMP_EXT} file in this game dump"),
-                _ => bail!("{arg}: several .{DUMP_EXT} files: {found:?}"),
+                0 => bail!("{arg}: no <gameid>.{DUMP_EXT} (or .{LINUX_DUMP_EXT}) file in this game dump"),
+                _ => bail!("{arg}: several dump files: {found:?}"),
             }
-        } else if path.is_file() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case(DUMP_EXT)) {
+        } else if path.is_file() && path.extension().is_some_and(is_dump_ext) {
             path.to_path_buf()
         } else {
             return Ok(None);
@@ -406,8 +428,9 @@ impl Dump {
             bail!("{}: {rel:?} must be a path inside the dump", file.display());
         }
         let root = file.parent().context("dump root")?.to_path_buf();
+        let linux = file.extension().is_some_and(|e| e.eq_ignore_ascii_case(LINUX_DUMP_EXT));
         // a missing executable may be a profile file (a player the dump lacks): checked at launch
-        Ok(Some(Dump { id, root, exe }))
+        Ok(Some(Dump { id, root, exe, linux }))
     }
 }
 
@@ -441,6 +464,13 @@ impl Profile {
             return Profile::load_id(arg.trim_end_matches(".yaml"), &root, extra);
         };
         let mut profile = Profile::load_id(&dump.id, &root, extra)?;
+        // the marker of the game's loader: a Linux loader game's .linuxloader, the others'
+        // .windowsloader
+        let linux = profile.system == crate::linuxloader::SYSTEM;
+        if dump.linux != linux {
+            let ext = dump_ext(&profile.system);
+            bail!("{}: a game of system {}: its dump file is {}.{ext}", profile.id, profile.system, dump.id);
+        }
         let exe = dump.root.join(&dump.exe);
         // Wine's Z: drive is the Linux root; on Windows the path itself
         profile.exe = if cfg!(windows) { exe.display().to_string() } else { format!("Z:{}", exe.display()) }.replace('/', "\\");
@@ -1096,6 +1126,34 @@ options:
         assert!(Profile::load(dump.to_str().unwrap(), Some(&dir), &[]).is_err()); // ambiguous id
         std::fs::write(dump.join("twin.windowsloader"), "../game.exe\n").unwrap();
         assert!(Dump::find(dump.to_str().unwrap()).is_err()); // outside the dump
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn linux_loader_dump() {
+        let dir = tmp("linuxdump");
+        std::fs::create_dir_all(dir.join("systemprofiles/linuxloader")).unwrap();
+        std::fs::create_dir_all(dir.join("systemprofiles/nesica")).unwrap();
+        std::fs::write(dir.join("systemprofiles/linuxloader/hod4.yaml"), "system: linuxloader\n").unwrap();
+        std::fs::write(dir.join("systemprofiles/nesica/win.yaml"), "system: nesica\n").unwrap();
+        let dump = dir.join("dump");
+        std::fs::create_dir_all(dump.join("elf")).unwrap();
+        std::fs::write(dump.join("hod4.linuxloader"), "elf/hod4M.elf\n").unwrap();
+        let d = Dump::find(dump.to_str().unwrap()).unwrap().unwrap();
+        assert!(d.linux);
+        assert_eq!(d.exe, PathBuf::from("elf/hod4M.elf"));
+        let p = Profile::load(dump.to_str().unwrap(), Some(&dir), &[]).unwrap();
+        assert_eq!((p.system.as_str(), p.exe_depth), ("linuxloader", 1));
+        // each loader's own file: a Linux loader game's .windowsloader, a Windows game's
+        // .linuxloader refused
+        std::fs::rename(dump.join("hod4.linuxloader"), dump.join("hod4.windowsloader")).unwrap();
+        assert!(Profile::load(dump.to_str().unwrap(), Some(&dir), &[]).is_err());
+        std::fs::remove_file(dump.join("hod4.windowsloader")).unwrap();
+        std::fs::write(dump.join("win.linuxloader"), "elf/hod4M.elf\n").unwrap();
+        assert!(Profile::load(dump.to_str().unwrap(), Some(&dir), &[]).is_err());
+        // one dump file per dump, of either kind
+        std::fs::write(dump.join("hod4.windowsloader"), "elf/hod4M.elf\n").unwrap();
+        assert!(Dump::find(dump.to_str().unwrap()).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

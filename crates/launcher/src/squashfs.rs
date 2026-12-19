@@ -16,7 +16,7 @@ use std::process::{Command, Stdio};
 use anyhow::{Context, Result, bail};
 use backhand::{FilesystemReader, InnerNode};
 
-use crate::config::DUMP_EXT;
+use crate::config::{DUMP_EXT, is_dump_ext};
 
 pub const EXT: &str = "squashfs";
 
@@ -24,14 +24,16 @@ pub fn is_image(path: &Path) -> bool {
     path.is_file() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXT))
 }
 
-/// A `<gameid>.windowsloader` file of an image: the game id and its executable path.
+/// A `<gameid>.windowsloader` (or `.linuxloader`) file of an image: the game id and its executable
+/// path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DumpFile {
     pub id: String,
     pub exe: String,
 }
 
-/// The `.windowsloader` files at the root of an image (its metadata only, no mount).
+/// The `.windowsloader` and `.linuxloader` files at the root of an image (its metadata only, no
+/// mount).
 pub fn dump_files(image: &Path) -> Result<Vec<DumpFile>> {
     let file = File::open(image).with_context(|| format!("opening {}", image.display()))?;
     let fs = FilesystemReader::from_reader(BufReader::new(file))
@@ -40,7 +42,7 @@ pub fn dump_files(image: &Path) -> Result<Vec<DumpFile>> {
     for node in fs.files() {
         let path = &node.fullpath;
         let at_root = path.parent().is_some_and(|p| p == Path::new("/"));
-        let ext = path.extension().is_some_and(|e| e.eq_ignore_ascii_case(DUMP_EXT));
+        let ext = path.extension().is_some_and(is_dump_ext);
         let InnerNode::File(f) = &node.inner else { continue };
         if !at_root || !ext {
             continue;

@@ -9,3 +9,5 @@ __pycache__/
 /tools/regression/results
 /tools/regression/roms-index.json
 /saves
+/linuxloader
+/linuxloader-run

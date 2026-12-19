@@ -166,7 +166,7 @@ env:
   # some drivers). "0": no limit.
   WAL_D3D9_MAX_FPS: "60"
   # Free play where the system's payload can set it (apm3, konami, segashell, europar, unis,
-  # namcoes3's WMMT5 terminal): the common option ("0": coins; a system's own variable,
+  # namcoes3's WMMT5 terminal, linuxloader): the common option ("0": coins; a system's own variable,
   # WAL_KONAMI_FREEPLAY..., wins). The GUI's Common options, Batocera's FREE PLAY.
   WAL_FREEPLAY: "1"
   # The game's sound level in percent (its process's audio session volume, every audio API):
@@ -247,10 +247,18 @@ linuxloader:
   run_dir: linuxloader-run
   # More Linux loader arguments, before the game's own (-t: test mode).
   args: []
-  # Its configuration: sections of KEY: value (scalars), {VAR} from env (the GUI's options).
+  # Its configuration: sections of KEY: value (scalars), {VAR} from env (the GUI's options) and
+  # the screen placeholders ({screen_width}...); a {VAR} env lacks is an error.
   ini:
     Input:
+      # the launcher's input (TCP), no device of its own
       INPUT_MODE: 3
+    Display:
+      FULLSCREEN: 1
+      HIDE_CURSOR: 1
+    Emulation:
+      # the common free play option
+      FREEPLAY: "{WAL_FREEPLAY}"
 
 # TCP port of the input server the payload connects to.
 port: 33700

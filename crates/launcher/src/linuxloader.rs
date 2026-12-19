@@ -34,24 +34,35 @@ fn bin_path(profile: &Profile) -> PathBuf {
     if cfg!(windows) && bin.extension().is_none() { bin.with_extension("exe") } else { bin }
 }
 
-/// A configuration value: a scalar, `{VAR}` expanded from `env`.
-fn ini_value(v: &Value, env: &BTreeMap<String, String>) -> Option<String> {
+/// A configuration value: a scalar, `{VAR}` expanded from `env`, then the screen placeholders
+/// (`expand`).
+fn ini_value(v: &Value, env: &BTreeMap<String, String>, expand: &dyn Fn(&str) -> String) -> Option<String> {
     let text = match v {
         Value::String(s) => s.clone(),
         Value::Number(n) => n.to_string(),
         Value::Bool(b) => b.to_string(),
         _ => return None,
     };
-    Some(expand_env(&text, env))
+    Some(expand(&expand_env(&text, env)))
 }
 
-/// The Linux loader's configuration file: `[Section]` then `KEY = value` lines.
-pub fn ini_text(ini: &BTreeMap<String, BTreeMap<String, Value>>, env: &BTreeMap<String, String>) -> Result<String> {
+/// The Linux loader's configuration file: `[Section]` then `KEY = value` lines. A `{VAR}` left
+/// (no such variable) is an error: the Linux loader would read it as 0.
+pub fn ini_text(
+    ini: &BTreeMap<String, BTreeMap<String, Value>>,
+    env: &BTreeMap<String, String>,
+    expand: &dyn Fn(&str) -> String,
+) -> Result<String> {
     let mut out = String::from("# Written by the launcher at each start: change the game's profile instead.\n");
     for (section, keys) in ini {
         out.push_str(&format!("\n[{section}]\n"));
         for (key, value) in keys {
-            let value = ini_value(value, env).with_context(|| format!("linuxloader.ini.{section}.{key}: not a scalar"))?;
+            let value = ini_value(value, env, expand).with_context(|| format!("linuxloader.ini.{section}.{key}: not a scalar"))?;
+            if let Some(start) = value.find('{')
+                && value[start..].contains('}')
+            {
+                bail!("linuxloader.ini.{section}.{key}: {value:?}: no such variable in env");
+            }
             out.push_str(&format!("{key} = {value}\n"));
         }
     }
@@ -74,7 +85,7 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
         bail!("--headless needs gamescope: Linux only");
     }
     if profile.exe.is_empty() {
-        bail!("{}: launch a game from its dump (directory or <gameid>.windowsloader file)", profile.id);
+        bail!("{}: launch a game from its dump (directory or <gameid>.linuxloader file)", profile.id);
     }
     let exe = exe_path(&profile.exe);
     if !exe.is_file() {
@@ -106,20 +117,26 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
     // its configuration, written at each start in the game's run directory
     let run_dir = profile.path(&profile.linuxloader.run_dir).join(profile.slug() + &split::suffix(opts.instance));
     let ini_file = run_dir.join(INI);
-    let ini = ini_text(&profile.linuxloader.ini, &game_env)?;
+    let ini = ini_text(&profile.linuxloader.ini, &game_env, &|v| screen_placeholders(v, screen, &profile.env))?;
 
+    let exe_name = exe.file_name().context("executable without name")?;
     let mut cmd = Command::new(&bin);
     cmd.args(&profile.linuxloader.args)
         .args(profile.args.iter().map(|a| screen_placeholders(a, screen, &profile.env)))
         .arg("-c")
         .arg(&ini_file)
-        // the full path last: the Linux loader takes its last plain argument as the game (its
-        // `-g` folder refuses paths with spaces)
-        .arg(&exe)
+        // the game's folder and its ELF there (as Batocera's generator, `-g`: the Linux loader's
+        // Windows build hands a Unity game over to its launcher from it); the name, not its own
+        // search among its known file names
+        .arg("-g")
+        .arg(exe_dir)
+        .arg(exe_name)
         .current_dir(exe_dir)
         .envs(&game_env)
         .env(env::PORT, profile.port.to_string())
         .env(env::GAME_ID, profile.id.rsplit('/').next().unwrap_or(&profile.id))
+        // the virtual sticks' inputs to the Linux loader's actions (`b1=Trigger,lx=GunX`)
+        .env(env::MAP, profile.native_map.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(","))
         .env(env::LOG, run_dir.join("wal-linuxloader.log"));
     if profile.input.guns_enabled && !opts.no_input {
         let count = crate::guns::count();
@@ -198,9 +215,14 @@ mod tests {
         let yaml = "Input: {INPUT_MODE: 3}\nDisplay: {FULLSCREEN: true, WIDTH: '{WAL_W}'}\n";
         let ini: BTreeMap<String, BTreeMap<String, Value>> = serde_yaml_ng::from_str(yaml).unwrap();
         let env = BTreeMap::from([("WAL_W".to_string(), "1280".to_string())]);
-        let text = ini_text(&ini, &env).unwrap();
+        let screen = |v: &str| v.replace("{screen_height}", "720");
+        let text = ini_text(&ini, &env, &screen).unwrap();
         assert!(text.ends_with("\n[Display]\nFULLSCREEN = true\nWIDTH = 1280\n\n[Input]\nINPUT_MODE = 3\n"), "{text}");
-        let bad: BTreeMap<String, BTreeMap<String, Value>> = serde_yaml_ng::from_str("Input: {X: [1]}").unwrap();
-        assert!(ini_text(&bad, &env).is_err());
+        let height: BTreeMap<String, BTreeMap<String, Value>> = serde_yaml_ng::from_str("Display: {HEIGHT: '{screen_height}'}").unwrap();
+        assert!(ini_text(&height, &env, &screen).unwrap().ends_with("HEIGHT = 720\n"));
+        for bad in ["Input: {X: [1]}", "Emulation: {FREEPLAY: '{WAL_NOPE}'}"] {
+            let bad: BTreeMap<String, BTreeMap<String, Value>> = serde_yaml_ng::from_str(bad).unwrap();
+            assert!(ini_text(&bad, &env, &screen).is_err(), "{bad:?}");
+        }
     }
 }

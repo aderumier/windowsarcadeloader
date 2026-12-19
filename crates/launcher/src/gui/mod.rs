@@ -24,7 +24,7 @@ use anyhow::{Context, Result};
 use eframe::egui;
 use serde_yaml_ng::Value;
 
-use crate::config::{self, DUMP_EXT, Dump, GameOption, Layers, MapTable, OptionKind, Profile, USER_PROFILES};
+use crate::config::{self, DUMP_EXT, Dump, dump_ext, is_dump_ext, GameOption, Layers, MapTable, OptionKind, Profile, USER_PROFILES};
 use crate::squashfs::{self, DumpFile};
 use crate::mapping::RawKey;
 use crate::eamuse_card;
@@ -718,7 +718,7 @@ impl App {
                 },
             };
         }
-        let file = path.join(format!("{slug}.{DUMP_EXT}"));
+        let file = path.join(format!("{slug}.{}", dump_ext(&g.system)));
         if !file.is_file() {
             return DumpState::NoFile;
         }
@@ -834,7 +834,7 @@ impl App {
         let Some(choice) = chosen else { return };
         self.variants.remove(0);
         let Some(game) = choice else { return };
-        if let Err(e) = write_dump_file(&f.root, &game, &f.exe) {
+        if let Err(e) = write_dump_file(&self.root, &f.root, &game, &f.exe) {
             self.status = e;
             return;
         }
@@ -1289,6 +1289,8 @@ impl App {
     fn dump_section(&mut self, ui: &mut egui::Ui, index: usize) {
         let g = &self.games[index];
         let (id, slug, name) = (g.id.clone(), g.slug().to_string(), g.name.clone());
+        // the game's dump file: `.linuxloader` for a Linux loader game
+        let ext = dump_ext(&g.system);
         let path = self.gamedirs.get(&id).cloned();
         let is_image = path.as_ref().is_some_and(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(squashfs::EXT)));
         let state = self.dump_state(index);
@@ -1327,7 +1329,7 @@ impl App {
                     self.set_gamedir(&id, None);
                 }
                 if matches!(state, DumpState::NoFile) && ui.button("Choose the game executable…").clicked() {
-                    self.pick_exe(&id, &slug);
+                    self.pick_exe(&id, &slug, ext);
                 }
                 ui.separator();
                 let ready = matches!(state, DumpState::Ready { .. });
@@ -1348,15 +1350,15 @@ impl App {
             });
             match &state {
                 DumpState::NotSet => ui.weak(format!(
-                    "The dump folder holding {slug}.{DUMP_EXT}, or its SquashFS image (Scan finds them in a folder)."
+                    "The dump folder holding {slug}.{ext}, or its SquashFS image (Scan finds them in a folder)."
                 )),
                 DumpState::NoFile => ui.colored_label(
                     ui.visuals().warn_fg_color,
-                    format!("No {slug}.{DUMP_EXT} in this folder: choose the game executable to create it."),
+                    format!("No {slug}.{ext} in this folder: choose the game executable to create it."),
                 ),
                 DumpState::Checking => ui.weak("reading the image…"),
                 DumpState::Ready { exe, .. } if is_image => {
-                    ui.weak(format!("✔ {slug}.{DUMP_EXT} in the image: {exe} (mounted with an overlay for its writes)"))
+                    ui.weak(format!("✔ {slug}.{ext} in the image: {exe} (mounted with an overlay for its writes)"))
                 }
                 DumpState::Ready { exe, .. } => ui.weak(format!("✔ {exe}")),
                 DumpState::Error(e) => ui.colored_label(ui.visuals().error_fg_color, e),
@@ -1364,17 +1366,21 @@ impl App {
         });
     }
 
-    /// Writes `<slug>.windowsloader` (the executable's path in the dump).
-    fn pick_exe(&mut self, id: &str, slug: &str) {
+    /// Writes `<slug>.windowsloader` (`ext`: `.linuxloader` for a Linux loader game), the
+    /// executable's path in the dump.
+    fn pick_exe(&mut self, id: &str, slug: &str, ext: &str) {
         let Some(dir) = self.gamedirs.get(id).cloned() else { return };
-        let Some(exe) = rfd::FileDialog::new().set_directory(&dir).add_filter("Windows executable", &["exe", "EXE"]).pick_file() else {
+        let dialog = rfd::FileDialog::new().set_directory(&dir);
+        // an ELF has no extension of its own
+        let dialog = if ext == DUMP_EXT { dialog.add_filter("Windows executable", &["exe", "EXE"]) } else { dialog };
+        let Some(exe) = dialog.pick_file() else {
             return;
         };
         let Ok(rel) = exe.strip_prefix(&dir) else {
             self.status = format!("{} is not in the game folder {}", exe.display(), dir.display());
             return;
         };
-        let file = dir.join(format!("{slug}.{DUMP_EXT}"));
+        let file = dir.join(format!("{slug}.{ext}"));
         let rel = rel.to_string_lossy().replace('\\', "/");
         self.status = match std::fs::write(&file, format!("{rel}\n")) {
             Ok(()) => format!("wrote {}", file.display()),
@@ -2523,7 +2529,7 @@ fn scan_dir(root: &Path, dir: &Path) -> ScanResult {
             r.variants.push(f);
             continue;
         }
-        match write_dump_file(&f.root, &f.games[0], &f.exe) {
+        match write_dump_file(root, &f.root, &f.games[0], &f.exe) {
             Ok(()) => {
                 r.written += 1;
                 r.found.push((f.games[0].clone(), f.root));
@@ -2535,8 +2541,10 @@ fn scan_dir(root: &Path, dir: &Path) -> ScanResult {
 }
 
 /// Writes `<game>.windowsloader` in a dump recognised from its executable.
-fn write_dump_file(root: &Path, game: &str, exe: &str) -> Result<(), String> {
-    let file = root.join(format!("{game}.{DUMP_EXT}"));
+/// `<game>.windowsloader` (a Linux loader game's `.linuxloader`) in dump `root` (`profiles`: the
+/// profiles' root).
+fn write_dump_file(profiles: &Path, root: &Path, game: &str, exe: &str) -> Result<(), String> {
+    let file = root.join(format!("{game}.{}", config::game_dump_ext(profiles, game)));
     std::fs::write(&file, format!("{exe}\n")).map_err(|e| format!("{game}: writing {}: {e}", file.display()))
 }
 
@@ -2546,7 +2554,7 @@ fn find_dump_files(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         let path = e.path();
         let Ok(kind) = e.file_type() else { continue };
         let ext = |x: &str| path.extension().is_some_and(|e| e.eq_ignore_ascii_case(x));
-        if kind.is_file() && (ext(DUMP_EXT) || ext(squashfs::EXT)) {
+        if kind.is_file() && (path.extension().is_some_and(is_dump_ext) || ext(squashfs::EXT)) {
             out.push(path);
         } else if kind.is_dir() && depth > 0 {
             find_dump_files(&path, depth - 1, out);

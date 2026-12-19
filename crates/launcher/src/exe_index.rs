@@ -1,7 +1,7 @@
 //! Known game executables (`systemprofiles/exe-index.yaml`): each game's executable (the file its
-//! `<gameid>.windowsloader` names) with its size and MD5, read from the game images
-//! (`arcade-launcher exe-index <folder>...`). The frontend's scan recognises a dump without its
-//! `.windowsloader` file from it, and writes the file.
+//! `<gameid>.windowsloader` names, a Linux loader game's `.linuxloader`: its ELF) with its size
+//! and MD5, read from the game images (`arcade-launcher exe-index <folder>...`). The frontend's
+//! scan recognises a dump without its dump file from it, and writes the file.
 
 use std::collections::BTreeSet;
 use std::fs::File;
@@ -14,7 +14,7 @@ use backhand::{FilesystemReader, InnerNode};
 use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 
-use crate::config::{DUMP_EXT, SYSTEM_PROFILES};
+use crate::config::{SYSTEM_PROFILES, is_dump_ext};
 use crate::squashfs;
 
 pub const FILE: &str = "exe-index.yaml";
@@ -54,9 +54,10 @@ pub fn load(root: &Path) -> Result<Vec<Entry>> {
 fn save(root: &Path, entries: &BTreeSet<Entry>) -> Result<()> {
     let path = path(root);
     let mut text = String::from(
-        "# Known game executables: the file each game's <gameid>.windowsloader names (path in the\n\
-         # dump, size, MD5), read from the game images by `arcade-launcher exe-index <folder>...`.\n\
-         # The frontend's scan recognises a dump without its .windowsloader file from it.\n",
+        "# Known game executables: the file each game's <gameid>.windowsloader (a Linux loader game's\n\
+         # .linuxloader: its ELF) names (path in the dump, size, MD5), read from the game images by\n\
+         # `arcade-launcher exe-index <folder>...`. The frontend's scan recognises a dump without\n\
+         # its dump file from it.\n",
     );
     for e in entries {
         // one line per executable (flow mapping)
@@ -108,7 +109,7 @@ pub fn exe_line(text: &str) -> Option<String> {
 /// A dump's files: path relative to its root (`/` separated) and size.
 type Listing = Vec<(String, u64)>;
 
-/// The executables of an image's `.windowsloader` files, and the image's files.
+/// The executables of an image's `.windowsloader` (`.linuxloader`) files, and the image's files.
 fn image_entries(image: &Path) -> Result<(Vec<Entry>, Listing)> {
     let file = File::open(image).with_context(|| format!("opening {}", image.display()))?;
     let fs = FilesystemReader::from_reader(BufReader::new(file))
@@ -162,7 +163,7 @@ fn find_sources(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         let path = e.path();
         let Ok(kind) = e.file_type() else { continue };
         let ext = |x: &str| path.extension().is_some_and(|e| e.eq_ignore_ascii_case(x));
-        if kind.is_file() && (ext(DUMP_EXT) || ext(squashfs::EXT)) {
+        if kind.is_file() && (path.extension().is_some_and(is_dump_ext) || ext(squashfs::EXT)) {
             out.push(path);
         } else if kind.is_dir() && depth > 0 {
             find_sources(&path, depth - 1, out);
@@ -240,7 +241,7 @@ fn marker_rank(path: &str) -> (u8, usize, usize) {
     ];
     let kind = if WRAPPERS.contains(&name) { 3 } else { match ext {
         "dll" | "exe" | "assets" | "resource" | "pak" | "dat" | "bin" | "pck" | "bnk" | "arc" | "cpk" | "afs" | "pac" => 0,
-        "ini" | "cfg" | "log" | "txt" | "xml" | "json" | "sav" | "bak" | "tmp" | "db" | "reg" | "windowsloader" => 2,
+        "ini" | "cfg" | "log" | "txt" | "xml" | "json" | "sav" | "bak" | "tmp" | "db" | "reg" | "windowsloader" | "linuxloader" => 2,
         _ => 1,
     } };
     (kind, path.matches('/').count(), path.len())
@@ -263,7 +264,7 @@ fn add_markers(found: &mut [(Entry, Listing)]) {
             .iter()
             .filter(|(p, s)| {
                 let ext = p.rsplit_once('.').map(|(_, e)| e);
-                *s > 0 && !ext.is_some_and(|e| e.eq_ignore_ascii_case(DUMP_EXT)) && !taken.contains(&(p.to_lowercase(), *s))
+                *s > 0 && !ext.is_some_and(|e| is_dump_ext(e.as_ref())) && !taken.contains(&(p.to_lowercase(), *s))
             })
             .min_by_key(|(p, _)| marker_rank(p))
             .cloned();
@@ -277,7 +278,7 @@ fn add_markers(found: &mut [(Entry, Listing)]) {
 /// A dump recognised from its executable.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Found {
-    /// The dump root: where its `.windowsloader` goes.
+    /// The dump root: where its `.windowsloader` (`.linuxloader`) goes.
     pub root: PathBuf,
     /// The game id, or several: variants of one dump (no file tells them apart), the user
     /// chooses.
