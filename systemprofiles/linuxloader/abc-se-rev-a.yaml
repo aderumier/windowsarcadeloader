@@ -1,0 +1,54 @@
+# After Burner Climax SE Rev A (SEGA Lindbergh, 2006 ?) - template, override values in
+# userprofiles/linuxloader/abc-se-rev-a.yaml.
+# Run by the Linux loader (flight game, 640x480), its input and outputs through the launcher
+# (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: After Burner Climax SE Rev A
+
+linuxloader:
+  ini:
+    Display:
+      # its own shape kept (black bars on a wide screen)
+      KEEP_ASPECT_RATIO: 1
+
+input:
+  # the flight stick is analog: no d-pad from the stick
+  stick_as_dpad: false
+  gamepad:
+    r2: accel
+    l2: brake
+  keyboard:
+    p1:
+      KEY_LEFT: -lx
+      KEY_RIGHT: lx
+      KEY_UP: -ly
+      KEY_DOWN: ly
+      KEY_PAGEUP: accel
+      KEY_PAGEDOWN: brake
+
+# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
+native_map:
+  lx: Flying_X
+  ly: Flying_Y
+  accel: Throttle_Accelerate
+  brake: Throttle_Slowdown
+  b1: GunTrigger
+  b2: MissileTrigger
+  b3: ClimaxSwitch
+  up: none
+  down: none
+  left: none
+  right: none
+
+controls:
+  lx: Flight stick (x)
+  ly: Flight stick (y)
+  accel: Throttle up
+  brake: Throttle down
+  b1: Gun
+  b2: Missile
+  b3: Climax
+  up: none
+  down: none
+  left: none
+  right: none

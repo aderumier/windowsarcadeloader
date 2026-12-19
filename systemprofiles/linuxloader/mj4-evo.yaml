@@ -1,0 +1,45 @@
+# SEGA Network Taisen Mahjong MJ4 Evolution (SEGA Lindbergh, 2008) - template, override values in
+# userprofiles/linuxloader/mj4-evo.yaml.
+# Run by the Linux loader (mahjong game (touchscreen), 1024x768), its input and outputs through the launcher
+# (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: SEGA Network Taisen Mahjong MJ4 Evolution
+
+linuxloader:
+  ini:
+    Display:
+      # its own shape kept (black bars on a wide screen)
+      KEEP_ASPECT_RATIO: 1
+
+input:
+  # the cabinet's touchscreen: a touchscreen or touchpad
+  touch: true
+
+# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
+native_map:
+  b1: ButtonA
+  b2: ButtonB
+  b3: ButtonC
+  b4: ButtonD
+  b5: ButtonE
+  b6: ButtonF
+  b7: ButtonG
+  b8: ButtonH
+  up: ButtonReach
+  down: ButtonAgari
+  left: ButtonPon
+  right: ButtonChi
+
+controls:
+  b1: A
+  b2: B
+  b3: C
+  b4: D
+  b5: E
+  b6: F
+  b7: G
+  b8: H
+  up: Reach
+  down: Agari
+  left: Pon
+  right: Chi

@@ -1,0 +1,20 @@
+# Doodle Jump (ICE, 2012) - template, override values in
+# userprofiles/linuxloader/doodle-jump.yaml.
+# Run by the Linux loader (panel game, 1366x768), its input and outputs through the launcher
+# (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: Doodle Jump
+
+linuxloader:
+  ini:
+    Display:
+      # a wide picture: stretched over a 4:3 screen
+      KEEP_ASPECT_RATIO: 0
+
+controls:
+  b1: Button 1
+  b2: Button 2
+  b3: Button 3
+  b4: Button 4
+  b5: Button 5
+  b6: Button 6

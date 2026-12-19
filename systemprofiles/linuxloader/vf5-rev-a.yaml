@@ -1,0 +1,25 @@
+# Virtua Fighter 5 Rev A (SEGA Lindbergh, 2005) - template, override values in
+# userprofiles/linuxloader/vf5-rev-a.yaml.
+# Run by the Linux loader (panel game, 1280x768), its input and outputs through the launcher
+# (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: Virtua Fighter 5 Rev A
+
+linuxloader:
+  ini:
+    Display:
+      # a wide picture: stretched over a 4:3 screen
+      KEEP_ASPECT_RATIO: 0
+
+# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
+native_map:
+  card: CardInsert
+
+controls:
+  b1: Button 1
+  b2: Button 2
+  b3: Button 3
+  b4: Button 4
+  b5: Button 5
+  b6: Button 6
+  card: Card (insert / remove)

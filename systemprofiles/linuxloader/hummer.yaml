@@ -1,0 +1,53 @@
+# Hummer (SEGA Lindbergh, 2008) - template, override values in
+# userprofiles/linuxloader/hummer.yaml.
+# Run by the Linux loader (driving game, 1280x768), its input and outputs through the launcher
+# (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: Hummer
+
+linuxloader:
+  ini:
+    Display:
+      # a wide picture: stretched over a 4:3 screen
+      KEEP_ASPECT_RATIO: 0
+
+input:
+  # the wheel and the pedals are analog: no d-pad from the stick
+  stick_as_dpad: false
+  keyboard_ramp_ms: 500
+  gamepad:
+    r2: accel
+    l2: brake
+  keyboard:
+    p1:
+      KEY_LEFT: -lx
+      KEY_RIGHT: lx
+      KEY_UP: accel
+      KEY_DOWN: brake
+      KEY_PAGEUP: up
+      KEY_PAGEDOWN: down
+
+# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
+native_map:
+  lx: Steer
+  accel: Gas
+  brake: Brake
+  up: GearUp
+  down: GearDown
+  b1: ViewChange
+  b2: MusicChange
+  b3: Boost
+  left: none
+  right: none
+
+controls:
+  lx: Wheel
+  accel: Gas
+  brake: Brake
+  up: Gear up
+  down: Gear down
+  b1: View change
+  b2: Music change
+  b3: Boost
+  left: none
+  right: none

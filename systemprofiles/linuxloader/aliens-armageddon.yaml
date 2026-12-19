@@ -1,0 +1,46 @@
+# Aliens Armageddon (Raw Thrills, 2014) - template, override values in
+# userprofiles/linuxloader/aliens-armageddon.yaml.
+# Run by the Linux loader (gun game, 1360x768), its input and outputs through the launcher
+# (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: Aliens Armageddon
+
+env:
+  # the Linux loader's crosshairs (the games that draw them)
+  WAL_CROSSHAIR: "1"
+
+linuxloader:
+  ini:
+    Display:
+      # a wide picture: stretched over a 4:3 screen
+      KEEP_ASPECT_RATIO: 0
+    CrossHairs:
+      ENABLE_CROSSHAIRS: "{WAL_CROSSHAIR}"
+
+input:
+  # each player's gun (or mouse) aims, its trigger shoots
+  guns_enabled: true
+  stick_as_dpad: false
+
+# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
+native_map:
+  lx: GunX
+  ly: GunY
+  b1: Trigger
+  b2: Reload
+  b3: GunButton
+  up: none
+  down: none
+  left: none
+  right: none
+
+controls:
+  lx: Gun aim (x)
+  ly: Gun aim (y)
+  b1: Trigger
+  b2: Reload
+  b3: Gun button
+  up: none
+  down: none
+  left: none
+  right: none
