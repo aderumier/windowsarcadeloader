@@ -5,12 +5,11 @@
 //! sends its force feedback and lamps back.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
 use anyhow::{Context, Result, bail};
 use serde_yaml_ng::Value;
-use wal_protocol::env;
 
 use crate::config::{Profile, expand_env};
 use crate::{RunOptions, gamescope, headless_gamescope, input, own_group, screen_placeholders, screen_size, server, session, split, stretched};
@@ -18,6 +17,10 @@ use crate::{RunOptions, gamescope, headless_gamescope, input, own_group, screen_
 pub const SYSTEM: &str = "linuxloader";
 /// The configuration file the launcher writes in the game's run directory.
 const INI: &str = "linuxloader.ini";
+/// The Linux loader's TCP input (INPUT_MODE = 3): the launcher's port, and the virtual sticks'
+/// inputs to its actions (`b1=Trigger,lx=GunX`: the profile's native_map).
+const TCP_PORT: &str = "TCP_PORT";
+const TCP_MAP: &str = "TCP_MAP";
 
 /// The dump's executable as a path of this machine (Linux: the profile's Wine `Z:` path).
 fn exe_path(exe: &str) -> PathBuf {
@@ -67,6 +70,23 @@ pub fn ini_text(
         }
     }
     Ok(out)
+}
+
+/// The Linux loader's LD_LIBRARY_PATH: the profile's `library_path` folders that exist
+/// (`{game}`, `{dump}`, relative to the root), then `inherited` (the profile's env).
+fn library_path(profile: &Profile, game: &Path, dump: &Path, inherited: Option<&str>) -> String {
+    let mut dirs: Vec<String> = profile
+        .linuxloader
+        .library_path
+        .iter()
+        .map(|d| {
+            let d = d.replace("{game}", &game.to_string_lossy()).replace("{dump}", &dump.to_string_lossy());
+            profile.path(Path::new(&d)).to_string_lossy().into_owned()
+        })
+        .filter(|d| Path::new(d).is_dir())
+        .collect();
+    dirs.extend(inherited.into_iter().filter(|v| !v.is_empty()).map(String::from));
+    dirs.join(":")
 }
 
 /// The game's processes killed: its process group (Linux), its process tree (Windows).
@@ -120,6 +140,14 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
     let ini = ini_text(&profile.linuxloader.ini, &game_env, &|v| screen_placeholders(v, screen, &profile.env))?;
 
     let exe_name = exe.file_name().context("executable without name")?;
+    let dump_root = {
+        let mut root = exe_dir;
+        for _ in 0..profile.exe_depth {
+            root = root.parent().unwrap_or(root);
+        }
+        root
+    };
+    let library_path = library_path(profile, exe_dir, dump_root, game_env.get("LD_LIBRARY_PATH").map(String::as_str));
     let mut cmd = Command::new(&bin);
     cmd.args(&profile.linuxloader.args)
         .args(profile.args.iter().map(|a| screen_placeholders(a, screen, &profile.env)))
@@ -131,13 +159,17 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
         .arg("-g")
         .arg(exe_dir)
         .arg(exe_name)
-        .current_dir(exe_dir)
-        .envs(&game_env)
-        .env(env::PORT, profile.port.to_string())
-        .env(env::GAME_ID, profile.id.rsplit('/').next().unwrap_or(&profile.id))
+        // from its own folder (as Batocera's generator): it finds linuxloader.so there
+        .current_dir(bin.parent().unwrap_or(exe_dir))
+        // the profile's environment, but the launcher's own options (WAL_*: in the ini)
+        .envs(game_env.iter().filter(|(k, _)| !k.starts_with("WAL_")))
+        .envs(&profile.linuxloader.env)
+        // the game's libraries, the loader's runtimes
+        .env("LD_LIBRARY_PATH", &library_path)
+        // the Linux loader's TCP input (its input/tcpInput.c)
+        .env(TCP_PORT, profile.port.to_string())
         // the virtual sticks' inputs to the Linux loader's actions (`b1=Trigger,lx=GunX`)
-        .env(env::MAP, profile.native_map.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(","))
-        .env(env::LOG, run_dir.join("wal-linuxloader.log"));
+        .env(TCP_MAP, profile.native_map.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(","));
     if profile.input.guns_enabled && !opts.no_input {
         let count = crate::guns::count();
         eprintln!("launcher: {count} lightgun(s) (WAL_GUN_COUNT)");
@@ -164,7 +196,7 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
         }
         println!("# {}\n{ini}", ini_file.display());
         let argv: Vec<_> = std::iter::once(cmd.get_program()).chain(cmd.get_args()).collect();
-        println!("cd {:?} && {:?}", exe_dir, argv);
+        println!("cd {:?} && {:?}", cmd.get_current_dir().unwrap_or(exe_dir), argv);
         return Ok(());
     }
     std::fs::create_dir_all(&run_dir).with_context(|| format!("creating {}", run_dir.display()))?;

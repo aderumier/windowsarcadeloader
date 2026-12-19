@@ -247,6 +247,13 @@ linuxloader:
   run_dir: linuxloader-run
   # More Linux loader arguments, before the game's own (-t: test mode).
   args: []
+  # Folders first on its LD_LIBRARY_PATH, in order ({game}: the ELF's folder, {dump}: the
+  # dump root; relative: from the root; missing ones left out): the loader's runtimes (the
+  # system libraries the games need, runtimes/linux32 and linux64), then the game's lib/ (as
+  # Batocera's generator: the system's first, a dump's own old copies after them).
+  library_path: ["runtimes/linux32", "runtimes/linux64", "{game}/lib"]
+  # Its environment besides env: (the Linux loader's games only).
+  env: {}
   # Its configuration: sections of KEY: value (scalars), {VAR} from env (the GUI's options) and
   # the screen placeholders ({screen_width}...); a {VAR} env lacks is an error.
   ini:

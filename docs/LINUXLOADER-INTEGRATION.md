@@ -8,13 +8,13 @@ feedback, network outputs). The Linux loader keeps the game side: ELF loading, i
 emulated boards (JVS, drive board, RIO...), graphics and sound.
 
 The two stay separate programs: the launcher starts `linuxloader`, both talk over the same TCP
-protocol as the Windows payloads (`crates/protocol`, port `WAL_PORT`). No code is shared or
+protocol as the Windows payloads (`crates/protocol`, port `TCP_PORT`). No code is shared or
 copied between the projects (this one is GPL-3.0, the Linux loader CC BY-NC-SA 4.0).
 
 ```text
  launcher (Rust)                                linuxloader (C)
  ┌───────────────────────────┐   TCP 127.0.0.1  ┌──────────────────────────────┐
- │ profiles / GUI / squashfs │   WAL_PORT       │ walInput.c (INPUT_MODE = 3)   │
+ │ profiles / GUI / squashfs │   TCP_PORT       │ tcpInput.c (INPUT_MODE = 3)   │
  │ input::Hub ──► Server ────┼── Input frames ─►│  frame ─► LogicalAction ─►   │
  │                           │   Touch          │  JVSIO / desktopInput facade  │
  │ ffb / net outputs ◄───────┼── Output, Named ◄│  evdevFfb*, sdlFfb*, GPO lamps│
@@ -38,8 +38,9 @@ copied between the projects (this one is GPL-3.0, the Linux loader CC BY-NC-SA 4
    * the launcher writes `<run_dir>/<game><instance>/linuxloader.ini` (the profile's `ini`, with
      `[Input] INPUT_MODE = 3`: the launcher's input) and starts
      `linuxloader [args] -c <ini> -g <ELF folder> <ELF name>` from the ELF's folder (as
-     Batocera's generator, `-g`), with `WAL_PORT`, `WAL_MAP`, `WAL_GAME_ID`, `WAL_LOG` and
-     the profile's `env`, in gamescope when the profile asks, in its own process group;
+     Batocera's generator, `-g`), with `TCP_PORT`, `TCP_MAP` and
+     the profile's `env` (not the launcher's `WAL_*` options: they fill the ini), in gamescope
+     when the profile asks, in its own process group;
    * `--dry-run` prints the environment, the configuration and the command.
 3. **Outputs**: the Linux loader's force feedback arrives as `FFB_CONSTANT` / `FFB_SPRING` /
    `FFB_DAMPER` / `FFB_VIBRATION` (`Output`), lamps and recoil as `Named` (MAME names): the
@@ -70,13 +71,13 @@ Linux loader dump folder without its `.linuxloader` and writes it.
 
 ## Linux loader side
 
-1. `INPUT_MODE = 3` (WAL): `input/walInput.c`, a thread connected to `127.0.0.1:$WAL_PORT`
+1. `INPUT_MODE = 3` (TCP input): `input/tcpInput.c`, a thread connected to `127.0.0.1:$TCP_PORT`
    (Hello, then Input/Touch frames; Output/Named sent back).
 2. Frame to `LogicalAction` per player (virtual stick bits and axes), then their own dispatch
    (`addActionToDirtyList` → `processChangedActions` → JVS): the games' `remapPerGame` keep
    working. Coins on the button's press (`incrementCoin`), guns from `lx`/`ly` scaled to
    `gunXMax`/`gunYMax`, pedals from `accel`/`brake`. The mapping is the profile's
-   `native_map`, in `WAL_MAP` (`b1=Trigger,lx=GunX,up=none`): see *Mapping* below.
+   `native_map`, in `TCP_MAP` (`b1=Trigger,lx=GunX,up=none`): see *Mapping* below.
 3. `common/desktopInput.c` answers from the same frame in that mode (`desktopInputState`,
    `desktopKeyboardState`, `desktopGamepadAxis`, `desktopWheelAxes`, pointer buttons...): the
    ~15 modules reading it need no change.
@@ -90,14 +91,14 @@ Linux loader dump folder without its `.linuxloader` and writes it.
    and the force feedback called from games (WMMT4/5, `namcoFfb`, N2 Kickback, Nitro Trucks,
    `rtMgpFfb`).
 
-## Mapping (`WAL_MAP`)
+## Mapping (`TCP_MAP`)
 
 `<virtual>=<action>` pairs: a virtual stick input (`up` ... `b8`, `start`, `coin`, `service`,
 `test`, `card`, `lx` `ly` `rx` `ry` `accel` `brake`) and the Linux loader's action, by its
 `controls.ini` name (`gActionNameMap`: `Button1`, `Steer`, `GunX`, `Trigger`, `Flying_X`,
 `ButtonReach`...).
 
-* Inputs absent from `WAL_MAP`: `up`/`down`/`left`/`right` → `Up`/`Down`/`Left`/`Right`,
+* Inputs absent from `TCP_MAP`: `up`/`down`/`left`/`right` → `Up`/`Down`/`Left`/`Right`,
   `b1`..`b8` → `Button1`..`Button8`, `start` → `Start`, `coin` → `Coin`, `service` →
   `Service`, `test` → `Test`. `none`: the input does nothing.
 * The virtual player's own action (P2's `b1=Trigger`: `P2_Trigger`), except for an action the
@@ -118,6 +119,6 @@ IGS panels) are refined as each game is tested.
 1. Launcher: session loop shared, `linuxloader` launch, dry run. *(done 2026-12-19, 22343859 + e0e7d9c4: tested with a stub loader, Hello + input frames received, stop kills its group)*
 2. Game profiles: one per working game, by type (driving, gun, flight, panel, mahjong / quiz
    touchscreen), common free play and crosshair options. *(done 2026-12-19)*
-3. Linux loader: `walInput.c` + `desktopInput` facade + force feedback outputs.
+3. Linux loader: `tcpInput.c` + `desktopInput` facade + force feedback outputs.
 4. First games: one JVS-only Lindbergh game, then a simple Raw Thrills `desktopInput` game.
 5. Then the games with their own SDL / X input, one at a time.
