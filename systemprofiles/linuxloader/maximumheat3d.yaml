@@ -30,6 +30,24 @@ input:
       KEY_DOWN: brake
       KEY_PAGEUP: up
       KEY_PAGEDOWN: down
+      # the numpad: the PIN keypad
+      KEY_KP0: kp0
+      KEY_KP1: kp1
+      KEY_KP2: kp2
+      KEY_KP3: kp3
+      KEY_KP4: kp4
+      KEY_KP5: kp5
+      KEY_KP6: kp6
+      KEY_KP7: kp7
+      KEY_KP8: kp8
+      KEY_KP9: kp9
+    # the numpad is the PIN keypad (player 1), not player 4's keys
+    p4:
+      KEY_KP8: none
+      KEY_KP2: none
+      KEY_KP4: none
+      KEY_KP6: none
+      KEY_KP0: none
 
 # the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
 native_map:
@@ -55,3 +73,13 @@ controls:
   b3: Boost
   left: none
   right: none
+  kp0: Keypad 0
+  kp1: Keypad 1
+  kp2: Keypad 2
+  kp3: Keypad 3
+  kp4: Keypad 4
+  kp5: Keypad 5
+  kp6: Keypad 6
+  kp7: Keypad 7
+  kp8: Keypad 8
+  kp9: Keypad 9
