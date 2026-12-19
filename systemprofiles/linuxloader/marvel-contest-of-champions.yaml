@@ -8,8 +8,6 @@ name: Marvel Contest of Champions
 linuxloader:
   ini:
     Display:
-      # Unity's full screen window, at the screen's size
-      FULLSCREEN: 1
       # its own shape kept (black bars on a wide screen)
       KEEP_ASPECT_RATIO: 1
 
