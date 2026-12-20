@@ -13,12 +13,12 @@ cd "$(dirname "$0")/../.."
 RGS=${RGS:-$HOME/rgs/Batocera/system}
 DEST=${1:-$RGS/rgs/emulators/openarcadeloader}
 mkdir -p "$DEST"
-cp dist/arcade-launcher "$DEST/"
+cp dist/arcade-loader "$DEST/"
 rm -rf "$DEST/payloads" "$DEST/systemprofiles"
 cp -r dist/payloads "$DEST/payloads"
 cp -r systemprofiles "$DEST/systemprofiles"
 [ -f "$DEST/launcher.yaml" ] || cp tools/batocera/launcher-openarcadeloader.yaml "$DEST/launcher.yaml"
-cp tools/batocera/arcade-launcher-gui tools/batocera/icon.png "$DEST/"
+cp tools/batocera/arcade-loader-gui tools/batocera/icon.png "$DEST/"
 [ -e "$DEST/wine-prefix" ] || ln -s ../windows-arcade-loader/wine-prefix "$DEST/wine-prefix"
 # the Linux loader: its release, replacing the previous one
 tmp=$(mktemp -d)

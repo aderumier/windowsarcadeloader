@@ -15,7 +15,7 @@ trap 'rm -rf "$TMP"' EXIT
 # any game of the prefix (the shared one's by default): prepare installs prefix_tricks
 GAME=${2:-puzzle-bobble}
 printf 'prefix: %s\n' "$TMP/prefix" > "$TMP/layer.yaml"
-dist/arcade-launcher prepare "$GAME" --profile "$TMP/layer.yaml"
+dist/arcade-loader prepare "$GAME" --profile "$TMP/layer.yaml"
 mkdir -p "$(dirname "$OUT")"
 tar czf "$OUT.tmp" -C "$TMP/prefix" .
 mv "$OUT.tmp" "$OUT"

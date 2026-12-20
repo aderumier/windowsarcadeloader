@@ -1,7 +1,7 @@
 Windows arcade loader for Windows 10/11 x64
 
-  arcade-launcher.exe              the frontend (games list, controls, launch)
-  arcade-launcher.exe run <dump>   launch a game from its dump folder or .squashfs image
+  arcade-loader.exe              the frontend (games list, controls, launch)
+  arcade-loader.exe run <dump>   launch a game from its dump folder or .squashfs image
 
 Requirements:
 - SquashFS images (.squashfs): WinFsp 1.10 or later (https://winfsp.dev), used by mount.exe.

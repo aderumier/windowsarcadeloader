@@ -13,6 +13,6 @@ EMULATORLAUNCHER=/userdata/system/rgs/emulatorlauncher
 EMULATOR=$(basename "$DIR")
 if [ -x "$EMULATORLAUNCHER" ]; then
     exec "$EMULATORLAUNCHER" -system typex -emulator "$EMULATOR" -core "$EMULATOR" \
-        -rom config >/userdata/system/logs/arcade-launcher-gui.log 2>&1
+        -rom config >/userdata/system/logs/arcade-loader-gui.log 2>&1
 fi
-exec "$DIR/arcade-launcher" gui --root "$DIR" >/userdata/system/logs/arcade-launcher-gui.log 2>&1
+exec "$DIR/arcade-loader" gui --root "$DIR" >/userdata/system/logs/arcade-loader-gui.log 2>&1

@@ -1,6 +1,6 @@
 # Known game executables: the file each game's <gameid>.windowsloader (a Linux loader game's
 # .linuxloader: its ELF) names (path in the dump, size, MD5), read from the game images by
-# `arcade-launcher exe-index <folder>...`. The frontend's scan recognises a dump without
+# `arcade-loader exe-index <folder>...`. The frontend's scan recognises a dump without
 # its dump file from it.
 - {game: 3d-cosplay-mahjong, exe: game.exe, size: 1159168, md5: 2825835998530ea165e62b3a64019095}
 - {game: action-deka, exe: deka.exe, size: 2375680, md5: 945046931f511da3039748a2449c2773}

@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/../.."
 DEST=${1:-$HOME/rgs/Batocera/system/rgs/emulators/windows-arcade-loader}
 mkdir -p "$DEST"
-cp dist/arcade-launcher "$DEST/"
+cp dist/arcade-loader "$DEST/"
 rm -rf "$DEST/payloads" "$DEST/systemprofiles"
 cp -r dist/payloads "$DEST/payloads"
 cp -r systemprofiles "$DEST/systemprofiles"
@@ -19,7 +19,7 @@ if [ -d "$DEST/../../../configs/emulationstation" ]; then
     cp tools/batocera/es_features_windowsarcadeloader.cfg "$DEST/../../../configs/emulationstation/"
 fi
 # GUI: its wrapper and icon (the applications menu entry of the rgs tree points at them)
-cp tools/batocera/arcade-launcher-gui tools/batocera/icon.png "$DEST/"
+cp tools/batocera/arcade-loader-gui tools/batocera/icon.png "$DEST/"
 # prefixes ready to unpack: the shared one (tools/prefix-archive.sh) and games' own
 # (wine-prefix/dotnet11.tar.gz: the .NET 1.1 prefix of Need for Speed Underground and Carbon), if built
 # (not the test prefixes: links to full.tar.gz, a full copy each)

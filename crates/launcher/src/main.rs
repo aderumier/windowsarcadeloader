@@ -73,10 +73,10 @@ use wal_protocol::{InputFrame, env};
 
 const USAGE: &str = "\
 usage:
-  arcade-launcher [gui] [--root DIR]
+  arcade-loader [gui] [--root DIR]
       Without a game: the frontend window (every game, its controls mapped per device into
       its user profile, its dump folder, launch).
-  arcade-launcher [run] <dump> [--root DIR] [--profile FILE]... [--dry-run] [--input-script FILE]
+  arcade-loader [run] <dump> [--root DIR] [--profile FILE]... [--dry-run] [--input-script FILE]
                   [--no-input] [--headless]
       Launch a game. <dump> is a game dump directory holding a <gameid>.windowsloader
       file (the executable path relative to the dump root), that file, or the dump packed
@@ -90,14 +90,14 @@ usage:
       physical device drives the game (keyboards, pads, guns, exit keys), only the script.
       --headless: the game in gamescope's headless backend, no window on the desktop (its
       gamescope screen size, else 1920x1080). Both for background test runs.
-  arcade-launcher input-test [<dump> | <gameid>] [--root DIR]
+  arcade-loader input-test [<dump> | <gameid>] [--root DIR]
       Print the virtual arcade sticks while you press buttons.
-  arcade-launcher show <dump> | <gameid> [--root DIR]
+  arcade-loader show <dump> | <gameid> [--root DIR]
       Print the merged profile.
-  arcade-launcher prepare <dump> | <gameid> [--root DIR] [--profile FILE]...
+  arcade-loader prepare <dump> | <gameid> [--root DIR] [--profile FILE]...
       Create the game's wine prefix and install its winetricks verbs (prefix_tricks and
       tricks), without running the game (Linux only).
-  arcade-launcher exe-index <folder>... [--root DIR]
+  arcade-loader exe-index <folder>... [--root DIR]
       Add the executables of the game images and dump folders under the folders (their
       <gameid>.windowsloader files) to systemprofiles/exe-index.yaml: the frontend's scan
       recognises a dump without its .windowsloader file from its executable's MD5.";

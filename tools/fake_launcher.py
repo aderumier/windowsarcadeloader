@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stands in for arcade-launcher on the TCP port to test a payload without real inputs.
+"""Stands in for arcade-loader on the TCP port to test a payload without real inputs.
 
 Run it, then start the game with the launcher's environment (see docs/IMPLEMENTATION.md,
 "Testing a payload without the launcher"). It sends a scripted sequence of virtual stick

@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 _logger = logging.getLogger(__name__)
 
 # Windows arcade games (Taito Type X / X2, NESiCAxLive, ...) through the Windows arcade
-# loader: arcade-launcher runs the game in Wine with its system's I/O emulated (JVS board,
+# loader: arcade-loader runs the game in Wine with its system's I/O emulated (JVS board,
 # NESiCA card reader...) and maps the pads, keyboards and guns itself (SDL and evdev), as
 # the game's profile says (systemprofiles/<system>/<gameid>.yaml).
 #
@@ -40,11 +40,11 @@ _logger = logging.getLogger(__name__)
 # option set enables it, unless GAMESCOPE ENABLE is Off.
 #
 # Layout of the emulator directory:
-#   arcade-launcher, payloads/ (wal_*.dll, wal-loader.exe), systemprofiles/,
+#   arcade-loader, payloads/ (wal_*.dll, wal-loader.exe), systemprofiles/,
 #   launcher.yaml (machine settings: runners_dir, payloads_dir), wine-prefix/ (created)
 # The Wine runner (GE-Proton with the loader's hotfixes) is in /userdata/system/wine/custom.
 #
-# The GUI (applications menu, arcade-launcher-gui) comes through here too, with the rom
+# The GUI (applications menu, arcade-loader-gui) comes through here too, with the rom
 # "config": SDL then gets the pads' ES mappings as in games (without them, pads SDL3 does not
 # know, e.g. Xbox ones without HIDAPI, are plain joysticks).
 
@@ -94,7 +94,7 @@ class WindowsArcadeLoaderGenerator(Generator):
         # Exit: the launcher stops the game and quits on SIGTERM. Coin: P1 coin (key 5).
         return {
             'name': 'windows-arcade-loader',
-            'keys': {'exit': '/bin/pkill -TERM -x arcade-launcher', 'coin': 'KEY_5'},
+            'keys': {'exit': '/bin/pkill -TERM -x arcade-loader', 'coin': 'KEY_5'},
         }
 
     def writesToRom(self, config) -> bool:
@@ -111,7 +111,7 @@ class WindowsArcadeLoaderGenerator(Generator):
         if configure_emulator(rom):
             os.chdir(WAL_DIR)
             return Command.Command(
-                array=[str(WAL_DIR / 'arcade-launcher'), 'gui', '--root', str(WAL_DIR)],
+                array=[str(WAL_DIR / 'arcade-loader'), 'gui', '--root', str(WAL_DIR)],
                 env={
                     'SDL_GAMECONTROLLERCONFIG': generate_sdl_game_controller_config(playersControllers or _es_pads()),
                     'SDL_JOYSTICK_HIDAPI': '0',
@@ -210,7 +210,7 @@ class WindowsArcadeLoaderGenerator(Generator):
         layer.write_text('\n'.join(lines) + '\n')
         _logger.debug('windows-arcade-loader options %s:\n%s', layer, '\n'.join(lines))
 
-        command = [str(WAL_DIR / 'arcade-launcher'), 'run', str(rom), '--root', str(WAL_DIR), '--profile', str(layer)]
+        command = [str(WAL_DIR / 'arcade-loader'), 'run', str(rom), '--root', str(WAL_DIR), '--profile', str(layer)]
         os.chdir(WAL_DIR)
         return Command.Command(
             array=command,

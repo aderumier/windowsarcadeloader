@@ -65,7 +65,7 @@ table knows: Space Invaders Frenzy's and World's Largest Pac-Man's `game_dump.ex
 Jump's `game`). The five encrypted IGS dumps (Full Attack, Ocean King, Poseidon, Soul of Gun,
 West Trip) have none: no game to run.
 
-`systemprofiles/exe-index.yaml` has their ELFs too (`arcade-launcher exe-index` over those
+`systemprofiles/exe-index.yaml` has their ELFs too (`arcade-loader exe-index` over those
 folders: the file each `.linuxloader` names, its size and MD5): the GUI's scan recognises a
 Linux loader dump folder without its `.linuxloader` and writes it.
 

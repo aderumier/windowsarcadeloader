@@ -327,7 +327,7 @@ def run_game(rel: str, opts: dict, wait: float, out: Path, layers: list[Path], b
     shots.mkdir(exist_ok=True)
     layer = out / "regression.yaml"
     layer.write_text(yaml.safe_dump({"env": {"WAL_SCREENSHOT": "5", "WAL_SCREENSHOT_DIR": windows_path(shots)}}))
-    cmd = [str(TREE / "dist/arcade-launcher"), "run", str(dump), "--profile", str(layer)]
+    cmd = [str(TREE / "dist/arcade-loader"), "run", str(dump), "--profile", str(layer)]
     for extra in layers:
         cmd += ["--profile", str(extra.resolve())]
     if background:
@@ -430,8 +430,8 @@ def main():
 
     global TREE
     TREE = (args.root or ROOT).resolve()
-    if not (TREE / "dist/arcade-launcher").is_file():
-        sys.exit("dist/arcade-launcher missing: run ./build.sh")
+    if not (TREE / "dist/arcade-loader").is_file():
+        sys.exit("dist/arcade-loader missing: run ./build.sh")
     if port_busy():
         sys.exit(f"port {PORT} busy: a game is running")
     games = yaml.safe_load(CONF.read_text()) or {}
@@ -454,7 +454,7 @@ def main():
         first = Path(opts["image"]) if "image" in opts else GAMES / rel
         print(f"preparing the prefix ({first.name})...", flush=True)
         with open(run_dir / "prepare.log", "w") as log:
-            if subprocess.run([str(TREE / "dist/arcade-launcher"), "prepare", str(first)], cwd=TREE, stdout=log, stderr=subprocess.STDOUT).returncode:
+            if subprocess.run([str(TREE / "dist/arcade-loader"), "prepare", str(first)], cwd=TREE, stdout=log, stderr=subprocess.STDOUT).returncode:
                 sys.exit(f"prefix preparation failed: {run_dir / 'prepare.log'}")
 
     modules = capture_sink_setup()

@@ -7,7 +7,7 @@ pieces talk to each other, the non-obvious decisions, and how to extend and debu
 ## 1. Overview
 
 ```
- Linux: arcade-launcher (crates/launcher)          Wine: game.exe + payload DLL (crates/payload-<system>)
+ Linux: arcade-loader (crates/launcher)          Wine: game.exe + payload DLL (crates/payload-<system>)
 
  SDL3 pads/wheels --+                              +--> TCP client --> 4 virtual sticks (atomics)
  evdev keyboards ---+--> mapping (YAML profile)    |                         |
@@ -32,7 +32,7 @@ Cargo.toml                 workspace; default members = protocol + launcher (Lin
 build.sh                   builds everything into dist/
 crates/
   protocol/                shared: virtual stick model + wire format (std only, no deps)
-  launcher/                Linux binary `arcade-launcher`
+  launcher/                Linux binary `arcade-loader`
     src/main.rs            CLI, run loop
     src/config.rs          layered YAML profiles
     src/defaults.yaml      built-in defaults, documents every profile key (include_str!)
@@ -60,7 +60,7 @@ systemprofiles/<system>/<game>.yaml   game templates (shipped)
 userprofiles/<system>/<gameid>.yaml   user overrides (optional, git-ignored)
 tools/fake_launcher.py     scripted stand-in for the launcher (payload tests)
 tools/scripts/             input scripts for `--input-script` (coin-start-mash.txt)
-dist/                      build output: arcade-launcher, payloads/*.dll
+dist/                      build output: arcade-loader, payloads/*.dll
 games/, wine-runners/, wine-prefix/   local data (git-ignored)
 ```
 
@@ -71,7 +71,7 @@ games/, wine-runners/, wine-prefix/   local data (git-ignored)
 * Payloads: `i686-pc-windows-gnu` (32-bit games) via rustup in `~/.cargo` (not in the shell
   PATH: `build.sh` prepends it) + `mingw-w64-gcc`. `x86_64-pc-windows-gnu` is installed too
   for future 64-bit games.
-* `./build.sh` (env `PROFILE=dev` for debug builds) produces `dist/arcade-launcher` and
+* `./build.sh` (env `PROFILE=dev` for debug builds) produces `dist/arcade-loader` and
   `dist/payloads/wal_nesica.dll`. A new payload must be added to `build.sh`.
 * Wine runner: the default runner is `GE-Proton11-19-x86_64` (`wine-runners/`); **all game
   tests must run on it**. When rebuilding a wine DLL (e.g. `quartz.dll` hotfixes), build from
@@ -173,7 +173,7 @@ Layers, deep-merged in order (maps key by key, scalars/lists replaced):
 3. `<root>/systemprofiles/<system>/<gameid>.yaml` (template)
 4. `<root>/userprofiles/<system>/<gameid>.yaml` (user overrides, optional)
 
-Games are launched from their **dump**: `arcade-launcher <dump dir>` (or the file itself). The
+Games are launched from their **dump**: `arcade-loader <dump dir>` (or the file itself). The
 dump root holds `<gameid>.windowsloader`, a text file whose first non-comment line is the
 executable path relative to the dump root (`game.exe`, `game\Game.exe`; `/` or `\`). The game id
 (file name) selects the profile: `systemprofiles/*/<gameid>.yaml`, unique across systems (the
@@ -397,7 +397,7 @@ Blast's own prefix) is winetricks' too: Wine Mono removed if present, .NET 4.0 a
 Windows 7, which stays; no ngen run (winetricks' quoted `"${W_NGEN_CMD}"` never ran it). Winetricks
 is not used at all: an unknown verb is an error, and a unit test checks every verb of the
 profiles is known.
-`arcade-launcher prepare <dump|id>` creates the prefix and installs them without running a game.
+`arcade-loader prepare <dump|id>` creates the prefix and installs them without running a game.
 A new prefix is unpacked from `<prefix>.tar.gz` (`wine-prefix/full.tar.gz`) when present:
 `tools/prefix-archive.sh` builds it (`prepare` into a fresh prefix, packed), so a machine's
 first start downloads no winetricks verbs (Batocera: `install.sh` ships it). It is unpacked
@@ -630,7 +630,7 @@ profile), `show` (merged profile).
 
 ### 5.6 Windows host (`win/`, WIP)
 
-`WINDOWS_LAUNCHER=1 ./build.sh` also builds `dist/arcade-launcher.exe` (Windows 10/11 x64, SDL3
+`WINDOWS_LAUNCHER=1 ./build.sh` also builds `dist/arcade-loader.exe` (Windows 10/11 x64, SDL3
 static). Same dumps, profiles, payloads and run loop; the platform modules are swapped in
 `main.rs` with `#[cfg_attr(windows, path = "win/...")]`:
 
@@ -10739,10 +10739,10 @@ payload is loaded by `wal-loader` (no driver DLL imported).
 ### 6.4 Batocera integration
 
 A configgen generator (`windows-arcade-loader`, kept in the rgs Batocera tree, not in this
-repository) runs `arcade-launcher run <rom> --root <emulator dir> --profile <es options>`:
+repository) runs `arcade-loader run <rom> --root <emulator dir> --profile <es options>`:
 
 * Emulator directory `/userdata/system/rgs/emulators/windows-arcade-loader`:
-  `arcade-launcher`, `payloads/`, `systemprofiles/`, `launcher.yaml` (machine layer:
+  `arcade-loader`, `payloads/`, `systemprofiles/`, `launcher.yaml` (machine layer:
   `runners_dir: /userdata/system/wine/custom`, `runner: GE-Proton11-10-x86_64`,
   `payloads_dir: payloads`; template in `tools/batocera/launcher.yaml`). The Wine prefixes are
   created there. `tools/batocera/install.sh [DEST]` copies a build (and the profiles) into it.
@@ -10757,7 +10757,7 @@ repository) runs `arcade-launcher run <rom> --root <emulator dir> --profile <es 
   free play (`env.WAL_FREEPLAY`, §6.6).
   Only the options set in
   ES are written to the `--profile` layer (merged last), so a game's own value stays otherwise.
-* Hotkey exit runs `pkill -TERM -x arcade-launcher` (the launcher stops the game on SIGTERM).
+* Hotkey exit runs `pkill -TERM -x arcade-loader` (the launcher stops the game on SIGTERM).
 
 ### 6.5 Common crosshair option (`WAL_CROSSHAIR`)
 
@@ -11271,12 +11271,12 @@ simpler than hooks (registry values written at load, files in the run dir).
 
 ## 8. Debugging
 
-* `arcade-launcher <profile> --dry-run`: full env and command, nothing changed on disk.
-* `arcade-launcher show <profile>`: merged profile and the layers used.
-* `arcade-launcher input-test [profile]`: live virtual sticks, device detection messages.
+* `arcade-loader <profile> --dry-run`: full env and command, nothing changed on disk.
+* `arcade-loader show <profile>`: merged profile and the layers used.
+* `arcade-loader input-test [profile]`: live virtual sticks, device detection messages.
 * Payload log: `<prefix>/drive_c/wal/<system>/<game>/wal-<system>.log` (hooks installed,
   launcher connection, FastIO registers seen and their changes, P1 input changes).
-* Wine: `WINEDEBUG=+loaddll,+seh,+process,err+all,warn+module arcade-launcher <profile>`.
+* Wine: `WINEDEBUG=+loaddll,+seh,+process,err+all,warn+module arcade-loader <profile>`.
   `warn+module` shows missing host libraries (e.g. `ELFCLASS64` = a 64-bit lib picked for a
   32-bit `i386-unix` module → missing lib32 package or use `wow64`).
 * Imports/exports of game files and payloads: `winedump -j import|export <file>`.
@@ -11300,7 +11300,7 @@ seconds (default 60):
 Results in `tools/regression/results/<date>/` (`report.md`, `results.json`, launcher and payload
 logs, screenshots per game), compared with the previous run: a check that passed and now
 fails is a regression (exit status 1). `--only TEXT` runs a subset, `--compare DIR` picks the
-reference run. The prefix is prepared first (`arcade-launcher prepare`). It takes the screen
+reference run. The prefix is prepared first (`arcade-loader prepare`). It takes the screen
 for ~1 minute per game.
 
 ### Screenshots (seeing what the game shows without watching it)
@@ -11311,7 +11311,7 @@ buffer periodically. This is how automated/agent test runs check what is on scre
 ```sh
 RUN=wine-prefix/full/drive_c/wal/typex/gouketsuji-ichizoku-typex2     # the game's run dir
 rm -f $RUN/shot-*.bmp
-timeout 120 env WAL_SCREENSHOT=5 dist/arcade-launcher run "games/typex2/Gouketsuji Ichizoku - Matsuri Senzo Kuyou"
+timeout 120 env WAL_SCREENSHOT=5 dist/arcade-loader run "games/typex2/Gouketsuji Ichizoku - Matsuri Senzo Kuyou"
 ls -l --time-style=+%T $RUN/shot-*.bmp                             # mtime = when it was taken
 magick $RUN/shot-0007.bmp -alpha off /tmp/shot-0007.png            # BMP -> PNG to view it
 magick $RUN/shot-*.bmp -alpha off -resize 320x +append /tmp/strip.png   # contact strip
@@ -11349,7 +11349,7 @@ magick $RUN/shot-*.bmp -alpha off -resize 320x +append /tmp/strip.png   # contac
 ```sh
 S=$(mktemp -d)
 python3 tools/fake_launcher.py &                       # listens on 33700
-dist/arcade-launcher "games/nesicax/Arcana Heart 2" --dry-run 2>/dev/null \
+dist/arcade-loader "games/nesicax/Arcana Heart 2" --dry-run 2>/dev/null \
   | grep -v '^cd ' | sed 's/^/export "/; s/$/"/' > $S/env.sh
 (cd wine-prefix/full/drive_c/wal/nesica/arcana-heart-2 && . $S/env.sh && \
   timeout 40 "$OLDPWD/wine-runners/GE-Proton11-7-x86_64/bin/wine" 'C:\wal\nesica\arcana-heart-2\game.exe')

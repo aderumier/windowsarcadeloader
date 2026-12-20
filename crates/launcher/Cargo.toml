@@ -6,7 +6,7 @@ license.workspace = true
 version.workspace = true
 
 [[bin]]
-name = "arcade-launcher"
+name = "arcade-loader"
 path = "src/main.rs"
 
 [dependencies]

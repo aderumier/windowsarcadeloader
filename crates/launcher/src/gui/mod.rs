@@ -1,4 +1,4 @@
-//! Frontend window (`arcade-launcher` without a game): every supported game, its controls
+//! Frontend window (`arcade-loader` without a game): every supported game, its controls
 //! mapped per device (keyboard, gamepad, wheel, lightgun) into its user profile, its dump folder, and
 //! its launch.
 
@@ -899,7 +899,7 @@ impl App {
             }
             let mut log = self.log.lock().expect("log");
             log.clear();
-            log.push(format!("$ arcade-launcher run {}", file.display()));
+            log.push(format!("$ arcade-loader run {}", file.display()));
             drop(log);
             for out in [child.stdout.take().map(|o| Box::new(o) as Box<dyn std::io::Read + Send>), child.stderr.take().map(|e| Box::new(e) as _)]
                 .into_iter()

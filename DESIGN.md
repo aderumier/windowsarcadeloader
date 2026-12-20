@@ -14,9 +14,9 @@ Linux launcher (Rust, x86_64)                    Wine process (game.exe, i686)
  └─ wine runner + prefix setup + launch            │       virtual sticks -> native I/O emulation
 ```
 
-Crates: `crates/protocol` (shared), `crates/launcher` (`arcade-launcher`), `crates/payload-common`,
+Crates: `crates/protocol` (shared), `crates/launcher` (`arcade-loader`), `crates/payload-common`,
 `crates/payload-<system>`. Linux side per system: `crates/launcher/src/systems/<system>.rs`.
-Build: `./build.sh` -> `dist/arcade-launcher`, `dist/payloads/*.dll`.
+Build: `./build.sh` -> `dist/arcade-loader`, `dist/payloads/*.dll`.
 
 **Input rule (every system):** a game gets its input only through the TCP protocol (the
 launcher's virtual sticks). Everything else is filtered by the payload: DirectInput, XInput,
@@ -39,7 +39,7 @@ Output (player, id, value).
 
 `crates/launcher/src/defaults.yaml` (every key documented) <- `launcher.yaml` (optional) <-
 `systemprofiles/<system>/<gameid>.yaml` (template) <- `userprofiles/<system>/<gameid>.yaml` (user), deep
-merged. `exe` is a Windows path (`Z:\...`, `C:\...`). Run: `arcade-launcher <profile.yaml>`.
+merged. `exe` is a Windows path (`Z:\...`, `C:\...`). Run: `arcade-loader <profile.yaml>`.
 
 ## Injection: per-system "best" strategy
 
@@ -118,12 +118,12 @@ rustup (in ~/.cargo, not in the shell PATH: build.sh adds it) with `i686-pc-wind
 ## Usage
 
 ```
-./build.sh                                              # dist/arcade-launcher + dist/payloads/
-dist/arcade-launcher "games/nesicax/Arcana Heart 2"            # play (dump directory)
-dist/arcade-launcher "games/nesicax/Arcana Heart 2" --dry-run  # env + command only
-dist/arcade-launcher input-test [profile]               # show the virtual sticks live
-dist/arcade-launcher show <profile>                     # merged profile
-WINEDEBUG=+loaddll,err+all dist/arcade-launcher <profile>                 # wine debug channels
+./build.sh                                              # dist/arcade-loader + dist/payloads/
+dist/arcade-loader "games/nesicax/Arcana Heart 2"            # play (dump directory)
+dist/arcade-loader "games/nesicax/Arcana Heart 2" --dry-run  # env + command only
+dist/arcade-loader input-test [profile]               # show the virtual sticks live
+dist/arcade-loader show <profile>                     # merged profile
+WINEDEBUG=+loaddll,err+all dist/arcade-loader <profile>                 # wine debug channels
 ```
 
 Payload log: `<prefix>/drive_c/wal/<system>/<game>/wal-<system>.log` (FastIO commands, input changes).

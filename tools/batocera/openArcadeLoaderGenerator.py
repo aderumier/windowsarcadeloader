@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 _logger = logging.getLogger(__name__)
 
 # The Open Arcade loader: the Windows arcade loader and the Linux loader behind one launcher.
-# arcade-launcher runs each game as its dump says: a Windows game (Taito Type X / X2,
+# arcade-loader runs each game as its dump says: a Windows game (Taito Type X / X2,
 # NESiCAxLive, ...: <gameid>.windowsloader) in Wine with its system's I/O emulated, a Linux
 # game (Lindbergh, Raw Thrills, IGS, Namco N2 / ES1, Global VR, Gaelco...: <gameid>.linuxloader,
 # the ELF's path) through the Linux loader in TCP input mode. Either way the launcher reads the
@@ -40,13 +40,13 @@ _logger = logging.getLogger(__name__)
 # SELF_GAMESCOPE); they go in the layer's gamescope: settings, over the game profile's.
 #
 # Layout of the emulator directory:
-#   arcade-launcher, payloads/ (wal_*.dll, wal-loader.exe), systemprofiles/, linuxloader/
+#   arcade-loader, payloads/ (wal_*.dll, wal-loader.exe), systemprofiles/, linuxloader/
 #   (linuxloader, linuxloader.so, linuxloader64, ...), launcher.yaml (machine settings:
 #   runners_dir, payloads_dir, the Linux loader's library path), wine-prefix/ and
 #   userprofiles/ (shared with windows-arcade-loader's: links)
 # The Wine runner (GE-Proton with the loader's hotfixes) is in /userdata/system/wine/custom.
 #
-# The GUI (applications menu, arcade-launcher-gui) comes through here too, with the rom
+# The GUI (applications menu, arcade-loader-gui) comes through here too, with the rom
 # "config": SDL then gets the pads' ES mappings as in games.
 
 WAL_DIR: Final = Path('/userdata/system/rgs/emulators/openarcadeloader')
@@ -95,7 +95,7 @@ class OpenArcadeLoaderGenerator(Generator):
         # Exit: the launcher stops the game and quits on SIGTERM. Coin: P1 coin (key 5).
         return {
             'name': 'openarcadeloader',
-            'keys': {'exit': '/bin/pkill -TERM -x arcade-launcher', 'coin': 'KEY_5'},
+            'keys': {'exit': '/bin/pkill -TERM -x arcade-loader', 'coin': 'KEY_5'},
         }
 
     def writesToRom(self, config) -> bool:
@@ -112,7 +112,7 @@ class OpenArcadeLoaderGenerator(Generator):
         if configure_emulator(rom):
             os.chdir(WAL_DIR)
             return Command.Command(
-                array=[str(WAL_DIR / 'arcade-launcher'), 'gui', '--root', str(WAL_DIR)],
+                array=[str(WAL_DIR / 'arcade-loader'), 'gui', '--root', str(WAL_DIR)],
                 env={
                     'SDL_GAMECONTROLLERCONFIG': generate_sdl_game_controller_config(playersControllers or _es_pads()),
                     'SDL_JOYSTICK_HIDAPI': '0',
@@ -211,7 +211,7 @@ class OpenArcadeLoaderGenerator(Generator):
         layer.write_text('\n'.join(lines) + '\n')
         _logger.debug('openarcadeloader options %s:\n%s', layer, '\n'.join(lines))
 
-        command = [str(WAL_DIR / 'arcade-launcher'), 'run', str(rom), '--root', str(WAL_DIR), '--profile', str(layer)]
+        command = [str(WAL_DIR / 'arcade-loader'), 'run', str(rom), '--root', str(WAL_DIR), '--profile', str(layer)]
         os.chdir(WAL_DIR)
         return Command.Command(
             array=command,

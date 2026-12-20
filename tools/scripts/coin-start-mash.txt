@@ -1,5 +1,5 @@
 # Generic test: coin, start, then mash start/b1 through menus and character select.
-# Usage: arcade-launcher <profile> --input-script tools/scripts/coin-start-mash.txt
+# Usage: arcade-loader <profile> --input-script tools/scripts/coin-start-mash.txt
 25.0 p1 coin
 25.3 p1 -
 26.0 p1 coin

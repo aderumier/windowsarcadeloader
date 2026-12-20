@@ -1,6 +1,6 @@
 //! Known game executables (`systemprofiles/exe-index.yaml`): each game's executable (the file its
 //! `<gameid>.windowsloader` names, a Linux loader game's `.linuxloader`: its ELF) with its size
-//! and MD5, read from the game images (`arcade-launcher exe-index <folder>...`). The frontend's
+//! and MD5, read from the game images (`arcade-loader exe-index <folder>...`). The frontend's
 //! scan recognises a dump without its dump file from it, and writes the file.
 
 use std::collections::BTreeSet;
@@ -56,7 +56,7 @@ fn save(root: &Path, entries: &BTreeSet<Entry>) -> Result<()> {
     let mut text = String::from(
         "# Known game executables: the file each game's <gameid>.windowsloader (a Linux loader game's\n\
          # .linuxloader: its ELF) names (path in the dump, size, MD5), read from the game images by\n\
-         # `arcade-launcher exe-index <folder>...`. The frontend's scan recognises a dump without\n\
+         # `arcade-loader exe-index <folder>...`. The frontend's scan recognises a dump without\n\
          # its dump file from it.\n",
     );
     for e in entries {
@@ -171,7 +171,7 @@ fn find_sources(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// `arcade-launcher exe-index <folder>...`: the executables of the images and dump folders
+/// `arcade-loader exe-index <folder>...`: the executables of the images and dump folders
 /// under the folders (games with a profile only) added to the index.
 pub fn build(root: &Path, dirs: &[PathBuf]) -> Result<()> {
     let known: BTreeSet<String> = crate::config::game_ids(root)?

@@ -8,9 +8,9 @@ system `linuxloader`, `<gameid>.linuxloader` in the dump) start from the same la
 images, without Wine: the Linux loader runs the game, its input and outputs go through the
 launcher ([docs/LINUXLOADER-INTEGRATION.md](docs/LINUXLOADER-INTEGRATION.md), in progress).
 
-* Build: `./build.sh` (`dist/arcade-launcher`, `dist/payloads/*.dll`)
-* Run: `dist/arcade-launcher run <dump>/<gameid>.windowsloader`
-* Frontend: `dist/arcade-launcher` without a game opens the GUI: every game, its controls mapped
+* Build: `./build.sh` (`dist/arcade-loader`, `dist/payloads/*.dll`)
+* Run: `dist/arcade-loader run <dump>/<gameid>.windowsloader`
+* Frontend: `dist/arcade-loader` without a game opens the GUI: every game, its controls mapped
   per device (keyboard, gamepad, wheel) into `userprofiles/`, its dump folder, launch. Esc (any
   keyboard) or Back+Start stops the game. "Wheel calibration" calibrates a wheel and its pedals
   once (`userprofiles/wheels.yaml`): it is then read as a gamepad with the gamepad's full ranges;
@@ -25,7 +25,7 @@ launcher ([docs/LINUXLOADER-INTEGRATION.md](docs/LINUXLOADER-INTEGRATION.md), in
   (`userprofiles/eamuse-card.yaml`): card id and PIN (with a PIN, the loader's e-Amusement
   server registers the card: the game only asks the PIN); each game keeps its own progress.
 * Native Windows (10/11 x64, WIP): `WINDOWS_LAUNCHER=1 ./build.sh` also builds
-  `dist/arcade-launcher.exe`. Same dumps, profiles and payloads, no Wine: squashfs images are
+  `dist/arcade-loader.exe`. Same dumps, profiles and payloads, no Wine: squashfs images are
   mounted by `mount.exe` (WinFsp), a dump's own DLLs are used first (no DXVK or d7vk), the
   loader's runtimes and codecs stay in its folder (nothing installed in Windows). See
   [docs/IMPLEMENTATION.md §5.6](docs/IMPLEMENTATION.md).
