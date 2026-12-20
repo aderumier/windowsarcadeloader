@@ -395,6 +395,7 @@
 - {game: rolling-gunner, exe: game01.exe, size: 7171072, md5: 6d33b9c4da6ccaedcd909c7c4fbfc84b}
 - {game: samurai-shodown-180, exe: Onion/Binaries/Win64/Onion-Win64-Shipping.exe, size: 60752896, md5: 82a3915d23db411ba4b5a6b11c6f0000}
 - {game: samurai-spirits-sen, exe: launcher.exe, size: 21659648, md5: b9c8cbfda7b9a2367b1f27fce31a64bd}
+- {game: sango-mario, exe: game/SangoMario, size: 3018324, md5: a21a1d9a37a685e82310e8fb0f854aa5}
 - {game: savage-quest, exe: SQ05/SQ/BIN/winsavage.exe, size: 62976, md5: a3c731dd9085ccfcf2b3cc1f9bef166f}
 - {game: scratch, exe: game/SWIN, size: 1801520, md5: 8f83211e47fadd258a8b48ca0dcf5643}
 - {game: seawolf, exe: seawolf, size: 2190440, md5: d806f3573241277684928d70db890af2}

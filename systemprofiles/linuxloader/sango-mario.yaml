@@ -1,0 +1,26 @@
+# SangoMario (IGS, 2011) - template, override values in
+# userprofiles/linuxloader/sango-mario.yaml.
+# Run by the Linux loader (panel game, six seats as Ocean Party), its input and outputs through the launcher
+# (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: SangoMario
+
+env:
+  # a wide picture stretched over a 4:3 screen (1: letterboxed; Batocera's KEEP ASPECT RATIO)
+  WAL_KEEP_ASPECT_RATIO: "0"
+
+linuxloader:
+  # its own libraries first, as its run script has them: lib/, runtime/lib, libso/, runtime/, beside the ELF, ../lib, ../data/so
+  library_path_first: ["{game}/lib", "{game}/runtime/lib", "{game}/libso", "{game}/runtime", "{game}", "{game}/../lib", "{game}/../data/so"]
+  ini:
+    Display:
+      # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on
+      KEEP_ASPECT_RATIO: "{WAL_KEEP_ASPECT_RATIO}"
+
+controls:
+  b1: Button 1
+  b2: Button 2
+  b3: Button 3
+  b4: Button 4
+  b5: Button 5
+  b6: Button 6
