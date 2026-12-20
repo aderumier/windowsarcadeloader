@@ -235,6 +235,10 @@ pub(crate) fn status_window(base: usize) {
 
 pub(crate) fn attach(exe: &str, base: usize) {
     if exe.eq_ignore_ascii_case(LAUNCHER) {
+        // its own windows are not the game's (the Sinden border's screen size): its status
+        // window made screen-sized at every move was never small, never off the screen, and its
+        // error page covered the game
+        wal_payload_common::window::keep_own_sizes();
         let libs: Vec<usize> = [base, module("wajvio.dll")].into_iter().filter(|m| *m != 0).collect();
         crate::jvs::init(&libs);
         crate::bpreader::init("COM4", &libs);
