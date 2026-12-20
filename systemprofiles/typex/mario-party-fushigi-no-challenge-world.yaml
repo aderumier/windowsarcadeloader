@@ -1,0 +1,7 @@
+# Mario Party Fushigi no Challenge World (Capcom medal game) - template, override values in
+# userprofiles/typex/mario-party-fushigi-no-challenge-world.yaml.
+system: typex
+name: Mario Party Fushigi no Challenge World
+env:
+  # the dump's shader package and shader caches are zero-filled: rebuilt by the payload
+  WAL_TYPEX_MTSHADER: "1"

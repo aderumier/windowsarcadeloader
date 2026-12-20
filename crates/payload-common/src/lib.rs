@@ -55,7 +55,7 @@ pub mod billing;
 #[cfg(windows)]
 pub mod border;
 #[cfg(windows)]
-mod border_d3d11;
+pub mod border_d3d11;
 #[cfg(windows)]
 mod border_d3d8;
 #[cfg(windows)]

@@ -29,6 +29,8 @@
 //! * Servers the cabinet starts beside the game (`WAL_TYPEX_SERVERS`, `servers.rs`).
 //! * Taito's Half-Life 2 arcade framework's settings, free play, controls (`WAL_TYPEX_HL2AC`,
 //!   `hl2ac.rs`), NESYS card play with the launcher's NESiCA card (`hl2nesys.rs`).
+//! * Capcom MT Framework games whose dump lost the shader package and shader caches
+//!   (`WAL_TYPEX_MTSHADER`, `mtshader`): rebuilt (Mario Party Fushigi no Challenge World).
 //! * The cabinet's program switcher (`WAL_TYPEX_SWITCHER`, `switcher.rs`): game <-> test menu
 //!   through the launcher.
 
@@ -47,6 +49,7 @@ mod immersion;
 mod kon_cards;
 mod mahjong;
 mod medal;
+mod mtshader;
 mod punch;
 mod servers;
 mod sram;
@@ -119,6 +122,7 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         sram::init();
         hl2ac::init();
         servers::init();
+        mtshader::init();
         wal_payload_common::vfw::init();
         // Taito crypto service (KOF XIII Climax): only for a profile naming its key
         if wal_payload_common::crypto::key_configured() {
