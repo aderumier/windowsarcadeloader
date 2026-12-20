@@ -676,9 +676,13 @@ unsafe fn current_dir<T: From<u8>>(size: u32, buffer: *mut T) -> u32 {
 /// directory without a drive reported through that letter when it is in the drive's folder. The image runs
 /// from `\\mount\z`, a path without a drive: Need for Speed Carbon's race took its file
 /// system's root from the current directory up to its `:`, and with none copied past its stack
-/// (it crashed at once, the frontend went back to its attract).
+/// (it crashed at once, the frontend went back to its attract). Only for the profiles that set
+/// `WAL_CWD_LETTER=1`: Twisted's race quit at once with its current directory through the letter.
 fn letter_cwd() -> bool {
-    letter().is_some() && game_drive().is_none() && !crate::registry::under_wine()
+    letter().is_some()
+        && game_drive().is_none()
+        && !crate::registry::under_wine()
+        && std::env::var("WAL_CWD_LETTER").is_ok_and(|v| v == "1")
 }
 
 /// `path` (without its NUL) with `folder` at its start replaced by `<letter>:` (ASCII case

@@ -161,9 +161,19 @@ const TEXT_FIXES: &[(&[u8], &[u8])] = &[
 ];
 
 fn replace_text(page: &[u8]) -> Option<Vec<u8>> {
+    replace_texts(page, TEXT_FIXES)
+}
+
+/// Native Windows: the black screen page's game start once ([`TEXT_FIXES`]'), Windows' browser
+/// also ran its timer once more (the game started twice, 80 ms apart).
+fn start_once(page: &[u8]) -> Option<Vec<u8>> {
+    replace_texts(page, &TEXT_FIXES[5..7])
+}
+
+fn replace_texts(page: &[u8], fixes: &[(&[u8], &[u8])]) -> Option<Vec<u8>> {
     let mut out = page.to_vec();
     let mut changed = false;
-    for (from, to) in TEXT_FIXES {
+    for (from, to) in fixes {
         if let Some(at) = out.windows(from.len()).position(|w| w == *from) {
             out.splice(at..at + from.len(), to.iter().copied());
             changed = true;
@@ -306,6 +316,78 @@ fn zoom_shell_page(page: &[u8]) -> Option<Vec<u8>> {
     zoom_page(page, shell_zoom())
 }
 
+/// Native Windows: the pages' absolute paths to the cabinet's `C:` folders
+/// (`"C:\\MULTIGAME_shell\\shell\\"`, `"c:/bh2002_shell/"`: Beach Head 2002's difficulty and
+/// game pages) given as the folders `redirect` gives them (the image's `\\mount\z\...`), in the
+/// separators the text used. Wine's `C:` holds these folders; Windows' browser reads its pages
+/// itself, "Can't reach this page" there.
+fn windows_paths_with(page: &[u8], redirect: &dyn Fn(&str) -> Option<String>) -> Option<Vec<u8>> {
+    let is_name = |c: u8| c.is_ascii_alphanumeric() || b"_-.".contains(&c);
+    let mut out = Vec::with_capacity(page.len());
+    let mut changed = false;
+    let mut i = 0;
+    while i < page.len() {
+        let drive = (page[i] | 0x20) == b'c' && page.get(i + 1) == Some(&b':') && (i == 0 || !is_name(page[i - 1]));
+        // the separator: an escaped backslash (a script's string), a slash or a backslash
+        let sep: &[u8] = match &page[(i + 2).min(page.len())..] {
+            _ if !drive => b"",
+            [b'\\', b'\\', ..] => b"\\\\",
+            [b'/', ..] => b"/",
+            [b'\\', ..] => b"\\",
+            _ => b"",
+        };
+        if !sep.is_empty() {
+            let start = i + 2 + sep.len();
+            let len = page[start..].iter().take_while(|&&c| is_name(c)).count();
+            let folder = std::str::from_utf8(&page[start..start + len]).unwrap_or("");
+            if let Some(target) = (len > 0).then(|| redirect(&format!("C:\\{folder}"))).flatten() {
+                let target = match sep {
+                    b"/" => target.replace('\\', "/"),
+                    b"\\\\" => target.replace('\\', "\\\\"),
+                    _ => target,
+                };
+                out.extend_from_slice(target.as_bytes());
+                i = start + len;
+                changed = true;
+                continue;
+            }
+        }
+        out.push(page[i]);
+        i += 1;
+    }
+    changed.then_some(out)
+}
+
+/// [`windows_paths_with`] the payload's drive redirect (a folder it moves to another path).
+fn windows_paths(page: &[u8]) -> Option<Vec<u8>> {
+    windows_paths_with(page, &|folder| {
+        let to = wal_payload_common::drive::redirected(folder);
+        (!to.eq_ignore_ascii_case(folder)).then_some(to)
+    })
+}
+
+/// Native Windows' page or script fixes: [`guard_sounds`] (no media plug-in for the pages'
+/// `<EMBED>` sounds: PGA TOUR's menus stopped on "Object doesn't support property or method
+/// 'play'"), [`windows_paths`], and for a page [`start_once`] and [`zoom_shell_page`].
+fn fix_windows(page: &[u8], html: bool) -> Option<Vec<u8>> {
+    let mut fixed: Option<Vec<u8>> = None;
+    let fixes: &[fn(&[u8]) -> Option<Vec<u8>>] = if html { &[guard_sounds, windows_paths, start_once, zoom_shell_page] } else { &[guard_sounds, windows_paths] };
+    for fix in fixes {
+        if let Some(f) = fix(fixed.as_deref().unwrap_or(page)) {
+            fixed = Some(f);
+        }
+    }
+    fixed
+}
+
+fn fix_windows_page(page: &[u8]) -> Option<Vec<u8>> {
+    fix_windows(page, true)
+}
+
+fn fix_windows_script(page: &[u8]) -> Option<Vec<u8>> {
+    fix_windows(page, false)
+}
+
 /// urlmon's `CreateFileW`: a shell page [`fix_page`] changes, or script [`fix_script`] changes, is
 /// served from a fixed copy (native Windows: a page [`zoom_shell_page`] zooms).
 unsafe extern "system" fn create_file(name: *const u16, access: u32, share: u32, sa: usize, disposition: u32, flags: u32, template: usize) -> usize {
@@ -317,7 +399,62 @@ unsafe extern "system" fn create_file(name: *const u16, access: u32, share: u32,
             orig(copy.as_ptr(), access, share | FILE_SHARE_DELETE, sa, disposition, flags | FILE_FLAG_DELETE_ON_CLOSE, template)
         };
     }
-    unsafe { orig(name, access, share, sa, disposition, flags, template) }
+    if let Some(unc) = on_unc_host(&wide_str(name)) {
+        if let Some(copy) = fixed_copy(&unc) {
+            const FILE_SHARE_DELETE: u32 = 4;
+            const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
+            return unsafe {
+                orig(copy.as_ptr(), access, share | FILE_SHARE_DELETE, sa, disposition, flags | FILE_FLAG_DELETE_ON_CLOSE, template)
+            };
+        }
+        return unsafe { orig(wide(&unc).as_ptr(), access, share, sa, disposition, flags, template) };
+    }
+    let h = unsafe { orig(name, access, share, sa, disposition, flags, template) };
+    if h == usize::MAX {
+        log_failed_open(name);
+    }
+    h
+}
+
+/// The UNC host of the image the shell's pages come from (`\\mount`), from their first fixed
+/// copy.
+static UNC_HOST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Native Windows: a path rooted without its drive nor host (`/z/MULTIGAME_shell/shell/menu.js`),
+/// as the browser makes a page's `..\..\..\MULTIGAME_shell\shell\menu.js` climbing out of its
+/// `\\mount\z\BH2002_SHELL\shell\...` folder (the cabinet's `C:\`): on [`UNC_HOST`].
+fn on_unc_host(path: &str) -> Option<String> {
+    let b = path.as_bytes();
+    let rooted = matches!(b.first(), Some(b'/' | b'\\')) && !matches!(b.get(1), Some(b'/' | b'\\'));
+    if !rooted || wal_payload_common::registry::under_wine() {
+        return None;
+    }
+    let unc = format!("{}{}", UNC_HOST.get()?, path.replace('/', "\\"));
+    log_once(&format!("beachhead: {path} read as {unc}"));
+    Some(unc)
+}
+
+fn log_once(line: &str) {
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap();
+    if !seen.iter().any(|s| s == line) {
+        log!("{line}");
+        seen.push(line.to_string());
+    }
+}
+
+/// A file the browser could not open (a page "Can't reach this page"), logged once per path.
+fn log_failed_open(name: *const u16) {
+    let error = unsafe { windows_sys::Win32::Foundation::GetLastError() };
+    let path = wide_str(name);
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap();
+    if !seen.contains(&path) {
+        log!("beachhead: the browser could not open {path} (error {error})");
+        seen.push(path);
+    }
+    drop(seen);
+    unsafe { windows_sys::Win32::Foundation::SetLastError(error) };
 }
 
 /// urlmon's `CreateFile2` (Windows 10/11's file protocol): [`create_file`]'s copies, opened
@@ -325,6 +462,8 @@ unsafe extern "system" fn create_file(name: *const u16, access: u32, share: u32,
 unsafe extern "system" fn create_file2(name: *const u16, access: u32, share: u32, disposition: u32, params: usize) -> usize {
     let orig: unsafe extern "system" fn(*const u16, u32, u32, u32, usize) -> usize =
         unsafe { std::mem::transmute(ORIG_CREATE_FILE2.load(Ordering::Relaxed)) };
+    let unc = on_unc_host(&wide_str(name)).map(|u| wide(&u));
+    let name = unc.as_ref().map_or(name, |w| w.as_ptr());
     if let Some(copy) = fixed_copy(&wide_str(name)) {
         const FILE_SHARE_DELETE: u32 = 4;
         const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
@@ -341,21 +480,32 @@ unsafe extern "system" fn create_file2(name: *const u16, access: u32, share: u32
             )
         } as usize;
     }
-    unsafe { orig(name, access, share, disposition, params) }
+    let h = unsafe { orig(name, access, share, disposition, params) };
+    if h == usize::MAX {
+        log_failed_open(name);
+    }
+    h
 }
 
 /// A shell page [`fix_page`] changes, or script [`fix_script`] changes (native Windows: a page
 /// [`zoom_shell_page`] zooms): the path of its fixed copy (NUL-terminated).
 fn fixed_copy(path: &str) -> Option<Vec<u16>> {
     let lower = path.to_ascii_lowercase();
+    // (a fixed copy itself, opened by another of the browser's modules)
+    if lower.rsplit(['\\', '/']).next().is_some_and(|f| f.starts_with("wal-shell-")) {
+        return None;
+    }
     let wine = wal_payload_common::registry::under_wine();
     let fix: fn(&[u8]) -> Option<Vec<u8>> = if lower.ends_with(".html") || lower.ends_with(".htm") {
-        if wine { fix_page } else { zoom_shell_page }
-    } else if lower.ends_with(".js") && wine {
-        fix_script
+        if wine { fix_page } else { fix_windows_page }
+    } else if lower.ends_with(".js") {
+        if wine { fix_script } else { fix_windows_script }
     } else {
         return None;
     };
+    if let Some(host) = path.strip_prefix("\\\\").and_then(|p| p.split(['\\', '/']).next()) {
+        let _ = UNC_HOST.set(format!("\\\\{host}"));
+    }
     let fixed = fix(&std::fs::read(path).ok()?)?;
     // a copy per read (the browser reads a page twice, the first copy still open), deleted
     // once read
@@ -395,7 +545,17 @@ pub(crate) fn loader_command(app: &str, cmd: &str, payload: &str) -> Option<Stri
         _ => args,
     };
     let dir = payload.rsplit_once('\\').map_or("", |(d, _)| d);
-    Some(format!("\"{dir}\\wal-loader.exe\" \"{payload}\" \"{}\" {}", exe.replace('/', "\\"), args.trim()))
+    Some(format!("\"{dir}\\wal-loader.exe\" \"{payload}\" \"{}\" {}", on_windows_drive(&exe.replace('/', "\\")), args.trim()))
+}
+
+/// Native Windows: `path` through the drive redirect (`wal-loader` and the game's start get no
+/// redirect: Beach Head 2002's `C:/Orion/bh2002/BH2.exe` from the shell's registry, its folder
+/// `c:\orion\bh2002`). Wine has these folders on its `C:`.
+fn on_windows_drive(path: &str) -> String {
+    if wal_payload_common::registry::under_wine() {
+        return path.to_string();
+    }
+    wal_payload_common::drive::redirected(path)
 }
 
 /// The shell control's `CreateProcessA`: the game started through `wal-loader`, in its own folder.
@@ -433,6 +593,7 @@ unsafe extern "system" fn create_process(
     };
     let exe = if app_s.is_empty() { cmd_s.split_whitespace().next().unwrap_or("").trim_matches('"').to_string() } else { app_s };
     let folder = if dir_s.is_empty() { exe.replace('/', "\\").rsplit_once('\\').map_or(String::new(), |(d, _)| d.to_string()) } else { dir_s };
+    let folder = on_windows_drive(&folder);
     log!("beachhead: {command} (in {folder})");
     let mut command = std::ffi::CString::new(command).unwrap_or_default().into_bytes_with_nul();
     let folder = std::ffi::CString::new(folder).unwrap_or_default();
@@ -518,6 +679,32 @@ unsafe extern "system" fn ole_initialize(reserved: usize) -> i32 {
         && let Some(o) = unsafe { iat::hook_module(urlmon, "api-ms-win-core-file-l1-2-0.dll", "CreateFile2", create_file2 as *const () as usize) }
     {
         ORIG_CREATE_FILE2.store(o, Ordering::Relaxed);
+    }
+    // native Windows: the browser's other modules read the pages' scripts again (mshtml, its
+    // script engines, the cache: PGA TOUR's menus ran the unfixed menu.js)
+    if !wal_payload_common::registry::under_wine() {
+        for name in ["wininet.dll", "iertutil.dll", "ieframe.dll", "mshtml.dll", "jscript.dll", "jscript9.dll"] {
+            let module = unsafe { LoadLibraryW(wide(name).as_ptr()) } as usize;
+            if module == 0 {
+                continue;
+            }
+            for dll in ["kernel32.dll", "api-ms-win-core-file-l1-1-0.dll"] {
+                if let Some(o) = unsafe { iat::hook_module(module, dll, "CreateFileW", create_file as *const () as usize) }
+                    && o != create_file as *const () as usize
+                    && ORIG_CREATE_FILE.load(Ordering::Relaxed) == 0
+                {
+                    ORIG_CREATE_FILE.store(o, Ordering::Relaxed);
+                }
+            }
+            for dll in ["kernel32.dll", "api-ms-win-core-file-l1-2-0.dll"] {
+                if let Some(o) = unsafe { iat::hook_module(module, dll, "CreateFile2", create_file2 as *const () as usize) }
+                    && o != create_file2 as *const () as usize
+                    && ORIG_CREATE_FILE2.load(Ordering::Relaxed) == 0
+                {
+                    ORIG_CREATE_FILE2.store(o, Ordering::Relaxed);
+                }
+            }
+        }
     }
     // the control the pages create later (the same module)
     let control = unsafe { LoadLibraryW(wide(&wal_payload_common::drive::redirected("C:\\Orion\\ShellControl.ocx")).as_ptr()) } as usize;
@@ -665,6 +852,27 @@ mod tests {
             "<html><head>\n<script>x</script></head><body onload='f()'><object id=a><param></object>\n<style>s</style>\n-->\ntext</body>"
         );
         assert!(fix_page(b"<html><head><title>t</title></head>\n<body><object></object></body>").is_none());
+    }
+
+    #[test]
+    fn black_screen_starts_once() {
+        assert!(TEXT_FIXES[5].0.starts_with(b"var larsdelayed") && TEXT_FIXES[6].0.starts_with(b"\tif(larsdelayed"));
+        let fixed = start_once(b"var larsdelayed= 0;\r\n\tif(larsdelayed==1)\r\n").unwrap();
+        assert_eq!(fixed, b"var larsdelayed= 0, walStarted = 0;\r\n\tif(larsdelayed==1 && !walStarted++)\r\n");
+    }
+
+    #[test]
+    fn cabinet_paths_through_the_redirect() {
+        let redirect = |f: &str| f.eq_ignore_ascii_case("C:\\MULTIGAME_shell").then(|| "\\\\mount\\z\\MULTIGAME_SHELL".to_string());
+        let fix = |s: &str| windows_paths_with(s.as_bytes(), &redirect).map(|v| String::from_utf8(v).unwrap());
+        assert_eq!(
+            fix(r#"var B = "C:\\MULTIGAME_shell\\shell\\";"#).unwrap(),
+            r#"var B = "\\\\mount\\z\\MULTIGAME_SHELL\\shell\\";"#
+        );
+        assert_eq!(fix("x = 'c:/multigame_shell/a.html'").unwrap(), "x = '//mount/z/MULTIGAME_SHELL/a.html'");
+        assert_eq!(fix(r"<img src=C:\MULTIGAME_shell\a.jpg>").unwrap(), r"<img src=\\mount\z\MULTIGAME_SHELL\a.jpg>");
+        assert!(fix("c:/other_shell/x.html").is_none());
+        assert!(fix("abc:/MULTIGAME_shell").is_none());
     }
 
     #[test]

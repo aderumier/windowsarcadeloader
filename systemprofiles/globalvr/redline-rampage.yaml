@@ -101,6 +101,9 @@ env:
   WAL_GLOBALVR_SHELL_PATCHES: "NITRO_SHELLPlugIn.dll!0xddb0:31C0C3"
   # the dongle the frontend checks (game, version, region)
   WAL_GLOBALVR_DONGLE: "GASGUZ,1.0,XX"
+  # Windows: the race's borderless window (its fullscreen device) over the frontend's topmost
+  # one, as its exclusive fullscreen was (the race ran behind the frontend's logo)
+  WAL_D3D_TOPMOST: "1"
 
 # The race's buttons (its GvrIO.xml): fire and drop the weapons, the two boosts, the view, look
 # back.

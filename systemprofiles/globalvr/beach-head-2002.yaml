@@ -61,6 +61,9 @@ env:
   # the frontend's dialog is 800x600 whatever its screen mode: made a borderless 640x480 window
   # (the size of its pages and of the game's screen)
   WAL_WINDOW_SIZE: 640x480
+  # the sides black where nothing paints them (native Windows, no gamescope: the desktop showed
+  # beside the 4:3 frontend)
+  WAL_BEZEL: black
   WAL_WINDOW_POPUP: "1"
 
 input:

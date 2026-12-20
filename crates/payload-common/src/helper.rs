@@ -261,12 +261,55 @@ fn replaced_import(name: &str) -> bool {
     lower.ends_with(".dll") && !lower.starts_with("wal_") && !lower.starts_with("wal-")
 }
 
+/// Native Windows: a program started from a cabinet folder the payload redirects
+/// (`C:\\Gvr\\Games\\HP2\\NFSHP2\\NFSHP2.exe`, in `C:\\Gvr\\...`: Need for Speed's race, which
+/// its frontend starts itself) through the redirect: its program, its command line's program
+/// and its folder. Wine has these folders on its drives. `None`: nothing to change.
+fn redirected_start(app: Option<&str>, cmd: Option<&str>, cwd: Option<&str>) -> Option<(Option<String>, Option<String>, Option<String>)> {
+    if crate::registry::under_wine() || !crate::drive::redirects_active() {
+        return None;
+    }
+    redirected_start_with(app, cmd, cwd, &|p: &str| {
+        let to = crate::drive::redirected(&p.replace('/', "\\"));
+        (!to.eq_ignore_ascii_case(&p.replace('/', "\\")) && !Path::new(p).exists()).then_some(to)
+    })
+}
+
+fn redirected_start_with(
+    app: Option<&str>, cmd: Option<&str>, cwd: Option<&str>, redirect: &dyn Fn(&str) -> Option<String>,
+) -> Option<(Option<String>, Option<String>, Option<String>)> {
+    let new_app = app.filter(|a| !a.trim().is_empty()).and_then(|a| redirect(a.trim()));
+    let new_cmd = cmd.and_then(|c| {
+        let c = c.trim_start();
+        let (program, rest) = match c.strip_prefix('"') {
+            Some(q) => q.split_once('"').unwrap_or((q, "")),
+            None => c.split_once([' ', '\t']).map_or((c, ""), |(p, r)| (p, r)),
+        };
+        let to = redirect(program)?;
+        let rest = rest.trim_start();
+        Some(if rest.is_empty() { format!("\"{to}\"") } else { format!("\"{to}\" {rest}") })
+    });
+    let new_cwd = cwd.filter(|d| !d.trim().is_empty()).and_then(|d| redirect(d.trim()));
+    if new_app.is_none() && new_cmd.is_none() && new_cwd.is_none() {
+        return None;
+    }
+    Some((new_app.or(app.map(str::to_string)), new_cmd.or(cmd.map(str::to_string)), new_cwd.or(cwd.map(str::to_string))))
+}
+
 unsafe extern "system" fn create_a(
     app: *const c_char, cmd: *mut c_char, pa: *const c_void, ta: *const c_void, inherit: i32, flags: u32, env: *const c_void, cwd: *const c_char,
     si: *const c_void, pi: *mut PROCESS_INFORMATION,
 ) -> i32 {
     let orig: CreateA = unsafe { std::mem::transmute(ORIG_A.load(Ordering::Relaxed)) };
     let text = |p: *const c_char| (!p.is_null()).then(|| unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned());
+    if let Some((a, c, d)) = redirected_start(text(app).as_deref(), text(cmd).as_deref(), text(cwd).as_deref()) {
+        log!("helper: {:?} {:?} in {:?} started through the redirect: {a:?} {c:?} in {d:?}", text(app), text(cmd), text(cwd));
+        let z = |s: Option<String>| s.map(|s| std::ffi::CString::new(s).unwrap_or_default().into_bytes_with_nul());
+        let (a, mut c, d) = (z(a), z(c), z(d));
+        let ptr = |v: &Option<Vec<u8>>| v.as_ref().map_or(std::ptr::null(), |v| v.as_ptr().cast());
+        let cmd = c.as_mut().map_or(std::ptr::null_mut(), |v| v.as_mut_ptr().cast());
+        return unsafe { create_a(ptr(&a), cmd, pa, ta, inherit, flags, env, ptr(&d), si, pi) };
+    }
     let Some((program, payload)) = helper_for(text(app), text(cmd), text(cwd)) else {
         return unsafe { orig(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi) };
     };
@@ -291,6 +334,14 @@ unsafe extern "system" fn create_w(
             String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p, len) })
         })
     };
+    if let Some((a, c, d)) = redirected_start(text(app).as_deref(), text(cmd).as_deref(), text(cwd).as_deref()) {
+        log!("helper: {:?} {:?} in {:?} started through the redirect: {a:?} {c:?} in {d:?}", text(app), text(cmd), text(cwd));
+        let z = |s: Option<String>| s.map(|s| s.encode_utf16().chain([0]).collect::<Vec<u16>>());
+        let (a, mut c, d) = (z(a), z(c), z(d));
+        let ptr = |v: &Option<Vec<u16>>| v.as_ref().map_or(std::ptr::null(), |v| v.as_ptr());
+        let cmd = c.as_mut().map_or(std::ptr::null_mut(), |v| v.as_mut_ptr());
+        return unsafe { create_w(ptr(&a), cmd, pa, ta, inherit, flags, env, ptr(&d), si, pi) };
+    }
     let Some((program, payload)) = helper_for(text(app), text(cmd), text(cwd)) else {
         return unsafe { orig(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi) };
     };
@@ -358,5 +409,32 @@ mod tests {
         assert!(!replaced_import("wal_namcoes3.dll"));
         assert!(!replaced_import("WAL-avs-boot.dll"));
         assert!(!replaced_import("game.exe"));
+    }
+}
+
+#[cfg(test)]
+mod start_tests {
+    use super::redirected_start_with;
+
+    #[test]
+    fn program_started_through_the_redirect() {
+        let redirect = |p: &str| {
+            let p = p.replace('/', "\\");
+            p.to_ascii_lowercase().starts_with("c:\\gvr").then(|| format!("\\\\mount\\z\\GVR{}", &p[6..]))
+        };
+        let (a, c, d) = redirected_start_with(
+            None,
+            Some("C:\\Gvr\\Games\\HP2\\NFSHP2\\NFSHP2.exe -nofrontend -track 3"),
+            Some("C:\\Gvr\\Games\\HP2\\NFSHP2"),
+            &redirect,
+        )
+        .unwrap();
+        assert_eq!(a, None);
+        assert_eq!(c.unwrap(), "\"\\\\mount\\z\\GVR\\Games\\HP2\\NFSHP2\\NFSHP2.exe\" -nofrontend -track 3");
+        assert_eq!(d.unwrap(), "\\\\mount\\z\\GVR\\Games\\HP2\\NFSHP2");
+        let (a, c, _) = redirected_start_with(Some("c:/gvr/x.exe"), Some("\"c:/gvr/x.exe\""), None, &redirect).unwrap();
+        assert_eq!(a.unwrap(), "\\\\mount\\z\\GVR\\x.exe");
+        assert_eq!(c.unwrap(), "\"\\\\mount\\z\\GVR\\x.exe\"");
+        assert!(redirected_start_with(Some("C:\\Windows\\notepad.exe"), Some("notepad.exe a"), Some("C:\\Windows"), &redirect).is_none());
     }
 }

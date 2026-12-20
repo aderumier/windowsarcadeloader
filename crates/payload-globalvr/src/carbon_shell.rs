@@ -105,9 +105,10 @@ const EDITS: &[(&str, &str)] = &[
     ("while ( receivedPacket.length > 0 )", "while ( receivedPacket && receivedPacket.length > 0 )"),
     ("Gvr.Call( \"SendPacket\", this.SendString );", ";"),
     ("Gvr.Call( \"SendPacket\", sendString );", ";"),
-    // Carbon's check of the cabinet's CD drive opens D:\ (any disk: the frontend stopped on
-    // "There is a CD in the drive" on a Windows PC with a D: partition)
+    // the check of the cabinet's CD drive opens D:\ (any disk: the frontend stopped on "There
+    // is a CD in the drive" on a Windows PC with a D: partition): Carbon's, Twisted's
     ("Gvr.Call( \"CARBON_CD_IN_DRIVE\" ) == 1", "false"),
+    ("Gvr.Call( \"SHELL_CD_IN_DRIVE\" ) == 1", "false"),
 ];
 
 static ORIG_COMPILE_SCRIPT: AtomicUsize = AtomicUsize::new(0);

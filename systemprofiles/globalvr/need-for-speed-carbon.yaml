@@ -106,6 +106,9 @@ env:
   # Windows: the race's borderless window (its fullscreen device) over the frontend's topmost
   # one, as its exclusive fullscreen was
   WAL_D3D_TOPMOST: "1"
+  # native Windows: the race takes its root from the current directory up to its ":" (the
+  # image's \\mount\z has none): reported through the system letter W:
+  WAL_CWD_LETTER: "1"
 
 input:
   # the wheel must not press the d-pad
