@@ -68,6 +68,8 @@ pub mod rotate_d3d8;
 pub mod rotate_d3d9;
 #[cfg(all(windows, target_arch = "x86"))]
 pub mod border_ddraw;
+#[cfg(all(windows, target_arch = "x86"))]
+pub mod ddraw_overlay;
 #[cfg(windows)]
 pub mod crosshair;
 #[cfg(windows)]
@@ -352,6 +354,9 @@ pub fn start(name: &'static str) {
             if std::env::var("WAL_DDRAW_SCALE").is_ok_and(|v| v.trim() == "1") {
                 border_ddraw::init();
             }
+            // `WAL_DDRAW_OVERLAY=1`: DirectDraw overlays (Sofdec movies) over Direct3D 8
+            #[cfg(target_arch = "x86")]
+            ddraw_overlay::init();
             // OpenGL pictures of the game's own size scaled to the window (`WAL_GL_SCALE`)
             glscale::init_generic();
             split_capture::init();

@@ -544,7 +544,9 @@ GE-Proton11-7 list (previous default runner):
   `DDCAPS_OVERLAY`; CRI Sofdec players (KOF Maximum Impact Regulation A) only play movies
   through a YUY2 overlay. The visible overlay is now drawn over its destination when that is
   presented. Needs wined3d on the game window (`dxvk: false` for a D3D8/9 game that also uses
-  the overlay). See `docs/KOF-MIRA-INTRO-VIDEO-DEBUG.md`.
+  the overlay). See `docs/KOF-MIRA-INTRO-VIDEO-DEBUG.md`. KOF Maximum Impact Regulation A no
+  longer uses it (2026-12-20): the payload's `WAL_DDRAW_OVERLAY` emulates the overlay on any
+  DirectDraw, DXVK kept.
 * `ge-master-video-dlls` (2026-10-09, supersedes the two `quartz` entries above): the video
   DLLs `winedmo` (PE and `winedmo.so`), `quartz`, `qasf` and `wmvcore`, i386 and x86_64, rebuilt
   from GE-Proton master (fork `aderumier/proton-ge-custom`, branch `windowsloader` = master plus
@@ -11509,7 +11511,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump, a Linux
 | `gundam-spirits-of-zeon-2p` | Mobile Suit Gundam: Spirits of Zeon (2 players) | typex | works (user: perfect, in gamescope, guns) | as `gundam-spirits-of-zeon`, 2 player patch, 1280x480 in `gamescope` |
 | `haunted-museum-2` | Haunted Museum II | typex | works (user: guns, inputs, sound, video) | wal-loader, JVS (`haunted-museum` layout, volume knob on analog 0), guns in the gun board record (`COM1,!COM3`), `exe_fixed_base` (rebuilt exe: absolute addresses not relocated, imports without lookup table), known patch restoring its JVSENABLE/GUNENABLE reads (hex-edited to run without boards), both guns pre-calibrated (`initial_files` HM20/HM21.CFG + CRC32), `dxvk: false` (Indeo videos: RADV GPU fault with DXVK), popup 1280x720 window |
 | `k-on-after-school-rhythm-selection` | K-On! After School Rhythm Selection | typex | works (headless tests: boot, card purchase, 3 virtual cards scanned, song select, rhythm game) | wal-loader, JVS (re-init after bus reset, card dispenser `k-on` layout), virtual card scanner with a card picker overlay (`WAL_TYPEX_KON_CARDS`, kon_cards.rs), window mode in a screen-sized popup, `WAL_ANSI_CODEPAGE: 932` (d3dx9 DrawTextA) |
-| `king-of-fighters-maximum-impact-regulation-a` | King of Fighters Maximum Impact Regulation A | typex | works (user: 100%), intro movie | wal-loader, JVS, `dxvk: false`, hide the dump's Wine DLLs, patch 0x447C, runner ddraw overlay emulation (docs/KOF-MIRA-INTRO-VIDEO-DEBUG.md) |
+| `king-of-fighters-maximum-impact-regulation-a` | King of Fighters Maximum Impact Regulation A | typex | works (user: 100%, Linux and Windows), intro movie | wal-loader, JVS, DXVK, hide the dump's Wine DLLs, patch 0x447C, payload DirectDraw overlay emulation `WAL_DDRAW_OVERLAY` (docs/KOF-MIRA-INTRO-VIDEO-DEBUG.md) |
 | `king-of-fighters-xii` | The King of Fighters XII | typex | in game, intro video | wal-loader, JVS, 1280x800, A/B/C/D button map, runner quartz fix (#823) |
 | `elevator-action-death-parade` | Elevator Action Death Parade | typex | works (user: 100%, perfect), 2 guns, attraction doors and bezel, crosshairs option | wal-loader, JVS (`7D` acknowledged, cabinet switch layout `elevator-action`, volume knob on analog), guns in the gun board record (`WAL_TYPEX_GUNS`, aim relative to the picture), attraction doors and bezel drawn from the dump's pictures in a screen composed over the game's window (`WAL_TYPEX_DOORS`, `doors.rs`; crosshairs `WAL_CROSSHAIR`), PhysX 2.8.1 system runtime (`tricks: [physx]`), portrait 720x1280 windowed device, 60 fps, known patches (door board error, door checks) |
 | `king-of-fighters-xiii` | The King of Fighters XIII | typex | works (user: 100%) | wal-loader, JVS (native 1280x720 in a fullscreen window, no override) |

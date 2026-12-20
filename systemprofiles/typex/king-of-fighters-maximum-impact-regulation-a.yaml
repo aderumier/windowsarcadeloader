@@ -13,21 +13,11 @@ input:
     y: b2
     a: b4
     b: b5
-# The dump's dinput8.dll is Microsoft's: use wine's. The dump also ships Wine
-# 10.16's own d3d8/d3d9/ddraw/wined3d: Wine loads them from the game dir as
-# "builtin" despite the `=b` overrides, and the runner's ddraw then binds to the
-# dump's older wined3d. Hidden under Wine; on Windows they are what works: with
-# Windows' own d3d8/ddraw the intro movie changed the display mode to 640x480 and
-# the game was never seen. wined3d's OpenGL picture is scaled by the payload.
-hide: [dinput8.dll]
-wine_hide: [d3d8.dll, d3d9.dll, ddraw.dll, wined3d.dll]
-
-# The intro movies (CRI Sofdec) are a DirectDraw YUY2 overlay, emulated by the
-# runner's patched ddraw (GE-Proton patches/ge-video-rework/0075) with wined3d
-# GL. With DXVK the game window already has a Vulkan swapchain and wined3d
-# cannot draw the overlay on it: use wined3d for d3d8 too.
-# See docs/KOF-MIRA-INTRO-VIDEO-DEBUG.md.
-dxvk: false
+# The dump's dinput8.dll is Microsoft's: use the system's. The dump also ships Wine
+# 10.16's own d3d8/d3d9/ddraw/wined3d: hidden on both systems (under Wine they load from
+# the game dir as "builtin" and bind the runner's ddraw to the old wined3d; on Windows
+# their intro movie stayed black).
+hide: [dinput8.dll, d3d8.dll, d3d9.dll, ddraw.dll, wined3d.dll]
 
 env:
   # KOF Maximum Impact Regulation A patch (CRC 0x1782f027).
@@ -37,6 +27,11 @@ env:
   # the value: RwRenderStateSet indexes its filter table with that stack address, read out
   # of bounds under Wine (thread stack higher than Windows'). lea -> mov.
   WAL_PATCHES: "0x447C:B80008009090,0x1D6D7E:8B,0x1DB9E2:8B,0x1DC963:8B,0x1DCCEE:8B,0x1DD369:8B"
+  # The intro movies (CRI Sofdec) are a DirectDraw YUY2 flipping overlay: no overlay on
+  # Windows' DirectDraw (the game hung at its intro), GE-Proton's emulation needed wined3d
+  # and hung with two swap chains on the game's window. Emulated by the payload, drawn in a
+  # window of its own over the game's (ddraw_overlay.rs).
+  WAL_DDRAW_OVERLAY: "1"
 
 # No back buffer override: the game renders natively at 640x480 (it requests a
 # 640x480 back buffer and lays out its scene for it). Forcing 1280x800 put the

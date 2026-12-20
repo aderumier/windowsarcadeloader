@@ -1,7 +1,38 @@
 # KOF Maximum Impact Regulation A (Type X2) — intro video not played, debug notes
 
-Status: **video SOLVED** (2026-10-05, user-confirmed: the opening movie plays).
-**Open: intermittent crash at the movie end** (section 8).
+Status: **video SOLVED on Windows and Linux by the payload** (2026-12-20, user-confirmed on
+the Windows box and the Linux desktop; GitHub issue #15: black screen / "not responding" on
+Windows 10 NVIDIA).
+
+**Current fix (2026-12-20): the payload emulates the overlay** (`WAL_DDRAW_OVERLAY=1` in the
+profile, `crates/payload-common/src/ddraw_overlay.rs`), on Windows' DirectDraw and on Wine's,
+with DXVK for d3d8 (`dxvk: false` dropped). The dump's Wine 10.16 d3d8/d3d9/ddraw/wined3d are
+hidden on both systems. What failed before it:
+
+| Setup | Result |
+|---|---|
+| Windows, the dump's Wine DLLs | runs, movie black |
+| Windows' own ddraw/d3d8 | hang at the intro (no overlay on today's drivers) |
+| Windows, dgVoodoo2 2.78.2 | hang, `_com_error 0x887a0001` (no overlay support) |
+| Windows, our Wine ddraw (GE 0075) | video in a corner (destination in 640x480 coordinates), or invisible (layered GL popup) |
+| Wine, GE-Proton 0075 | hang/crash: ddraw's wined3d swap chain bound to the game's window beside d3d8's (fixed by fork patch 0153, branch `ddraw-overlay-own-window`; no longer needed for this game) |
+
+The payload hooks the game's `DirectDrawCreateEx` object: one YUY2 overlay in `GetCaps` /
+`GetFourCCCodes`, `CreateSurface` of an overlay = a flip chain of its own in memory. The
+visible frame goes into the d3d8 back buffer before each `Present` (Wine: the game presents
+during its movie), else at each `Flip` by GDI into a topmost window over the game's (Windows'
+d3d8: the game presents nothing during its movie; GDI into the game's own window was lost to
+its swap chain). Windows' d3d8 also never reached the payload's `Present` hook: the window is
+placed on the 4:3 picture (bezel strips) a second after the device when no `Present` did it.
+Windows' application compatibility shims (apphelp.dll) put their own `CreateDevice` back in
+the shared `IDirect3D8` vtable at each `Direct3DCreate8`: the game's second device skipped
+the payload, was made fullscreen and switched the screen to 640x480 (picture zoomed and cut,
+some runs only). The payload's d3d8 hooks are now patched on each object, each entry keeping
+its own original.
+
+Earlier notes follow (runner ddraw patch era).
+
+**Was open: intermittent crash at the movie end** (section 8).
 
 Root cause: the movies are played by **CRI Sofdec through a DirectDraw7 YUY2
 overlay**, not through D3D. Wine never reported `DDCAPS_OVERLAY` and never

@@ -228,6 +228,11 @@ static FRAME_PERIOD: Mutex<Option<Duration>> = Mutex::new(None);
 /// The device's window (hDeviceWindow, else the focus window): `Present` with a null window
 /// draws to it.
 static DEVICE_WINDOW: AtomicUsize = AtomicUsize::new(0);
+
+/// The last Direct3D device's window (0 before any).
+pub fn device_window() -> usize {
+    DEVICE_WINDOW.load(Ordering::Relaxed)
+}
 /// The focus window of the device being created (the back buffer size of a 0x0 one).
 static FOCUS_WINDOW: AtomicUsize = AtomicUsize::new(0);
 /// `set_overlay`: called with the device before each d3d9 `Present`, and before its resets.
@@ -1222,6 +1227,17 @@ pub(crate) fn cover_borderless(hwnd: P) {
     }
     if !crate::registry::under_wine() {
         PENDING_COVER.store(hwnd as usize, Ordering::Relaxed);
+        // no `Present` seen a second later: placed all the same (KOF Maximum Impact
+        // Regulation A on Windows' d3d8: no `Present` reached the hook, its 640x480 picture
+        // stretched over the whole 16:9 screen from its first logo)
+        let window = hwnd as usize;
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(1));
+            if PENDING_COVER.compare_exchange(window, 0, Ordering::Relaxed, Ordering::Relaxed).is_ok() {
+                log!("d3d: no Present a second after the device: its window placed now");
+                cover_now(window as P);
+            }
+        });
         return;
     }
     cover_now(hwnd);
@@ -2507,6 +2523,38 @@ pub fn write_bmp(path: &str, w: u32, h: u32, bgrx: &[u8]) -> std::io::Result<()>
 /// Present 15, GetBackBuffer 16, CreateImageSurface 27, CopyRects 28; IDirect3DSurface8
 /// GetDesc 8, LockRect 9, UnlockRect 10.
 mod d3d8 {
+    /// Each patched vtable entry's original (address of the entry, its function): the game's
+    /// objects may have other vtables than the first one patched, or their entry replaced after
+    /// it (Windows' application compatibility shims, apphelp.dll: KOF Maximum Impact Regulation
+    /// A's second `CreateDevice` went through apphelp's own entry straight to Direct3D 8, a
+    /// fullscreen device: the screen put in 640x480, the picture zoomed and cut).
+    static ORIGS: std::sync::Mutex<Vec<(usize, usize)>> = std::sync::Mutex::new(Vec::new());
+
+    /// Method `slot` of `obj`'s vtable replaced by `f` (whatever an earlier object's patch did).
+    unsafe fn patch(obj: P, slot: usize, f: usize, first: &AtomicUsize) {
+        use windows_sys::Win32::System::Memory::{PAGE_READWRITE, VirtualProtect};
+        let entry = unsafe { (*(obj as *const *mut usize)).add(slot) };
+        if unsafe { *entry } == f {
+            return;
+        }
+        let mut origs = ORIGS.lock().unwrap();
+        let mut old = 0;
+        unsafe {
+            VirtualProtect(entry.cast(), size_of::<usize>(), PAGE_READWRITE, &mut old);
+            let previous = *entry;
+            origs.retain(|e| e.0 != entry as usize);
+            origs.push((entry as usize, previous));
+            let _ = first.compare_exchange(0, previous, Ordering::Relaxed, Ordering::Relaxed);
+            *entry = f;
+            VirtualProtect(entry.cast(), size_of::<usize>(), old, &mut old);
+        }
+    }
+
+    /// The original of method `slot` for `obj` (its own vtable's).
+    fn original(obj: P, slot: usize, first: &AtomicUsize) -> usize {
+        let entry = unsafe { (*(obj as *const *const usize)).add(slot) } as usize;
+        ORIGS.lock().unwrap().iter().find(|e| e.0 == entry).map_or_else(|| first.load(Ordering::Relaxed), |e| e.1)
+    }
     use super::*;
 
     const D3D_CREATE_DEVICE: usize = 15;
@@ -2546,7 +2594,7 @@ mod d3d8 {
             usage
         };
         let orig: unsafe extern "system" fn(P, u32, u32, u32, u32, u32, u32, *mut P) -> HRESULT =
-            unsafe { std::mem::transmute(ORIG_CREATE_TEXTURE.load(Ordering::Relaxed)) };
+            unsafe { std::mem::transmute(original(dev, DEV_CREATE_TEXTURE, &ORIG_CREATE_TEXTURE)) };
         unsafe { orig(dev, w, h, levels, usage, format, pool, out) }
     }
 
@@ -2554,6 +2602,8 @@ mod d3d8 {
         let orig: unsafe extern "system" fn(u32) -> P = unsafe { std::mem::transmute(ORIG_CREATE8.load(Ordering::Relaxed)) };
         let d3d = unsafe { orig(sdk) };
         if !d3d.is_null() {
+            let (vtable, entry) = unsafe { (*(d3d as *const usize), *(*(d3d as *const *const usize)).add(D3D_CREATE_DEVICE)) };
+            log!("d3d8: Direct3DCreate8 {d3d:?}, vtable {vtable:#x}, CreateDevice {entry:#x}{}", crate::crash::symbolize(entry).map(|s| format!(" ({s})")).unwrap_or_default());
             unsafe { patch(d3d, D3D_CREATE_DEVICE, create_device as *const () as usize, &ORIG_CREATE_DEVICE) };
             if !crate::registry::under_wine() {
                 unsafe {
@@ -2581,7 +2631,7 @@ mod d3d8 {
     /// mode is listed a second time as R5G6B5 (the device is made windowed in 32-bit colour).
     fn has_16bit(d3d: P, adapter: u32, count: u32) -> bool {
         let enum_modes: unsafe extern "system" fn(P, u32, u32, *mut [u32; 4]) -> HRESULT =
-            unsafe { std::mem::transmute(ORIG_ENUM_MODES.load(Ordering::Relaxed)) };
+            unsafe { std::mem::transmute(original(d3d, ENUM_MODES, &ORIG_ENUM_MODES)) };
         (0..count).any(|i| {
             let mut m = [0u32; 4];
             (unsafe { enum_modes(d3d, adapter, i, &mut m) }) >= 0 && m[3] == R5G6B5
@@ -2589,14 +2639,14 @@ mod d3d8 {
     }
 
     unsafe extern "system" fn mode_count(d3d: P, adapter: u32) -> u32 {
-        let orig: unsafe extern "system" fn(P, u32) -> u32 = unsafe { std::mem::transmute(ORIG_MODE_COUNT.load(Ordering::Relaxed)) };
+        let orig: unsafe extern "system" fn(P, u32) -> u32 = unsafe { std::mem::transmute(original(d3d, MODE_COUNT, &ORIG_MODE_COUNT)) };
         let n = unsafe { orig(d3d, adapter) };
         if n == 0 || has_16bit(d3d, adapter, n) { n } else { n * 2 }
     }
 
     unsafe extern "system" fn enum_modes(d3d: P, adapter: u32, index: u32, mode: *mut [u32; 4]) -> HRESULT {
-        let orig: unsafe extern "system" fn(P, u32, u32, *mut [u32; 4]) -> HRESULT = unsafe { std::mem::transmute(ORIG_ENUM_MODES.load(Ordering::Relaxed)) };
-        let count: unsafe extern "system" fn(P, u32) -> u32 = unsafe { std::mem::transmute(ORIG_MODE_COUNT.load(Ordering::Relaxed)) };
+        let orig: unsafe extern "system" fn(P, u32, u32, *mut [u32; 4]) -> HRESULT = unsafe { std::mem::transmute(original(d3d, ENUM_MODES, &ORIG_ENUM_MODES)) };
+        let count: unsafe extern "system" fn(P, u32) -> u32 = unsafe { std::mem::transmute(original(d3d, MODE_COUNT, &ORIG_MODE_COUNT)) };
         let n = unsafe { count(d3d, adapter) };
         if index < n || has_16bit(d3d, adapter, n) {
             return unsafe { orig(d3d, adapter, index, mode) };
@@ -2610,7 +2660,7 @@ mod d3d8 {
 
     unsafe extern "system" fn check_device_type(d3d: P, adapter: u32, kind: u32, display: u32, back: u32, windowed: i32) -> HRESULT {
         let orig: unsafe extern "system" fn(P, u32, u32, u32, u32, i32) -> HRESULT =
-            unsafe { std::mem::transmute(ORIG_CHECK_DEVICE_TYPE.load(Ordering::Relaxed)) };
+            unsafe { std::mem::transmute(original(d3d, CHECK_DEVICE_TYPE, &ORIG_CHECK_DEVICE_TYPE)) };
         let hr = unsafe { orig(d3d, adapter, kind, display, back, windowed) };
         if hr < 0 && (display == R5G6B5 || back == R5G6B5) {
             let fix = |f: u32| if f == R5G6B5 { X8R8G8B8 } else { f };
@@ -2621,7 +2671,7 @@ mod d3d8 {
 
     unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window: P, flags: u32, params: P, out: *mut P) -> HRESULT {
         let orig: unsafe extern "system" fn(P, u32, u32, P, u32, P, *mut P) -> HRESULT =
-            unsafe { std::mem::transmute(ORIG_CREATE_DEVICE.load(Ordering::Relaxed)) };
+            unsafe { std::mem::transmute(original(d3d, D3D_CREATE_DEVICE, &ORIG_CREATE_DEVICE)) };
         super::FOCUS_WINDOW.store(window as usize, Ordering::Relaxed);
         unsafe { override_size_at(params, WINDOWED) };
         unsafe { crate::rotate_d3d8::prepare(params, window) };
@@ -2668,7 +2718,7 @@ mod d3d8 {
         crate::rotate_d3d8::reset();
         unsafe { override_size_at(params, WINDOWED) };
         unsafe { crate::rotate_d3d8::prepare(params, super::FOCUS_WINDOW.load(Ordering::Relaxed) as P) };
-        let orig: unsafe extern "system" fn(P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_RESET.load(Ordering::Relaxed)) };
+        let orig: unsafe extern "system" fn(P, P) -> HRESULT = unsafe { std::mem::transmute(original(dev, DEV_RESET, &ORIG_RESET)) };
         unsafe { orig(dev, params) }
     }
 
@@ -2689,7 +2739,7 @@ mod d3d8 {
         if let Some(hr) = unsafe { crate::rotate_d3d8::present(dev, window, super::DEVICE_WINDOW.load(Ordering::Relaxed) as P) } {
             return hr;
         }
-        let orig: unsafe extern "system" fn(P, P, P, P, P) -> HRESULT = unsafe { std::mem::transmute(ORIG_PRESENT.load(Ordering::Relaxed)) };
+        let orig: unsafe extern "system" fn(P, P, P, P, P) -> HRESULT = unsafe { std::mem::transmute(original(dev, DEV_PRESENT, &ORIG_PRESENT)) };
         // as Direct3D 9's: the windowed size's rectangles dropped, the picture presented to the
         // centered rectangle of `WAL_D3D9_ASPECT` (Photo Finish Racing: a screen-sized window,
         // GNOME kept a 4:3 one under its top bar)
