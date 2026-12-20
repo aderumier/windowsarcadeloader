@@ -5,3 +5,10 @@ name: Mario Party Fushigi no Challenge World
 env:
   # the dump's shader package and shader caches are zero-filled: rebuilt by the payload
   WAL_TYPEX_MTSHADER: "1"
+  # satellite I/O board (switches, medal selector, hopper)
+  WAL_TYPEX_MPR_IO_PORT: COM1
+  # the satellite's LED board (COM2), no JVS
+  WAL_TYPEX_MPR_LED_PORT: COM2
+  WAL_TYPEX_JVS_PORT: COM9
+  # the center PC's backup board (MPRCenter.exe)
+  WAL_TYPEX_ZEND_BACKUP: "1"

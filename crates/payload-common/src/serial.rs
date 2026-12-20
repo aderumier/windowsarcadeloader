@@ -170,6 +170,7 @@ fn hooks() -> [(&'static str, usize); COUNT] {
         ("ReadFileEx", read_file_ex as *const () as usize),
         ("WaitCommEvent", wait_comm_event as *const () as usize),
         ("FlushFileBuffers", flush_file_buffers as *const () as usize),
+        ("GetCommProperties", get_comm_properties as *const () as usize),
     ]
 }
 
@@ -402,7 +403,7 @@ fn port_w(name: *const u16) -> Option<P> {
 }
 
 // Original functions (previous IAT entries), by hook index.
-const COUNT: usize = 19;
+const COUNT: usize = 20;
 static ORIG: [AtomicUsize; COUNT] = [const { AtomicUsize::new(0) }; COUNT];
 
 fn orig<F: Copy>(idx: usize) -> F {
@@ -836,6 +837,26 @@ accept_on_port! {
     12 get_comm_timeouts(t: P);
     13 set_comm_timeouts(t: P);
     14 purge_comm(f: u32);
+}
+
+/// `GetCommProperties` on an emulated port: an RS-232 port with 64 KB queues (Mario Party
+/// Fushigi no Challenge World's center closes a port whose current receive queue is smaller than
+/// the one it asked `SetupComm` for).
+unsafe extern "system" fn get_comm_properties(h: P, prop: *mut u32) -> i32 {
+    if !is_fake(h) {
+        return unsafe { orig::<unsafe extern "system" fn(P, *mut u32) -> i32>(19)(h, prop) };
+    }
+    if !prop.is_null() {
+        // COMMPROP: packet length / version, service mask, reserved, max tx / rx queue, max baud,
+        // provider subtype, capabilities, settable params / baud, data bits | stop parity,
+        // current tx / rx queue, provider specific 1 / 2, provider char
+        let values: [u32; 16] = [
+            64 | 2 << 16, 1, 0, 0, 0, 0x1000_0000, 1, 0xFF, 0x7F, 0x1000_FFFF, 0xF | 0x1F07 << 16,
+            0x10000, 0x10000, 0, 0, 0,
+        ];
+        unsafe { std::ptr::copy_nonoverlapping(values.as_ptr(), prop, values.len()) };
+    }
+    1
 }
 
 /// `FlushFileBuffers` on an emulated port: nothing pending (Project DIVA Arcade's aclib closes a

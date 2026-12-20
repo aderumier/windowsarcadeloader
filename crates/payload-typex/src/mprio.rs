@@ -1,0 +1,314 @@
+//! Satellite I/O board of Mario Party Fushigi no Challenge World (`WAL_TYPEX_MPR_IO_PORT`, COM1).
+//!
+//! Text protocol, lines ending with LF, one frame each way per poll. The game
+//! (`cMprSatelliteMechaSerial`) sends `/S`, then once set up `LP:<a>,<b>` (lamps),
+//! `SW:<a>,<b>`, `ST:0,<a>,<b>`, `C<n>:<a>,<b>`, `Y<n>:<a>,<b>`, `H<n>:<command>,<medals>`
+//! (hopper request) for both seats `n` = 1-2, then `/E` and ETX (0x03). The board answers
+//! `/S`, `:V,<board>,<version>`, `DP:<lo>,<hi>` (DIP switches, hex), `S<n>:<state>,<on>,<off>`
+//! (switch words, hex: state, edges since the last frame), `C<n>:0,<medals>` and
+//! `Y<n>:0,<coins>` (accepted since the last frame: a counter change is added once),
+//! `H<n>:<command>,<medals>,<paid>,<error>` (hopper), `ST:0,0,0` (errors), `/E`, ETX.
+//!
+//! Switch bits (`tagSwBit`): 0 JUMP, 1 PAY, 2 medal sensor, 3 medal error, 4 hopper sensor,
+//! 5 hopper error, 6 TEST, 7 SEND, 8 BACK, 9 CANCEL, 10 satellite key, 11 door, 12 coin,
+//! 13 debug. Seat N is played by player N.
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use wal_payload_common::mapping::ButtonMap;
+use wal_payload_common::{log, serial};
+
+const SEATS: usize = 2;
+
+const NATIVES: &[(&str, u32)] = &[
+    ("jump", 1 << 0),
+    ("pay", 1 << 1),
+    ("medal", 1 << 2),
+    ("test", 1 << 6),
+    ("send", 1 << 7),
+    ("back", 1 << 8),
+    ("cancel", 1 << 9),
+    ("key", 1 << 10),
+    ("door", 1 << 11),
+    ("coin", 1 << 12),
+];
+
+/// Virtual stick -> switch; games override with `WAL_MAP` (profile `native_map`).
+const DEFAULT_MAP: &[(&str, &str)] = &[
+    ("b1", "jump"),
+    ("start", "jump"),
+    ("b2", "pay"),
+    ("coin", "medal"),
+    ("test", "test"),
+    ("b3", "send"),
+    ("b4", "back"),
+    ("service", "cancel"),
+];
+
+const MEDAL: u32 = 1 << 2;
+const COIN: u32 = 1 << 12;
+
+struct Board {
+    map: ButtonMap<u32>,
+    rx: Vec<u8>,
+    pressed: [u32; SEATS],
+    /// Medals / coins inserted, reported once then cleared.
+    medals: [u32; SEATS],
+    coins: [u32; SEATS],
+    /// Hopper: request being paid, medals paid.
+    hopper: [(u32, u32, u32); SEATS],
+    dip: u32,
+    last: std::collections::HashMap<String, String>,
+}
+
+static BOARD: Mutex<Option<Board>> = Mutex::new(None);
+static TRACE: AtomicUsize = AtomicUsize::new(0);
+
+pub(crate) fn init() {
+    state_trace::init();
+    center::init();
+    // the satellite's LED board: written only
+    if let Some(port) = std::env::var("WAL_TYPEX_MPR_LED_PORT").ok().filter(|p| !p.trim().is_empty()) {
+        serial::install_sink(port.trim());
+    }
+    let Some(port) = std::env::var("WAL_TYPEX_MPR_IO_PORT").ok().filter(|p| !p.trim().is_empty()) else { return };
+    let dip = std::env::var("WAL_TYPEX_MPR_DIPSW").ok().and_then(|v| u32::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()).unwrap_or(0);
+    *BOARD.lock().unwrap() = Some(Board {
+        map: ButtonMap::new(NATIVES, DEFAULT_MAP),
+        rx: Vec::new(),
+        pressed: [0; SEATS],
+        medals: [0; SEATS],
+        coins: [0; SEATS],
+        hopper: [(0, 0, 0); SEATS],
+        dip,
+        last: Default::default(),
+    });
+    serial::install(port.trim(), process);
+    log!("mprio: satellite I/O board on {port}, DIP {dip:#06x}");
+}
+
+fn pressed(map: &ButtonMap<u32>, seat: usize) -> u32 {
+    let stick = wal_payload_common::input(seat);
+    let mut bits = 0;
+    map.for_each_pressed(&stick, |b| bits |= b);
+    bits
+}
+
+fn process(data: &[u8]) -> Vec<u8> {
+    let mut guard = BOARD.lock().unwrap();
+    let Some(board) = guard.as_mut() else { return Vec::new() };
+    board.rx.extend_from_slice(data);
+    let Some(end) = board.rx.iter().position(|b| *b == 0x03) else { return Vec::new() };
+    let frame: Vec<u8> = board.rx.drain(..=end).collect();
+    let text = String::from_utf8_lossy(&frame[..end]).into_owned();
+
+    for line in text.split('\n').map(str::trim).filter(|l| l.len() > 2 && !l.starts_with('/')) {
+        let (key, value) = line.split_once(':').unwrap_or((line, ""));
+        if board.last.insert(key.to_string(), value.to_string()).as_deref() != Some(value) && TRACE.fetch_add(1, Ordering::Relaxed) < 400 {
+            log!("mprio: <- {line}");
+        }
+        // hopper request: H<n>:<command>,<medals>
+        if let Some(n) = key.strip_prefix('H').and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=SEATS).contains(n)) {
+            let mut f = value.split(',').map(|v| v.trim().parse::<u32>().unwrap_or(0));
+            let (command, medals) = (f.next().unwrap_or(0), f.next().unwrap_or(0));
+            let h = &mut board.hopper[n - 1];
+            if (command, medals) != (h.0, h.1) {
+                *h = (command, medals, 0);
+                if command != 0 && medals != 0 {
+                    log!("mprio: seat {n} hopper pays {medals} medals (command {command})");
+                }
+            } else if command != 0 && h.2 < medals {
+                h.2 += 1;
+            }
+        }
+    }
+
+    let mut out = format!("/S\n:V,MPRIO,1.00\nDP:{:x},{:x}\n", board.dip & 0xFF, board.dip >> 8);
+    for seat in 0..SEATS {
+        let now = pressed(&board.map, seat);
+        let before = std::mem::replace(&mut board.pressed[seat], now);
+        let (on, off) = (now & !before, before & !now);
+        if on & MEDAL != 0 {
+            board.medals[seat] += 1;
+        }
+        if on & COIN != 0 {
+            board.coins[seat] += 1;
+        }
+        let n = seat + 1;
+        out.push_str(&format!("S{n}:{now:x},{on:x},{off:x}\n"));
+        out.push_str(&format!("C{n}:0,{}\n", std::mem::take(&mut board.medals[seat])));
+        out.push_str(&format!("Y{n}:0,{}\n", std::mem::take(&mut board.coins[seat])));
+        let (command, medals, paid) = board.hopper[seat];
+        out.push_str(&format!("H{n}:{command},{medals},{paid},0\n"));
+    }
+    out.push_str("ST:0,0,0\n/E\n\u{3}");
+    out.into_bytes()
+}
+
+/// Research (`WAL_TYPEX_MPR_STATE_TRACE=<address>`, hex): the boot sequence's update method at
+/// this address (`push ebp; mov ebp,esp; sub esp,imm8`, thiscall, no argument) logs its state
+/// (`this + 0x28`) when it changes.
+mod state_trace {
+    use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+    use wal_payload_common::log;
+    type P = *mut std::ffi::c_void;
+    static ORIG: AtomicUsize = AtomicUsize::new(0);
+    static LAST: AtomicU32 = AtomicU32::new(u32::MAX);
+    unsafe extern "thiscall" fn update(this: P) {
+        let state = unsafe { *((this as usize + 0x28) as *const u32) };
+        if LAST.swap(state, Ordering::Relaxed) != state {
+            log!("mprio: boot state {state:#x} ({this:p})");
+        }
+        // research: the center's two serial applications (COM1, COM2)
+        static N: AtomicUsize = AtomicUsize::new(0);
+        if N.fetch_add(1, Ordering::Relaxed) % 300 == 0 {
+            let o = unsafe { *(0xb6a320usize as *const usize) };
+            if o != 0 {
+                let b = |x: usize| unsafe { *((o + x) as *const u8) };
+                let d = |x: usize| unsafe { *((o + x) as *const u32) };
+                log!(
+                    "mprio: obj {o:#x}: 28 {} 98 {} a0 {} a4 {:#x} a8 {:#x} fc {} fd {} fe {} ff {} 100 {} 10c {} 10d {} 110 {:#x} 114 {} d8 {} d9 {} dc {} e0 {} ec {} f0 {:#x} f4 {:#x}",
+                    d(0x28), b(0x98), b(0xa0), d(0xa4), d(0xa8), b(0xfc), b(0xfd), b(0xfe), b(0xff), b(0x100), b(0x10c), b(0x10d), d(0x110), d(0x114), b(0xd8), b(0xd9), d(0xdc), d(0xe0), b(0xec), d(0xf0), d(0xf4)
+                );
+            }
+            for slot in [0xb63a8cusize, 0xb63a90] {
+                let app = unsafe { *(slot as *const usize) };
+                if app == 0 {
+                    continue;
+                }
+                let b = |o: usize| unsafe { *((app + o) as *const u8) };
+                let d = |o: usize| unsafe { *((app + o) as *const u32) };
+                log!(
+                    "mprio: app {slot:#x}: port {} send {} start {} ver {} sendfail {} rx {} {} wait {} {} link {} {} {} {} sw {}",
+                    d(4), b(0x415), b(0x428), b(0x96c), d(0x430), d(0x420), d(0x9ac), d(0x418), d(0x41c), b(0x429), b(0x42a), b(0x42b), b(0x42c), b(0x9a8)
+                );
+            }
+        }
+        let f: unsafe extern "thiscall" fn(P) = unsafe { std::mem::transmute(ORIG.load(Ordering::Relaxed)) };
+        unsafe { f(this) }
+    }
+    pub(super) fn init() {
+        let Some(at) = std::env::var("WAL_TYPEX_MPR_STATE_TRACE").ok().and_then(|v| usize::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()) else { return };
+        let prologue = unsafe { std::slice::from_raw_parts(at as *const u8, 6) }.to_vec();
+        if prologue[..5] != [0x55, 0x8B, 0xEC, 0x83, 0xEC] {
+            log!("mprio: no update method at {at:#x}");
+            return;
+        }
+        if let Some(orig) = unsafe { wal_payload_common::patches::detour(at, &prologue, update as *const () as usize) } {
+            ORIG.store(orig, Ordering::Relaxed);
+            log!("mprio: boot state traced at {at:#x}");
+        }
+    }
+}
+
+/// The center PC's two I/O boards (`WAL_TYPEX_MPR_CENTER_IO=COM1,COM2`): the medal field's
+/// mechanics (roulette "kurun", lifter, mixer, pockets, the medal channels between stations).
+/// Text frames like the satellite's, lines ending with CR LF: the center sends `/V` (version)
+/// or `/S`, unit lines `<unit>:<hex>,...`, `/E`, then ETX; the board answers `/S`, its lines,
+/// `/E`, ETX. A version answer is `V:<board name>`, `<version>`, `<hex number>` on three lines.
+/// Units (`EIO_UNIT_NAME`): KR roulette, KS roulette speed, ME meters, SW switches, DB debug,
+/// E1 errors, KM mixer, KX roulette cover, LX LEDs, SX / DX / E2 second board's switches, debug,
+/// errors, BX balls.
+mod center {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use wal_payload_common::{log, serial};
+
+    static RX: [Mutex<Vec<u8>>; 2] = [Mutex::new(Vec::new()), Mutex::new(Vec::new())];
+    static LAST: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    static TRACE: AtomicUsize = AtomicUsize::new(0);
+
+    pub(super) fn init() {
+        let Ok(ports) = std::env::var("WAL_TYPEX_MPR_CENTER_IO") else { return };
+        let mut ports = ports.split(',').map(str::trim);
+        if let Some(p) = ports.next() {
+            serial::install(p, board1);
+        }
+        if let Some(p) = ports.next() {
+            serial::install(p, board2);
+        }
+        log!("mprio: center I/O boards emulated");
+    }
+
+    /// Each board's units and the center's last command line for each (hex values).
+    const UNITS: [&[&str]; 2] = [&["KR", "KS", "ME", "E1", "KM"], &["KX", "E2", "BX", "DX"]];
+    static COMMANDS: Mutex<Vec<(usize, String, Vec<u32>)>> = Mutex::new(Vec::new());
+
+    /// The board's answer for one unit (formats of the firmware): the center's two command
+    /// values first (the command acknowledged), then the unit's state, idle.
+    fn unit(board: usize, key: &str, arg: &dyn Fn(usize) -> u32) -> String {
+        let (a, b) = (arg(0), arg(1));
+        match (board, key) {
+            // roulette: status 8, stopped and ready
+            (0, "KR") => format!("KR:{a:x},{b:x},8,0,0,0"),
+            (0, "KM") => format!("KM:{a:x},{b:x}"),
+            (0, "KS") => format!("KS:{a:x},{b:x},0"),
+            (0, "ME") => format!("ME:{a:x},{b:x},0"),
+            (0, "E1") => format!("E1:{a:x},{b:x},0"),
+            (1, "E2") => format!("E2:{a:x},{b:x},0"),
+            // roulette cover: at the commanded position
+            (1, "KX") => format!("KX:{a:x},{b:x},{b:x}"),
+            (1, "BX") => "BX:N,0,0,0,0".into(),
+            (1, "DX") => format!("DX:{a:x},{b:x},0,0,0,0,0"),
+            _ => String::new(),
+        }
+    }
+
+    fn board1(data: &[u8]) -> Vec<u8> {
+        process(0, data)
+    }
+    fn board2(data: &[u8]) -> Vec<u8> {
+        process(1, data)
+    }
+
+    fn process(board: usize, data: &[u8]) -> Vec<u8> {
+        let mut rx = RX[board].lock().unwrap();
+        rx.extend_from_slice(data);
+        let Some(end) = rx.iter().position(|b| *b == 0x03) else { return Vec::new() };
+        let frame: Vec<u8> = rx.drain(..=end).collect();
+        let text = String::from_utf8_lossy(&frame[..end]).into_owned();
+        let lines: Vec<&str> = text.split("\r\n").map(str::trim).filter(|l| !l.is_empty()).collect();
+        let mut out = String::from("/S\r\n");
+        let name = ["MPRA", "MPRB"][board];
+        for line in &lines {
+            if *line == "/V" {
+                // the firmware's identity (IoBD\MPRA.bin / MPRB.bin), its version, a sum
+                out.push_str(&format!("V:{name}(C) CAPCOM BUILD 2017/06/10\r\n1.00A\r\n0\r\n"));
+                continue;
+            }
+            if line.starts_with('/') {
+                continue;
+            }
+            let key = format!("{board}{line}");
+            let mut last = LAST.lock().unwrap();
+            if !last.contains(&key) && TRACE.fetch_add(1, Ordering::Relaxed) < 400 {
+                log!("mprio: center {} <- {line}", board + 1);
+                last.push(key);
+            }
+            drop(last);
+            if let Some((key, value)) = line.split_once(':') {
+                let v: Vec<u32> = value.split(',').map(|x| u32::from_str_radix(x.trim(), 16).unwrap_or(0)).collect();
+                let mut commands = COMMANDS.lock().unwrap();
+                match commands.iter_mut().find(|(b, k, _)| *b == board && k == key) {
+                    Some(c) => c.2 = v,
+                    None => commands.push((board, key.to_string(), v)),
+                }
+            }
+        }
+        if lines.iter().any(|l| *l == "/S") {
+            let commands = COMMANDS.lock().unwrap();
+            for key in UNITS[board] {
+                let v = commands.iter().find(|(b, k, _)| *b == board && k == key).map(|c| c.2.clone()).unwrap_or_default();
+                let arg = |i: usize| v.get(i).copied().unwrap_or(0);
+                out.push_str(&unit(board, key, &arg));
+                out.push_str("\r\n");
+            }
+        }
+        if lines.iter().any(|l| *l == "/S") {
+            // the switches, every frame (the firmware's formats)
+            out.push_str(if board == 0 { "SW:36360000,0,0,0,0,0\r\n" } else { "SX:80000000,0,0\r\n" });
+        }
+        out.push_str("/E\r\n\u{3}");
+        out.into_bytes()
+    }
+}

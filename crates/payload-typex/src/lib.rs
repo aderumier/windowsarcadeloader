@@ -11,6 +11,8 @@
 //! * Block King Ball Shooter's touch sensor driver (`WAL_TYPEX_LSDRV`, `touch.rs`).
 //! * The medal games' TXE001 backup SRAM board (`TxedLap.dll` imports, `sram.rs`).
 //! * Medal I/O board on a serial port (`WAL_TYPEX_MEDAL_PORT`, `medal.rs`).
+//! * Mario Party Fushigi no Challenge World's satellite I/O board (`WAL_TYPEX_MPR_IO_PORT`, `mprio.rs`)
+//!   and its center PC's backup board (`WAL_TYPEX_ZEND_BACKUP`, `zendbackup.rs`).
 //! * Steering (wheel motor) board of driving games on a serial port (`WAL_TYPEX_WHEEL_PORT`,
 //!   `wheel.rs`).
 //! * Force feedback computed from the game's memory (`WAL_TYPEX_FFB`, `ffb.rs`).
@@ -49,6 +51,7 @@ mod immersion;
 mod kon_cards;
 mod mahjong;
 mod medal;
+mod mprio;
 mod mtshader;
 mod punch;
 mod servers;
@@ -60,6 +63,7 @@ mod wackylink;
 mod wheel;
 mod wontertainment;
 mod wontertainment_cards;
+mod zendbackup;
 
 use std::ffi::c_void;
 
@@ -92,6 +96,8 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
             wal_payload_common::crosshair::init();
         }
         medal::init();
+        mprio::init();
+        zendbackup::init();
         wheel::init();
         mahjong::init();
         guns::init();

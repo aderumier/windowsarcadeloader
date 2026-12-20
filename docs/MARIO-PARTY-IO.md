@@ -1,0 +1,39 @@
+# Mario Party Fushigi no Challenge World: cabinet I/O
+
+The cabinet is a center PC (`MPRCenter.exe`, the medal field's screen and mechanics) and
+satellite PCs (`MPRSatellite.exe`, two seats each), linked by the MT network (UDP 10001,
+broadcast search). Their boards' firmware images are in `MPR\IoBD` (`MPRA.bin`, `MPRB.bin`
+center, `MPRS.bin` satellite, H8 code): their format strings give every reply line.
+
+All boards speak text frames: the PC sends `/S` (or `/V`, version), its lines, `/E`, then ETX
+(0x03); the board answers `/S`, its lines, `/E`, ETX. A frame is complete at ETX.
+
+## Satellite (COM1, `mprio.rs`)
+
+PC lines (LF): `LP`, `SW`, `ST:0,a,b`, `C<n>:a,b`, `Y<n>:a,b`, `H<n>:command,medals` for seats
+1-2. Board lines: `:V,<board>,<version>`, `DP:<lo>,<hi>` (DIP switches), `S<n>:state,on,off`
+(switch words, `tagSwBit`), `C<n>:0,medals` / `Y<n>:0,coins` (a change is added once),
+`H<n>:command,medals,paid,error`, `ST:0,0,0`. COM2 is the LED board, written only.
+
+## Center (COM1 board MPRA, COM2 board MPRB)
+
+Lines end with CR LF. Version answer: `V:MPRA(C) CAPCOM BUILD 2017/06/10`, `1.00A`, a hex number,
+on three lines; the board name's first 4 characters must be MPRA / MPRB. Unit lines
+`<unit>:<hex>,...` (`EIO_UNIT_NAME`): MPRA KR roulette, KS roulette speed, ME meters, SW
+switches, DB debug, E1 errors, KM mixer; MPRB KX roulette cover, LX LEDs, SX switches, DX debug,
+E2 errors, BX balls. A board answer echoes the center's two command values first (the command
+acknowledged), then the unit's state: `KR:<cmd>,<arg>,<status>,...` (status 8 stopped and
+ready), `KX:<cmd>,<position>,<position>` (cover at the commanded position).
+
+Switches: `SW:<w0>,<w1>,<w2>,<w3>,0,0` (32-bit words, `STRUCT_IO_UNIT_INPUT_BIT_ASSIGN`: lifter,
+mixer, roulette rotation / position sensors, the medal channels between stations, active low
+0x36360000); `SX:<w>,<hi>,<x>` (`STRUCT_IO_UNIT_INPUT58_BIT_ASSIGN`: pockets 0-17, lucky gates,
+bCHECK0 = 0 and bCHECK1 = 1 or the board is reported miswired).
+
+The center's serial library closes a port whose `GetCommProperties` current receive queue is
+smaller than its `SetupComm` request.
+
+Its boot (state machine at 0x4af130 of this build, `WAL_TYPEX_MPR_STATE_TRACE=4af130` logs it):
+backup board (`zendbackup.rs`), CAPCOM logo, the boards' versions, the mechanics' check (counter
+to 0x1ff), title, roulette and cover set up (`KR:5`, `KX:2,100`), then `KR:9` and the roulette
+tracking (2160 pulses a turn) waits for the lifter's ball-out switch: not emulated yet.
