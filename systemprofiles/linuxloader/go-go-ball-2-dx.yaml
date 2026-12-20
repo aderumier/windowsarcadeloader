@@ -10,6 +10,9 @@ env:
   WAL_CROSSHAIR: "1"
 
 linuxloader:
+  env:
+    # its SDL 1.2 (built in) has no ALSA driver: OSS, the loader's /dev/dsp (its SDL3 on ALSA)
+    SDL_AUDIODRIVER: dsp
   ini:
     Display:
       # its own shape kept (black bars on a wide screen)

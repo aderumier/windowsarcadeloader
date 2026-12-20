@@ -25,6 +25,9 @@ linuxloader:
     # ALSA (its PipeWire plugin) is in every SDL the games ship, 1.2 included: several have
     # no PulseAudio driver (Tux Racer, The Act, Speed Driver: "Audio target not available")
     SDL_AUDIODRIVER: alsa
+    # SDL3's own name (the loader's /dev/dsp; it reads SDL_AUDIODRIVER only without it): ALSA
+    # even when a game's SDL 1.2 needs SDL_AUDIODRIVER: dsp (IGS PC)
+    SDL_AUDIO_DRIVER: alsa
     # PipeWire's and PulseAudio's sockets (ES has it; a launch from a shell would not, and
     # ALSA's PipeWire plugin then answers "Host is down")
     XDG_RUNTIME_DIR: /var/run

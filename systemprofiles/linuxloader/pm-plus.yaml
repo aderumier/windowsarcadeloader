@@ -6,6 +6,9 @@ system: linuxloader
 name: Percussion Master Plus
 
 linuxloader:
+  env:
+    # its SDL 1.2 (built in) has no ALSA driver: OSS, the loader's /dev/dsp (its SDL3 on ALSA)
+    SDL_AUDIODRIVER: dsp
   # its own libraries first, as its run script has them: lib/, runtime/lib, libso/, runtime/, beside the ELF, ../lib, ../data/so
   library_path_first: ["{game}/lib", "{game}/runtime/lib", "{game}/libso", "{game}/runtime", "{game}", "{game}/../lib", "{game}/../data/so"]
   ini:
