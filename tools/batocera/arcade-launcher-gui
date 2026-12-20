@@ -9,7 +9,7 @@ fi
 cd "$DIR" || exit 1
 # through the generator (rom "config"), as games: it gives SDL the pads' ES mappings
 EMULATORLAUNCHER=/userdata/system/rgs/emulatorlauncher
-# the emulator of this directory (windows-arcade-loader, openarcadepcloader)
+# the emulator of this directory (windows-arcade-loader, openarcadeloader)
 EMULATOR=$(basename "$DIR")
 if [ -x "$EMULATORLAUNCHER" ]; then
     exec "$EMULATORLAUNCHER" -system typex -emulator "$EMULATOR" -core "$EMULATOR" \

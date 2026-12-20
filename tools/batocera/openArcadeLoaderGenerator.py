@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
-# The Open Arcade PC loader: the Windows arcade loader and the Linux loader behind one launcher.
+# The Open Arcade loader: the Windows arcade loader and the Linux loader behind one launcher.
 # arcade-launcher runs each game as its dump says: a Windows game (Taito Type X / X2,
 # NESiCAxLive, ...: <gameid>.windowsloader) in Wine with its system's I/O emulated, a Linux
 # game (Lindbergh, Raw Thrills, IGS, Namco N2 / ES1, Global VR, Gaelco...: <gameid>.linuxloader,
@@ -49,8 +49,8 @@ _logger = logging.getLogger(__name__)
 # The GUI (applications menu, arcade-launcher-gui) comes through here too, with the rom
 # "config": SDL then gets the pads' ES mappings as in games.
 
-WAL_DIR: Final = Path('/userdata/system/rgs/emulators/openarcadepcloader')
-WAL_CONFIG: Final = CONFIGS / 'openarcadepcloader'
+WAL_DIR: Final = Path('/userdata/system/rgs/emulators/openarcadeloader')
+WAL_CONFIG: Final = CONFIGS / 'openarcadeloader'
 
 
 _GAMESCOPE_SWITCHES: Final = {'gamescope_hdr', 'gamescope_hdr_itm_enabled'}
@@ -89,12 +89,12 @@ def _yaml_scalar(value: str | bool) -> str:
     return f'"{value}"'
 
 
-class OpenArcadePcLoaderGenerator(Generator):
+class OpenArcadeLoaderGenerator(Generator):
 
     def getHotkeysContext(self) -> HotkeysContext:
         # Exit: the launcher stops the game and quits on SIGTERM. Coin: P1 coin (key 5).
         return {
-            'name': 'openarcadepcloader',
+            'name': 'openarcadeloader',
             'keys': {'exit': '/bin/pkill -TERM -x arcade-launcher', 'coin': 'KEY_5'},
         }
 
@@ -209,7 +209,7 @@ class OpenArcadePcLoaderGenerator(Generator):
             lines.extend(f'  {key}: {value}' for key, value in gamescope_keys.items())
         layer = WAL_CONFIG / 'es-options.yaml'
         layer.write_text('\n'.join(lines) + '\n')
-        _logger.debug('openarcadepcloader options %s:\n%s', layer, '\n'.join(lines))
+        _logger.debug('openarcadeloader options %s:\n%s', layer, '\n'.join(lines))
 
         command = [str(WAL_DIR / 'arcade-launcher'), 'run', str(rom), '--root', str(WAL_DIR), '--profile', str(layer)]
         os.chdir(WAL_DIR)

@@ -1,4 +1,4 @@
-# Batocera machine settings of the Open Arcade PC loader (layer 2 of every game profile, see
+# Batocera machine settings of the Open Arcade loader (layer 2 of every game profile, see
 # systemprofiles/ and the launcher's defaults.yaml). Paths relative to this directory.
 
 # GE-Proton build with the loader's runner hotfixes, copied as
