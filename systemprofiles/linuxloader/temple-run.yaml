@@ -5,7 +5,17 @@
 system: linuxloader
 name: Temple Run
 
+env:
+  # its portrait picture turned for a landscape screen (empty: as drawn, a turned monitor), the
+  # loader's bezel beside it
+  FBSD_ROTATE: ccw
+  FBSD_BEZEL: bezel.png
+
 linuxloader:
+  # a FreeBSD game: the Linux loader's FreeBSD runner starts it from its folder
+  command: ["{loader}/linuxloader_freebsd", "./tr"]
+  command_dir: "{game}"
+  library_path_first: ["{game}/lib"]
   ini:
     Display:
       # its own shape kept (black bars on a wide screen)

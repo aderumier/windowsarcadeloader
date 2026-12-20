@@ -26,8 +26,11 @@ cp tools/batocera/arcade-launcher-gui tools/batocera/icon.png "$DEST/"
 for f in "$LLEXTRA"/*; do
     case "$(basename "$f")" in linuxloader|linuxloader.so|linuxloader64|linuxloader64.so|linuxloader_freebsd) ;; *) cp -a "$f" "$DEST/linuxloader/" ;; esac
 done
-cp "$LL32/linuxloader" "$LL32/linuxloader.so" "$LL32/linuxloader_freebsd" "$LL32/libcsneo_display.so" "$DEST/linuxloader/"
+cp "$LL32/linuxloader" "$LL32/linuxloader.so" "$LL32/linuxloader_freebsd" "$LL32/libcsneo_display.so" "$LL32/libcurl.so.4" "$DEST/linuxloader/"
 cp "$LL64/linuxloader64" "$DEST/linuxloader/"
+# 32-bit libpulse needs libsndfile, which Batocera's lib32 lacks: without it no 32-bit
+# game has sound (SDL's pulseaudio target missing, OpenAL without a device)
+cp -L "${SNDFILE32:-/usr/lib32/libsndfile.so.1}" "$DEST/linuxloader/libsndfile.so.1"
 cp -L "$LL64/linuxloader64.so" "$DEST/linuxloader/"
 if [ -d "$RGS/rgs/generators" ]; then
     mkdir -p "$RGS/rgs/generators/openarcadepcloader"

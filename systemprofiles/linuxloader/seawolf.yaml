@@ -10,6 +10,10 @@ env:
   WAL_CROSSHAIR: "1"
 
 linuxloader:
+  # a FreeBSD game: the Linux loader's FreeBSD runner starts it from its folder
+  command: ["{loader}/linuxloader_freebsd", "./seawolf"]
+  command_dir: "{game}"
+  library_path_first: ["{game}/lib"]
   ini:
     Display:
       # its own shape kept (black bars on a wide screen)
