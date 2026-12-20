@@ -374,14 +374,15 @@ impl Runtimes {
     /// The Visual C++ 2008 assemblies the game's manifest (`manifest`) depends on and Windows
     /// lacks (After Dark's `GamePlayer.exe`: Microsoft.VC90.MFC, error 14001 at its start; the
     /// redistributable installs it, the loader never does): private assemblies next to the
-    /// executable (`./<name>/<file>`, see `main.rs`), their files from the redistributable's
-    /// cabinet in `runtimes/<arch>/sxs/<name>-<version>`, the manifest at the version asked.
+    /// executable (`<name>/<file>` from its folder, `main.rs`' `exe_relative`), their files from
+    /// the redistributable's cabinet in `runtimes/<arch>/sxs/<name>-<version>`, the manifest at
+    /// the version asked.
     pub fn private_assemblies(&self, manifest: &str, pe64: bool) -> Vec<(PathBuf, &'static str)> {
         let arch = if pe64 { "x64" } else { "x86" };
         let mut out = Vec::new();
         for (name, version, _) in manifest_dependencies(manifest) {
             let Some((name, tag, files)) = SXS_ASSEMBLIES.iter().find(|(n, _, _)| n.eq_ignore_ascii_case(&name)) else { continue };
-            if (is_vc80(name) && pe64) || out.iter().any(|(_, at): &(PathBuf, &str)| at.starts_with(&format!("./{name}/"))) {
+            if (is_vc80(name) && pe64) || out.iter().any(|(_, at): &(PathBuf, &str)| at.starts_with(&format!("{name}/"))) {
                 continue;
             }
             if sxs_installed(&name.to_ascii_lowercase(), pe64) {
@@ -403,7 +404,7 @@ impl Runtimes {
             }
             eprintln!("runtimes: {name} {version} next to the game (private assembly)");
             for file in files.iter().copied().chain([manifest_file.as_str()]) {
-                let at: &'static str = Box::leak(format!("./{name}/{file}").into_boxed_str());
+                let at: &'static str = Box::leak(format!("{name}/{file}").into_boxed_str());
                 out.push((dir.join(file), at));
             }
         }

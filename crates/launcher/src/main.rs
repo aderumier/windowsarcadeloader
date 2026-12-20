@@ -725,7 +725,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     wine.setup_ddraw(graphics)?;
     // Windows: DXVK / d7vk next to the executable (Linux: in the prefix)
     wine.scan_imports(&exe);
-    payloads.extend(wine.local_dlls(rundir::is_pe64(&exe)));
+    payloads.extend(wine.local_dlls(rundir::is_pe64(&exe)).into_iter().map(|(p, n)| (p, exe_relative(n, &exe_subdir))));
 
     let mut hide: Vec<String> = profile.hidden().cloned().collect();
     if !use_reshade {
@@ -742,8 +742,8 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         Some(_) => game_root.to_path_buf(),
         None => wine.prefix.join("drive_c/wal").join(system.name()).join(profile.slug() + &split::suffix(opts.instance)),
     };
-    // payload names: next to the executable, a path under its folder ("./dir/file.dll"), or a
-    // path from the game root ("dir/file.dll")
+    // payload names: next to the executable, or a path from the game root ("dir/file.dll",
+    // "./file.dll")
     let payload_refs: Vec<(&Path, PathBuf)> = payloads
         .iter()
         .map(|(p, n)| (p.as_path(), payload_at(n, &exe_subdir)))
@@ -959,9 +959,9 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
             // wal-loader <payload> <game> [args]: payload loaded before the game entry point
             Some(payload) => {
                 let mut cmd = wine.command(wine.windows_path(&run_exe_dir.join("wal-loader.exe")));
-                // where the payload was installed (`payload_at`): "./GvrIO.dll" next to the
-                // executable, not the game root's original (Need for Speed Carbon: the cabinet's
-                // GvrIO.dll loaded as the payload, the game's import then that one)
+                // where the payload was installed (`payload_at`), not a game file left under
+                // that name (Need for Speed Carbon: the cabinet's GvrIO.dll loaded as the
+                // payload, the game's import then that one)
                 let at = run_dir.join(payload_at(payload, &exe_subdir));
                 cmd.arg(wine.windows_path(&at)).arg(&game_exe);
                 cmd
@@ -1197,17 +1197,28 @@ mod portrait_gamescope_tests {
     }
 }
 
-/// A payload name's path from the game root: next to the executable (`file.dll`), a path under
-/// its folder (`./dir/file.dll`, `./file.dll`), or a path from the game root (`dir/file.dll`).
+/// A payload or profile file name's path from the game root: next to the executable
+/// (`file.dll`), or a path from the game root (`dir/file.dll`, `./file.dll`: the root itself).
+/// Twisted's and Need for Speed Carbon's races (`NSR_S1.exe`, in the root) need `./GvrIO.dll`,
+/// `./OpenAL32.dll` there, not next to the frontend (`_Cabinet/Shell/bin/AMPlayer.exe`): put
+/// there, the race did not start ("OpenAL32.dll not found").
 fn payload_at(name: &str, exe_subdir: &Path) -> PathBuf {
-    if let Some(sub) = name.strip_prefix("./") {
-        // a folder next to the executable (Windows: private side-by-side assemblies)
-        exe_subdir.join(sub)
-    } else if name.contains(['/', '\\']) {
-        name.split(['/', '\\']).filter(|c| !c.is_empty()).collect()
+    if name.contains(['/', '\\']) {
+        name.split(['/', '\\']).filter(|c| !c.is_empty() && *c != ".").collect()
     } else {
         exe_subdir.join(name)
     }
+}
+
+/// A name relative to the executable's folder (`local_dlls`: Windows' private assemblies
+/// `Microsoft.VC90.MFC/mfc90.dll`, DXVK's DLLs) as a `payload_at` name.
+fn exe_relative(name: &str, exe_subdir: &Path) -> &'static str {
+    if exe_subdir.as_os_str().is_empty() || !name.contains(['/', '\\']) {
+        // plain names are next to the executable already; a path then is one from the root
+        return Box::leak(name.to_string().into_boxed_str());
+    }
+    let joined = exe_subdir.join(name).to_string_lossy().replace('\\', "/");
+    Box::leak(joined.into_boxed_str())
 }
 
 #[cfg(test)]
@@ -1215,12 +1226,22 @@ mod payload_at_tests {
     use std::path::{Path, PathBuf};
 
     #[test]
-    fn dot_paths_next_to_the_executable() {
+    fn dot_paths_from_the_root() {
         let sub = Path::new("_Cabinet/Shell/bin");
-        assert_eq!(super::payload_at("./GvrIO.dll", sub), PathBuf::from("_Cabinet/Shell/bin/GvrIO.dll"));
+        assert_eq!(super::payload_at("./GvrIO.dll", sub), PathBuf::from("GvrIO.dll"));
         assert_eq!(super::payload_at("GvrIO.dll", sub), PathBuf::from("_Cabinet/Shell/bin/GvrIO.dll"));
         assert_eq!(super::payload_at("_Cabinet/Hercules/USBIOExtreme.dll", sub), PathBuf::from("_Cabinet/Hercules/USBIOExtreme.dll"));
-        assert_eq!(super::payload_at("./x64/a.dll", sub), PathBuf::from("_Cabinet/Shell/bin/x64/a.dll"));
+        assert_eq!(super::payload_at("./x64/a.dll", sub), PathBuf::from("x64/a.dll"));
+    }
+
+    #[test]
+    fn executable_relative_names() {
+        let sub = Path::new("bin");
+        let at = |n| super::payload_at(super::exe_relative(n, sub), sub);
+        assert_eq!(at("Microsoft.VC90.MFC/mfc90.dll"), PathBuf::from("bin/Microsoft.VC90.MFC/mfc90.dll"));
+        assert_eq!(at("d3d9.dll"), PathBuf::from("bin/d3d9.dll"));
+        let root = Path::new("");
+        assert_eq!(super::payload_at(super::exe_relative("Microsoft.VC90.MFC/mfc90.dll", root), root), PathBuf::from("Microsoft.VC90.MFC/mfc90.dll"));
     }
 }
 
