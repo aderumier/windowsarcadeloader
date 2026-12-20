@@ -709,6 +709,9 @@ mod keep_size_tests {
 }
 
 pub(crate) fn forced(hwnd: HWND, x: i32, y: i32, cx: i32, cy: i32) -> Option<(i32, i32, i32, i32)> {
+    if !own_window(hwnd) {
+        return None;
+    }
     let parent = unsafe { GetParent(hwnd) };
     // native Windows: a child sized to fill its enlarged parent's original client area fills
     // the parent's client area (as at its creation, `created`)
@@ -726,6 +729,18 @@ pub(crate) fn forced(hwnd: HWND, x: i32, y: i32, cx: i32, cy: i32) -> Option<(i3
         return None;
     }
     forced_top_level(hwnd, x, y, cx, cy)
+}
+
+/// Whether `hwnd` is a window of this process. Twisted's and Need for Speed Carbon's frontends
+/// (AMPlayer) call `SetWindowPos(0x8c, 0, 0, 100, 100)` from a window procedure: no window of
+/// theirs (Windows still takes a 16-bit handle as the window of that index, any process's).
+/// Neither forced to the screen nor waited for (`foreign_async`): on Windows the frontend's call
+/// waited on that window's owner for good (frontend hidden, no plug-in loaded, about one start in
+/// two).
+fn own_window(hwnd: HWND) -> bool {
+    let mut pid = 0u32;
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(hwnd as _, &mut pid) };
+    pid != 0 && pid == unsafe { windows_sys::Win32::System::Threading::GetCurrentProcessId() }
 }
 
 /// `forced` for a window known to be top-level (owned popups included).
@@ -761,14 +776,33 @@ fn has_forced_size(hwnd: HWND) -> bool {
     w > 0 && h > 0 && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect(hwnd as _, &mut r) } != 0 && (r.right - r.left, r.bottom - r.top) == (w, h)
 }
 
+/// Native Windows: another process's window (a game's stray 16-bit handle, see `own_window`)
+/// moved without waiting for it: a suspended or hung program's window never answers.
+fn foreign_async(hwnd: HWND) -> u32 {
+    const SWP_ASYNCWINDOWPOS: u32 = 0x4000;
+    if crate::registry::under_wine() || hwnd.is_null() || own_window(hwnd) {
+        return 0;
+    }
+    static LOGGED: AtomicBool = AtomicBool::new(false);
+    if !LOGGED.swap(true, Ordering::Relaxed) {
+        let mut pid = 0u32;
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(hwnd as _, &mut pid) };
+        let mut class = [0u16; 128];
+        let n = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW(hwnd as _, class.as_mut_ptr(), 128) };
+        log!("window: the game moves {hwnd:?}, not its window (process {pid}, class {}): without waiting", String::from_utf16_lossy(&class[..n.max(0) as usize]));
+    }
+    SWP_ASYNCWINDOWPOS
+}
+
 unsafe extern "system" fn set_window_pos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32 {
     let orig: unsafe extern "system" fn(HWND, HWND, i32, i32, i32, i32, u32) -> i32 =
         unsafe { std::mem::transmute(ORIG_SET_WINDOW_POS.load(Ordering::Relaxed)) };
+    let flags = flags | foreign_async(hwnd);
     if flags & SWP_NOSIZE == 0 {
         if let Some((l, t, w, h)) = forced(hwnd, x, y, cx, cy) {
             return unsafe { orig(hwnd, after, l, t, w, h, flags & !SWP_NOMOVE) };
         }
-    } else if flags & SWP_NOMOVE == 0 && unsafe { GetParent(hwnd) }.is_null() && has_forced_size(hwnd) {
+    } else if flags & SWP_NOMOVE == 0 && unsafe { GetParent(hwnd) }.is_null() && own_window(hwnd) && has_forced_size(hwnd) {
         // a move alone of a window at the forced size: kept in place (Magician's Dead's Unreal
         // Engine centred its window, the size it set, in the work area: the screen-sized window at
         // 280,132; the game's other windows, its dialogs, move freely)

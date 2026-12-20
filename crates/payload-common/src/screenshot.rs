@@ -1341,10 +1341,12 @@ pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
     };
     crate::window::retarget(l, t, r - l, b - t);
     let full = (r - l, b - t) == (sw, sh);
+    let topmost = borderless_topmost();
     on_window_thread(hwnd, move |hwnd| unsafe {
         let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         SetWindowLongW(hwnd, GWL_STYLE, ((style & !(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP) as i32);
-        SetWindowPos(hwnd, HWND_TOP, l, t, r - l, b - t, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+        let after = if topmost { windows_sys::Win32::UI::WindowsAndMessaging::HWND_TOPMOST } else { HWND_TOP };
+        SetWindowPos(hwnd, after, l, t, r - l, b - t, SWP_SHOWWINDOW | SWP_FRAMECHANGED);
         if !full {
             crate::bezel::black_strips();
             // Windows keeps its taskbar over an active window smaller than the screen
@@ -1352,6 +1354,14 @@ pub(crate) unsafe fn cover_aspect(hwnd: P, w: u32, h: u32) {
         }
     });
     log!("d3d: window {hwnd:?} at {l},{t} {}x{} for its {w}x{h} picture", r - l, b - t);
+}
+
+/// `WAL_D3D_TOPMOST=1`, native Windows: the borderless window of a fullscreen device made
+/// topmost, over the other topmost windows as an exclusive fullscreen device was. Twisted's and
+/// Need for Speed Carbon's races (`NSR_S1.exe`, `CarbonReleaseorig.exe`) stayed under their
+/// frontend's topmost AnarkMediaPlayer window: the race ran, the frontend's logo showed.
+fn borderless_topmost() -> bool {
+    !crate::registry::under_wine() && std::env::var("WAL_D3D_TOPMOST").is_ok_and(|v| v == "1")
 }
 
 /// Whether a window is another thread's (its style and position changes wait for that thread's

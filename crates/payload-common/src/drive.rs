@@ -18,7 +18,7 @@
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crate::paths::{Redirected, rewrite_drive, rewrite_folder};
 use crate::{iat, log};
@@ -672,11 +672,84 @@ unsafe fn current_dir<T: From<u8>>(size: u32, buffer: *mut T) -> u32 {
     3
 }
 
+/// Native Windows, a system drive letter ([`init_letter`], Global VR's `W:`): a current
+/// directory without a drive reported through that letter when it is in the drive's folder. The image runs
+/// from `\\mount\z`, a path without a drive: Need for Speed Carbon's race took its file
+/// system's root from the current directory up to its `:`, and with none copied past its stack
+/// (it crashed at once, the frontend went back to its attract).
+fn letter_cwd() -> bool {
+    letter().is_some() && game_drive().is_none() && !crate::registry::under_wine()
+}
+
+/// `path` (without its NUL) with `folder` at its start replaced by `<letter>:` (ASCII case
+/// ignored), when `folder` is that path or a folder of it.
+fn through_letter<T: Copy + Into<u32> + From<u8>>(path: &[T], folder: &[T], letter: u8) -> Option<Vec<T>> {
+    let lower = |c: T| -> u32 {
+        let c: u32 = c.into();
+        if (b'A' as u32..=b'Z' as u32).contains(&c) { c + 32 } else { c }
+    };
+    let folder = match folder.last() {
+        Some(&c) if c.into() == b'\\' as u32 => &folder[..folder.len() - 1],
+        _ => folder,
+    };
+    if folder.is_empty() || path.len() < folder.len() || !path.iter().zip(folder).all(|(&a, &b)| lower(a) == lower(b)) {
+        return None;
+    }
+    let rest = &path[folder.len()..];
+    if !rest.is_empty() && rest[0].into() != b'\\' as u32 {
+        return None;
+    }
+    let mut out: Vec<T> = vec![T::from(letter), T::from(b':')];
+    if rest.is_empty() {
+        out.push(T::from(b'\\'));
+    } else {
+        out.extend_from_slice(rest);
+    }
+    Some(out)
+}
+
+/// The real current directory, through the drive letter ([`letter_cwd`]) when it is in its
+/// folder: `GetCurrentDirectory`'s answer (length without the NUL, or the size needed).
+unsafe fn letter_current_dir<T: Copy + Into<u32> + From<u8>>(
+    size: u32,
+    buffer: *mut T,
+    folder: &[T],
+    original: impl Fn(u32, *mut T) -> u32,
+) -> u32 {
+    let mut real = vec![T::from(0); 1024];
+    let n = original(real.len() as u32, real.as_mut_ptr()) as usize;
+    // a path without a drive alone (`\\server\share`): a lettered one is kept
+    let unc = n > 1 && real[0].into() == b'\\' as u32 && real[1].into() == b'\\' as u32;
+    let Some(path) = (unc && n < real.len()).then(|| through_letter(&real[..n], folder, letter().unwrap_or(b'W'))).flatten() else {
+        return original(size, buffer);
+    };
+    static LOGGED: AtomicBool = AtomicBool::new(false);
+    if !LOGGED.swap(true, Ordering::Relaxed) {
+        let show = |v: &[T]| v.iter().map(|&c| char::from_u32(c.into()).unwrap_or('?')).collect::<String>();
+        log!("drive: current directory {} reported as {}", show(&real[..n]), show(&path));
+    }
+    if buffer.is_null() || (size as usize) <= path.len() {
+        return path.len() as u32 + 1;
+    }
+    for (i, &c) in path.iter().chain([T::from(0)].iter()).enumerate() {
+        unsafe { buffer.add(i).write(c) };
+    }
+    path.len() as u32
+}
+
 unsafe extern "system" fn GetCurrentDirectoryA(size: u32, buffer: *mut u8) -> u32 {
+    if game_drive().is_none() {
+        let original: unsafe extern "system" fn(u32, *mut u8) -> u32 = unsafe { std::mem::transmute(GAME_DRIVE_ORIG[3].load(Ordering::Relaxed)) };
+        return unsafe { letter_current_dir(size, buffer, &target().ansi, |s, b| original(s, b)) };
+    }
     unsafe { current_dir(size, buffer) }
 }
 
 unsafe extern "system" fn GetCurrentDirectoryW(size: u32, buffer: *mut u16) -> u32 {
+    if game_drive().is_none() {
+        let original: unsafe extern "system" fn(u32, *mut u16) -> u32 = unsafe { std::mem::transmute(GAME_DRIVE_ORIG[4].load(Ordering::Relaxed)) };
+        return unsafe { letter_current_dir(size, buffer, &target().wide, |s, b| original(s, b)) };
+    }
     unsafe { current_dir(size, buffer) }
 }
 
@@ -884,24 +957,41 @@ fn init_game_drive() {
     if let Some(o) = unsafe { iat::hook("ole32.dll", "CoCreateInstance", CoCreateInstance as *const () as usize) } {
         GRAPH_ORIG[0].store(o, Ordering::Relaxed);
     }
-    if game_drive().is_none() && mapped().is_empty() && mount_drive().is_none() {
+    if game_drive().is_none() && mapped().is_empty() && mount_drive().is_none() && !letter_cwd() {
         return;
     }
-    // the current directory is the game drive's root: with the cabinet drives alone, it is
-    // left to Wine
-    let count = if game_drive().is_some() { 5 } else { 3 };
-    let hooks: [(&str, usize); 5] = [
+    let hooks: [(&str, usize); 3] = [
         ("GetLogicalDrives", GetLogicalDrives as *const () as usize),
         ("GetDriveTypeA", GetDriveTypeA as *const () as usize),
         ("GetDriveTypeW", GetDriveTypeW as *const () as usize),
-        ("GetCurrentDirectoryA", GetCurrentDirectoryA as *const () as usize),
-        ("GetCurrentDirectoryW", GetCurrentDirectoryW as *const () as usize),
     ];
-    for (i, (name, f)) in hooks.into_iter().take(count).enumerate() {
+    for (i, (name, f)) in hooks.into_iter().enumerate() {
         if let Some(o) = unsafe { iat::hook("kernel32.dll", name, f) } {
             GAME_DRIVE_ORIG[i].store(o, Ordering::Relaxed);
         }
     }
+    // the current directory is the game drive's root, or through the system's drive letter;
+    // with the cabinet drives alone, it is left to Wine
+    if game_drive().is_some() || letter_cwd() {
+        hook_current_dir();
+    }
+}
+
+/// `GetCurrentDirectoryA/W` hooked, once (also from [`init_letter`]: the cabinet drives' hooks
+/// may be installed before the system sets its letter).
+fn hook_current_dir() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let hooks: [(&str, usize); 2] = [
+            ("GetCurrentDirectoryA", GetCurrentDirectoryA as *const () as usize),
+            ("GetCurrentDirectoryW", GetCurrentDirectoryW as *const () as usize),
+        ];
+        for (i, (name, f)) in hooks.into_iter().enumerate() {
+            if let Some(o) = unsafe { iat::hook("kernel32.dll", name, f) } {
+                GAME_DRIVE_ORIG[3 + i].store(o, Ordering::Relaxed);
+            }
+        }
+    });
 }
 
 /// `WAL_PIN_CWD=1`: the game's working directory stays its own directory (Type X2
@@ -1070,6 +1160,9 @@ macro_rules! hooks {
             let _ = CONFIG.set(Config { letter: letter.to_ascii_uppercase(), var: var.to_string(), default: default.to_string() });
             prepare_data_dir();
             install();
+            if letter_cwd() {
+                hook_current_dir();
+            }
         }
 
         /// Installs the redirection of the launcher's cabinet drives (`WAL_DRIVES`), in every
@@ -1386,6 +1479,15 @@ fn profile_hooks_once() {
 #[cfg(test)]
 mod app_user_tests {
     use super::app_user_dirs;
+
+    #[test]
+    fn current_directory_through_the_letter() {
+        let w = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
+        assert_eq!(super::through_letter(&w("\\\\mount\\z"), &w("\\\\mount\\z\\"), b'W'), Some(w("W:\\")));
+        assert_eq!(super::through_letter(&w("\\\\MOUNT\\z\\Data"), &w("\\\\mount\\z"), b'W'), Some(w("W:\\Data")));
+        assert_eq!(super::through_letter(&w("\\\\mount\\zz"), &w("\\\\mount\\z"), b'W'), None);
+        assert_eq!(super::through_letter(&w("C:\\Games"), &w("\\\\mount\\z"), b'W'), None);
+    }
 
     #[test]
     fn app_user_on_the_y_drive() {

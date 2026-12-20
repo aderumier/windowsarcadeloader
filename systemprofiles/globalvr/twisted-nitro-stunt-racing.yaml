@@ -77,8 +77,10 @@ fonts:
   - _Cabinet/Fonts/EASDisplayNormal.ttf
   - _Cabinet/Fonts/Terminat.ttf
 
-# the frontend's cabinet gamma tool (NVIDIA control panel)
-hide: [GammaSet.exe]
+# The frontend's cabinet gamma tool (NVIDIA control panel). The race's Intel laptop library
+# (battery, Wi-Fi: IsLaptop() read a null pointer on Windows 11 and the race quit): not loaded,
+# the race skips it.
+hide: [GammaSet.exe, IntelLaptopGaming_Xp.dll, IntelLaptopGaming_Vista.dll]
 
 gamescope:
   enabled: true
@@ -102,9 +104,14 @@ env:
   # The race's dongle API (HASP, linked into the executable), answered: present (0x4137d0),
   # valid (0x413880), game "NITRO " (0x413910), version "1.0" (0x413960), region "US"
   # (0x4138c0), cabinet "0" (0x413aa0: a standard cabinet, 3 and 5 are the motion seat's),
-  # each one the address of a string of the executable.
-  WAL_PATCHES: "0x137d0:B001C3,0x13880:B001C3,0x13910:B8F4C86D00C3,0x13960:B8109E6D00C3,0x138c0:B838DA6A00C3,0x13aa0:B8F4B96800C3"
+  # each one the address of a string of the executable. Its Windows version check (0x482990:
+  # 3.51 to Vista only, Windows 10/11 "InitExec: Fatal error. Operating system is not
+  # supported." then exit) answers Windows XP (6), as Wine's winxp AppDefaults does.
+  WAL_PATCHES: "0x137d0:B001C3,0x13880:B001C3,0x13910:B8F4C86D00C3,0x13960:B8109E6D00C3,0x138c0:B838DA6A00C3,0x13aa0:B8F4B96800C3,0x82990:B806000000C3"
   WAL_PATCHES_EXE: NSR_S1.exe
+  # Windows: the race's borderless window (its fullscreen device) over the frontend's topmost
+  # one, as its exclusive fullscreen was
+  WAL_D3D_TOPMOST: "1"
 
 input:
   # the wheel must not press the d-pad

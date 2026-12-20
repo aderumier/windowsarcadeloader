@@ -105,6 +105,9 @@ const EDITS: &[(&str, &str)] = &[
     ("while ( receivedPacket.length > 0 )", "while ( receivedPacket && receivedPacket.length > 0 )"),
     ("Gvr.Call( \"SendPacket\", this.SendString );", ";"),
     ("Gvr.Call( \"SendPacket\", sendString );", ";"),
+    // Carbon's check of the cabinet's CD drive opens D:\ (any disk: the frontend stopped on
+    // "There is a CD in the drive" on a Windows PC with a D: partition)
+    ("Gvr.Call( \"CARBON_CD_IN_DRIVE\" ) == 1", "false"),
 ];
 
 static ORIG_COMPILE_SCRIPT: AtomicUsize = AtomicUsize::new(0);
@@ -162,12 +165,23 @@ fn edited(text: &[u16]) -> Option<Vec<u16>> {
     out
 }
 
+/// `WAL_GLOBALVR_SCRIPT_DUMP=<file>`, for debugging: every script the player compiles appended
+/// to that file (UTF-8, a `// ----` line between scripts).
+fn dump(text: &[u16]) {
+    let Ok(path) = std::env::var("WAL_GLOBALVR_SCRIPT_DUMP") else { return };
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "// ----\n{}", String::from_utf16_lossy(text));
+    }
+}
+
 /// The script with its edits (a copy kept for good: the engine may refer to its source), else
 /// the script itself.
 fn script(chars: *const u16, length: usize) -> (*const u16, usize) {
     if chars.is_null() || length == 0 {
         return (chars, length);
     }
+    dump(unsafe { std::slice::from_raw_parts(chars, length) });
     match edited(unsafe { std::slice::from_raw_parts(chars, length) }) {
         Some(copy) => {
             let length = copy.len();

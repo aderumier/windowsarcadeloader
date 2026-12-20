@@ -103,6 +103,9 @@ env:
   # itself).
   WAL_PATCHES: "0x252bf2:e9ad000000,0x2c5c7a:eb,0x239e4c:909090909090"
   WAL_PATCHES_EXE: CarbonReleaseorig.exe
+  # Windows: the race's borderless window (its fullscreen device) over the frontend's topmost
+  # one, as its exclusive fullscreen was
+  WAL_D3D_TOPMOST: "1"
 
 input:
   # the wheel must not press the d-pad
