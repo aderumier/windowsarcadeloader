@@ -157,6 +157,9 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         sin::init();
         ultrapin::init();
         pga::init();
+        // every frontend: Need for Speed Underground's UniverShell2 starts GammaSet.exe too (its
+        // NvCpl.dll error dialog over the frontend on Windows)
+        nvcpl::hook();
         // the Indeo 5 attract movies of the Beach Head frontends (UniverShell.exe): their
         // ir50_32.dll installed for the process on native Windows (none of its own)
         wal_payload_common::vfw::init();

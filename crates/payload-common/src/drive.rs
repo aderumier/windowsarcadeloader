@@ -1441,12 +1441,105 @@ mod late_dll_tests {
     }
 }
 
+static ORIG_FREE: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
+
+/// Whether a failed `GetDiskFreeSpace` root is the image's network share or what is left of it:
+/// a game taking its install folder's first three characters as the drive root (Need for Speed's
+/// race: `\\m` of `\\mount\z\GVR\...`, "not enough free hard drive space").
+fn unc_root(root: &[u16]) -> bool {
+    root.len() >= 2 && root[0] == b'\\' as u16 && root[1] == b'\\' as u16
+}
+
+/// The system drive's root (`C:\`), NUL-terminated: where the game's writes land on Windows.
+fn system_root() -> [u16; 4] {
+    let mut dir = [0u16; 260];
+    let n = unsafe { windows_sys::Win32::System::SystemInformation::GetWindowsDirectoryW(dir.as_mut_ptr(), dir.len() as u32) };
+    if n >= 3 && dir[1] == b':' as u16 { [dir[0], b':' as u16, b'\\' as u16, 0] } else { [b'C' as u16, b':' as u16, b'\\' as u16, 0] }
+}
+
+type FreeA = unsafe extern "system" fn(*const u8, *mut u32, *mut u32, *mut u32, *mut u32) -> i32;
+type FreeW = unsafe extern "system" fn(*const u16, *mut u32, *mut u32, *mut u32, *mut u32) -> i32;
+
+unsafe extern "system" fn GetDiskFreeSpaceA(root: *const u8, spc: *mut u32, bps: *mut u32, free: *mut u32, total: *mut u32) -> i32 {
+    let f: FreeA = unsafe { std::mem::transmute(ORIG_FREE[0].load(Ordering::Relaxed)) };
+    let ok = unsafe { f(root, spc, bps, free, total) };
+    if ok != 0 || root.is_null() || crate::registry::under_wine() {
+        return ok;
+    }
+    let r: Vec<u16> = unsafe { std::ffi::CStr::from_ptr(root.cast()) }.to_bytes().iter().map(|&b| b as u16).collect();
+    if !unc_root(&r) {
+        return ok;
+    }
+    let sys = system_root();
+    let fw: FreeW = unsafe { std::mem::transmute(ORIG_FREE[1].load(Ordering::Relaxed)) };
+    log_once_free(&String::from_utf16_lossy(&r));
+    unsafe { fw(sys.as_ptr(), spc, bps, free, total) }
+}
+
+unsafe extern "system" fn GetDiskFreeSpaceW(root: *const u16, spc: *mut u32, bps: *mut u32, free: *mut u32, total: *mut u32) -> i32 {
+    let f: FreeW = unsafe { std::mem::transmute(ORIG_FREE[1].load(Ordering::Relaxed)) };
+    let ok = unsafe { f(root, spc, bps, free, total) };
+    if ok != 0 || root.is_null() || crate::registry::under_wine() {
+        return ok;
+    }
+    let len = (0..).take_while(|&i| unsafe { *root.add(i) } != 0).count();
+    let r = unsafe { std::slice::from_raw_parts(root, len) };
+    if !unc_root(r) {
+        return ok;
+    }
+    let sys = system_root();
+    log_once_free(&String::from_utf16_lossy(r));
+    unsafe { f(sys.as_ptr(), spc, bps, free, total) }
+}
+
+fn log_once_free(root: &str) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| log!("drive: GetDiskFreeSpace({root}) answered with the system drive's free space"));
+}
+
+fn free_space_hooks() {
+    let hooks: [(&'static str, usize); 2] =
+        [("GetDiskFreeSpaceA", GetDiskFreeSpaceA as *const () as usize), ("GetDiskFreeSpaceW", GetDiskFreeSpaceW as *const () as usize)];
+    let late = late_dlls();
+    for (i, (name, f)) in hooks.into_iter().enumerate() {
+        if late {
+            crate::late_hooks::hook("kernel32.dll", name, f, &ORIG_FREE[i]);
+        } else if let Some(o) = unsafe { iat::hook("kernel32.dll", name, f) } {
+            ORIG_FREE[i].store(o, Ordering::Relaxed);
+        }
+        if ORIG_FREE[i].load(Ordering::Relaxed) == 0 {
+            let n = format!("{name}\0");
+            let k = unsafe { GetModuleHandleA(c"kernel32.dll".as_ptr().cast()) };
+            if let Some(real) = unsafe { windows_sys::Win32::System::LibraryLoader::GetProcAddress(k, n.as_ptr()) } {
+                ORIG_FREE[i].store(real as usize, Ordering::Relaxed);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod free_space_tests {
+    #[test]
+    fn broken_unc_roots() {
+        let w = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
+        assert!(super::unc_root(&w("\\\\m")));
+        assert!(super::unc_root(&w("\\\\mount\\z\\")));
+        assert!(!super::unc_root(&w("C:\\")));
+        assert!(!super::unc_root(&w("")));
+    }
+}
+
 /// The INI profile functions redirected too (Super Dragon Ball Heroes' network library reads
 /// its settings profiles on X:), in the game and, with `WAL_DRIVE_LATE_DLLS=1`, its DLLs.
 fn profile_hooks() {
     // once: a second IAT hook would take the first one as its original
     static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(profile_hooks_once);
+    ONCE.call_once(|| {
+        profile_hooks_once();
+        if !crate::registry::under_wine() {
+            free_space_hooks();
+        }
+    });
 }
 
 fn profile_hooks_once() {

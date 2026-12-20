@@ -55,7 +55,7 @@ use windows_sys::Win32::Foundation::HINSTANCE;
 use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows_sys::Win32::System::Performance::QueryPerformanceCounter;
 use windows_sys::Win32::System::Registry::{
-    HKEY, HKEY_LOCAL_MACHINE, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey, RegCreateKeyExA,
+    HKEY, HKEY_LOCAL_MACHINE, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey,
     RegSetValueExA,
 };
 
@@ -147,7 +147,8 @@ pub(crate) fn init(module: HINSTANCE) {
         let ckey = format!("{key}\0");
         let mut hkey: HKEY = std::ptr::null_mut();
         let status = unsafe {
-            RegCreateKeyExA(
+            // (through the payload's HKLM redirect on Windows, where the game's reads look)
+            wal_payload_common::registry::create_key_ex_a(
                 HKEY_LOCAL_MACHINE,
                 ckey.as_ptr(),
                 0,
@@ -166,6 +167,12 @@ pub(crate) fn init(module: HINSTANCE) {
         for (name, value) in *values {
             let cname = format!("{name}\0");
             let (kind, data) = match value {
+                // the install folder where it is on Windows (the cabinet's C:\GVR through the
+                // drive redirect): Wine's prefix has the cabinet's C: itself
+                Value::Str(s) if s.starts_with("C:\\GVR\\") && !wal_payload_common::registry::under_wine() => {
+                    let to = wal_payload_common::drive::redirected(s);
+                    (REG_SZ, format!("{to}\0").into_bytes())
+                }
                 Value::Str(s) => (REG_SZ, format!("{s}\0").into_bytes()),
                 Value::Dword(d) => (REG_DWORD, d.to_le_bytes().to_vec()),
             };

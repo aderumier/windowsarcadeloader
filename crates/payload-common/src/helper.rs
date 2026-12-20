@@ -264,15 +264,68 @@ fn replaced_import(name: &str) -> bool {
 /// Native Windows: a program started from a cabinet folder the payload redirects
 /// (`C:\\Gvr\\Games\\HP2\\NFSHP2\\NFSHP2.exe`, in `C:\\Gvr\\...`: Need for Speed's race, which
 /// its frontend starts itself) through the redirect: its program, its command line's program
-/// and its folder. Wine has these folders on its drives. `None`: nothing to change.
+/// and drive path arguments (UltraPin's `VPinball.exe -play C:\\UPin\\...\\afm.upn`: its table
+/// opened by a call the file redirect does not see, "Error loading"), and its folder. Wine has
+/// these folders on its drives. `None`: nothing to change.
 fn redirected_start(app: Option<&str>, cmd: Option<&str>, cwd: Option<&str>) -> Option<(Option<String>, Option<String>, Option<String>)> {
     if crate::registry::under_wine() || !crate::drive::redirects_active() {
         return None;
     }
     redirected_start_with(app, cmd, cwd, &|p: &str| {
         let to = crate::drive::redirected(&p.replace('/', "\\"));
-        (!to.eq_ignore_ascii_case(&p.replace('/', "\\")) && !Path::new(p).exists()).then_some(to)
+        // (the redirected folders exist only through the redirect on Windows; a check of the
+        // path itself would go through it too)
+        (!to.eq_ignore_ascii_case(&p.replace('/', "\\"))).then_some(to)
     })
+}
+
+/// The arguments `rest` with their drive paths (`X:\\...`, `X:/...`, quoted or not) the redirect
+/// changes rewritten; `None`: none changed. Separators between arguments kept.
+fn redirected_args(rest: &str, redirect: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    let mut out = String::new();
+    let mut changed = false;
+    let mut chars = rest.char_indices().peekable();
+    while let Some(&(start, ch)) = chars.peek() {
+        if ch == ' ' || ch == '\t' {
+            out.push(ch);
+            chars.next();
+            continue;
+        }
+        // one argument: to the next blank outside quotes
+        let mut end = rest.len();
+        let mut quoted = false;
+        for (i, c) in chars.by_ref() {
+            if c == '"' {
+                quoted = !quoted;
+            } else if (c == ' ' || c == '\t') && !quoted {
+                end = i;
+                out_push_arg(&mut out, &rest[start..end], redirect, &mut changed);
+                out.push(c);
+                break;
+            }
+        }
+        if end == rest.len() {
+            out_push_arg(&mut out, &rest[start..], redirect, &mut changed);
+        }
+    }
+    changed.then_some(out)
+}
+
+fn out_push_arg(out: &mut String, arg: &str, redirect: &dyn Fn(&str) -> Option<String>, changed: &mut bool) {
+    let bare = arg.trim_matches('"');
+    let b = bare.as_bytes();
+    let drive_path = b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/');
+    match drive_path.then(|| redirect(bare)).flatten() {
+        Some(to) => {
+            *changed = true;
+            if arg.starts_with('"') || to.contains(' ') {
+                out.push_str(&format!("\"{to}\""));
+            } else {
+                out.push_str(&to);
+            }
+        }
+        None => out.push_str(arg),
+    }
 }
 
 fn redirected_start_with(
@@ -285,15 +338,42 @@ fn redirected_start_with(
             Some(q) => q.split_once('"').unwrap_or((q, "")),
             None => c.split_once([' ', '\t']).map_or((c, ""), |(p, r)| (p, r)),
         };
-        let to = redirect(program)?;
-        let rest = rest.trim_start();
-        Some(if rest.is_empty() { format!("\"{to}\"") } else { format!("\"{to}\" {rest}") })
+        let to = redirect(program);
+        let args = redirected_args(rest.trim_start(), redirect);
+        if to.is_none() && args.is_none() {
+            return None;
+        }
+        let program = to.map_or_else(|| if c.starts_with('"') { format!("\"{program}\"") } else { program.to_string() }, |to| format!("\"{to}\""));
+        let rest = args.unwrap_or_else(|| rest.trim_start().to_string());
+        Some(if rest.is_empty() { program } else { format!("{program} {rest}") })
     });
     let new_cwd = cwd.filter(|d| !d.trim().is_empty()).and_then(|d| redirect(d.trim()));
     if new_app.is_none() && new_cmd.is_none() && new_cwd.is_none() {
         return None;
     }
     Some((new_app.or(app.map(str::to_string)), new_cmd.or(cmd.map(str::to_string)), new_cwd.or(cwd.map(str::to_string))))
+}
+
+/// A program the game started (not as a helper): logged, with the error when it did not start.
+fn log_start(app: Option<String>, cmd: Option<String>, cwd: Option<String>, ok: i32) {
+    let error = unsafe { GetLastError() };
+    // once per program and result (a frontend retrying a failed start in a loop)
+    static SEEN: std::sync::Mutex<Vec<(String, bool)>> = std::sync::Mutex::new(Vec::new());
+    let key = (format!("{app:?} {cmd:?} {cwd:?}"), ok != 0);
+    {
+        let mut seen = SEEN.lock().unwrap();
+        if seen.contains(&key) {
+            unsafe { windows_sys::Win32::Foundation::SetLastError(error) };
+            return;
+        }
+        seen.push(key);
+    }
+    if ok == 0 {
+        log!("process: {app:?} {cmd:?} in {cwd:?} not started (error {error})");
+    } else {
+        log!("process: {app:?} {cmd:?} in {cwd:?} started");
+    }
+    unsafe { windows_sys::Win32::Foundation::SetLastError(error) };
 }
 
 unsafe extern "system" fn create_a(
@@ -311,7 +391,9 @@ unsafe extern "system" fn create_a(
         return unsafe { create_a(ptr(&a), cmd, pa, ta, inherit, flags, env, ptr(&d), si, pi) };
     }
     let Some((program, payload)) = helper_for(text(app), text(cmd), text(cwd)) else {
-        return unsafe { orig(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi) };
+        let ok = unsafe { orig(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi) };
+        log_start(text(app), text(cmd), text(cwd), ok);
+        return ok;
     };
     let block = unsafe { helper_environment(env, flags & CREATE_UNICODE_ENVIRONMENT != 0) };
     let ok = unsafe { orig(app, cmd, pa, ta, inherit, flags | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT, block.as_ptr().cast(), cwd, si, pi) };
@@ -343,7 +425,9 @@ unsafe extern "system" fn create_w(
         return unsafe { create_w(ptr(&a), cmd, pa, ta, inherit, flags, env, ptr(&d), si, pi) };
     }
     let Some((program, payload)) = helper_for(text(app), text(cmd), text(cwd)) else {
-        return unsafe { orig(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi) };
+        let ok = unsafe { orig(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi) };
+        log_start(text(app), text(cmd), text(cwd), ok);
+        return ok;
     };
     let block = unsafe { helper_environment(env, flags & CREATE_UNICODE_ENVIRONMENT != 0) };
     let ok = unsafe { orig(app, cmd, pa, ta, inherit, flags | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT, block.as_ptr().cast(), cwd, si, pi) };
@@ -436,5 +520,18 @@ mod start_tests {
         assert_eq!(a.unwrap(), "\\\\mount\\z\\GVR\\x.exe");
         assert_eq!(c.unwrap(), "\"\\\\mount\\z\\GVR\\x.exe\"");
         assert!(redirected_start_with(Some("C:\\Windows\\notepad.exe"), Some("notepad.exe a"), Some("C:\\Windows"), &redirect).is_none());
+        // drive path arguments (UltraPin's table), the program elsewhere
+        let (_, c, _) = redirected_start_with(
+            None,
+            Some("\"Z:\\exe\\wal-loader.exe\" \"Z:\\x.dll\" -minimized -play C:\\Gvr\\tables/afm.upn  \"c:\\gvr\\a b\" -n 1"),
+            None,
+            &redirect,
+        )
+        .unwrap();
+        assert_eq!(
+            c.unwrap(),
+            "\"Z:\\exe\\wal-loader.exe\" \"Z:\\x.dll\" -minimized -play \\\\mount\\z\\GVR\\tables\\afm.upn  \"\\\\mount\\z\\GVR\\a b\" -n 1"
+        );
+        assert!(redirected_start_with(None, Some("game.exe -path records\\cabinet -file C:\\Windows\\x"), None, &redirect).is_none());
     }
 }

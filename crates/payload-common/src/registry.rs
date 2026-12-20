@@ -354,6 +354,25 @@ mod get_value_tests {
     }
 }
 
+/// `RegCreateKeyExA` of an HKLM key for the payload itself, through the redirect on Windows
+/// (its own calls are not hooked: written without administrator rights they went to UAC's
+/// VirtualStore, beside the keys the game's hooked reads find: Need for Speed's race "Corrupted
+/// files or registry"). Under Wine (or with the redirect off) the real function.
+///
+/// # Safety
+/// As `RegCreateKeyExA`.
+#[allow(clippy::too_many_arguments)]
+pub unsafe fn create_key_ex_a(
+    key: HKEY, sub: *const u8, reserved: u32, class: *const u8, options: u32, sam: u32, sa: *const c_void, out: *mut HKEY, disposition: *mut u32,
+) -> u32 {
+    if under_wine() || std::env::var("WAL_REGISTRY_REDIRECT").is_ok_and(|v| v.trim() == "0") || root().is_none() {
+        let f: unsafe extern "system" fn(HKEY, *const u8, u32, *const u8, u32, u32, *const c_void, *mut HKEY, *mut u32) -> u32 =
+            unsafe { orig(&ORIG_CREATE_EX_A, "RegCreateKeyExA") };
+        return unsafe { f(key, sub, reserved, class, options, sam, sa, out, disposition) };
+    }
+    unsafe { reg_create_key_ex_a(key, sub, reserved, class, options, sam, sa, out, disposition) }
+}
+
 /// Running under Wine (`ntdll!wine_get_version`).
 pub fn under_wine() -> bool {
     unsafe {

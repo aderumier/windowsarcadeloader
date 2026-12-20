@@ -31,7 +31,9 @@
 //! primary's pixel format) instead, scaled onto the primary at its `Unlock`; from then on its
 //! `Blt` / `BltFast` to the primary go to that surface too.
 //! `WAL_DDRAW_TRACE=1`: the first 40 `Blt` / `BltFast` / `Flip` calls logged (surfaces, sizes,
-//! caps); `=<n>`: the first n.
+//! caps); `=<n>`: the first n. The mode emulation's `SetCooperativeLevel`, `SetDisplayMode`,
+//! `GetDisplayMode` and `EnumDisplayModes` calls logged too (a failed `SetCooperativeLevel`
+//! always).
 //!
 //! `WAL_DDRAW_MODE_EMULATION=0`: Windows changes the mode (Dragon Dance: after its mode change
 //! its picture goes to a system memory surface of the mode's size that only a real mode change
@@ -393,7 +395,16 @@ static ORIG_GET_MODE: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
 static ORIG_SET_MODE: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
 static ORIG_FLIP: [AtomicUsize; 5] = [const { AtomicUsize::new(0) }; 5];
 
+/// `WAL_DDRAW_TRACE` set: the mode emulation's calls logged too.
+fn tracing() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("WAL_DDRAW_TRACE").is_ok())
+}
+
 fn keep_mode(w: u32, h: u32, bpp: u32) -> i32 {
+    if tracing() {
+        log!("ddraw: SetDisplayMode({w}x{h} {bpp} bits)");
+    }
     let mut mode = MODE.lock().unwrap();
     if *mode != Some((w, h)) {
         log!("ddraw: display mode {w}x{h} {bpp} bits emulated (not changed)");
@@ -437,6 +448,9 @@ unsafe extern "system" fn set_mode(_dd: P, w: u32, h: u32, bpp: u32, _refresh: u
 unsafe extern "system" fn get_mode<const V: usize>(dd: P, desc: *mut u32) -> i32 {
     let original: unsafe extern "system" fn(P, *mut u32) -> i32 = unsafe { std::mem::transmute(orig(dd, DD_GET_DISPLAY_MODE)) };
     let hr = unsafe { original(dd, desc) };
+    if tracing() {
+        log!("ddraw: GetDisplayMode v{V} -> {hr:#x}");
+    }
     if hr >= 0 && !desc.is_null() && let Some((w, h)) = *MODE.lock().unwrap() {
         unsafe {
             *desc.add(2) = h;
@@ -804,6 +818,9 @@ unsafe extern "system" fn enum_modes<const V: usize>(dd: P, flags: u32, filter: 
         return hr;
     }
     let copies = sixteen_bit_copies(&collected.modes);
+    if tracing() {
+        log!("ddraw: EnumDisplayModes v{V} flags {flags:#x}: {} modes, {} 16-bit copies", collected.modes.len(), copies.len());
+    }
     if !copies.is_empty() {
         static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if !LOGGED.swap(true, Ordering::Relaxed) {
@@ -835,6 +852,9 @@ const DD_SET_COOPERATIVE_LEVEL: usize = 20;
 unsafe extern "system" fn set_cooperative_level(dd: P, hwnd: P, flags: u32) -> i32 {
     let original: unsafe extern "system" fn(P, P, u32) -> i32 = unsafe { std::mem::transmute(orig(dd, DD_SET_COOPERATIVE_LEVEL)) };
     let hr = unsafe { original(dd, hwnd, flags) };
+    if hr < 0 || tracing() {
+        log!("ddraw: SetCooperativeLevel({hwnd:?}, {flags:#x}) -> {hr:#x}");
+    }
     unsafe { hook_dd(dd) };
     hr
 }
