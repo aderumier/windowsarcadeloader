@@ -3,7 +3,13 @@
 # systemprofiles/, launcher.yaml, the GUI wrapper and icon), and the Windows 10/11 x64 launcher
 # into windows-arcade-loader-<version>-win64.zip (arcade-launcher.exe, payloads/,
 # systemprofiles/, tools/windows/launcher.yaml and README.txt, and squashoverlay's mount.exe
-# from github.com/aderumier/mount_squashfs_overlay for the .squashfs images).
+# from github.com/aderumier/mount_squashfs_overlay for the .squashfs images), and the Open Arcade
+# loader for Batocera into openarcadeloader-<version>.tar.gz (the rgs openarcadeloader emulator
+# folder's layout: the same launcher, payloads and profiles, its launcher.yaml with the
+# Linux loader's settings, and the Linux loader in linuxloader/). The Linux loader is the latest
+# release of github.com/aderumier/linuxloader: its linuxloader-linux.tar.gz in the Batocera
+# package, its linuxloader-win32.zip in the Windows zip's linuxloader/ (linuxloader/VERSION: its
+# tag).
 # - a pushed tag: published as the GitHub release of that tag (<version> = the tag)
 # - run by hand (Actions tab, "Run workflow"): the tarball as the run's artifact only, no release
 #   (<version> = the branch and the commit's short hash)
@@ -56,6 +62,20 @@ jobs:
         # the Makefile's build (vendor/ patched and committed, the Windows resources too)
         run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -mod=vendor -tags "xz zstd" -ldflags="-s -w" -trimpath -o mount.exe .
 
+      # the Linux loader: its latest release's builds (Batocera/Linux, Windows)
+      - name: Linux loader
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view -R aderumier/linuxloader --json tagName --jq .tagName)
+          echo "Linux loader $tag"
+          echo "LINUXLOADER_VERSION=$tag" >> "$GITHUB_ENV"
+          gh release download "$tag" -R aderumier/linuxloader -D linuxloader-release \
+            -p linuxloader-linux.tar.gz -p linuxloader-win32.zip
+          # the launcher runs linuxloader/linuxloader (.exe on Windows)
+          tar -tzf linuxloader-release/linuxloader-linux.tar.gz | grep -x './linuxloader' >/dev/null
+          unzip -l linuxloader-release/linuxloader-win32.zip | grep ' linuxloader.exe$' >/dev/null
+
       - name: Build
         env:
           # Ubuntu 24.04 has no SDL3 package: built from source, still linked as libSDL3.so.0
@@ -78,12 +98,28 @@ jobs:
           tools/batocera/install.sh "staging/$name"
           tar -C staging -czf "$name.tar.gz" "$name"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+          # Open Arcade loader for Batocera (Windows and Linux loader games)
+          oal=openarcadeloader-${version//\//-}
+          echo "OAL=$oal" >> "$GITHUB_ENV"
+          dir="staging-oal/$oal"
+          mkdir -p "$dir/linuxloader"
+          cp dist/arcade-launcher tools/batocera/arcade-launcher-gui tools/batocera/icon.png "$dir/"
+          cp -r dist/payloads "$dir/payloads"
+          cp -r systemprofiles "$dir/systemprofiles"
+          cp tools/batocera/launcher-openarcadeloader.yaml "$dir/launcher.yaml"
+          tar -xzf linuxloader-release/linuxloader-linux.tar.gz -C "$dir/linuxloader"
+          echo "$LINUXLOADER_VERSION" > "$dir/linuxloader/VERSION"
+          tar -C staging-oal -czf "$oal.tar.gz" "$oal"
+          sha256sum "$oal.tar.gz" > "$oal.tar.gz.sha256"
           # Windows 10/11 x64
           win="staging-win/$name-win64"
           mkdir -p "$win"
           cp dist/arcade-launcher.exe squashoverlay/mount.exe tools/windows/launcher.yaml tools/windows/README.txt "$win/"
           cp -r dist/payloads "$win/payloads"
           cp -r systemprofiles "$win/systemprofiles"
+          mkdir "$win/linuxloader"
+          unzip -q linuxloader-release/linuxloader-win32.zip -d "$win/linuxloader"
+          echo "$LINUXLOADER_VERSION" > "$win/linuxloader/VERSION"
           (cd staging-win && zip -qr "../$name-win64.zip" "$name-win64")
           sha256sum "$name-win64.zip" > "$name-win64.zip.sha256"
 
@@ -97,6 +133,8 @@ jobs:
             ${{ env.NAME }}.tar.gz.sha256
             ${{ env.NAME }}-win64.zip
             ${{ env.NAME }}-win64.zip.sha256
+            ${{ env.OAL }}.tar.gz
+            ${{ env.OAL }}.tar.gz.sha256
 
       - name: Release
         if: github.ref_type == 'tag'
@@ -104,4 +142,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "$NAME.tar.gz" "$NAME.tar.gz.sha256" "$NAME-win64.zip" "$NAME-win64.zip.sha256" \
-            --title "$GITHUB_REF_NAME" --generate-notes
+            "$OAL.tar.gz" "$OAL.tar.gz.sha256" \
+            --title "$GITHUB_REF_NAME" --notes "Linux loader: $LINUXLOADER_VERSION (github.com/aderumier/linuxloader)" --generate-notes
