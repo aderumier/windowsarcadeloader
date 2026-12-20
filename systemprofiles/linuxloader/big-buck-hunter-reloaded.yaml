@@ -14,6 +14,10 @@ env:
 linuxloader:
   ini:
     Display:
+      # the screen's size, handed to the game as its -f<w>x<h>: without it it draws its
+      # cabinet's 1360x768 in a corner of the full-screen window
+      WIDTH: "{screen_width}"
+      HEIGHT: "{screen_height}"
       # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on
       KEEP_ASPECT_RATIO: "{WAL_KEEP_ASPECT_RATIO}"
     CrossHairs:
