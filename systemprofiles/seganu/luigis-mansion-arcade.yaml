@@ -37,8 +37,9 @@ env:
   # calibration)
   WAL_SEGANU_LMAIO: COM1
   WAL_SEGANU_LMAIO_OBJECT: "0x4f6c98"
-  # the cabinet's switches on the board (its first word): test 0x4, service 0x2
-  WAL_SEGANU_LMAIO_SW: "1test=0:4,1service=0:2"
+  # the cabinet's switches on the board (its first word): test 0x4 (the test menu's ENTER),
+  # service 0x2, the test menu's SELECT 0x8 (down)
+  WAL_SEGANU_LMAIO_SW: "1test=0:4,1service=0:2,1down=0:8"
   # the executable's Capcom protector (it ends the process under Wine after unpacking the
   # game): the game started at its entry point once unpacked, the functions the protector
   # replaced by jumps into its virtual machine written back (and the calls to the first one),
@@ -66,4 +67,5 @@ controls:
   start: Start
   coin: Coin
   service: Service
-  test: Test
+  test: Test (test menu enter)
+  down: Test menu select
