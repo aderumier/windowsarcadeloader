@@ -1,10 +1,10 @@
 # Builds the launcher and the payloads (./build.sh) into two release archives, each with a
 # folder openarcadeloader/ holding VERSION (<version>):
-# - openarcadeloader-linux.tar.gz: the Open Arcade loader for Linux / Batocera, the rgs
+# - open-arcade-loader.tar.gz: the Open Arcade loader for Linux / Batocera, the rgs
 #   openarcadeloader emulator folder's layout (arcade-loader, arcade-loader-gui and its
 #   icon, payloads/, systemprofiles/, launcher.yaml with the Linux loader's settings, the Linux
 #   loader in linuxloader/)
-# - openarcadeloader-windows.zip: Windows 10/11 x64 (arcade-loader.exe, payloads/,
+# - open-arcade-loader-win64.zip: Windows 10/11 x64 (arcade-loader.exe, payloads/,
 #   systemprofiles/, tools/windows/launcher.yaml and README.txt, squashoverlay's mount.exe from
 #   github.com/aderumier/mount_squashfs_overlay for the .squashfs images, the Linux loader's
 #   Windows build in linuxloader/)
@@ -104,8 +104,8 @@ jobs:
           tar -xzf linuxloader-release/linuxloader-linux.tar.gz -C "$dir/linuxloader"
           echo "$LINUXLOADER_VERSION" > "$dir/linuxloader/VERSION"
           echo "$version" > "$dir/VERSION"
-          tar -C staging-linux -czf openarcadeloader-linux.tar.gz openarcadeloader
-          sha256sum openarcadeloader-linux.tar.gz > openarcadeloader-linux.tar.gz.sha256
+          tar -C staging-linux -czf open-arcade-loader.tar.gz openarcadeloader
+          sha256sum open-arcade-loader.tar.gz > open-arcade-loader.tar.gz.sha256
           # Windows 10/11 x64
           win=staging-windows/openarcadeloader
           mkdir -p "$win/linuxloader"
@@ -115,25 +115,25 @@ jobs:
           unzip -q linuxloader-release/linuxloader-win32.zip -d "$win/linuxloader"
           echo "$LINUXLOADER_VERSION" > "$win/linuxloader/VERSION"
           echo "$version" > "$win/VERSION"
-          (cd staging-windows && zip -qr ../openarcadeloader-windows.zip openarcadeloader)
-          sha256sum openarcadeloader-windows.zip > openarcadeloader-windows.zip.sha256
+          (cd staging-windows && zip -qr ../open-arcade-loader-win64.zip openarcadeloader)
+          sha256sum open-arcade-loader-win64.zip > open-arcade-loader-win64.zip.sha256
 
       - name: Artifact
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
-          name: openarcadeloader-${{ env.VERSION }}
+          name: open-arcade-loader-${{ env.VERSION }}
           path: |
-            openarcadeloader-linux.tar.gz
-            openarcadeloader-linux.tar.gz.sha256
-            openarcadeloader-windows.zip
-            openarcadeloader-windows.zip.sha256
+            open-arcade-loader.tar.gz
+            open-arcade-loader.tar.gz.sha256
+            open-arcade-loader-win64.zip
+            open-arcade-loader-win64.zip.sha256
 
       - name: Release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" openarcadeloader-linux.tar.gz openarcadeloader-linux.tar.gz.sha256 \
-            openarcadeloader-windows.zip openarcadeloader-windows.zip.sha256 \
+          gh release create "$GITHUB_REF_NAME" open-arcade-loader.tar.gz open-arcade-loader.tar.gz.sha256 \
+            open-arcade-loader-win64.zip open-arcade-loader-win64.zip.sha256 \
             --title "$GITHUB_REF_NAME" --notes "Linux loader: $LINUXLOADER_VERSION (github.com/aderumier/linuxloader)" --generate-notes
