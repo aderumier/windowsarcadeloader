@@ -1,6 +1,8 @@
 //! `WAL_PEEK=<address>[,<address>...]` (debugging, profile `env`): the game's 32-bit values at
 //! these absolute addresses logged every `WAL_PEEK_EVERY` seconds (default 2) during the first
 //! minute, to follow a game's state (a flag a thread waits on) without a debugger.
+//! `@<address>`: an address of the executable at its preferred base (0x400000 for 32-bit), moved
+//! to where it was loaded (a `DYNAMIC_BASE` game relocated by ASLR: Dariusburst).
 
 use std::time::Duration;
 
@@ -9,7 +11,15 @@ use crate::log;
 pub fn init() {
     let Ok(spec) = std::env::var("WAL_PEEK") else { return };
     // `<address>` or `[<address>]+<offset>` (the value at address + offset, followed)
-    let hex = |t: &str| usize::from_str_radix(t.trim().trim_start_matches("0x"), 16).ok();
+    let (base, preferred) = image_base();
+    log!("peek: executable at {base:#x} (preferred {preferred:#x})");
+    let hex = |t: &str| {
+        let t = t.trim();
+        match t.strip_prefix('@') {
+            Some(a) => usize::from_str_radix(a.trim_start_matches("0x"), 16).ok().map(|a| a.wrapping_sub(preferred).wrapping_add(base)),
+            None => usize::from_str_radix(t.trim_start_matches("0x"), 16).ok(),
+        }
+    };
     let addresses: Vec<(String, usize, Option<usize>)> = spec
         .split(',')
         .filter_map(|a| {
@@ -43,6 +53,14 @@ pub fn init() {
             std::thread::sleep(Duration::from_secs_f64(every));
         }
     });
+}
+
+/// The executable's load address and the base `@` addresses are given at: 0x400000 for 32-bit,
+/// 0x140000000 for 64-bit (the linkers' defaults; the loader rewrites the header's `ImageBase`
+/// to the load address).
+fn image_base() -> (usize, usize) {
+    let base = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) } as usize;
+    (base, if cfg!(target_pointer_width = "64") { 0x1_4000_0000u64 as usize } else { 0x40_0000 })
 }
 
 /// The 32-bit value at `address`, when readable.
