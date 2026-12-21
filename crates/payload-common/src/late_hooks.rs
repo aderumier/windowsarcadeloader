@@ -116,10 +116,47 @@ mod replacement_tests {
     }
 }
 
+/// `SizeOfImage` of the module at `base`.
+fn image_size(base: usize) -> usize {
+    unsafe {
+        let nt = base + (*((base + 0x3c) as *const u32)) as usize;
+        *((nt + 0x50) as *const u32) as usize
+    }
+}
+
+/// An import slot's value before Windows resolved it: the RVA of the import's name (inside the
+/// module's image, in no loaded module) or an ordinal (`IMAGE_ORDINAL_FLAG`).
+fn unresolved(value: usize, image_size: usize, in_module: bool) -> bool {
+    const ORDINAL_FLAG: usize = 1 << (usize::BITS - 1);
+    !in_module && ((value != 0 && value < image_size) || (value & ORDINAL_FLAG != 0 && value & !ORDINAL_FLAG <= 0xffff))
+}
+
+#[cfg(test)]
+mod unresolved_tests {
+    #[test]
+    fn name_rvas_and_ordinals_only() {
+        // Half-Life 2 Survivor's engine.dll: DirectInput8Create's name at RVA 0x2c816c
+        assert!(super::unresolved(0x2c816c, 0x3c5000, false));
+        assert!(super::unresolved(1 << (usize::BITS - 1) | 12, 0x3c5000, false));
+        // a function: in a module, or beyond the image's size
+        assert!(!super::unresolved(0x74666fa0, 0x3c5000, true));
+        assert!(!super::unresolved(0x2c816c, 0x3c5000, true));
+        assert!(!super::unresolved(0x7555d340, 0x3c5000, false));
+        assert!(!super::unresolved(0, 0x3c5000, false));
+    }
+}
+
 /// `earlier`: the hooks recorded before this one.
 fn apply(base: usize, (dll, name, f, orig): Hook, earlier: &[Hook]) {
     if let Some(o) = unsafe { iat::hook_module(base, dll, name, f) } {
         if o == f {
+            return;
+        }
+        if unresolved(o, image_size(base), module_of(o) != 0) {
+            // a DLL hooked at its load notification, before Windows filled its imports in (the
+            // slot still holds the name's RVA): no one's hook, the hook stays (Half-Life 2
+            // Survivor's engine.dll: 0x2c816c put back after DirectInput8Create was resolved,
+            // called, crash). The original comes from the DLL's exports.
             return;
         }
         if o != export(dll, name) && module_of(o) != crate::workarea::this_module() {
