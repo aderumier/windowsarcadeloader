@@ -1,5 +1,5 @@
-//! Groove Coaster 2: Heavenly Festival (Taito, NESiCAxLive, Type X3, 2015: `game.exe`, 32-bit,
-//! Direct3D 9, portrait 720x1280), `WAL_NESICA_GAME=groovecoaster`.
+//! Groove Coaster (Taito, NESiCAxLive, 32-bit `game.exe`, Direct3D 9, portrait 720x1280).
+//! `WAL_NESICA_GAME=groovecoaster` is GC2; `groovecoaster474` is Groove Coaster 4 MAX 4.74.
 //!
 //! * The cabinets' LAN link (UDP 60100) names each cabinet by the last two bytes of the first
 //!   adapter's address (`GetAdaptersInfo`, the address as hex text): the boot waits until that
@@ -14,10 +14,11 @@
 //!   = player 2 start. All from player 1's virtual stick ([`switches`]): left booster = d-pad or
 //!   left stick, b1; right booster = right stick or b5-b8 (up, down, left, right), b2; Enter =
 //!   start, Select = b3.
-//! * The common free play option: the game is in free play when the system settings' coins per
-//!   credit are 0 (the test menu's FREE PLAY), asked of one function (+0x203450, its 4 callers:
-//!   the credit display and coin handling, the start screens): it answers yes. Off: the game's
-//!   own setting.
+//! * The common free-play option is enabled when the system settings' coins-per-credit value is 0
+//!   (the test menu's FREE PLAY). For GC2, its four callers—the credit display, coin handling, and
+//!   start screens—ask the known function at +0x203450, which is patched to answer yes
+//!   (`mov al, 1; ret`). Off leaves the game's own setting. GC4 MAX has a different executable
+//!   layout and is deliberately not patched at that RVA.
 //! * NESiCAxLive's update downloader (`TtxUpdateDownloader.dll`, started by the game's NESYS
 //!   thread once certified): its `TtxUDLInit` waits forever on a lock of the DLL under Wine (the
 //!   NESYS thread stopped there, the boot never left the NOTICE screen). No update is delivered
@@ -34,7 +35,25 @@ const ERROR_BUFFER_OVERFLOW: u32 = 111;
 
 pub(crate) fn detected() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("WAL_NESICA_GAME").is_ok_and(|v| v.trim().eq_ignore_ascii_case("groovecoaster")))
+    *ON.get_or_init(|| std::env::var("WAL_NESICA_GAME").is_ok_and(|v| {
+        let v = v.trim();
+        v.eq_ignore_ascii_case("groovecoaster") || v.eq_ignore_ascii_case("groovecoaster474")
+    }))
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum GameVersion {
+    Gc2,
+    Gc4Max474,
+}
+
+fn game_version() -> Option<GameVersion> {
+    let value = std::env::var("WAL_NESICA_GAME").ok()?;
+    match value.trim().to_ascii_lowercase().as_str() {
+        "groovecoaster" => Some(GameVersion::Gc2),
+        "groovecoaster474" => Some(GameVersion::Gc4Max474),
+        _ => None,
+    }
 }
 
 /// FastIO 0x4120 for the cabinet's controls (see the module documentation): player 1's
@@ -145,18 +164,56 @@ fn free_play() {
     if wal_payload_common::free_play("WAL_NESICA_FREEPLAY") != Some(true) {
         return;
     }
-    // push ebp; mov ebp, esp; push ecx; mov [ebp-4], ecx
-    const ORIGINAL: [u8; 7] = [0x55, 0x8b, 0xec, 0x51, 0x89, 0x4d, 0xfc];
-    if unsafe { (0x603450 as *const [u8; 7]).read_unaligned() } != ORIGINAL {
-        log!("groovecoaster: unknown executable at +0x203450: free play not set");
+    match game_version() {
+        Some(GameVersion::Gc2) => {
+            // GC2 only: push ebp; mov ebp, esp; push ecx; mov [ebp-4], ecx
+            const ORIGINAL: [u8; 7] = [0x55, 0x8b, 0xec, 0x51, 0x89, 0x4d, 0xfc];
+            if unsafe { (0x603450 as *const [u8; 7]).read_unaligned() } != ORIGINAL {
+                log!("groovecoaster: unknown GC2 executable at +0x203450: free play not set");
+                return;
+            }
+            wal_payload_common::patches::apply_list("203450:B001C3");
+            log!("groovecoaster: GC2 free play");
+        }
+        Some(GameVersion::Gc4Max474) => {
+            // GC4 MAX has a different executable layout. Never apply the GC2 RVA here.
+            log!("groovecoaster: GC4 MAX 4.74 free-play patch is not implemented; executable unchanged");
+        }
+        None => {}
+    }
+}
+
+/// GC4 MAX's dongle/RFID compatibility fixes. These are the offsets used by the
+/// Groove Coaster loader for the verified 4.71/4.74 image (SHA-256
+/// `795AB03F944BA7716AB257869C6BA394D19288E6484A17FACF1600ED377595DF`).
+/// Keep every patch guarded: GC2 has a different layout.
+fn gc4_compatibility() {
+    if game_version() != Some(GameVersion::Gc4Max474) {
         return;
     }
-    // mov al, 1; ret
-    wal_payload_common::patches::apply_list("203450:B001C3");
-    log!("groovecoaster: free play");
+    let base = wal_payload_common::iat::game_module();
+    let patches: &[(usize, &[u8], &[u8])] = &[
+        (0x000B0896, &[0x75, 0x02], &[0x90, 0x90]), // native mouse events
+        (0x00102C7B, &[0x75, 0x3B], &[0xEB, 0x3B]), // dongle failure
+        (0x00103EE6, &[0xE8, 0x45, 0xF6, 0xFF, 0xFF], &[0x90; 5]), // dongle security transmit
+        (0x002F7AC3, &[0x31], &[0x32]), // RFID COM port
+    ];
+    if patches.iter().any(|(rva, original, _)| unsafe {
+        std::slice::from_raw_parts((base + rva) as *const u8, original.len()) != *original
+    }) {
+        log!("groovecoaster: GC4 compatibility patch signatures do not match; patches skipped");
+        return;
+    }
+    let spec = patches.iter().map(|(rva, _, replacement)| {
+        format!("{rva:X}:{}", replacement.iter().map(|b| format!("{b:02X}")).collect::<String>())
+    }).collect::<Vec<_>>().join(",");
+    wal_payload_common::patches::apply_list(&spec);
+    log!("groovecoaster: GC4 dongle/RFID compatibility patches applied");
 }
 
 pub(crate) fn init() {
+    log!("groovecoaster: detected {:?}", game_version());
+    gc4_compatibility();
     free_play();
     let udl: [(&str, usize); 6] = [
         ("?TtxUDLInit@@YAHKKKK@Z", udl_init as *const () as usize),

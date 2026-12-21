@@ -558,7 +558,7 @@ fn handle(pipe: &Pipe, command: u32, data: &[u8]) {
             }
             send(pipe, GAME_STATUS_REPLY, &[])
         }
-        // Groove Coaster 2: its card server (groovecoaster_server.rs)
+        // Groove Coaster: its card server (groovecoaster_server.rs)
         CARD_SELECT_REQUEST
             if crate::groovecoaster::detected()
                 && let Some((status, mut card)) = crate::groovecoaster_server::select(
@@ -692,7 +692,7 @@ fn handle(pipe: &Pipe, command: u32, data: &[u8]) {
         // Fighting EX Layer, at a card insertion: { char cardId[16]; u32 }. The reply is a card
         // status as the other card replies (the client parses 0x111-0x119 alike); the game only
         // checks its status (1), without it it waits on the card screen until its timeout.
-        // Groove Coaster 2: no reissue reserved, an unregistered card is a new player
+        // Groove Coaster: no reissue reserved, an unregistered card is a new player
         CARD_REISSUE_TEST_REQUEST if crate::groovecoaster::detected() => {
             send(pipe, CARD_REISSUE_TEST_REPLY, &Out::default().u32(CARD_NO_REISSUE).u32(100).u32(100).u32(0).0)
         }
