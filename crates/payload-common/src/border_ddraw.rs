@@ -570,6 +570,8 @@ static ORIG_UNLOCK: [AtomicUsize; 5] = [const { AtomicUsize::new(0) }; 5];
 struct Shadow {
     surfaces: [usize; 5],
     size: (u32, u32),
+    /// The primary it stands for (the interface the game used).
+    primary: usize,
 }
 
 unsafe impl Send for Shadow {}
@@ -607,10 +609,7 @@ unsafe fn shadow_of(surface: P, v: usize, lock: bool) -> Option<P> {
     let size = shadowed((desc[3], desc[2]), mode)?;
     let mut guard = SHADOW.lock().unwrap();
     if guard.as_ref().is_some_and(|s| s.size != size) {
-        let old = guard.take().unwrap();
-        for s in old.surfaces.into_iter().filter(|&s| s != 0) {
-            com!(s as P, 2, fn() -> u32);
-        }
+        drop_shadow(guard.take().unwrap());
     }
     if guard.is_none() {
         let mut new = desc;
@@ -628,12 +627,42 @@ unsafe fn shadow_of(surface: P, v: usize, lock: bool) -> Option<P> {
         }
         com!(created, 2, fn() -> u32);
         log!("ddraw: the game writes into the primary: a {}x{} surface stands for it, scaled onto it", size.0, size.1);
-        *guard = Some(Shadow { surfaces, size });
+        *guard = Some(Shadow { surfaces, size, primary: surface as usize });
     }
     if lock {
         SHADOWING.store(true, Ordering::Relaxed);
     }
     guard.as_ref().map(|s| s.surfaces[v] as P).filter(|s| !s.is_null())
+}
+
+/// The shadow's surfaces released.
+fn drop_shadow(shadow: Shadow) {
+    for s in shadow.surfaces.into_iter().filter(|&s| s != 0) {
+        com!(s as P, 2, fn() -> u32);
+    }
+}
+
+const SURFACE_RELEASE: usize = 2;
+static ORIG_SURFACE_RELEASE: [AtomicUsize; 5] = [const { AtomicUsize::new(0) }; 5];
+
+/// `Release` of a surface: the shadow released with the primary it stands for. It holds a
+/// reference to the primary's DirectDraw object: kept, that object outlived the game's own
+/// references, and its exclusive mode with it (Heavy Gear II's frontend releases its object
+/// before it starts the game: `DDERR_EXCLUSIVEMODEALREADYSET`, "Error Initializing d3d").
+unsafe extern "system" fn surface_release(surface: P) -> u32 {
+    let original: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(orig(surface, SURFACE_RELEASE)) };
+    let left = unsafe { original(surface) };
+    if left == 0 {
+        let mut guard = SHADOW.lock().unwrap();
+        if guard.as_ref().is_some_and(|s| s.primary == surface as usize) {
+            let shadow = guard.take().unwrap();
+            SHADOWING.store(false, Ordering::Relaxed);
+            drop(guard);
+            drop_shadow(shadow);
+            log!("ddraw: the primary released, its stand-in too");
+        }
+    }
+    left
 }
 
 /// The shadow's picture scaled onto the primary.
@@ -944,6 +973,7 @@ unsafe fn hook_surface(surface: P) {
         patch_slot(surface, BLT_FAST, fasts[0], &ORIG_BLT_FAST[0]);
         patch_slot(surface, LOCK, locks[0], &ORIG_LOCK[0]);
         patch_slot(surface, UNLOCK, unlocks[0], &ORIG_UNLOCK[0]);
+        patch_slot(surface, SURFACE_RELEASE, surface_release as *const () as usize, &ORIG_SURFACE_RELEASE[0]);
         for (i, iid) in IIDS.iter().enumerate().skip(1) {
             let mut other: P = std::ptr::null_mut();
             if com!(surface, 0, fn(*const [u8; 16], *mut P) -> i32, iid, &mut other) >= 0 && !other.is_null() {
@@ -954,6 +984,7 @@ unsafe fn hook_surface(surface: P) {
                 patch_slot(other, LOCK, locks[i], &ORIG_LOCK[i]);
                 patch_slot(other, UNLOCK, unlocks[i], &ORIG_UNLOCK[i]);
                 patch_slot(other, FLIP, flips[i], &ORIG_FLIP[i]);
+                patch_slot(other, SURFACE_RELEASE, surface_release as *const () as usize, &ORIG_SURFACE_RELEASE[i]);
                 com!(other, 2, fn() -> u32);
             }
         }
