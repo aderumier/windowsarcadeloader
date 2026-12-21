@@ -2552,8 +2552,13 @@ mod d3d8 {
         unsafe {
             VirtualProtect(entry.cast(), size_of::<usize>(), PAGE_READWRITE, &mut old);
             let previous = *entry;
-            origs.retain(|e| e.0 != entry as usize);
-            origs.push((entry as usize, previous));
+            // an entry's first original kept: what replaced our patch since is a hook leading
+            // back to it (two_screens.rs's Present wraps ours on each device: recorded as the
+            // original, the two called each other, Lethal Enforcers 3 and Wartran Troopers
+            // black); apphelp's own entry goes straight to Direct3D 8 as the first one did
+            if !origs.iter().any(|e| e.0 == entry as usize) {
+                origs.push((entry as usize, previous));
+            }
             let _ = first.compare_exchange(0, previous, Ordering::Relaxed, Ordering::Relaxed);
             *entry = f;
             VirtualProtect(entry.cast(), size_of::<usize>(), old, &mut old);
