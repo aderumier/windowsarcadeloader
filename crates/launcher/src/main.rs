@@ -36,6 +36,7 @@ mod gamebar;
 #[cfg(windows)]
 #[path = "win/keyboard.rs"]
 mod keyboard;
+mod logs;
 mod mapping;
 mod net_outputs;
 mod eamuse_card;
@@ -77,7 +78,7 @@ usage:
       Without a game: the frontend window (every game, its controls mapped per device into
       its user profile, its dump folder, launch).
   arcade-loader [run] <dump> [--root DIR] [--profile FILE]... [--dry-run] [--input-script FILE]
-                  [--no-input] [--headless]
+                  [--no-input] [--headless] [--debug]
       Launch a game. <dump> is a game dump directory holding a <gameid>.windowsloader
       file (the executable path relative to the dump root), that file, or the dump packed
       as a SquashFS image (<name>.squashfs, mounted with an overlay for its writes in
@@ -90,6 +91,8 @@ usage:
       physical device drives the game (keyboards, pads, guns, exit keys), only the script.
       --headless: the game in gamescope's headless backend, no window on the desktop (its
       gamescope screen size, else 1920x1080). Both for background test runs.
+      --debug: debug logs (Wine's errors and exceptions, DXVK's and vkd3d's messages, the
+      game's own debug messages) in the game's log.
   arcade-loader input-test [<dump> | <gameid>] [--root DIR]
       Print the virtual arcade sticks while you press buttons.
   arcade-loader show <dump> | <gameid> [--root DIR]
@@ -111,6 +114,7 @@ struct Args {
     script: Option<PathBuf>,
     no_input: bool,
     headless: bool,
+    debug: bool,
     /// Split screen: this launcher runs that instance (`--split-instance <n>`, started by the
     /// split screen's own launcher).
     split_instance: Option<u8>,
@@ -119,7 +123,7 @@ struct Args {
 }
 
 fn parse_args() -> Result<Args> {
-    let mut args = Args { command: "run".into(), profile: None, root: None, layers: Vec::new(), dry_run: false, script: None, no_input: false, headless: false, split_instance: None, rest: Vec::new() };
+    let mut args = Args { command: "run".into(), profile: None, root: None, layers: Vec::new(), dry_run: false, script: None, no_input: false, headless: false, debug: false, split_instance: None, rest: Vec::new() };
     let mut positional = Vec::new();
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -129,6 +133,7 @@ fn parse_args() -> Result<Args> {
             "--dry-run" => args.dry_run = true,
             "--no-input" => args.no_input = true,
             "--headless" => args.headless = true,
+            "--debug" => args.debug = true,
             "--split-instance" => {
                 let n: u8 = it.next().context("--split-instance needs a number")?.parse().context("--split-instance")?;
                 if !(1..=split::MAX).contains(&n) {
@@ -245,7 +250,7 @@ fn real_main() -> Result<()> {
         _ => {
             let script = args.script.as_deref().map(script::Script::load).transpose()?;
             #[cfg_attr(unix, allow(unused_mut))]
-            let mut opts = RunOptions { dry_run: args.dry_run, no_input: args.no_input, headless: args.headless, instance: args.split_instance, in_image: None };
+            let mut opts = RunOptions { dry_run: args.dry_run, no_input: args.no_input, headless: args.headless, debug: args.debug, instance: args.split_instance, in_image: None };
             let image = Path::new(dump()?);
             // split screen: an instance of the game per player, each a launcher of its own
             if args.split_instance.is_none() && !args.dry_run {
@@ -547,11 +552,29 @@ struct RunOptions {
     no_input: bool,
     /// The game in a headless gamescope.
     headless: bool,
+    /// Debug logs (`--debug`).
+    debug: bool,
     /// Split screen: the instance this launcher runs.
     instance: Option<u8>,
 }
 
+/// `--debug`: Wine's errors and exceptions (a `WINEDEBUG` set in the shell still wins), DXVK's
+/// and vkd3d's messages, the game's `OutputDebugString` messages, all in the game's log. A
+/// profile's `env` can still set them.
+fn debug_logs(wine: &mut wine::Wine) {
+    if std::env::var_os("WINEDEBUG").is_none() {
+        wine.set_env("WINEDEBUG", "err+all,warn+seh,+loaddll");
+    }
+    wine.set_env("DXVK_LOG_LEVEL", "info");
+    wine.set_env("DXVK_LOG_PATH", "none");
+    wine.set_env("VKD3D_DEBUG", "warn");
+    wine.set_env("WAL_DEBUG_STRINGS", "1");
+    eprintln!("launcher: debug logs");
+}
+
 fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> Result<()> {
+    // the game's log (the launcher's messages, the payload's lines)
+    let log = if opts.dry_run { None } else { logs::start(&format!("{}{}", profile.slug(), split::suffix(opts.instance))) };
     // a Linux loader game: no Wine
     if profile.system == linuxloader::SYSTEM {
         return linuxloader::run(profile, opts, script);
@@ -567,6 +590,9 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     }
     let system = systems::by_name(&profile.system)?;
     let mut wine = wine::Wine::new(profile, dry_run)?;
+    if opts.debug {
+        debug_logs(&mut wine);
+    }
 
     let exe = wine.unix_path(&profile.exe)?;
     let game_dir = exe.parent().context("executable without directory")?;
@@ -825,9 +851,17 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
 
     wine.set_env(env::PORT, &profile.port.to_string());
     wine.set_env(env::GAME_ID, profile.id.rsplit('/').next().unwrap_or(&profile.id));
-    // (a game run in its image: the log in the image's save folder, not in its overlay)
-    let log_dir = in_image.unwrap_or(&run_dir);
-    wine.set_env(env::LOG, &wine.windows_path(&log_dir.join(format!("wal-{}.log", system.name()))));
+    // the game's log (the payload appends to it, the launcher wrote there first), else (no logs
+    // folder) the run directory's (a game run in its image: the image's save folder, not its
+    // overlay)
+    let log = match log {
+        Some(log) => {
+            wine.set_env("WAL_LOG_APPEND", "1");
+            log
+        }
+        None => in_image.unwrap_or(&run_dir).join(format!("wal-{}.log", system.name())),
+    };
+    wine.set_env(env::LOG, &wine.windows_path(&log));
     // native Windows: the cabinet's Windows folder of the ini files named alone (Wine: the
     // prefix's, writable)
     #[cfg(windows)]

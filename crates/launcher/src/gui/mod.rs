@@ -201,6 +201,8 @@ struct App {
     filter: String,
     /// Only the games whose dump folder is set and holds their `.windowsloader` file.
     installed_only: bool,
+    /// Launch with debug logs (`--debug`), this session only.
+    debug_logs: bool,
     selected: Option<usize>,
     game: Option<Selected>,
     gamedirs: BTreeMap<String, PathBuf>,
@@ -325,6 +327,7 @@ impl App {
             games,
             filter: String::new(),
             installed_only: false,
+            debug_logs: false,
             selected: None,
             game: None,
             gamedirs,
@@ -882,6 +885,7 @@ impl App {
                 .arg(&file)
                 .arg("--root")
                 .arg(&self.root)
+                .args(self.debug_logs.then_some("--debug"))
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
@@ -1345,6 +1349,8 @@ impl App {
                         if launch.clicked() {
                             self.launch(index);
                         }
+                        ui.checkbox(&mut self.debug_logs, "Debug logs")
+                            .on_hover_text("Wine's errors, DXVK's messages and the game's own debug messages in the game's log (logs folder)");
                     }
                 }
             });

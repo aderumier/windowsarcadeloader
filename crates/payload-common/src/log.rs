@@ -3,6 +3,8 @@
 //! The first process creates the log; processes it starts (a launcher starting the game)
 //! inherit `WAL_LOG_APPEND` and append to it, their lines tagged with their executable name.
 //! A game started again at its payload's request (`WAL_RELAUNCH=1`) appends too.
+//! The launcher sets `WAL_LOG_APPEND` itself when the log is its own game log (its messages
+//! first: `logs/<game id>.log`).
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
