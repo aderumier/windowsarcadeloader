@@ -103,10 +103,17 @@ fn process(packet: &[u8]) -> Vec<u8> {
     let typex3 = TYPEX3.load(Ordering::Relaxed);
     while !cmds.is_empty() {
         let step = match cmds[0] {
-            // Type X3: the presence (one argument), the lamp, the card read, the other outputs
-            0x26 if typex3 => {
-                r.extend(&[REPORT_OK, if inserted() { 0x19 } else { 0 }]);
-                2
+            // The RFID controller extends 0x26 with one selector byte per requested input
+            // byte. Consume those selector bytes before parsing the next command; otherwise a
+            // following 0x61/0x32 command is treated as part of the presence request and the
+            // game reports an RFID device error.
+            0x26 => {
+                let n = arg(cmds, 1) as usize;
+                r.extend(&[REPORT_OK]);
+                for _ in 0..n {
+                    r.push(if inserted() { 0x19 } else { 0 });
+                }
+                2 + n.min(cmds.len().saturating_sub(2))
             }
             0x32 if typex3 => {
                 r.push(REPORT_OK);
@@ -182,16 +189,6 @@ fn process(packet: &[u8]) -> Vec<u8> {
             0x21 => {
                 r.extend(&[REPORT_OK, 0, 0, 0, 0]); // coins
                 2
-            }
-            0x26 => {
-                // general purpose input: card presence
-                let n = arg(cmds, 1) as usize;
-                r.push(REPORT_OK);
-                let v = if INSERTED.load(Ordering::Relaxed) { 0x19 } else { 0 };
-                for _ in 0..n {
-                    r.push(v);
-                }
-                2 + n
             }
             0x2F => 1, // retransmit
             0x30 | 0x31 => {

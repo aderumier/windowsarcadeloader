@@ -1,4 +1,4 @@
-//! Groove Coaster 2's card server (`WAL_NESICA_GAME=groovecoaster`): the NESYS card requests
+//! Groove Coaster's card server (`WAL_NESICA_GAME=groovecoaster` / `groovecoaster474`): the NESYS card requests
 //! (card select = read, card update = write, card insert = registration) of the NESiCA card
 //! service, each a data type and an XML document `<root><info>...</info><data>...</data></root>`,
 //! answered as the Groove Coaster card server does (GC-local-server-rewrite: its types and
