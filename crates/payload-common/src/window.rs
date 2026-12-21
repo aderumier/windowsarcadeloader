@@ -1173,7 +1173,10 @@ pub(crate) fn remember_created(hwnd: HWND, parent: HWND, style: u32, w: i32, h: 
 }
 
 fn created_window(hwnd: HWND, parent: HWND, style: u32, w: i32, h: i32, forced: (i32, i32)) -> HWND {
-    if !hwnd.is_null() && top_level(parent) && style & WS_CHILD == 0 && crate::split_capture::active() {
+    // owned windows too (Mario Party's satellite: its second window, "SubDisplay", owned by the
+    // first, its empty picture a white rectangle over the launcher's window); a second window
+    // composed into the first is the game's own ([`crate::subwindow_d3d11`])
+    if !hwnd.is_null() && style & WS_CHILD == 0 && crate::split_capture::active() && (top_level(parent) || !crate::subwindow_d3d11::hides_source()) {
         keep_off_screen(hwnd);
     }
     remember_created(hwnd, parent, style, w, h, forced);
