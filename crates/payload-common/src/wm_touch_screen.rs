@@ -312,8 +312,12 @@ fn touch_loop() {
     loop {
         std::thread::sleep(Duration::from_millis(8));
         let target = TARGET.get().and_then(|f| f());
+        // the window the game registered (hidden in the launcher's split screen: no visible
+        // game window to find)
+        let registered = TOUCH_HWND.load(Ordering::Relaxed) as HWND;
         let hwnd = match target {
             Some((w, _)) => w as HWND,
+            None if !registered.is_null() => registered,
             None => gun::find_window(),
         };
         if hwnd.is_null() || !REGISTERED.load(Ordering::Relaxed) {
