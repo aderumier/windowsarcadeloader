@@ -17,6 +17,8 @@ pub fn source(technique: &str, pass: u32, layout: &str, kind: &Kind) -> Option<S
         ("TGUI", "IAGUI", 0) => GUI_FLAT,
         ("TGUI", "IAGUI", _) => GUI,
         ("TMaterialStd", _, 0) => return material(layout, kind),
+        ("TPrimitive2D", "IAPrimitivePolygon", 0) => PRIM_2D,
+        ("TPrimitive", "IAPrimitivePolygon", 0) => PRIM_3D,
         // 3D techniques (models, effects): not written yet, drawn as nothing (no vertex input:
         // their draws may not give their input layout)
         (t, _, _) if t.starts_with('T') => return Some(format!("{COMMON}\n{NOTHING}")),
@@ -125,6 +127,36 @@ Texture2D tWal_92964;
 struct VO { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
 VO VS(VI i) { V v = unpack(i); VO o; o.pos = float4(v.Position, 0, 1); o.uv = v.TexCoord; return o; }
 float4 PS(VO i) : SV_Target { return tWal_92964.Sample(SSLinear, i.uv); }
+"#;
+
+/// 2D primitives (the satellite's 3D views shown on its screen, frames): pixel positions (slot
+/// 350: the target's size and its inverse in row 1), color, the draw's texture (slot 790),
+/// texture coordinates in 1/4096 (16-bit normalized: * 32767 / 4096).
+const PRIM_2D: &str = r#"
+Texture2D tWal_92964;
+cbuffer CBWalSlot350 { float4 gScreenSign; float4 gScreen; };
+struct VO { float4 pos : SV_Position; float4 color : COLOR0; float2 uv : TEXCOORD0; };
+VO VS(VI i) {
+    V v = unpack(i);
+    VO o;
+    o.pos = float4(v.Position.xy * gScreen.zw * float2(2, -2) + float2(-1, 1), 0, 1);
+    o.color = v.Color; o.uv = v.TexCoord * (32767.0 / 4096.0); return o;
+}
+float4 PS(VO i) : SV_Target { float4 c = tWal_92964.Sample(SSLinear, i.uv) * i.color; clip(c.a - 1.0 / 255); return c; }
+"#;
+
+/// 3D primitives (effects, the board's shapes): world positions seen by the camera (slot 349).
+const PRIM_3D: &str = r#"
+Texture2D tWal_92964;
+cbuffer CBWalSlot349 { row_major float4x4 gViewProj; };
+struct VO { float4 pos : SV_Position; float4 color : COLOR0; float2 uv : TEXCOORD0; };
+VO VS(VI i) {
+    V v = unpack(i);
+    VO o;
+    o.pos = mul(float4(v.Position, 1), gViewProj);
+    o.color = v.Color; o.uv = v.TexCoord * (32767.0 / 4096.0); return o;
+}
+float4 PS(VO i) : SV_Target { float4 c = tWal_92964.Sample(SSLinear, i.uv) * i.color; clip(c.a - 1.0 / 255); return c; }
 "#;
 
 /// Depth copy (pass 5).
@@ -260,7 +292,7 @@ VO VS(VI i) {{
     o.pos = {pos};
     o.color = {color}; o.uv = v.TexCoord.xy; return o;
 }}
-float4 PS(VO i) : SV_Target {{ return {ps}; }}
+float4 PS(VO i) : SV_Target {{ float4 c = {ps}; clip(c.a - 0.25); return c; }}
 "#
     );
     Some(src)

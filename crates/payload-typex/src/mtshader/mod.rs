@@ -203,7 +203,17 @@ unsafe extern "thiscall" fn get_shader(
         if seen.iter().filter(|k| **k == (technique, pass)).count() < 12 {
             seen.push((technique, pass));
             let base = (k1 as usize).wrapping_add(0x3c);
-            let set: Vec<String> = (690usize..1000)
+            let prim = name(technique).starts_with("TPrimitive");
+            if prim {
+                for cb in 349usize..788 {
+                    let p = unsafe { *((base + cb * 8) as *const usize) };
+                    if p != 0 && wal_payload_common::crash::readable(p, 64) {
+                        let w = unsafe { std::slice::from_raw_parts(p as *const f32, 16) };
+                        log!("mtshader:   {} cb {cb}: {:?}", name(technique), w);
+                    }
+                }
+            }
+            let set: Vec<String> = (if prim { 0usize } else { 690 }..1000)
                 .filter_map(|s| {
                     let (v, h) = unsafe { (*((base + s * 8) as *const u32), *((base + s * 8 + 4) as *const u32)) };
                     (v != 0).then(|| format!("{s}={v:#x}/{h:#x}"))
@@ -682,7 +692,14 @@ mod d3dlog {
     }
     hook!(ps_shader, 9, (sh: *mut c_void, c: *const c_void, n: u32), format!("{sh:p} {c:p} {n}"));
     hook!(vs_shader, 11, (sh: *mut c_void, c: *const c_void, n: u32), format!("{sh:p} {c:p} {n}"));
-    hook!(draw_indexed, 12, (n: u32, s: u32, b: i32), format!("{n} {s} {b}"));
+    unsafe extern "system" fn draw_indexed(ctx: *mut c_void, n: u32, s: u32, b: i32) {
+        if ON.load(Ordering::Relaxed) {
+            // the first vertices of the buffer from the base vertex (not the indexed ones)
+            log!("d3d {:#x} draw_indexed {n} {s} {b} {}", caller(), read_vertices(ctx, b.max(0) as u32, 3));
+        }
+        let f: unsafe extern "system" fn(*mut c_void, u32, u32, i32) = unsafe { std::mem::transmute(ORIG[12].load(Ordering::Relaxed)) };
+        unsafe { f(ctx, n, s, b) }
+    }
     hook!(draw_indexed_instanced, 20, (n: u32, k: u32, s: u32, b: i32, si: u32), format!("{n} x{k} {s} {b} {si}"));
     hook!(draw_instanced, 21, (n: u32, k: u32, s: u32, si: u32), format!("{n} x{k} {s} {si}"));
     unsafe extern "system" fn draw(ctx: *mut c_void, n: u32, s: u32) {
@@ -770,13 +787,13 @@ mod d3dlog {
             unsafe { std::mem::transmute(DEV_ORIG[0].load(Ordering::Relaxed)) };
         let r = unsafe { f(dev, d, n, code, len, out) };
         static N: AtomicUsize = AtomicUsize::new(0);
-        if r < 0 || N.fetch_add(1, Ordering::Relaxed) < 40 {
+        if r < 0 || N.fetch_add(1, Ordering::Relaxed) < 400 {
             let els: Vec<String> = (0..n as usize).map(|k| unsafe {
                 let e = &*d.add(k);
                 let name = std::ffi::CStr::from_ptr(e[0] as *const std::ffi::c_char).to_string_lossy();
                 format!("{name}{} fmt {} @{}", e[1], e[2], e[4])
             }).collect();
-            log!("mtshader: CreateInputLayout {r:#x}: {}", els.join(", "));
+            log!("mtshader: CreateInputLayout {r:#x} {:p}: {}", if r < 0 { std::ptr::null_mut() } else { unsafe { *out } }, els.join(", "));
         }
         r
     }

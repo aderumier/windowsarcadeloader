@@ -522,6 +522,9 @@ fn layout(name: &str) -> Option<Kind> {
         ]),
         "IANonSkinB" => (20, vec![e("Position", Fmt::F32, 3, 0), e("Normal", Fmt::Ucmp3N, 3, 12), e("TexCoord", Fmt::F16, 2, 16)]),
         "IANonSkinBC" => (24, vec![e("Position", Fmt::F32, 3, 0), e("Normal", Fmt::Ucmp3N, 3, 12), e("TexCoord", Fmt::F16, 2, 16), e("Color", Fmt::U8N, 4, 20)]),
+        // the primitives (TPrimitive, TPrimitive2D), read from their vertices: position, color,
+        // texture coordinate in 1/4096 (16-bit), then 12 bytes the shaders don't read
+        "IAPrimitivePolygon" => (32, vec![e("Position", Fmt::F32, 3, 0), e("Color", Fmt::U8N, 4, 12), e("TexCoord", Fmt::S16N, 2, 16)]),
         n if n.starts_with("IAWalStage_") => (32, vec![
             e("Position", Fmt::F32, 3, 0), e("Normal", Fmt::S8N, 4, 12), e("Tangent", Fmt::S8N, 4, 16), e("TexCoord", Fmt::F16, 2, 20), e1("TexCoord", Fmt::F16, 2, 24),
             e("Color", Fmt::U8N, 4, 28),
