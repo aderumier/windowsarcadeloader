@@ -229,8 +229,21 @@ unsafe extern "system" fn create_swap_chain_hwnd(factory: P, device: P, hwnd: P,
 }
 
 unsafe extern "system" fn present(swap: P, sync: u32, flags: u32) -> HRESULT {
+    // a test of a picture not shown itself (composed into another window, or the split screen's):
+    // visible. Its hidden window answered occluded: Mario Party's center then drew nothing more,
+    // waiting for a test to pass
+    if flags & DXGI_PRESENT_TEST != 0 && (crate::split_capture::active() || crate::subwindow_d3d11::skip_present(swap)) {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| log!("dxgi: test presents of a captured picture answered visible"));
+        return 0;
+    }
     if flags & DXGI_PRESENT_TEST == 0 {
         compose(swap);
+        // a second window's picture drawn into the main window: not shown itself
+        if crate::subwindow_d3d11::skip_present(swap) {
+            restore(swap);
+            return 0;
+        }
         // split screen: the picture to the launcher, not shown
         if crate::split_capture::present(swap) {
             restore(swap);
@@ -247,8 +260,21 @@ unsafe extern "system" fn present(swap: P, sync: u32, flags: u32) -> HRESULT {
 }
 
 unsafe extern "system" fn present1(swap: P, sync: u32, flags: u32, params: P) -> HRESULT {
+    // a test of a picture not shown itself (composed into another window, or the split screen's):
+    // visible. Its hidden window answered occluded: Mario Party's center then drew nothing more,
+    // waiting for a test to pass
+    if flags & DXGI_PRESENT_TEST != 0 && (crate::split_capture::active() || crate::subwindow_d3d11::skip_present(swap)) {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| log!("dxgi: test presents of a captured picture answered visible"));
+        return 0;
+    }
     if flags & DXGI_PRESENT_TEST == 0 {
         compose(swap);
+        // a second window's picture drawn into the main window: not shown itself
+        if crate::subwindow_d3d11::skip_present(swap) {
+            restore(swap);
+            return 0;
+        }
         if crate::split_capture::present(swap) {
             restore(swap);
             return 0;

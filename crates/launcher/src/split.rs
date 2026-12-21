@@ -93,6 +93,36 @@ pub fn apply(profile: &mut Profile, n: u8) {
             }
         }
     }
+    if let Some(args) = profile.splitscreen_args.get(&n.to_string()) {
+        profile.args = args.clone();
+    }
+    if let Some(rel) = profile.splitscreen_exe.get(&n.to_string()).cloned() {
+        set_exe(profile, &rel);
+    }
+}
+
+/// The game's executable replaced with `rel` (a path in the dump, `\` or `/` separated).
+fn set_exe(profile: &mut Profile, rel: &str) {
+    if profile.exe.is_empty() {
+        return;
+    }
+    let mut parts: Vec<&str> = profile.exe.split('\\').collect();
+    parts.truncate(parts.len().saturating_sub(profile.exe_depth + 1));
+    let rel: Vec<&str> = rel.split(['/', '\\']).filter(|c| !c.is_empty() && *c != "." && *c != "..").collect();
+    if rel.is_empty() {
+        return;
+    }
+    profile.exe_depth = rel.len() - 1;
+    parts.extend(rel);
+    profile.exe = parts.join("\\");
+}
+
+/// The player of instance `n` (0-based, `None`: no player), the playerless instances skipped.
+pub fn player_of(profile: &Profile, n: u8) -> Option<usize> {
+    if profile.splitscreen_playerless.contains(&n) {
+        return None;
+    }
+    Some((n - 1) as usize - profile.splitscreen_playerless.iter().filter(|&&p| p < n).count())
 }
 
 /// The directory suffix of instance `n` (run directory, game writes): none for the first.
@@ -103,19 +133,25 @@ pub fn suffix(n: Option<u8>) -> String {
     }
 }
 
-/// Instance `n`'s frame: player n's stick as its player 1 (the others after it).
-pub fn player_frame(mut frame: InputFrame, n: Option<u8>) -> InputFrame {
-    if let Some(n) = n.filter(|&n| n > 1) {
-        let k = (n - 1) as usize % frame.players.len();
-        frame.players.rotate_left(k);
+/// Instance `n`'s frame: its player's stick as its player 1 (the others after it); nothing
+/// pressed for an instance no player plays.
+pub fn player_frame(profile: &Profile, mut frame: InputFrame, n: Option<u8>) -> InputFrame {
+    let Some(n) = n else { return frame };
+    match player_of(profile, n) {
+        None => frame = InputFrame::default(),
+        Some(p) if p > 0 => {
+            let k = p % frame.players.len();
+            frame.players.rotate_left(k);
+        }
+        _ => {}
     }
     frame
 }
 
-/// Instance `n`'s output to the hub: its player 1's is player n's.
-pub fn player_output(mut o: Output, n: Option<u8>) -> Output {
-    if let Some(n) = n.filter(|&n| n > 1) {
-        o.player = (o.player as usize + (n - 1) as usize).min(wal_protocol::MAX_PLAYERS - 1) as u8;
+/// Instance `n`'s output to the hub: its player 1's is its player's.
+pub fn player_output(profile: &Profile, mut o: Output, n: Option<u8>) -> Output {
+    if let Some(p) = n.and_then(|n| player_of(profile, n)) {
+        o.player = (o.player as usize + p).min(wal_protocol::MAX_PLAYERS - 1) as u8;
     }
     o
 }
@@ -166,6 +202,14 @@ impl SharedFile {
 
     fn word(&self, i: usize) -> u32 {
         unsafe { std::ptr::read_volatile((self.data as *const u32).add(i)) }
+    }
+
+    /// The display aspect the payload asked for its pictures (words 5 and 6 of the last buffer;
+    /// `None`: their own).
+    fn aspect(&self) -> Option<(u32, u32)> {
+        let b = self.word(1).checked_sub(1)? as usize;
+        let (w, h) = (self.word(8 + 8 * b + 5), self.word(8 + 8 * b + 6));
+        (b <= 1 && w > 0 && h > 0).then_some((w, h))
     }
 
     /// The last complete picture: (buffer sequence, width, height, pitch, format, pixels).
@@ -225,6 +269,52 @@ fn part(mode: &str, windows: usize, players: usize, n: usize, size: (f32, f32)) 
         _ => ((i % 2) as f32 * w / 2.0, (i / 2) as f32 * h / 2.0, w / 2.0, h / 2.0),
     };
     (win, rect)
+}
+
+/// The instances' parts of a `size` window when their pictures differ in shape (`pics`: each
+/// one's display size; Mario Party's 8:3 center beside its 4:3 satellites): every picture at the
+/// same scale, side by side in one row (`horizontal`: one column), or from three on the first
+/// above the others when that shows them bigger; the whole centred.
+fn packed(mode: &str, pics: &[(f32, f32)], size: (f32, f32)) -> Vec<(f32, f32, f32, f32)> {
+    let n = pics.len();
+    let mut layouts: Vec<Vec<Vec<usize>>> = Vec::new();
+    if mode == "horizontal" {
+        layouts.push((0..n).map(|i| vec![i]).collect());
+    } else {
+        layouts.push(vec![(0..n).collect()]);
+        if n > 2 {
+            layouts.push(vec![vec![0], (1..n).collect()]);
+        }
+    }
+    let scale_of = |rows: &Vec<Vec<usize>>| {
+        let width = rows.iter().map(|r| r.iter().map(|&i| pics[i].0).sum::<f32>()).fold(0.0, f32::max);
+        let height: f32 = rows.iter().map(|r| r.iter().map(|&i| pics[i].1).fold(0.0, f32::max)).sum();
+        if width <= 0.0 || height <= 0.0 { 0.0 } else { (size.0 / width).min(size.1 / height) }
+    };
+    // the bigger, the first (one row) on a tie
+    let rows = layouts.iter().fold(None::<(&Vec<Vec<usize>>, f32)>, |best, l| {
+        let s = scale_of(l);
+        match best {
+            Some((_, b)) if b >= s * 0.999 => best,
+            _ => Some((l, s)),
+        }
+    });
+    let Some((rows, scale)) = rows else { return Vec::new() };
+    let mut out = vec![(0.0, 0.0, 0.0, 0.0); n];
+    let height: f32 = rows.iter().map(|r| r.iter().map(|&i| pics[i].1 * scale).fold(0.0, f32::max)).sum();
+    let mut y = (size.1 - height) / 2.0;
+    for r in rows {
+        let width: f32 = r.iter().map(|&i| pics[i].0 * scale).sum();
+        let row_h = r.iter().map(|&i| pics[i].1 * scale).fold(0.0, f32::max);
+        let mut x = (size.0 - width) / 2.0;
+        for &i in r {
+            let (w, h) = (pics[i].0 * scale, pics[i].1 * scale);
+            out[i] = (x, y + (row_h - h) / 2.0, w, h);
+            x += w;
+        }
+        y += row_h;
+    }
+    out
 }
 
 /// Runs the instances: this launcher's own command line, each with `--split-instance <n>`; their
@@ -311,6 +401,8 @@ struct Compositor {
     /// Per instance: its texture (created on its first picture) and the picture shown. Declared
     /// first: dropped before the renderers they belong to.
     textures: Vec<Option<(sdl3::render::Texture<'static>, (u32, u32, u32), u32)>>,
+    /// Per instance: the display aspect its payload asked for (`None`: its pictures' own).
+    aspects: Vec<Option<(u32, u32)>>,
     mode: String,
     canvases: Vec<sdl3::render::WindowCanvas>,
     events: sdl3::EventPump,
@@ -364,7 +456,7 @@ impl Compositor {
         sdl.mouse().show_cursor(false);
         let events = sdl.event_pump().context("SDL events")?;
         eprintln!("split screen: {} window(s) showing the instances ({})", canvases.len(), video.current_video_driver());
-        Ok(Compositor { mode: mode.into(), _sdl: sdl, events, canvases, textures: (0..players).map(|_| None).collect(), logged: vec![false; players] })
+        Ok(Compositor { mode: mode.into(), _sdl: sdl, events, canvases, textures: (0..players).map(|_| None).collect(), aspects: vec![None; players], logged: vec![false; players] })
     }
 
     /// One frame of every window; `true`: the window was closed.
@@ -378,6 +470,7 @@ impl Compositor {
         // new pictures into the textures (the first window's renderer: one window per texture's)
         for (n, file) in shared.iter().enumerate() {
             let Some((seq, w, h, pitch, format, pixels)) = file.latest() else { continue };
+            self.aspects[n] = file.aspect();
             let (win, _) = part(&self.mode, self.canvases.len(), self.textures.len(), n, (1.0, 1.0));
             let key = (w, h, format);
             if self.textures[n].as_ref().is_some_and(|(_, k, s)| *k == key && *s == seq) {
@@ -412,12 +505,35 @@ impl Compositor {
         }
         let windows = self.canvases.len();
         let players = self.textures.len();
+        // pictures of different shapes (an instance asking for its aspect) in one window: packed
+        let pics: Vec<Option<(f32, f32)>> = self
+            .textures
+            .iter()
+            .zip(&self.aspects)
+            .map(|(t, a)| {
+                let (_, (w, h, _), _) = t.as_ref()?;
+                Some(match a {
+                    Some((aw, ah)) => (*h as f32 * *aw as f32 / *ah as f32, *h as f32),
+                    None => (*w as f32, *h as f32),
+                })
+            })
+            .collect();
+        let pack = windows == 1 && self.aspects.iter().any(Option::is_some);
+        // an instance without a picture yet: the size of one without an aspect of its own (4:3)
+        let plain = pics.iter().zip(&self.aspects).find_map(|(p, a)| if a.is_none() { *p } else { None }).unwrap_or((4.0, 3.0));
+        let pics: Vec<(f32, f32)> = pics.into_iter().map(|p| p.unwrap_or(plain)).collect();
         for (i, canvas) in self.canvases.iter_mut().enumerate() {
             canvas.set_draw_color(sdl3::pixels::Color::RGB(0, 0, 0));
             canvas.clear();
             let size = canvas.output_size().map(|(w, h)| (w as f32, h as f32)).unwrap_or((1920.0, 1080.0));
+            let parts = if pack { packed(&self.mode, &pics, size) } else { Vec::new() };
             for (n, t) in self.textures.iter().enumerate() {
                 let Some((t, (w, h, _), _)) = t else { continue };
+                if pack {
+                    let (x, y, fw, fh) = parts[n];
+                    let _ = canvas.copy(t, None, Some(sdl3::render::FRect::new(x, y, fw, fh)));
+                    continue;
+                }
                 let (win, area) = part(&self.mode, windows, players, n, size);
                 if win != i {
                     continue;
@@ -448,15 +564,33 @@ mod tests {
     }
 
     #[test]
+    fn packed_layouts() {
+        let s = (1920.0, 1080.0);
+        let (center, sat) = ((2048.0, 768.0), (1024.0, 768.0));
+        // the center and a satellite side by side, each screen 640x480
+        assert_eq!(packed("vertical", &[center, sat], s), vec![(0.0, 300.0, 1280.0, 480.0), (1280.0, 300.0, 640.0, 480.0)]);
+        // three satellites: the center above them
+        let p = packed("vertical", &[center, sat, sat, sat], s);
+        assert_eq!(p[0], (320.0, 60.0, 1280.0, 480.0));
+        assert_eq!(p[3], (1280.0, 540.0, 640.0, 480.0));
+        // one above the other
+        let p = packed("horizontal", &[center, sat], s);
+        assert_eq!(p[1].1 + p[1].3, p[0].1 + p[0].3 + p[1].3);
+    }
+
+    #[test]
     fn second_instance_plays_player_two() {
+        let mut v = crate::config::defaults_value();
+        crate::config::merge(&mut v, serde_yaml_ng::from_str("system: typex\n").unwrap());
+        let p = Profile::from_value(v, std::path::Path::new("/x"), "test/game", vec![]).unwrap();
         let mut f = InputFrame::default();
         f.players[1].buttons = 7;
-        assert_eq!(player_frame(f, Some(2)).players[0].buttons, 7);
-        assert_eq!(player_frame(f, Some(1)).players[1].buttons, 7);
-        assert_eq!(player_frame(f, None).players[1].buttons, 7);
+        assert_eq!(player_frame(&p, f, Some(2)).players[0].buttons, 7);
+        assert_eq!(player_frame(&p, f, Some(1)).players[1].buttons, 7);
+        assert_eq!(player_frame(&p, f, None).players[1].buttons, 7);
         let o = Output { player: 0, id: 1, value: 5 };
-        assert_eq!(player_output(o, Some(2)).player, 1);
-        assert_eq!(player_output(o, None).player, 0);
+        assert_eq!(player_output(&p, o, Some(2)).player, 1);
+        assert_eq!(player_output(&p, o, None).player, 0);
         assert_eq!(suffix(Some(2)), "-2");
         assert_eq!(suffix(Some(1)), "");
     }

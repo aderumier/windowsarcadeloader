@@ -106,6 +106,17 @@ pub struct Profile {
     /// a Banapass card of its own) or for each (`all`: no webcam).
     #[serde(default)]
     pub splitscreen_env: BTreeMap<String, BTreeMap<String, String>>,
+    /// Split screen: the executable of an instance (`"1"`), relative to the dump's root, in place
+    /// of its `.windowsloader` one (Mario Party's center beside its satellites).
+    #[serde(default)]
+    pub splitscreen_exe: BTreeMap<String, String>,
+    /// Split screen: the command line of an instance (`"1"`) in place of `args`.
+    #[serde(default)]
+    pub splitscreen_args: BTreeMap<String, Vec<String>>,
+    /// Split screen: the instances no player plays (Mario Party's center): the players play the
+    /// others, in order.
+    #[serde(default)]
+    pub splitscreen_playerless: Vec<u8>,
     /// The game's own options for the GUI's Options tab (its environment variables).
     #[serde(default)]
     pub options: Vec<OptionGroup>,
@@ -305,7 +316,7 @@ pub enum OptionKind {
 const PANEL_MARK: &str = "panel:";
 
 /// `defaults.yaml` parsed, its keyboard panel keys marked ([`PANEL_MARK`]).
-fn defaults_value() -> Value {
+pub(crate) fn defaults_value() -> Value {
     let mut v: Value = serde_yaml_ng::from_str(DEFAULTS).expect("valid defaults.yaml");
     if let Some(Value::Mapping(players)) = v.get_mut("input").and_then(|i| i.get_mut("keyboard")) {
         for (_, table) in players.iter_mut() {
@@ -354,7 +365,7 @@ fn keyboard_follows_gamepad(input: &mut InputConfig) {
 }
 
 /// Deep merge: maps key by key, anything else replaced.
-fn merge(base: &mut Value, over: Value) {
+pub(crate) fn merge(base: &mut Value, over: Value) {
     match (base, over) {
         (Value::Mapping(b), Value::Mapping(o)) => {
             for (k, v) in o {
@@ -1101,6 +1112,26 @@ options:
         assert_eq!(p1.env.get("C").map(String::as_str), Some("d"));
         assert_eq!(p.prefix, Path::new("wine-prefix/full-split2"));
         assert_eq!(p.prefix_archive, Path::new("wine-prefix/full"));
+        // Mario Party: the center (instance 1, its own executable and command line, no player)
+        // beside the satellites, played by players 1 and 2
+        let yaml = "system: typex\nsplitscreen: true\nenv: {WAL_SPLITSCREEN: \"vertical\"}\nsplitscreen_exe: {\"1\": 'MPR\\MPRCenter.exe'}\nsplitscreen_args: {\"1\": [/multidisplay]}\nsplitscreen_playerless: [1]\n";
+        let mut c = load(yaml);
+        c.exe = r"Z:\g\mpr\MPR\MPRSatellite.exe".into();
+        c.exe_depth = 1;
+        crate::split::apply(&mut c, 1);
+        assert_eq!(c.exe, r"Z:\g\mpr\MPR\MPRCenter.exe");
+        assert_eq!(c.args, ["/multidisplay"]);
+        let mut s2 = load(yaml);
+        s2.exe = r"Z:\g\mpr\MPR\MPRSatellite.exe".into();
+        s2.exe_depth = 1;
+        crate::split::apply(&mut s2, 2);
+        assert_eq!(s2.exe, r"Z:\g\mpr\MPR\MPRSatellite.exe");
+        assert!(s2.args.is_empty());
+        assert_eq!([1, 2, 3].map(|n| crate::split::player_of(&c, n)), [None, Some(0), Some(1)]);
+        let mut f = wal_protocol::InputFrame::default();
+        f.players[0].buttons = 7;
+        assert_eq!(crate::split::player_frame(&c, f, Some(1)).players[0].buttons, 0);
+        assert_eq!(crate::split::player_frame(&c, f, Some(2)).players[0].buttons, 7);
         // another game: not shown
         assert!(!common_keys(&load("system: typex\n")).contains(&crate::split::ENV));
         // the option set for every game (Batocera): only a game able to run split runs split

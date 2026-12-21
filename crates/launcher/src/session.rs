@@ -70,13 +70,14 @@ pub fn drive(s: Session, host: &Host, mut child: Child) -> Result<ExitStatus> {
             }
         }
         // split screen: this instance's player
-        let frame = split::player_frame(frame, opts.instance);
+        let frame = split::player_frame(hub.profile(), frame, opts.instance);
         // force feedback outputs of the game, to the players' devices
         for o in server.outputs() {
             if let Some(n) = net_outputs {
                 n.output(&o);
             }
-            hub.output(split::player_output(o, opts.instance));
+            let o = split::player_output(hub.profile(), o, opts.instance);
+            hub.output(o);
         }
         for (name, value) in server.named_outputs() {
             if let Some(n) = net_outputs {

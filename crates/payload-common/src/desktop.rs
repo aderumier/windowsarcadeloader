@@ -606,7 +606,37 @@ fn subclass(hwnd: P) {
     let orig = unsafe { set_long(hwnd, GWLP_WNDPROC, window_proc as *const () as usize as _) } as usize;
     if orig != 0 {
         procs.push((hwnd as usize, orig));
+        drop(procs);
+        activate_hidden(hwnd);
     }
+}
+
+/// `WAL_DESKTOP_ACTIVE`: a hidden window of the game's (no owner, the executable's), never shown
+/// (the split screen's, kept off the screen) told it is active and has the focus: never activated,
+/// Mario Party's center never set its own active flag (its window procedure's, on
+/// `WM_ACTIVATEAPP`) and drew nothing after its boot logo.
+fn activate_hidden(hwnd: P) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GW_OWNER, GWLP_HINSTANCE, GetWindow, IsWindowVisible, PostMessageW};
+    #[cfg(target_pointer_width = "64")]
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW as get_long;
+    #[cfg(target_pointer_width = "32")]
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowLongW as get_long;
+    if !ACTIVE.load(Ordering::Relaxed) || unsafe { IsWindowVisible(hwnd) } != 0 || !unsafe { GetWindow(hwnd, GW_OWNER) }.is_null() {
+        return;
+    }
+    let exe = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) } as usize;
+    if unsafe { get_long(hwnd, GWLP_HINSTANCE) } as usize != exe {
+        return;
+    }
+    const WM_ACTIVATE: u32 = 0x0006;
+    const WM_SETFOCUS: u32 = 0x0007;
+    const WM_ACTIVATEAPP: u32 = 0x001C;
+    unsafe {
+        PostMessageW(hwnd, WM_ACTIVATEAPP, 1, 0);
+        PostMessageW(hwnd, WM_ACTIVATE, 1, 0);
+        PostMessageW(hwnd, WM_SETFOCUS, 0, 0);
+    }
+    log!("desktop: hidden window {:#x} told it is active", hwnd as usize);
 }
 
 /// The window's size limits (`WM_GETMINMAXINFO`, which Wine gives the window manager) and

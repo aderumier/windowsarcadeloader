@@ -44,6 +44,24 @@ pub struct Layout {
 
 static LAYOUT: OnceLock<fn() -> Option<Layout>> = OnceLock::new();
 
+/// The source window's own presentation skipped ([`hide_source`]), and its swap chain once seen.
+static HIDE_SOURCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SOURCE_SWAP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+
+/// The source window's swap chain not presented (its picture only drawn into the main window):
+/// a compositor showing one window at a time (gamescope) would otherwise alternate the two
+/// windows' frames, a flicker.
+pub fn hide_source() {
+    HIDE_SOURCE.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether this `Present` is the hidden source's, skipped (`border_d3d11`).
+pub(crate) fn skip_present(swap: P) -> bool {
+    use std::sync::atomic::Ordering;
+    HIDE_SOURCE.load(Ordering::Relaxed) && swap as usize != 0 && swap as usize == SOURCE_SWAP.load(Ordering::Relaxed)
+}
+
 /// Composes the source window `layout()` names into its main window each frame.
 pub fn init(layout: fn() -> Option<Layout>) {
     if LAYOUT.set(layout).is_ok() {
@@ -357,7 +375,15 @@ fn presentation(swap: P) {
     if let Some(r) = guard.as_mut() {
         let size = (desc.width as f32, desc.height as f32);
         if source {
+            SOURCE_SWAP.store(swap as usize, std::sync::atomic::Ordering::Relaxed);
             r.capture(0, context, back, &desc);
+            // its `Present` skipped (`hide_source`): the frame's commands to the GPU all the same
+            // (DXVK submits them at `Present`; Mario Party's center then waited for its frames
+            // forever, its screens frozen on the boot logo)
+            if HIDE_SOURCE.load(std::sync::atomic::Ordering::Relaxed) {
+                // ID3D11DeviceContext::Flush
+                com!(context, 111, fn() -> ());
+            }
         } else if let Some(own) = layout.target_rect {
             r.capture(1, context, back, &desc);
             r.draw(1, true, context, back, size, own, None);

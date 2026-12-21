@@ -84,6 +84,11 @@ pub struct Hub<'a> {
 }
 
 impl<'a> Hub<'a> {
+    /// The game's profile.
+    pub fn profile(&self) -> &'a Profile {
+        self.config
+    }
+
     pub fn new(config: &'a Profile) -> Result<Self> {
         // the left stick on the d-pad's directions when it drives nothing else
         let mut gamepad = config.input.gamepad.clone();
