@@ -256,10 +256,11 @@ linuxloader:
   command: []
   command_dir: ""
   # Folders first on its LD_LIBRARY_PATH, in order ({game}: the ELF's folder, {dump}: the
-  # dump root; relative: from the root; missing ones left out): the loader's runtimes (the
-  # system libraries the games need, runtimes/linux32 and linux64), then the game's lib/ (as
-  # Batocera's generator: the system's first, a dump's own old copies after them).
-  library_path: ["runtimes/linux32", "runtimes/linux64", "{game}/lib"]
+  # dump root, {loader}: the Linux loader's folder; relative: from the root; missing ones left
+  # out): the loader's runtimes (the system libraries the games need, runtimes/linux32 and
+  # linux64), the loader's own libraries (its SDL 1.2...), then the game's lib/ (as Batocera's
+  # generator: the system's first, the loader's, a dump's own old copies after them).
+  library_path: ["runtimes/linux32", "runtimes/linux64", "{loader}", "{game}/lib"]
   # A game's own library folders (its profile's, the same placeholders), before and after
   # library_path: a profile sets them, the system's list stays.
   library_path_first: []

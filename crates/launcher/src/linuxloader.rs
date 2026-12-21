@@ -87,9 +87,9 @@ fn platform_ini(config: &crate::config::LinuxLoaderConfig, windows: bool) -> BTr
 }
 
 /// The Linux loader's LD_LIBRARY_PATH: the profile's `library_path_first`, `library_path` and
-/// `library_path_last` folders that exist (`{game}`, `{dump}`, relative to the root), then
-/// `inherited` (the profile's env).
-fn library_path(profile: &Profile, game: &Path, dump: &Path, inherited: Option<&str>) -> String {
+/// `library_path_last` folders that exist (`{game}`, `{dump}`, `{loader}`: the Linux loader's
+/// folder, relative to the root), then `inherited` (the profile's env).
+fn library_path(profile: &Profile, game: &Path, dump: &Path, loader: &Path, inherited: Option<&str>) -> String {
     let l = &profile.linuxloader;
     let mut dirs: Vec<String> = l
         .library_path_first
@@ -97,7 +97,10 @@ fn library_path(profile: &Profile, game: &Path, dump: &Path, inherited: Option<&
         .chain(&l.library_path)
         .chain(&l.library_path_last)
         .map(|d| {
-            let d = d.replace("{game}", &game.to_string_lossy()).replace("{dump}", &dump.to_string_lossy());
+            let d = d
+                .replace("{game}", &game.to_string_lossy())
+                .replace("{dump}", &dump.to_string_lossy())
+                .replace("{loader}", &loader.to_string_lossy());
             profile.path(Path::new(&d)).to_string_lossy().into_owned()
         })
         .filter(|d| Path::new(d).is_dir())
@@ -183,10 +186,10 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
         }
         root
     };
-    let library_path = library_path(profile, exe_dir, dump_root, game_env.get("LD_LIBRARY_PATH").map(String::as_str));
+    let loader_dir = bin.parent().unwrap_or(exe_dir);
+    let library_path = library_path(profile, exe_dir, dump_root, loader_dir, game_env.get("LD_LIBRARY_PATH").map(String::as_str));
     let mut cmd = if own_command {
         // a game the Linux loader does not run: the profile's command
-        let loader_dir = bin.parent().unwrap_or(exe_dir);
         let place = |v: &str| {
             screen_placeholders(
                 &library_files(v, &library_path)

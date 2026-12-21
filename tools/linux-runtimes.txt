@@ -1,4 +1,4 @@
-# The system libraries the Linux loader's games need beyond the host's glibc, libstdc++ and GL
+# The system libraries the Linux loader's games need beyond the host's glibc and GL
 # driver (tools/linux-runtimes.sh copies them, and what they need, into runtimes/linux32 and
 # runtimes/linux64): every DT_NEEDED of the 96 Linux loader images' ELFs and libraries that
 # no file of the image provides (2026-12-19 scan), and the loader's own (SDL3, glut...).
@@ -56,3 +56,8 @@
 64 libpulse.so.0
 64 libudev.so.1
 64 libz.so.1
+# Batocera's C++ runtime for the 32-bit games (a desktop's newer one: WMMT3 crashes), and the
+# old one of America's Army (Batocera: the Lindbergh loader's extralibs)
+32 libstdc++.so.6
+32 libgcc_s.so.1
+32 libstdc++.so.5
