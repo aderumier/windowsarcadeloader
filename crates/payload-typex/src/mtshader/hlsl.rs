@@ -248,10 +248,24 @@ fn material(layout: &str, kind: &Kind, mode: Mode) -> Option<String> {
             ("uint4(v.Joint.xy, 0, 0)", "float4(v.Position.w, 1 - v.Position.w, 0, 0)")
         } else if has("Weight") && layout.contains("TB4") {
             ("uint4(v.Joint)", "float4(v.Position.w, v.Weight.xy, 1 - v.Position.w - v.Weight.x - v.Weight.y)")
+        } else if layout.contains("TB8") {
+            // eight joints in bytes, the first weight in position w, the next ones in bytes
+            // (four, then three: Luigi's and Yoshi's meshes, read as four byte weights their
+            // vertices flew off in spikes)
+            ("uint4(v.Joint)", "float4(v.Position.w, v.Weight.xyz)")
         } else if has("Weight") {
             ("uint4(v.Joint)", "v.Weight / max(dot(v.Weight, 1), 0.0001)")
         } else {
             ("uint4(v.Joint.xy, 0, 0)", "float4(v.Position.w, 1 - v.Position.w, 0, 0)")
+        };
+        let more = if layout.contains("TB8") {
+            "uint4 j1 = uint4(v.Joint1); float4 w1 = float4(v.Weight.w, v.Weight1.xyz);
+    if (w1.x > 0) r += mul(joint(j1.x), p) * w1.x;
+    if (w1.y > 0) r += mul(joint(j1.y), p) * w1.y;
+    if (w1.z > 0) r += mul(joint(j1.z), p) * w1.z;
+    if (w1.w > 0) r += mul(joint(j1.w), p) * w1.w;"
+        } else {
+            ""
         };
         src += &format!(
             r#"
@@ -270,6 +284,7 @@ float3 place(V v) {{
     if (w.y > 0) r += mul(joint(j.y), p) * w.y;
     if (w.z > 0) r += mul(joint(j.z), p) * w.z;
     if (w.w > 0) r += mul(joint(j.w), p) * w.w;
+    {more}
     return r;
 }}
 "#
