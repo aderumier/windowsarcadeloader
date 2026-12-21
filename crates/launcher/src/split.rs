@@ -60,6 +60,16 @@ pub fn mode(profile: &Profile) -> Option<&str> {
 /// Instance `n`'s settings over the profile's.
 pub fn apply(profile: &mut Profile, n: u8) {
     profile.port += (n - 1) as u16;
+    // the mice and guns only for instances with a player, the touch surface only for player 1's:
+    // the first instance to open one grabs it, the others read nothing (Mario Party's center
+    // took the mouse and touchpad from its satellite)
+    let player = player_of(profile, n);
+    if player.is_none() {
+        profile.input.guns_enabled = false;
+    }
+    if player != Some(0) {
+        profile.input.touch = false;
+    }
     let env = &mut profile.env;
     env.insert(INSTANCE_ENV.into(), n.to_string());
     let count = players(profile);
@@ -561,6 +571,22 @@ mod tests {
         assert_eq!(part("monitors", 2, 2, 1, s), (1, (0.0, 0.0, 1920.0, 1080.0)));
         assert_eq!(part("monitors", 2, 4, 3, s), (1, (960.0, 0.0, 960.0, 1080.0)));
         assert_eq!(part("monitors", 1, 2, 1, s), (0, (960.0, 0.0, 960.0, 1080.0)));
+    }
+
+    #[test]
+    fn devices_for_players_only() {
+        let profile = || {
+            let mut v = crate::config::defaults_value();
+            crate::config::merge(&mut v, serde_yaml_ng::from_str("system: typex\nsplitscreen_playerless: [1]\ninput: {guns_enabled: true, touch: true}\n").unwrap());
+            Profile::from_value(v, std::path::Path::new("/x"), "test/game", vec![]).unwrap()
+        };
+        let (mut center, mut first, mut second) = (profile(), profile(), profile());
+        apply(&mut center, 1);
+        apply(&mut first, 2);
+        apply(&mut second, 3);
+        assert!(!center.input.guns_enabled && !center.input.touch);
+        assert!(first.input.guns_enabled && first.input.touch);
+        assert!(second.input.guns_enabled && !second.input.touch);
     }
 
     #[test]
