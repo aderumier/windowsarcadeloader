@@ -34,8 +34,9 @@ files:
   SegaRally2Resolution.cfg: "systemprofiles/arcadepc/files/sega-rally-2/SegaRally2Resolution-{WAL_SR2_ASPECT}.cfg"
 
 # ReShade (dxgi.dll) and Xidi (MUSASHI\dinput.dll, its DirectInput 8 backend): not used, the
-# wheel is the payload's DirectInput one.
-hide: [dxgi.dll, ReShade.ini, dinput.dll, dinput_backend.dll, Xidi.ini, installer]
+# wheel is the payload's DirectInput one. A repack's MUSASHI\dsound.dll (a copy of Wine's):
+# the system's DirectSound instead, on Windows too.
+hide: [dxgi.dll, ReShade.ini, dinput.dll, dinput_backend.dll, Xidi.ini, installer, dsound.dll]
 
 env:
   WAL_ARCADEPC_BOARD: segarally2
