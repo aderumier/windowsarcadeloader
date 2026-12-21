@@ -197,7 +197,12 @@ per vertex format).
   over the cleared back buffer. Drawn as an opaque copy it replaced the 3D scene with black.
 * **The getter is serialized**: two render threads asked for the same shader together and two
   builds of one shader crashed both (eip 5 from 0x64b372).
+* **Primitives** (`IAPrimitivePolygon`, 32 bytes: position, color, texture coordinate in 1/4096
+  16-bit, 12 bytes unread): TPrimitive2D in the target's pixels (slot 350 row 1: its size and
+  inverse), TPrimitive in the world (camera slot 349); both the draw's texture (slot 790). The
+  satellite's 3D views reach its screen through TPrimitive2D (the scene's 768 x 512 copy).
+* **Alpha test**: models discard texels under alpha 0.25 (cut-out leaves, flowers, the center's
+  rim scenery), primitives their transparent texels.
 * Still without HLSL (a stand-in draws nothing, `hlsl.rs` `NOTHING`): shadows (TShadowCast,
-  TShadowReceive), TPrimitive and TPrimitive2D (the satellite's 3D views reach its screen
-  through them: their textures are slots 902 (id 0x75926), 905 tPrimSceneMap, 906 (id 0x72798),
-  932 tGUIBaseMap), the other material techniques.
+  TShadowReceive), TPrimitive's other layouts (IAPrimitiveSprite), the other material
+  techniques.
