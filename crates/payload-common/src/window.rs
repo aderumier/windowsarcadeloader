@@ -682,6 +682,24 @@ pub fn keep_forced_size(hwnd: HWND) -> bool {
     unsafe { SetWindowPos(hwnd, std::ptr::null_mut(), want.0, want.1, want.2, want.3, SWP_NOZORDER | SWP_NOACTIVATE) != 0 }
 }
 
+/// A size the game asked for, remembered as its picture's (`requested`): not the forced size
+/// itself, which [`keep_forced_size`] passes at every OpenGL swap (Tetris The Grand Master 3's
+/// 640x480 request replaced by the window's 1920x1081: its picture left unscaled in a corner).
+fn asks_own_size(asked: (i32, i32), forced: (i32, i32)) -> bool {
+    asked.0 > 0 && asked.1 > 0 && asked != forced
+}
+
+#[cfg(test)]
+mod asks_own_size_tests {
+    #[test]
+    fn the_forced_size_is_no_request() {
+        assert!(super::asks_own_size((640, 480), (1920, 1081)));
+        assert!(!super::asks_own_size((1920, 1081), (1920, 1081)));
+        assert!(!super::asks_own_size((0, 0), (1920, 1081)));
+        assert!(!super::asks_own_size((-8719114, -1765417), (1920, 1081)));
+    }
+}
+
 fn is_root(hwnd: HWND, root: HWND) -> bool {
     !hwnd.is_null() && hwnd == root
 }
@@ -759,7 +777,7 @@ fn forced_top_level(hwnd: HWND, x: i32, y: i32, cx: i32, cy: i32) -> Option<(i32
         }
     }
     let (l, t) = (LEFT.load(Ordering::Relaxed), TOP.load(Ordering::Relaxed));
-    if cx > 0 && cy > 0 {
+    if asks_own_size((cx, cy), (w, h)) {
         remember(hwnd, cx, cy);
     }
     if (x, y, cx, cy) != (l, t, w, h) {
