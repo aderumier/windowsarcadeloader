@@ -21,13 +21,21 @@ env:
   WAL_SPLITSCREEN: "off"
   # the satellites' wide screens (1280x720)
   WAL_SPLITSCREEN_ASPECT: "16:9"
-# instance 1 the center, the others satellites played by players 1, 2, 3
+  # the satellite's touch screen: a red dot where the mouse touches (its size in percent of
+  # the screen height; hidden after 5 s still)
+  WAL_CROSSHAIR: "1"
+  WAL_CROSSHAIR_STYLE: disc
+  WAL_CROSSHAIR_SIZE: "1.5"
+  WAL_CROSSHAIR_COLOR: FF2020
+  # the touch surface's fingers: pad (the whole touchpad is the satellite's picture) or screen
+  # (a touchscreen: the fingers where the picture shows)
+  WAL_TYPEX_MPR_TOUCH: pad
+# instance 1 the center (one of its two screens: both show the same picture), the others
+# satellites played by players 1, 2, 3
 splitscreen: true
 splitscreen_playerless: [1]
 splitscreen_exe:
   "1": MPR\MPRCenter.exe
-splitscreen_args:
-  "1": [/multidisplay]
 splitscreen_env:
   "1":
     WAL_TYPEX_MPR_IO_PORT: ""
@@ -39,3 +47,11 @@ splitscreen_env:
   "2": {WAL_TYPEX_MPR_SATELLITE: "1"}
   "3": {WAL_TYPEX_MPR_SATELLITE: "2"}
   "4": {WAL_TYPEX_MPR_SATELLITE: "3"}
+
+input:
+  # the satellite's touch screen: the mouse (or a gun) points, its left button touches (b8: b1
+  # is the seat's jump button); the touchpad's or touchscreen's fingers touch too
+  guns_enabled: true
+  touch: true
+  gun:
+    BTN_LEFT: b8

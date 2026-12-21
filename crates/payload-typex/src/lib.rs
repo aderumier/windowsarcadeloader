@@ -53,6 +53,7 @@ mod mahjong;
 mod medal;
 mod mprio;
 mod mprscreens;
+mod mprtouch;
 mod mtshader;
 mod punch;
 mod servers;
@@ -99,6 +100,7 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         medal::init();
         mprio::init();
         mprscreens::init();
+        mprtouch::init();
         zendbackup::init();
         wheel::init();
         mahjong::init();

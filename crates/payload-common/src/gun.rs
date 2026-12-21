@@ -117,7 +117,13 @@ pub fn pedals_in_picture(player: usize) -> Option<(f32, f32)> {
 
 /// A screen place in the game's picture (fractions from its top left), on it.
 fn in_picture((sx, sy): (f32, f32)) -> Option<(f32, f32)> {
-    let (x, y) = match desktop::size() {
+    // the launcher's split screen (`split_capture`): the window off the screen, the mouse spans
+    // this instance's picture in the launcher's window
+    let split = crate::split_capture::active().then(|| {
+        let (sw, sh) = screen_size();
+        (sx / sw.max(1.0), sy / sh.max(1.0))
+    });
+    let (x, y) = if let Some(at) = split { at } else { match desktop::size() {
         Some((w, h)) => {
             let (x, y) = desktop::from_screen(sx as f64, sy as f64);
             (x as f32 / w as f32, y as f32 / h as f32)
@@ -126,7 +132,7 @@ fn in_picture((sx, sy): (f32, f32)) -> Option<(f32, f32)> {
             let (left, top, w, h) = client_area(find_window())?;
             ((sx - left) / w, (sy - top) / h)
         }
-    };
+    } };
     ((0.0..1.0).contains(&x) && (0.0..1.0).contains(&y)).then_some((x, y))
 }
 

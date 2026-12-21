@@ -13,8 +13,10 @@
 //! - `game`: the game screen alone (the second window hidden).
 //! - `monitors`: the second window where the game puts it (its own monitor).
 //!
-//! In the launcher's split screen (center and satellites on one PC, `WAL_SPLITSCREEN`) the two
-//! screens fill the halves of the captured picture, shown at 8:3.
+//! In the launcher's split screen (center and satellites on one PC, `WAL_SPLITSCREEN`) the center
+//! runs without `/multidisplay`: its second screen shows the same picture as the first (the
+//! cabinet's other side). With it, the two screens fill the halves of the captured picture, shown
+//! at 8:3.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -226,6 +228,16 @@ fn open_second_window() {
 pub(crate) fn init() {
     let multi = std::env::args().skip(1).any(|a| a.eq_ignore_ascii_case("/multidisplay") || a.eq_ignore_ascii_case("-multidisplay"));
     if !multi {
+        // the launcher's split screen: the pictures of the center (4:3) and the satellites
+        // (16:9) at one scale, each instance's own aspect (`WAL_SPLITSCREEN_ASPECT`)
+        if wal_payload_common::split_capture::active()
+            && let Some((w, h)) = std::env::var("WAL_SPLITSCREEN_ASPECT").ok().and_then(|v| {
+                let (w, h) = v.trim().split_once(':')?;
+                Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?))
+            })
+        {
+            wal_payload_common::split_capture::set_aspect(w, h);
+        }
         return;
     }
     let base = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) } as usize;

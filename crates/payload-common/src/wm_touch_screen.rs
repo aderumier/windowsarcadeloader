@@ -55,6 +55,15 @@ pub fn set_target(target: fn() -> Option<(usize, [f32; 4])>) {
     let _ = TARGET.set(target);
 }
 
+/// The button a gun touches with while held (`b1`; [`set_button`]).
+static BUTTON: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(button::B1);
+
+/// The guns touch while `b` is held instead of `b1` (Mario Party's satellite: `b1` its seat's
+/// jump button).
+pub fn set_button(b: u32) {
+    BUTTON.store(b, Ordering::Relaxed);
+}
+
 /// When a finger last touched the screen.
 static LAST_DOWN: Mutex<Option<Instant>> = Mutex::new(None);
 /// The original `GetSystemMetrics` (the caller's hook stores it).
@@ -275,12 +284,13 @@ fn surface_fingers(points: Vec<(f32, f32)>) -> Vec<(u32, (f32, f32))> {
     now
 }
 
-/// The fingers down now (id, picture fractions): the guns while their `b1` is held (ids 1, 2),
+/// The fingers down now (id, picture fractions): the guns while their `b1` ([`set_button`]) is
+/// held (ids 1, 2),
 /// the touch surface's (ids 10..).
 fn fingers() -> Vec<(u32, (f32, f32))> {
     let mut down = Vec::new();
     for p in 0..2 {
-        if crate::input(p).pressed(button::B1)
+        if crate::input(p).pressed(BUTTON.load(Ordering::Relaxed))
             && let Some(at) = gun::gun_of_player_in_picture(p)
         {
             down.push((p as u32 + 1, at));

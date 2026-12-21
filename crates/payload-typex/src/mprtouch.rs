@@ -1,0 +1,36 @@
+//! Mario Party Fushigi no Challenge World's satellite touch screen (`MPRSatellite.exe`): Windows
+//! touches (`RegisterTouchWindow`, `WM_TOUCH`, `GetTouchInputInfo`), none under Wine. The game's
+//! touch functions are `wm_touch_screen`'s: each seat's
+//! mouse or gun touches while its `b8` is held (`b1` is the seat's jump button), the touchpad's
+//! or touchscreen's fingers touch too (`input.touch`, `WAL_TYPEX_MPR_TOUCH`: `pad` the whole pad
+//! is the picture, `screen` the fingers where it shows). With `WAL_CROSSHAIR`, a dot where the
+//! mice point (Direct3D 11, over the picture).
+
+use wal_payload_common::wm_touch_screen as touch;
+use wal_payload_common::{iat, log};
+use wal_protocol::button;
+
+/// The satellite's seats.
+const SEATS: usize = 2;
+
+pub(crate) fn init() {
+    let satellite = std::env::current_exe().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().eq_ignore_ascii_case("MPRSatellite.exe"))).unwrap_or(false);
+    if !satellite {
+        return;
+    }
+    let base = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) } as usize;
+    for (name, f) in [
+        ("RegisterTouchWindow", touch::register_touch_window as *const () as usize),
+        ("GetTouchInputInfo", touch::get_touch_input_info as *const () as usize),
+        ("CloseTouchInputHandle", touch::close_touch_input_handle as *const () as usize),
+    ] {
+        if unsafe { iat::hook_module(base, "user32.dll", name, f) }.is_none() {
+            log!("mprtouch: {name} not hooked");
+        }
+    }
+    touch::set_button(button::B8);
+    touch::start("mprtouch", "WAL_TYPEX_MPR_TOUCH");
+    if wal_payload_common::crosshair::init_d3d11(|x, y| Some((x, y)), SEATS) {
+        log!("mprtouch: touch pointers drawn (Direct3D 11)");
+    }
+}
