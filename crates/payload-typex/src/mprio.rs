@@ -98,6 +98,12 @@ pub(crate) fn init() {
 /// The switches of seat `seat` (0-based): the satellite's screen and touch panel are seat 2's
 /// (player 1 inserting medals into seat 1 saw no credit, its PAY paid them back), so player 1
 /// plays seat 2, player 2 seat 1.
+/// Medals a press of the medal button inserts (`WAL_TYPEX_MPR_MEDALS_PER_COIN`, default 10).
+fn medals_per_coin() -> u32 {
+    static N: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *N.get_or_init(|| std::env::var("WAL_TYPEX_MPR_MEDALS_PER_COIN").ok().and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0).unwrap_or(10))
+}
+
 fn pressed(map: &ButtonMap<u32>, seat: usize) -> u32 {
     let stick = wal_payload_common::input(SEATS - 1 - seat);
     let mut bits = 0;
@@ -173,7 +179,7 @@ fn process(data: &[u8]) -> Vec<u8> {
         let before = std::mem::replace(&mut board.pressed[seat], now);
         let (on, off) = (now & !before, before & !now);
         if on & MEDAL != 0 {
-            board.medals[seat] += 1;
+            board.medals[seat] += medals_per_coin();
         }
         if on & COIN != 0 {
             board.coins[seat] += 1;
