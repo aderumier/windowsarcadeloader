@@ -730,8 +730,23 @@ unsafe extern "system" fn get_surface_desc(surface: P, desc: *mut u32) -> i32 {
                 std::ptr::copy_nonoverlapping(RGB565.as_ptr(), desc.add(18), 8);
             }
         }
+    } else if hr >= 0 && !desc.is_null() && SHADOWING.load(Ordering::Relaxed) && let Some((w, h)) = mode
+        && is_back_buffer(surface) && shadowed(unsafe { (*desc.add(3), *desc.add(2)) }, mode).is_some()
+    {
+        // the flip chain's back buffer, the screen's size: the mode's, as the game draws in its
+        // corner (Heavy Gear II placed its score and radar from its height: below the corner)
+        unsafe {
+            *desc.add(2) = h;
+            *desc.add(3) = w;
+        }
     }
     hr
+}
+
+/// A back buffer of the primary's flip chain.
+fn is_back_buffer(surface: P) -> bool {
+    let mut caps = [0u32; 4];
+    com!(surface, GET_CAPS, fn(*mut [u32; 4]) -> i32, &mut caps) >= 0 && caps[0] & DDSCAPS_BACKBUFFER != 0
 }
 
 unsafe extern "system" fn get_pixel_format(surface: P, pf: *mut u32) -> i32 {
@@ -926,29 +941,59 @@ unsafe extern "system" fn dd_create_ex(guid: P, out: *mut P, iid: P, outer: P) -
     hr
 }
 
+static SET_COOP: AtomicUsize = AtomicUsize::new(0);
+static ORIG_DD_QI: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
+
+/// The mode emulation's methods hooked in the vtable of `dd`, the DirectDraw object's
+/// interface of version `v` (0: IDirectDraw, 1-3: [`DD_IIDS`]).
+#[allow(unused_unsafe)]
+unsafe fn hook_dd_version(dd: P, v: usize) {
+    let enums = [enum_modes::<0> as *const () as usize, enum_modes::<1> as *const () as usize, enum_modes::<2> as *const () as usize, enum_modes::<3> as *const () as usize];
+    let gets = [get_mode::<0> as *const () as usize, get_mode::<1> as *const () as usize, get_mode::<2> as *const () as usize, get_mode::<3> as *const () as usize];
+    let creates = [create_surface::<0> as *const () as usize, create_surface::<1> as *const () as usize, create_surface::<2> as *const () as usize, create_surface::<3> as *const () as usize];
+    let qis = [dd_query_interface::<0> as *const () as usize, dd_query_interface::<1> as *const () as usize, dd_query_interface::<2> as *const () as usize, dd_query_interface::<3> as *const () as usize];
+    let set_mode = if v == 0 { set_mode1 as *const () as usize } else { set_mode as *const () as usize };
+    unsafe {
+        patch_slot(dd, 0, qis[v], &ORIG_DD_QI[v]);
+        patch_slot(dd, DD_SET_COOPERATIVE_LEVEL, set_cooperative_level as *const () as usize, &SET_COOP);
+        patch_slot(dd, DD_ENUM_DISPLAY_MODES, enums[v], &ORIG_ENUM_MODES[v]);
+        patch_slot(dd, DD_SET_DISPLAY_MODE, set_mode, &ORIG_SET_MODE[v]);
+        patch_slot(dd, DD_GET_DISPLAY_MODE, gets[v], &ORIG_GET_MODE[v]);
+        patch_slot(dd, DD_CREATE_SURFACE, creates[v], &ORIG_CREATE_SURFACE[v]);
+    }
+}
+
+/// `QueryInterface` of a DirectDraw object: the interface it gives hooked too (Windows' compat
+/// shims give each its own vtable: Heavy Gear II's hg2sim.dll's IDirectDraw4 never reached the
+/// hooks set on the one asked for here, its 640x480 picture in the screen's corner).
+unsafe extern "system" fn dd_query_interface<const V: usize>(dd: P, iid: *const [u8; 16], out: *mut P) -> i32 {
+    let original: unsafe extern "system" fn(P, *const [u8; 16], *mut P) -> i32 = unsafe { std::mem::transmute(orig(dd, 0)) };
+    let hr = unsafe { original(dd, iid, out) };
+    if hr >= 0 && !iid.is_null() && !out.is_null() && !unsafe { *out }.is_null() {
+        let id = unsafe { *iid };
+        let v = if id == IID_IDIRECTDRAW { Some(0) } else { DD_IIDS.iter().position(|i| *i == id).map(|i| i + 1) };
+        if let Some(v) = v {
+            let before = ORIGS.lock().unwrap().len();
+            unsafe { hook_dd_version(*out, v) };
+            if tracing() && ORIGS.lock().unwrap().len() != before {
+                log!("ddraw: QueryInterface v{V} -> v{v} {:?}: its methods hooked", unsafe { *out });
+            }
+        }
+    }
+    hr
+}
+
 /// The mode emulation's methods hooked in the vtables of the DirectDraw object `dd` (each
 /// interface version).
 #[allow(unused_unsafe)]
 unsafe fn hook_dd(dd: P) {
-    static SET_COOP: AtomicUsize = AtomicUsize::new(0);
     let before = ORIGS.lock().unwrap().len();
     unsafe {
-        patch_slot(dd, DD_SET_COOPERATIVE_LEVEL, set_cooperative_level as *const () as usize, &SET_COOP);
-        patch_slot(dd, DD_ENUM_DISPLAY_MODES, enum_modes::<0> as *const () as usize, &ORIG_ENUM_MODES[0]);
-        patch_slot(dd, DD_SET_DISPLAY_MODE, set_mode1 as *const () as usize, &ORIG_SET_MODE[0]);
-        patch_slot(dd, DD_GET_DISPLAY_MODE, get_mode::<0> as *const () as usize, &ORIG_GET_MODE[0]);
-        patch_slot(dd, DD_CREATE_SURFACE, create_surface::<0> as *const () as usize, &ORIG_CREATE_SURFACE[0]);
-        let gets = [get_mode::<1> as *const () as usize, get_mode::<2> as *const () as usize, get_mode::<3> as *const () as usize];
-        let creates = [create_surface::<1> as *const () as usize, create_surface::<2> as *const () as usize, create_surface::<3> as *const () as usize];
+        hook_dd_version(dd, 0);
         for (i, iid) in DD_IIDS.iter().enumerate() {
             let mut other: P = std::ptr::null_mut();
             if com!(dd, 0, fn(*const [u8; 16], *mut P) -> i32, iid, &mut other) >= 0 && !other.is_null() {
-                let enums = [enum_modes::<1> as *const () as usize, enum_modes::<2> as *const () as usize, enum_modes::<3> as *const () as usize];
-                patch_slot(other, DD_ENUM_DISPLAY_MODES, enums[i], &ORIG_ENUM_MODES[i + 1]);
-                patch_slot(other, DD_SET_DISPLAY_MODE, set_mode as *const () as usize, &ORIG_SET_MODE[i + 1]);
-                patch_slot(other, DD_GET_DISPLAY_MODE, gets[i], &ORIG_GET_MODE[i + 1]);
-                patch_slot(other, DD_CREATE_SURFACE, creates[i], &ORIG_CREATE_SURFACE[i + 1]);
-                patch_slot(other, DD_SET_COOPERATIVE_LEVEL, set_cooperative_level as *const () as usize, &SET_COOP);
+                hook_dd_version(other, i + 1);
                 com!(other, 2, fn() -> u32);
             }
         }
@@ -1090,12 +1135,10 @@ fn hook() -> bool {
         let emulation = !std::env::var("WAL_DDRAW_MODE_EMULATION").is_ok_and(|v| v.trim() == "0");
         if SCALE.load(Ordering::Relaxed) && crate::border::config().is_none() && emulation {
             emulate_mode(dd, surface);
-            if let Some(o) = crate::iat::hook("ddraw.dll", "DirectDrawCreate", dd_create as *const () as usize).filter(|&o| o != dd_create as *const () as usize) {
-                ORIG_DD_CREATE.store(o, Ordering::Relaxed);
-            }
-            if let Some(o) = crate::iat::hook("ddraw.dll", "DirectDrawCreateEx", dd_create_ex as *const () as usize).filter(|&o| o != dd_create_ex as *const () as usize) {
-                ORIG_DD_CREATE_EX.store(o, Ordering::Relaxed);
-            }
+            // in the DLLs the game loads later too (Heavy Gear II's hg2sim.dll: its 640x480
+            // picture in the screen's corner, unscaled)
+            crate::late_hooks::hook("ddraw.dll", "DirectDrawCreate", dd_create as *const () as usize, &ORIG_DD_CREATE);
+            crate::late_hooks::hook("ddraw.dll", "DirectDrawCreateEx", dd_create_ex as *const () as usize, &ORIG_DD_CREATE_EX);
         }
         com!(surface, 2, fn() -> u32);
         com!(dd, 2, fn() -> u32);
