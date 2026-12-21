@@ -577,6 +577,10 @@ struct Shadow {
 unsafe impl Send for Shadow {}
 
 static SHADOW: Mutex<Option<Shadow>> = Mutex::new(None);
+/// The primary the shadow stands for (0: none), read by `Release` without the lock: the
+/// shadow's own surfaces are released with `SHADOW` held, and Windows counts references per
+/// interface, so they reach 0 there too (the lock taken again: HG2's shell frozen).
+static SHADOW_PRIMARY: AtomicUsize = AtomicUsize::new(0);
 /// Set at the game's first `Lock` of the primary: its `Blt` / `BltFast` to it go to the shadow.
 static SHADOWING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -628,6 +632,7 @@ unsafe fn shadow_of(surface: P, v: usize, lock: bool) -> Option<P> {
         com!(created, 2, fn() -> u32);
         log!("ddraw: the game writes into the primary: a {}x{} surface stands for it, scaled onto it", size.0, size.1);
         *guard = Some(Shadow { surfaces, size, primary: surface as usize });
+        SHADOW_PRIMARY.store(surface as usize, Ordering::Relaxed);
     }
     if lock {
         SHADOWING.store(true, Ordering::Relaxed);
@@ -652,10 +657,11 @@ static ORIG_SURFACE_RELEASE: [AtomicUsize; 5] = [const { AtomicUsize::new(0) }; 
 unsafe extern "system" fn surface_release(surface: P) -> u32 {
     let original: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(orig(surface, SURFACE_RELEASE)) };
     let left = unsafe { original(surface) };
-    if left == 0 {
+    if left == 0 && surface as usize == SHADOW_PRIMARY.load(Ordering::Relaxed) {
         let mut guard = SHADOW.lock().unwrap();
         if guard.as_ref().is_some_and(|s| s.primary == surface as usize) {
             let shadow = guard.take().unwrap();
+            SHADOW_PRIMARY.store(0, Ordering::Relaxed);
             SHADOWING.store(false, Ordering::Relaxed);
             drop(guard);
             drop_shadow(shadow);
