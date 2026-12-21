@@ -6,6 +6,13 @@
 system: nesica
 name: Dariusburst Another Chronicle EX
 
+# The dump's dsound.dll is another loader's patcher (UPX, chains to the system DSOUND.dll):
+# on native Windows the game loads it from its folder and it rewrites the check of its
+# init.ini JVS flag (game.exe 0x413dac: je -> jne): the game ignored the I/O board, no
+# coin, start or test.
+# Wine's own dsound was used on Linux.
+hide: [dsound.dll]
+
 env:
   # encrypted data: crypto service with the Dariusburst key
   WAL_NESICA_KEY: darius
