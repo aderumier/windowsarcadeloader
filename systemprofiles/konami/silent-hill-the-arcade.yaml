@@ -7,6 +7,9 @@ system: konami
 name: "Silent Hill: The Arcade"
 
 payload_install: [libbms.dll]
+# A repack's dsound.dll (IndirectSound, DirectSound emulated over XAudio2) and its dsound.ini:
+# the system's DirectSound instead (Windows loads a game folder's dsound.dll first).
+hide: [dsound.dll, dsound.ini]
 
 env:
   # the network outputs' game name (DemulShooter's / U-Shoot's, their MAMEHooker .ini)
