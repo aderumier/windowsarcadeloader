@@ -166,7 +166,7 @@ static STRETCH: OnceLock<bool> = OnceLock::new();
 static GEOMETRY: OnceLock<(f32, f32)> = OnceLock::new();
 
 fn bezel() {
-    let Some(path) = BEZEL.get().filter(|p| !p.is_empty()) else { return };
+    let Some(path) = BEZEL.get().filter(|p| !matches!(p.as_str(), "" | "0" | "black")) else { return };
     let base = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())).unwrap_or_default();
     let image = match images_d3d11::read_image(&base.join(path)) {
         Ok(i) => i,

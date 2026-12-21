@@ -82,7 +82,8 @@ fn layout(width: f32, height: f32) {
 
 /// The dump's `bezel.png` beside the executable (RGBA rows), with the default layout.
 fn bezel() -> Option<(u32, u32, Vec<u8>)> {
-    if main_left() {
+    // `WAL_NO_BEZEL` (the launcher's `--no-bezel`): black above the touch screen
+    if main_left() || std::env::var("WAL_NO_BEZEL").is_ok_and(|v| v.trim() == "1") {
         return None;
     }
     let mut buf = [0u16; 260];

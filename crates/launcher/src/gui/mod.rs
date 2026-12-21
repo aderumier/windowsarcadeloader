@@ -39,6 +39,8 @@ use capture::InputEvent;
 
 /// `userprofiles/` file of the games' dumps: `<system>/<game>: <folder or SquashFS image>`.
 const GAMEDIRS: &str = "gamedirs.yaml";
+/// `userprofiles/` file of the GUI's global settings (`no_bezel`).
+const SETTINGS: &str = "settings.yaml";
 const LOG_LINES: usize = 400;
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -203,6 +205,8 @@ struct App {
     installed_only: bool,
     /// Launch with debug logs (`--debug`), this session only.
     debug_logs: bool,
+    /// Every game launched without its bezel artwork (`--no-bezel`), saved in [`SETTINGS`].
+    no_bezel: bool,
     selected: Option<usize>,
     game: Option<Selected>,
     gamedirs: BTreeMap<String, PathBuf>,
@@ -296,6 +300,7 @@ impl App {
         };
         drop(profiles);
         games.sort_by_key(|g| g.name.to_lowercase());
+        let no_bezel = read_settings(&root).no_bezel;
         let gamedirs = read_gamedirs(&root).unwrap_or_else(|e| {
             status = format!("{e:#}");
             BTreeMap::new()
@@ -328,6 +333,7 @@ impl App {
             filter: String::new(),
             installed_only: false,
             debug_logs: false,
+            no_bezel,
             selected: None,
             game: None,
             gamedirs,
@@ -886,6 +892,7 @@ impl App {
                 .arg("--root")
                 .arg(&self.root)
                 .args(self.debug_logs.then_some("--debug"))
+                .args(self.no_bezel.then_some("--no-bezel"))
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
@@ -1351,6 +1358,17 @@ impl App {
                         }
                         ui.checkbox(&mut self.debug_logs, "Debug logs")
                             .on_hover_text("Wine's errors, DXVK's messages and the game's own debug messages in the game's log (logs folder)");
+                        if ui
+                            .checkbox(&mut self.no_bezel, "No bezel")
+                            .on_hover_text("Every game: its bezel artwork replaced by black (saved)")
+                            .changed()
+                        {
+                            let settings = Settings { no_bezel: self.no_bezel };
+                            self.status = match write_settings(&self.root, &settings) {
+                                Ok(()) => format!("saved {}", self.root.join(USER_PROFILES).join(SETTINGS).display()),
+                                Err(e) => format!("{e:#}"),
+                            };
+                        }
                     }
                 }
             });
@@ -2451,6 +2469,25 @@ impl eframe::App for App {
             }
         });
     }
+}
+
+/// The GUI's global settings ([`SETTINGS`]).
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct Settings {
+    #[serde(default)]
+    no_bezel: bool,
+}
+
+fn read_settings(root: &Path) -> Settings {
+    let path = root.join(USER_PROFILES).join(SETTINGS);
+    std::fs::read_to_string(&path).ok().and_then(|t| serde_yaml_ng::from_str::<Option<Settings>>(&t).ok().flatten()).unwrap_or_default()
+}
+
+fn write_settings(root: &Path, settings: &Settings) -> Result<()> {
+    let path = root.join(USER_PROFILES).join(SETTINGS);
+    std::fs::create_dir_all(root.join(USER_PROFILES))?;
+    let text = serde_yaml_ng::to_string(settings)?;
+    std::fs::write(&path, format!("# Launcher GUI settings\n{text}")).with_context(|| format!("writing {}", path.display()))
 }
 
 fn read_gamedirs(root: &Path) -> Result<BTreeMap<String, PathBuf>> {

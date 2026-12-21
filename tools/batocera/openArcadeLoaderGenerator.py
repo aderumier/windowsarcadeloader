@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from configgen import Command
-from configgen.batoceraPaths import BATOCERA_ES_DIR, CONFIGS, USER_ES_DIR, configure_emulator, mkdir_if_not_exists
+from configgen.batoceraPaths import BATOCERA_ES_DIR, CONFIGS, USER_DECORATIONS, USER_ES_DIR, configure_emulator, mkdir_if_not_exists
 from configgen.controller import Controller, generate_sdl_game_controller_config
 from configgen.input import Input
 from configgen.generators.Generator import Generator
@@ -83,6 +83,29 @@ def _player_pads(controllers) -> str:
     return ';'.join(c.device_path for c in controllers if c.device_path)
 
 
+def _custom_bezel(system, rom) -> Path | None:
+    # The user's own bezel for this game: /userdata/decorations/<set>/games/<system>/<rom>.png,
+    # else .../games/<rom>.png (Batocera's game bezel names). <set>: ES's DECORATION setting,
+    # unset: any set holding one; "none": no custom bezel. The system and default bezels are
+    # not used: a game's picture is its own shape (4:3, 16:9, portrait...).
+    bezel = system.config.get('bezel')
+    if bezel == 'none':
+        return None
+    # a dump directory, or the mounted image (/var/run/squashfs/<image name>)
+    name = Path(rom).name if Path(rom).is_dir() else Path(rom).stem
+    if bezel:
+        sets = [USER_DECORATIONS / bezel]
+    elif USER_DECORATIONS.is_dir():
+        sets = sorted(d for d in USER_DECORATIONS.iterdir() if d.is_dir())
+    else:
+        sets = []
+    for directory in sets:
+        for png in (directory / 'games' / system.name / f'{name}.png', directory / 'games' / f'{name}.png'):
+            if png.is_file():
+                return png
+    return None
+
+
 def _yaml_scalar(value: str | bool) -> str:
     if isinstance(value, bool):
         return 'true' if value else 'false'
@@ -102,11 +125,13 @@ class OpenArcadeLoaderGenerator(Generator):
         return True
 
     # Gun games: the payload draws the Sinden frame itself (WAL_SINDEN_BORDER), so configgen
-    # draws neither its gun border overlay nor a MangoHUD bezel. Read after generate().
+    # draws neither its gun border overlay nor a MangoHUD bezel; a custom bezel (--bezel) is
+    # drawn by the payload too. Read after generate().
     _guns_borders_internal = False
+    _bezel_internal = False
 
     def supportsInternalBezels(self) -> bool:
-        return self._guns_borders_internal
+        return self._guns_borders_internal or self._bezel_internal
 
     def generate(self, system, rom, playersControllers, metadata, guns, wheels, gameResolution):
         if configure_emulator(rom):
@@ -212,6 +237,11 @@ class OpenArcadeLoaderGenerator(Generator):
         _logger.debug('openarcadeloader options %s:\n%s', layer, '\n'.join(lines))
 
         command = [str(WAL_DIR / 'arcade-loader'), 'run', str(rom), '--root', str(WAL_DIR), '--profile', str(layer)]
+        bezel = _custom_bezel(system, rom)
+        self._bezel_internal = bezel is not None
+        if bezel is not None:
+            _logger.debug('openarcadeloader custom bezel %s', bezel)
+            command += ['--bezel', str(bezel)]
         os.chdir(WAL_DIR)
         return Command.Command(
             array=command,
