@@ -18,6 +18,11 @@ use backhand::{FilesystemReader, InnerNode};
 
 use crate::config::{DUMP_EXT, is_dump_ext};
 
+/// fuse-overlayfs's inode numbers fitted in 32 bits (still unique: its own are its layers'
+/// small numbers moved above 2^32): a 32-bit game's stat / readdir fail with EOVERFLOW on
+/// larger ones (the Linux loader's: The Act's release lookup, Rockin Bowl-O-Rama's jukebox).
+const FUSE_INO32: &str = "ino32_t";
+
 pub const EXT: &str = "squashfs";
 
 pub fn is_image(path: &Path) -> bool {
@@ -169,7 +174,7 @@ impl Mount {
                 .context("mounting the image (install squashfuse, or run as root)")?;
             // the image's files as the user's: a non-root overlay cannot copy up a file of
             // another owner (an image packed on a NAS, uid 1026: Dream Raiders' EEPROM)
-            let options = format!("{options},squash_to_uid={},squash_to_gid={}", ids().0, ids().1);
+            let options = format!("{options},squash_to_uid={},squash_to_gid={},{FUSE_INO32}", ids().0, ids().1);
             run(Command::new("fuse-overlayfs").arg("-o").arg(&options).arg(&mount.merged))
                 .context("mounting its overlay (install fuse-overlayfs, or run as root)")?;
         } else {
@@ -198,6 +203,7 @@ impl Mount {
         }
         let options = overlay_options(&dir, &upper, &work);
         if fuse {
+            let options = format!("{options},{FUSE_INO32}");
             run(Command::new("fuse-overlayfs").arg("-o").arg(&options).arg(&merged))
                 .context("mounting the dump's overlay (install fuse-overlayfs, or run as root)")?;
         } else {
