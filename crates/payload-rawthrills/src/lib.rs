@@ -17,6 +17,8 @@
 //! * `dd.rs`: Dirty Drivin': its developer keyboard's floats and keys, the coin board's
 //!   callback, the switch latches.
 //! * `guitarhero.rs`: Guitar Hero Arcade EDITION: gamepad state from the two virtual sticks.
+//! * `tmnt.rs` (64-bit): Teenage Mutant Ninja Turtles: its dongle, RIO 2 board and game-rule
+//!   library answered through the Mono imports.
 //! * `frogger.rs`: Frogger (2011 "S" engine): the USB I/O board's open, IOCTLs and pipes, the
 //!   serial JAMMA button reports, the USB watchdog and the HASP dongle's imports stubbed out.
 //! * `D:\` (logs, personal bests) redirected to `WindowsLoader` (`WAL_RAWTHRILLS_DDRIVE`).
@@ -27,21 +29,38 @@
 
 #![allow(non_snake_case)]
 
+#[cfg(target_pointer_width = "32")]
 mod batman;
+#[cfg(target_pointer_width = "32")]
 mod cars;
+#[cfg(target_pointer_width = "32")]
 mod common;
+#[cfg(target_pointer_width = "32")]
 mod dd;
+#[cfg(target_pointer_width = "32")]
 mod frogger;
+#[cfg(target_pointer_width = "32")]
 mod h2o;
+#[cfg(target_pointer_width = "32")]
 mod injustice;
+#[cfg(target_pointer_width = "32")]
 mod injustice_binder;
+#[cfg(target_pointer_width = "32")]
 mod injustice_cards;
+#[cfg(target_pointer_width = "32")]
 mod injustice_overlay;
+#[cfg(target_pointer_width = "32")]
 mod guitarhero;
+#[cfg(target_pointer_width = "32")]
 mod rio;
+#[cfg(target_pointer_width = "32")]
 mod nicktoons_3dnow;
+#[cfg(target_pointer_width = "32")]
 mod sb2;
+#[cfg(target_pointer_width = "32")]
 mod sdaemon;
+#[cfg(target_pointer_width = "64")]
+mod tmnt;
 
 use std::ffi::c_void;
 
@@ -63,6 +82,10 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
         drive::init("WAL_RAWTHRILLS_DDRIVE", "WindowsLoader");
         reboot_init();
         let game = std::env::var("WAL_RAWTHRILLS_GAME").unwrap_or_default();
+        // TMNT, the only 64-bit game: its cabinet libraries answered through Mono's imports
+        #[cfg(target_pointer_width = "64")]
+        let _ = tmnt::init(game.trim());
+        #[cfg(target_pointer_width = "32")]
         if !frogger::init(game.trim()) && !guitarhero::init(game.trim()) && !h2o::init(game.trim()) && !injustice::init(game.trim()) && !sb2::init(game.trim()) && !dd::init(game.trim()) && !cars::init(game.trim()) && !batman::init(game.trim()) {
             sdaemon::init();
         }
@@ -84,9 +107,11 @@ unsafe extern "system" fn exit_windows_ex(flags: u32, _reason: u32) -> i32 {
     1
 }
 
+#[cfg(target_pointer_width = "32")]
 static EXIT_PROCESS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// `ExitProcess`: logged with the game addresses on the stack (who ends the game).
+#[cfg(target_pointer_width = "32")]
 unsafe extern "system" fn exit_process(code: u32) {
     let mut sp = 0usize;
     let at = &mut sp as *mut usize as usize;
@@ -106,6 +131,7 @@ unsafe extern "system" fn exit_process(code: u32) {
 }
 
 fn reboot_init() {
+    #[cfg(target_pointer_width = "32")]
     if let Some(o) = unsafe { wal_payload_common::iat::hook("kernel32.dll", "ExitProcess", exit_process as *const () as usize) } {
         EXIT_PROCESS.store(o, std::sync::atomic::Ordering::Relaxed);
     }

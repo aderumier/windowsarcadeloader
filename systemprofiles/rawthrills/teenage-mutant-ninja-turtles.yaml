@@ -3,9 +3,17 @@
 system: rawthrills
 name: Teenage Mutant Ninja Turtles
 
-# The patched IOManager reads the launcher's standard four-player input frame and
-# nothing else: the game's keyboard, mouse and joystick reads are disabled.
-# Cabinet volume: player 1's b7 / b8 (keyboard C / V).
+# The cabinet's dongle, RIO 2 board and game-rule library come from the payload (started with
+# the game: Mono resolves the game's imports through it); the real keyboard and mouse are
+# hidden from Unity. Cabinet volume: player 1's b7 / b8 (keyboard C / V).
+payload_loader: true
+
+env:
+  WAL_RAWTHRILLS_GAME: tmnt
+
+# full screen at the cabinet's 1920x1080 (the picture fitted to the screen by the payload)
+args: [-screen-fullscreen, "1", -screen-width, "1920", -screen-height, "1080"]
+
 native_map:
   b7: volup
   b8: voldown

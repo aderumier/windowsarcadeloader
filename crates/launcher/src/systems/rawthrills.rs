@@ -3,10 +3,11 @@
 //! Games SnoCross, Dirty Drivin', Cars, Guitar Hero Arcade EDITION, Frogger, Injustice Arcade).
 //!
 //! Most games read their JAMMA USB I/O board (HID) themselves and import no driver DLL to
-//! replace: the payload is started with the game through `wal-loader`. TMNT reads the common
-//! input socket in its patched Unity poll (`WAL.DirectInput.dll`, built from
-//! `tools/tmnt-direct-input/InputBridge.cs`); Guitar Hero Arcade feeds the game's internal guitar
-//! state from that same input stream.
+//! replace: the payload is started with the game through `wal-loader`. TMNT (64-bit Unity) gets
+//! its dongle, RIO 2 board and game-rule library from the payload through Mono's imports (dumps
+//! patched for the older managed bridge, `tools/tmnt-direct-input/InputBridge.cs`, still get
+//! `WAL.DirectInput.dll`); Guitar Hero Arcade feeds the game's internal guitar state from the
+//! input stream.
 //!
 //! Payload options (profile `env`):
 //! - `WAL_RAWTHRILLS_GAME`: `guitarhero` (Guitar Hero Arcade's internal inputs),
@@ -46,10 +47,14 @@ impl System for RawThrills {
     }
 
     fn payloads64(&self) -> Option<&'static [Payload]> {
-        // TMNT (the only 64-bit game): its patched Unity IOManager calls this managed input
-        // bridge, which reads the launcher's input socket. The launcher's copy replaces the
-        // dump's, so a dump patched with an older bridge gets the current one.
-        Some(&[Payload { file: "WAL.DirectInput.dll", install_as: "TMNT_Data/Managed/WAL.DirectInput.dll" }])
+        // TMNT (the only 64-bit game, profile `payload_loader`): the payload answers the cabinet
+        // libraries Mono imports (dongle, RIO 2 board, game rules). Dumps patched for the older
+        // managed input bridge call it from their Unity IOManager: the launcher's copy replaces
+        // the dump's.
+        Some(&[
+            Payload { file: "wal_rawthrills64.dll", install_as: "wal_rawthrills.dll" },
+            Payload { file: "WAL.DirectInput.dll", install_as: "TMNT_Data/Managed/WAL.DirectInput.dll" },
+        ])
     }
 
     fn hidden(&self) -> &'static [&'static str] {
