@@ -1,0 +1,40 @@
+# Crazy Tower (Adrenaline Amusements / Sarbakan, Unity 2022.3, Mono, 64-bit) - template,
+# override values in userprofiles/adrenaline/crazy-tower.yaml.
+# Up to four players around the cabinet's tabletop screen (its four views composed in one
+# picture), one button each: a floor dropped on the player's tower.
+# The payload emulates the cabinet's Kaboom Adrio four-feeder board, polled (coins, the players'
+# buttons, the operator's keypad, the ticket feeders), and its Matrix dongle (docs §6.3k); the
+# game's imports name the 32-bit libraries (the dump has the 64-bit ones: emulated whole).
+# Free play (WAL_ADRENALINE_FREEPLAY, else WAL_FREEPLAY): credits per game 0.
+system: adrenaline
+name: Crazy Tower
+
+dll_overrides:
+  # the game's pads (BFG: XInput, the joysticks of the template's other games): the payload
+  xinput1_3: "n,b"
+
+# the top two views upright (the game's CabinetLayout.RotateUpper player preference, default on:
+# turned for the players facing them across a table)
+registry: [systemprofiles/adrenaline/files/crazy-tower/layout.reg]
+
+# the players' buttons: the board's button 1 of each player (the 64-bit payload's defaults are
+# the gun games')
+native_map:
+  b1: start
+  start: start
+  b2: select
+  coin: coin
+  test: operator
+  service: operator
+  up: up
+  down: down
+
+controls:
+  b1: Drop (the player's button)
+  start: Drop (the player's button)
+  b2: Select (operator)
+  up: Up (operator)
+  down: Down (operator)
+  coin: Coin
+  test: Operator menu
+  service: Operator menu

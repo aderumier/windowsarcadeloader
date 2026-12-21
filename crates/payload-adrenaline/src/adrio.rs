@@ -24,7 +24,8 @@
 //!   `GetReadInputAdrio5` (`{ buttons, optos and coins, keypad }`, active low: a cleared bit is
 //!   pressed; coins: door n's coin 1 at bit 4 + 2n) every frame and on a coin's press reads the
 //!   door's counter (`GetCurrentCoinCountAdrio5`) plus one: the counter before that coin. The
-//!   two players' buttons are the keypad's up (player 1) and down (player 2).
+//!   two players' buttons are the keypad's up (player 1) and down (player 2). Crazy Tower
+//!   (64-bit) polls the same way, its four players' buttons the player buttons' (button 1).
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -338,6 +339,9 @@ extern "C" fn reset_coin_count(mask: u16) -> u8 {
 
 /// `GetReadInputAdrio5`: buttons, optos and coins, keypad; active low.
 extern "C" fn get_read_input(out: *mut [u16; 3]) -> u8 {
+    // Crazy Tower: polled every frame from its main thread
+    #[cfg(target_pointer_width = "64")]
+    crate::freeplay::frame();
     poll();
     let b = BOARD.lock().unwrap();
     let coins = (0..PLAYERS).filter(|&p| b.coin_held[p]).fold(0u16, |c, p| c | 1 << (4 + 2 * p));
