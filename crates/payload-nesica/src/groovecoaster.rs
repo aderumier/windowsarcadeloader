@@ -14,8 +14,11 @@
 //!   = player 2 start. All from player 1's virtual stick ([`switches`]): left booster = d-pad or
 //!   left stick, b1; right booster = right stick or b5-b8 (up, down, left, right), b2; Enter =
 //!   start, Select = b3.
-//! * GC2's free-play option is implemented by patching its known function at +0x203450. GC4 MAX
-//!   has a different executable layout and is deliberately not patched at that RVA.
+//! * The common free-play option is enabled when the system settings' coins-per-credit value is 0
+//!   (the test menu's FREE PLAY). For GC2, its four callers—the credit display, coin handling, and
+//!   start screens—ask the known function at +0x203450, which is patched to answer yes
+//!   (`mov al, 1; ret`). Off leaves the game's own setting. GC4 MAX has a different executable
+//!   layout and is deliberately not patched at that RVA.
 //! * NESiCAxLive's update downloader (`TtxUpdateDownloader.dll`, started by the game's NESYS
 //!   thread once certified): its `TtxUDLInit` waits forever on a lock of the DLL under Wine (the
 //!   NESYS thread stopped there, the boot never left the NOTICE screen). No update is delivered
