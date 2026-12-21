@@ -67,9 +67,16 @@ static TRACE: AtomicUsize = AtomicUsize::new(0);
 pub(crate) fn init() {
     state_trace::init();
     center::init();
-    // the satellite's LED board: written only
+    // the center and its satellites on other PCs (WAL_LINK): the MT network's UDP broadcasts
+    if wal_payload_common::link::init() > 0 {
+        log!("mprio: linked, cabinet {}", wal_payload_common::link::cabinet());
+    }
+    // the satellite's LED board (`cMprLedControl`): a frame of 4-byte LED records (the LED's
+    // number * 2 + 1, then its colour, every byte even) ended by 0xFF, sent when the LEDs
+    // change; the board acknowledges each frame with ACK (0x06), awaited 200 ms (15 missing:
+    // error 5101, the COM2 port's)
     if let Some(port) = std::env::var("WAL_TYPEX_MPR_LED_PORT").ok().filter(|p| !p.trim().is_empty()) {
-        serial::install_sink(port.trim());
+        serial::install(port.trim(), led);
     }
     let Some(port) = std::env::var("WAL_TYPEX_MPR_IO_PORT").ok().filter(|p| !p.trim().is_empty()) else { return };
     let dip = std::env::var("WAL_TYPEX_MPR_DIPSW").ok().and_then(|v| u32::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()).unwrap_or(0);
@@ -92,6 +99,10 @@ fn pressed(map: &ButtonMap<u32>, seat: usize) -> u32 {
     let mut bits = 0;
     map.for_each_pressed(&stick, |b| bits |= b);
     bits
+}
+
+fn led(data: &[u8]) -> Vec<u8> {
+    if data.contains(&0xFF) { vec![0x06] } else { Vec::new() }
 }
 
 fn process(data: &[u8]) -> Vec<u8> {

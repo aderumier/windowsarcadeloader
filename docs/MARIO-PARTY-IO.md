@@ -13,7 +13,19 @@ All boards speak text frames: the PC sends `/S` (or `/V`, version), its lines, `
 PC lines (LF): `LP`, `SW`, `ST:0,a,b`, `C<n>:a,b`, `Y<n>:a,b`, `H<n>:command,medals` for seats
 1-2. Board lines: `:V,<board>,<version>`, `DP:<lo>,<hi>` (DIP switches), `S<n>:state,on,off`
 (switch words, `tagSwBit`), `C<n>:0,medals` / `Y<n>:0,coins` (a change is added once),
-`H<n>:command,medals,paid,error`, `ST:0,0,0`. COM2 is the LED board, written only.
+`H<n>:command,medals,paid,error`, `ST:0,0,0`.
+
+COM2 is the LED board (`cMprLedControl`): binary frames of 4-byte LED records (LED number * 2 + 1,
+then its colour bytes, all even) ended by 0xFF, sent when the LEDs change; the board answers
+ACK (0x06) within 200 ms, 15 missing ones are error 5101 (COM2). The satellite's number (seats
+1-2, 3-4, 5-6) comes from a flags word, bit 1 satellite 2, bit 2 satellite 3 (likely the `DP`
+DIP switches).
+
+## Network
+
+The center and its satellites find each other by UDP broadcasts on port 10001: on one PC or
+across PCs they run linked (`WAL_LINK=1`, the center cabinet 1, `link.rs`); a satellite alone
+stops on error 4010 NETWORK TIMEOUT.
 
 ## Center (COM1 board MPRA, COM2 board MPRB)
 
