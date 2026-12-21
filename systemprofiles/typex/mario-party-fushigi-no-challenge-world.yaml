@@ -12,3 +12,5 @@ env:
   WAL_TYPEX_JVS_PORT: COM9
   # the center PC's backup board (MPRCenter.exe)
   WAL_TYPEX_ZEND_BACKUP: "1"
+  # the satellite needs its center (MPRCenter.exe, another cabinet or instance) on the network
+  WAL_LINK: "0"
