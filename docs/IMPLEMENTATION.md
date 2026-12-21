@@ -6895,37 +6895,57 @@ build), loaded by `payload_loader`.
 #### The House of the Dead: Remake
 
 MegaPixel's 2022 PC remake (`The House of the Dead Remake.exe`, Unity 2020.3 HDRP, Mono, 64-bit;
-the dump's build is Steam v1.0, `Assembly-CSharp.dll` MD5 70997cdf…) with the community arcade
-plugin (Argonlefou's, BepInEx 5 by Unity Doorstop: `winhttp` native; its
-`HotdRemake_ArcadePlugin_202204.dll` runs on this build, the 2022-07 one removes itself).
-`.windowsloader`: `The House of the Dead Remake.exe`. Board `hotdr` (`hotdr.rs`, x64 build),
-loaded by `payload_loader`.
+the dump's build is Steam v1.0 of April 2022, `Assembly-CSharp.dll` MD5 70997cdf…), unmodified:
+our arcade mode makes it an arcade game. `.windowsloader`: `The House of the Dead Remake.exe`.
+Board `hotdr` (`hotdr.rs`, x64 build), loaded by `payload_loader`.
 
-- **The plugin.** Arcade title and attract (its logo, PRESS START / FREEPLAY / INSERT COINS),
-  coins and credits, free play, continues with their countdown, the PC menus skipped, the
-  name entry and rankings, saves in the dump's `NVRAM\saveData.sav`. Its settings are
-  `ArcadeMod_Config.ini`, read at its `Awake`: the profile installs its own copy (the dump's
-  untouched), the payload (at the entry point) sets the input type, the resolution, free play
-  (`WAL_FREEPLAY`), the crosshairs (`WAL_CROSSHAIR`) and `WAL_HOTDR_*` (difficulty, lives,
-  credits, language, blood).
-- **Guns: DemulShooter's shared memory.** The plugin's MULTIPLAYER input (`InputType=1`) reads
-  both guns each frame from DemulShooter's `DemulShooter_MMF_Hotdra` (mutex
-  `DemulShooter_Mutex_Hotdra`): `f32` aim x / y per player (Unity's screen pixels, y from the
-  bottom) at 0 / 4 and 8 / 12, trigger bytes 16 / 17, reload bytes 18 / 19, its outputs from
-  20 on. The payload creates the same mapping and writes the 20 input bytes every 4 ms from
-  the virtual sticks (`demul.rs`'s `player_state`: the window's picture, the resolution's
-  pixels): the plugin writes the whole block back each frame, as it read it. A shot off the
-  screen (or with the gun off it) only reloads; the right button (b2) reloads.
+- **The arcade mode: a C# assembly of ours.** `tools/hotdr-arcade` (built by `build.sh` with
+  `mcs -sdk:4.5`, no game or Unity reference: the game by reflection), installed beside the
+  game as `WAL.HotdArcade.dll` (`payloads64`). The payload waits for Assembly-CSharp, loads it
+  into the game's Mono (`Mono::load_assembly`) and calls `WAL.HotdArcade.Arcade.Init` with its
+  helpers and its block. It replaces the community arcade plugin (BepInEx), whose behaviour was
+  the reference (no code or pictures of it): arcade title and attract (the title's videos,
+  PRESS START / FREE PLAY / INSERT COIN and the credits, the arcade leaderboard between the
+  clips), coins and credits, free play, start and join from the title, joins and continues in
+  the game (a countdown per player, one for both, then GAME OVER), start skipping the
+  cutscenes, the level's end and rank closing themselves, the agent name (shot letters, start
+  confirms, AAA by default) saved in the arcade leaderboard, the PC menus, pause, focus pause,
+  hints, achievements and the controller popup off, saves in the game's `NVRAM\saveData.sav`.
+- **Hooks without Harmony.** Unity's Mono has no `DynamicMethod.EmitCalli`, so the prefixes and
+  postfixes are a native stub of the payload (`mono::hook_at`): it saves the arguments
+  (`rcx`, `rdx`, `r8`, `r9`, `xmm0`..`3`, the stack ones), calls the C# prefix with them and the
+  frame's address (a prefix rewrites an argument there), returns the prefix's value unless it
+  is `RUN_ORIGINAL` (`i64::MIN`), else runs the original (its first instructions copied to a
+  trampoline) and the postfix with its result. The C# side (`Detour.Hook`) marks the method
+  NoInlining, compiles it, and passes its code and the hooks' (`MethodHandle`); a struct
+  return of more than 8 bytes counts its hidden buffer. Its per-frame work (inputs, timers,
+  lamps, our coroutines) runs in a prefix of `MP_ApplicationManager.Update`.
+- **Settings.** Set on the save data when it is loaded (`onLoadingDataFinished`): the picture
+  (`WAL_HOTDR_WIDTH` / `_HEIGHT`, the payload's: the screen's or `WAL_HOTDR_RESOLUTION`, a full
+  screen window), sound, language, no aim assist / auto reload, the crosshairs
+  (`WAL_CROSSHAIR` as `WAL_HOTDR_CROSSHAIRS`), the arcade playthrough (original, competitive,
+  classic score); free play (`WAL_FREEPLAY` as `WAL_HOTDR_FREEPLAY`), difficulty, lives,
+  credits, language and blood from `WAL_HOTDR_*`.
+- **Guns: the payload's block.** 64 bytes of the payload: per player the aim `f32` x / y
+  (Unity's screen pixels, y from the bottom) at 0 / 4 and 8 / 12, trigger bytes 16 / 17,
+  reload bytes 18 / 19, written every 4 ms from the virtual sticks (`demul.rs`'s
+  `player_state`: the window's picture, the resolution's pixels); the arcade mode reads them
+  each frame (its `handleSendingInput`: aim, a shot per press, reload). A shot off the screen
+  (or with the gun off it) only reloads; the right button (b2) reloads. Outputs from byte 32:
+  start lamps, lives, ammo, credits (`P1_LmpStart`, `P1_Life`, `P1_Ammo`, `Credits`), the
+  recoil and damage pulses (`P1_CtmRecoil`, `P1_Damaged`) set by the arcade mode, sent and
+  cleared by the payload.
 - **Keys.** Start `1` / `2`, coin `5`: Unity's keys, posted to the window (`demul.rs`'s
-  `update_keys`, player 2's start by `WAL_DEMUL_KEYS_P2`); the trigger is start too (game
-  start, join, continue, cutscene skip). The real keyboard and mouse are filtered, Rewired's
+  `update_keys`, player 2's start by `WAL_DEMUL_KEYS_P2`), read by the arcade mode; the trigger
+  is start too (game start, join, continue, cutscene skip). The real keyboard and mouse are
+  filtered, Rewired's
   DirectInput is the payload's fake (`WAL_DINPUT_DISABLE`).
 - **Resolution: 1280x720 (`WAL_HOTDR_RESOLUTION`).** At 1920x1080 the game reset an AMD iGPU
   (Radeon 860M, RADV) at its first loading screen, with or without the plugin: an `amdgpu` gfx
   ring timeout from DXVK's submit thread, no VM fault. `RADV_DEBUG=hang` showed the draw: a
   full screen triangle whose pixel shader loops 8192 samples (a GGX BRDF integration) over a
   1920x1080 target, longer than the kernel's timeout on 8 CUs (not `nodcc`, `syncshaders`,
-  `zeroWorkgroupMemory`, `-force-gfx-direct`, the plugin's graphics settings). At 1280x720 no
+  `zeroWorkgroupMemory`, `-force-gfx-direct`, lower graphics settings). At 1280x720 no
   reset; Unity scales the picture to the screen and the guns aim in its pixels
   (`WAL_DEMUL_RESOLUTION`, set by the payload). The option offers 1600x900 and 1920x1080 for
   stronger GPUs.
@@ -11771,7 +11791,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump, a Linux
 | `mad-bullets` | Mad Bullets | arcadepc | user 100% (2026-11-10), 1 gun | Ironbird's PC shooting game (OpenGL, 32-bit, §6.3i): the gun plays its mouse (window messages), the crosshair drawn by the payload over its picture (the game's cursor hidden), OpenAL from winetricks, reload = a click on the bullet belt (b2 or a shot off the screen), Escape on start |
 | `pull-the-trigger` | Pull The Trigger | arcadepc | user 100% (2026-11-10), 1 gun | Digital Silkroad's shooter (OpenGL, 32-bit, §6.3i): the dump's decrypted `PTW-BootTest.exe` + community `PttBootTest.dll` (MP4 videos, FREEPLAY), the gun plays its mouse and keys (COM2 board absent), free play = price 0, the library's window on the screen's 4:3 with the dump's bezel (unmanaged), crosshair, native DirectMusic |
 | `the-house-of-the-dead-3` | The House of the Dead 3 | arcadepc | user 100% (2026-11-10), 2 guns | SEGA's PC release (Direct3D 8, 32-bit, §6.3i) with the community ArcadeMod 7.0, whose patches the payload applies itself (its sprites read from the dump's .NET launcher); the guns written into the game's input blocks (DemulShooter's), start / coin as its window keys, saves beside the executable, the 4:3 picture windowed on the screen |
-| `the-house-of-the-dead-remake` | The House of the Dead: Remake | arcadepc | user 100% (2026-11-10), 2 guns | MegaPixel's PC remake (Unity 2020.3 HDRP, Mono, 64-bit, §6.3i, board `hotdr`) with the community arcade plugin (BepInEx): the guns written into the plugin's DemulShooter shared memory, start / coin as its Unity keys (the trigger is start too, right button reload), its ini set at start (free play, crosshairs, difficulty, lives, credits, language), 1280x720 picture (an iGPU's reset at 1920x1080) |
+| `the-house-of-the-dead-remake` | The House of the Dead: Remake | arcadepc | user 100% (2026-11-10), 2 guns | MegaPixel's PC remake (Unity 2020.3 HDRP, Mono, 64-bit, §6.3i, board `hotdr`) unmodified, made an arcade game by our C# arcade mode (`tools/hotdr-arcade`, loaded into its Mono by the payload, native prefix / postfix hooks): attract, credits, free play, joins, continues, guns from the payload's block, outputs; start / coin as Unity keys (the trigger is start too, right button reload), 1280x720 picture (an iGPU's reset at 1920x1080) |
 | `plants-vs-zombies-the-last-stand` | Plants vs. Zombies: The Last Stand | arcadepc | user 100% (2026-11-10), 1 gun | Hollywood Gaming's redemption game (Shell Direct3D 9 + Unity 4.3, 32-bit, §6.3i, board `pvz`): the Shell patched as the community did, the game started with the payload, the gun plays its mouse (no BepInEx plugin), the Shell's START button and coin meter from the sticks (the trigger is start too), portrait 1080x1920 fitted with the dump's bezel |
 | `savage-quest` | Savage Quest | arcadepc | user 100% (2026-11-10), 1 player | Immersia's DOS game (DOS4GW, Glide, §6.3i, board `savagequest`) in the community `winsavage.exe` loader with the dump's dgVoodoo: the payload is its XInput pad (stick axes swapped, bite, roar, run, start), the real keyboard filtered; free play from the dump's settings, no coins / operator menu (Gandalf serial board not emulated) |
 | `pop-moto` | Pop Moto | arcadepc | user 100% (2026-11-10), 1 player (handlebar, throttle, item) | Tecway's motorbike racing game (3D GameStudio, Direct3D 9, 32-bit, §6.3i): the payload is its `USB_board.dll` (handlebar, throttle lever, keys, coins) and patches the engine's scripts as the community library, no server, free play as the game's free mode |

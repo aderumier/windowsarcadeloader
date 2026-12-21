@@ -297,22 +297,26 @@ fn patch_game() {
         let replaced = m.replace(getter, persistent_data_path as *const () as usize);
         log!("dcop: persistentDataPath {path} ({replaced})");
     }
-    let field = |class: &str, name: &str| m.offset(m.field(m.class(image, "", class), name));
-    let _ = OFFSETS.set([field("GunScript", "gunEnabled"), field("GunScript", "ammoCount"), field("LifeTracker", "lifes")]);
-    let arduino: extern "C" fn(P, P, i32, i32) = arduino_write;
-    let hooks = [
-        m.prefix(m.method(m.class(image, "", "GunScript"), "Update", 0), gun_update),
-        m.prefix(m.method(m.class(image, "", "LifeTracker"), "Update", 0), life_update),
-        m.prefix(m.method(m.class(image, "Uduino", "UduinoManager"), "arduinoWrite", 5), unsafe {
-            std::mem::transmute::<extern "C" fn(P, P, i32, i32), extern "C" fn(P)>(arduino)
-        }),
-    ];
-    log!("dcop: outputs hooked (gun, lives, Arduino: {hooks:?})");
-    let screen = m.class(core, "UnityEngine", "Screen");
-    let set_resolution = method_by_signature(screen, c":SetResolution(int,int,bool)");
-    SET_RESOLUTION.store(set_resolution as usize, Ordering::Relaxed);
-    let hooked = m.prefix(m.method(m.class(image, "", "PauseGame"), "Update", 0), pause_update);
-    log!("dcop: the 1920x1080 picture at the first frame ({hooked})");
+    // the Mono prefixes: x86-64 only (the game is 64-bit)
+    #[cfg(target_arch = "x86_64")]
+    {
+        let field = |class: &str, name: &str| m.offset(m.field(m.class(image, "", class), name));
+        let _ = OFFSETS.set([field("GunScript", "gunEnabled"), field("GunScript", "ammoCount"), field("LifeTracker", "lifes")]);
+        let arduino: extern "C" fn(P, P, i32, i32) = arduino_write;
+        let hooks = [
+            m.prefix(m.method(m.class(image, "", "GunScript"), "Update", 0), gun_update),
+            m.prefix(m.method(m.class(image, "", "LifeTracker"), "Update", 0), life_update),
+            m.prefix(m.method(m.class(image, "Uduino", "UduinoManager"), "arduinoWrite", 5), unsafe {
+                std::mem::transmute::<extern "C" fn(P, P, i32, i32), extern "C" fn(P)>(arduino)
+            }),
+        ];
+        log!("dcop: outputs hooked (gun, lives, Arduino: {hooks:?})");
+        let screen = m.class(core, "UnityEngine", "Screen");
+        let set_resolution = method_by_signature(screen, c":SetResolution(int,int,bool)");
+        SET_RESOLUTION.store(set_resolution as usize, Ordering::Relaxed);
+        let hooked = m.prefix(m.method(m.class(image, "", "PauseGame"), "Update", 0), pause_update);
+        log!("dcop: the 1920x1080 picture at the first frame ({hooked})");
+    }
 }
 
 pub fn init(unity: usize) {

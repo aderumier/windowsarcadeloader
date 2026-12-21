@@ -37,7 +37,11 @@ impl System for ArcadePc {
     }
 
     fn payloads64(&self) -> Option<&'static [Payload]> {
-        Some(&[Payload { file: "wal_arcadepc.dll", install_as: "xinput1_3.dll" }])
+        Some(&[
+            Payload { file: "wal_arcadepc.dll", install_as: "xinput1_3.dll" },
+            // The House of the Dead: Remake's arcade mode (C#, loaded by the payload)
+            Payload { file: "WAL.HotdArcade.dll", install_as: "WAL.HotdArcade.dll" },
+        ])
     }
 
     fn hidden(&self) -> &'static [&'static str] {

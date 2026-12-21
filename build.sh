@@ -52,5 +52,8 @@ install_file "target/x86_64-pc-windows-gnu/$PROFILE/wal-loader.exe" dist/payload
 # TMNT's managed input bridge (Mono's C# compiler, .NET 2.0 profile as the game's Unity)
 mcs -target:library -sdk:2 -out:dist/payloads/WAL.DirectInput.dll.tmp tools/tmnt-direct-input/InputBridge.cs
 mv -f dist/payloads/WAL.DirectInput.dll.tmp dist/payloads/WAL.DirectInput.dll
+# The House of the Dead: Remake's arcade mode (loaded by the arcadepc payload into the game's Mono)
+mcs -target:library -sdk:4.5 -optimize -out:dist/payloads/WAL.HotdArcade.dll.tmp tools/hotdr-arcade/*.cs
+mv -f dist/payloads/WAL.HotdArcade.dll.tmp dist/payloads/WAL.HotdArcade.dll
 echo "built: dist/arcade-loader dist/payloads/"
 ls dist/payloads
