@@ -78,7 +78,8 @@ usage:
       Without a game: the frontend window (every game, its controls mapped per device into
       its user profile, its dump folder, launch).
   arcade-loader [run] <dump> [--root DIR] [--profile FILE]... [--dry-run] [--input-script FILE]
-                  [--no-input] [--headless] [--debug]
+                  [--no-input] [--headless] [--debug] [--no-bezel]
+                  [--bezel IMAGE]
       Launch a game. <dump> is a game dump directory holding a <gameid>.windowsloader
       file (the executable path relative to the dump root), that file, or the dump packed
       as a SquashFS image (<name>.squashfs, mounted with an overlay for its writes in
@@ -93,6 +94,11 @@ usage:
       gamescope screen size, else 1920x1080). Both for background test runs.
       --debug: debug logs (Wine's errors and exceptions, DXVK's and vkd3d's messages, the
       game's own debug messages) in the game's log.
+      --no-bezel: no bezel artwork, plain black around the picture (also WAL_NO_BEZEL=1 in
+      the launcher's environment).
+      --bezel IMAGE: that image (PNG, JPEG, a 16:9 frame with a transparent or black opening)
+      as the game's bezel, over the profile's (and over --no-bezel). Shown where the game's
+      picture does not fill the screen.
   arcade-loader input-test [<dump> | <gameid>] [--root DIR]
       Print the virtual arcade sticks while you press buttons.
   arcade-loader show <dump> | <gameid> [--root DIR]
@@ -115,6 +121,8 @@ struct Args {
     no_input: bool,
     headless: bool,
     debug: bool,
+    no_bezel: bool,
+    bezel: Option<PathBuf>,
     /// Split screen: this launcher runs that instance (`--split-instance <n>`, started by the
     /// split screen's own launcher).
     split_instance: Option<u8>,
@@ -123,7 +131,7 @@ struct Args {
 }
 
 fn parse_args() -> Result<Args> {
-    let mut args = Args { command: "run".into(), profile: None, root: None, layers: Vec::new(), dry_run: false, script: None, no_input: false, headless: false, debug: false, split_instance: None, rest: Vec::new() };
+    let mut args = Args { command: "run".into(), profile: None, root: None, layers: Vec::new(), dry_run: false, script: None, no_input: false, headless: false, debug: false, no_bezel: false, bezel: None, split_instance: None, rest: Vec::new() };
     let mut positional = Vec::new();
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -134,6 +142,14 @@ fn parse_args() -> Result<Args> {
             "--no-input" => args.no_input = true,
             "--headless" => args.headless = true,
             "--debug" => args.debug = true,
+            "--no-bezel" => args.no_bezel = true,
+            "--bezel" => {
+                let image = PathBuf::from(it.next().context("--bezel needs an image")?);
+                if !image.is_file() {
+                    bail!("--bezel: {} not found", image.display());
+                }
+                args.bezel = Some(std::path::absolute(&image)?);
+            }
             "--split-instance" => {
                 let n: u8 = it.next().context("--split-instance needs a number")?.parse().context("--split-instance")?;
                 if !(1..=split::MAX).contains(&n) {
@@ -250,7 +266,7 @@ fn real_main() -> Result<()> {
         _ => {
             let script = args.script.as_deref().map(script::Script::load).transpose()?;
             #[cfg_attr(unix, allow(unused_mut))]
-            let mut opts = RunOptions { dry_run: args.dry_run, no_input: args.no_input, headless: args.headless, debug: args.debug, instance: args.split_instance, in_image: None };
+            let mut opts = RunOptions { dry_run: args.dry_run, no_input: args.no_input, headless: args.headless, debug: args.debug, no_bezel: args.no_bezel || std::env::var(NO_BEZEL_ENV).is_ok_and(|v| matches!(v.trim(), "1" | "true" | "on")), bezel: args.bezel.clone(), instance: args.split_instance, in_image: None };
             let image = Path::new(dump()?);
             // split screen: an instance of the game per player, each a launcher of its own
             if args.split_instance.is_none() && !args.dry_run {
@@ -554,6 +570,10 @@ struct RunOptions {
     headless: bool,
     /// Debug logs (`--debug`).
     debug: bool,
+    /// No bezel artwork (`--no-bezel`): black around the picture.
+    no_bezel: bool,
+    /// The user's bezel image (`--bezel`), over the profile's.
+    bezel: Option<PathBuf>,
     /// Split screen: the instance this launcher runs.
     instance: Option<u8>,
 }
@@ -572,11 +592,55 @@ fn debug_logs(wine: &mut wine::Wine) {
     eprintln!("launcher: debug logs");
 }
 
+/// `--no-bezel` set in the launcher's environment (a frontend's global setting).
+const NO_BEZEL_ENV: &str = "WAL_NO_BEZEL";
+
+/// `--no-bezel`: the profile's bezel artwork replaced by black. `WAL_BEZEL`'s image becomes
+/// plain black strips (its window or border composition kept: the picture stays where the
+/// bezel put it), the Direct3D 9 letterbox's (`WAL_D3D9_BEZEL`, maimai's) is dropped (black
+/// bars), Type X's elevator wall off; the payloads' own artwork (`WAL_NO_BEZEL`: Bishi Bashi
+/// Channel's `bezel.png`) skipped.
+fn no_bezel(wine: &mut wine::Wine, env: &std::collections::BTreeMap<String, String>) {
+    let set = |k: &str| env.get(k).is_some_and(|v| !matches!(v.trim(), "" | "0" | "black"));
+    if set("WAL_BEZEL") {
+        wine.set_env("WAL_BEZEL", "black");
+        wine.set_env("WAL_BEZEL_FIT", "0");
+    }
+    for k in ["WAL_D3D9_BEZEL", "WAL_RINGEDGE_MAIMAI_BEZEL"] {
+        if env.contains_key(k) {
+            wine.set_env(k, "");
+        }
+    }
+    wine.set_env("WAL_TYPEX_BEZEL", "0");
+    wine.set_env(NO_BEZEL_ENV, "1");
+    eprintln!("launcher: no bezel (black)");
+}
+
+/// `--bezel <image>`: the user's image as the game's bezel, over the profile's (its opening fit
+/// off: a frontend's 16:9 frame, its opening already where the picture is): the strips around
+/// the game's window (`WAL_BEZEL`), the Direct3D 9 letterbox's (`WAL_D3D9_BEZEL`, the profiles
+/// letterboxing with `WAL_D3D9_ASPECT`).
+fn custom_bezel(wine: &mut wine::Wine, env: &std::collections::BTreeMap<String, String>, image: &Path) {
+    let path = wine.windows_path(image);
+    wine.set_env("WAL_BEZEL", &path);
+    wine.set_env("WAL_BEZEL_FIT", "0");
+    if env.contains_key("WAL_D3D9_ASPECT") || env.contains_key("WAL_D3D9_BEZEL") || env.contains_key("WAL_RINGEDGE_MAIMAI_BEZEL") {
+        wine.set_env("WAL_D3D9_BEZEL", &path);
+        if env.contains_key("WAL_RINGEDGE_MAIMAI_BEZEL") {
+            wine.set_env("WAL_RINGEDGE_MAIMAI_BEZEL", &path);
+        }
+    }
+    eprintln!("launcher: bezel {}", image.display());
+}
+
 fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> Result<()> {
     // the game's log (the launcher's messages, the payload's lines)
     let log = if opts.dry_run { None } else { logs::start(&format!("{}{}", profile.slug(), split::suffix(opts.instance))) };
     // a Linux loader game: no Wine
     if profile.system == linuxloader::SYSTEM {
+        if opts.bezel.is_some() || opts.no_bezel {
+            eprintln!("launcher: --bezel / --no-bezel: not for Linux loader games");
+        }
         return linuxloader::run(profile, opts, script);
     }
     let border = sinden::select(profile)?;
@@ -921,6 +985,11 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     };
     for (k, v) in &profile.env {
         wine.set_env(k, &screen_placeholders(v, screen, &profile.env));
+    }
+    if let Some(image) = &opts.bezel {
+        custom_bezel(&mut wine, &profile.env, image);
+    } else if opts.no_bezel {
+        no_bezel(&mut wine, &profile.env);
     }
     // native Windows: no gamescope, the payload's window takes its place (see
     // `gamescope_window`)
