@@ -305,6 +305,12 @@ mod center {
         balls.command = (a, b);
         log!("mprio: roulette command {a:x},{b:x} ({} balls fallen)", balls.fallen);
         if a == 9 {
+            // a round counts its balls up (`9,1` .. `9,n`) and ends with `9,0`: the next round
+            // starts again from `9,1` (counting on, no ball fell: error 2400, ROULETTE BALL STACK)
+            if b == 0 || b <= balls.fallen {
+                balls.fallen = 0;
+                balls.next = None;
+            }
             if balls.fallen < b {
                 balls.next = Some(std::time::Instant::now() + ROLL);
             }
