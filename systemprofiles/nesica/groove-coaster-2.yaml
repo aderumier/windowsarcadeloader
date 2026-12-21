@@ -19,6 +19,10 @@ env:
   # C:\TypeXZEROTemp.dat (created with zeros when missing; without the reader: error 302)
   WAL_NESICA_RFID_SECURITY: "1"
   WAL_NESICA_RFID_KEY_FILE: C:\TypeXZEROTemp.dat
+  # The GUI's card (always on the reader otherwise): the title starts a game by itself when a
+  # card is on the reader, so no attract. Put on by a press, taken off at the end of the credit
+  # (NESYS game end) for 10 s at least.
+  WAL_NESICA_CARD_TAKE_OFF: "10"
   # Its 720x1280 window, then a 720x1280 full screen mode (none of the monitor's: "GW_ERR_DX_DEVICE",
   # PCMain.cpp 403): a borderless 9:16 window centered on the screen, its device windowed
   WAL_D3D9_WINDOWED_SIZE: 720x1280
