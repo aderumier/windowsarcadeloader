@@ -11,7 +11,8 @@
 //! * coins: the FastIO coin counter (every player's coin), consumed by `NxL2DecreaseCoinCount`;
 //! * settings: `NxL2Get/SetGameSetting*`, `NxL2GetSystemSetting*` by name, from built-in
 //!   defaults, `WAL_NXL2_SETTINGS=Name=value,...` (profile), then the values the game saved
-//!   (test menu) in `nxl2-settings.txt` of the D: data folder;
+//!   (test menu) in `nxl2-settings.txt` of the D: data folder, then, with the common free play
+//!   option on, the profile's free play settings (`WAL_NXL2_FREEPLAY=Name=value,...`);
 //! * card: the `card` virtual input's card (`rfid.rs`, `WAL_NESICA_CARD_ID`) is read when the
 //!   game requests one;
 //! * no auto end, no store closing time, no network.
@@ -85,6 +86,14 @@ fn with_settings<R>(f: impl FnOnce(&mut BTreeMap<String, i32>) -> R) -> R {
         }
         if let Ok(saved) = std::fs::read_to_string(save_path()) {
             parse_into(&mut map, &saved, '\n');
+        }
+        // the common free play option: the game's free play settings (`WAL_NXL2_FREEPLAY`, its
+        // profile's, e.g. `CoinCreditCoin=0`) over the saved ones; off: the test menu's
+        if wal_payload_common::free_play("WAL_NESICA_FREEPLAY") == Some(true) {
+            if let Ok(spec) = std::env::var("WAL_NXL2_FREEPLAY") {
+                parse_into(&mut map, &spec, ',');
+                log!("nxl2: free play ({spec})");
+            }
         }
         log!("nxl2: settings {map:?}");
         map
