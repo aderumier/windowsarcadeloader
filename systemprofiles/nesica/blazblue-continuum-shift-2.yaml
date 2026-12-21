@@ -7,6 +7,20 @@ name: BlazBlue Continuum Shift II
 # Dinput8.dll of the dump is Microsoft's: use wine's.
 hide: [dinput8.dll]
 
+env:
+  # free play (the common option) set in the system settings the game loads (bbcs2.rs)
+  WAL_NESICA_GAME: bbcs2
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins (the test menu's FREE PLAY). Off: the game's own coin
+          setting. Batocera: FREE PLAY in the game's advanced settings.
+
 # Buttons A B C D = b1-b4 (default mapping).
 
 # Control names (the GUI's mapping rows).
