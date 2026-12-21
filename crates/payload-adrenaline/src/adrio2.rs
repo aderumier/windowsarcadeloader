@@ -15,6 +15,9 @@
 //! - **Tickets.** `SetTicketFeederTicketToFeedCount(count 1, count 2)` sets the feeders' target
 //!   counts, `GetTicketFeederCount` reports the fed counts and empty flags (a ticket every
 //!   100 ms up to them, never empty), `ResetTicketFeeder` zeroes both.
+//! - **Free play** (`WAL_ADRIO2_FREEPLAY=1`, Snaky Tickets): the template's operator setting
+//!   (`freeplay.rs`) set from the board functions the game's main thread calls: `SetLedDisplay`
+//!   (the operator settings loaded or left), the feeders' and coin counters' reads.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -120,6 +123,20 @@ unsafe fn write<T>(p: *mut T, v: T) {
     }
 }
 
+/// Free play from the main thread's board calls (`WAL_ADRIO2_FREEPLAY=1`).
+fn free_play() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("WAL_ADRIO2_FREEPLAY").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// `SetLedDisplay`: the operator settings loaded or left; free play set now.
+extern "C" fn set_led_display(_value: u16) -> u8 {
+    if free_play() {
+        crate::freeplay::now();
+    }
+    NO_ERROR
+}
+
 /// The functions without results: no error.
 extern "C" fn ok() -> u8 {
     NO_ERROR
@@ -145,6 +162,9 @@ extern "C" fn get_keypad_count(out: *mut [u16; 4]) -> u8 {
 }
 
 extern "C" fn get_ticket_to_feed(c1: *mut u16, c2: *mut u16) -> u8 {
+    if free_play() {
+        crate::freeplay::frame();
+    }
     let b = BOARD.lock().unwrap();
     unsafe {
         write(c1, b.to_feed[0]);
@@ -160,6 +180,9 @@ extern "C" fn set_ticket_to_feed(c1: u16, c2: u16) -> u8 {
 }
 
 extern "C" fn get_ticket_feeder_count(c1: *mut u16, empty1: *mut u16, c2: *mut u16, empty2: *mut u16) -> u8 {
+    if free_play() {
+        crate::freeplay::frame();
+    }
     let b = BOARD.lock().unwrap();
     unsafe {
         write(c1, b.fed[0]);
@@ -187,6 +210,9 @@ extern "C" fn get_current_coin_count(c1: *mut u16, c2: *mut u16) -> u8 {
 }
 
 extern "C" fn reset_coin_count(c1: *mut u16, c2: *mut u16) -> u8 {
+    if free_play() {
+        crate::freeplay::frame();
+    }
     BOARD.lock().unwrap().coins = [0; 2];
     unsafe {
         write(c1, 0);
@@ -239,8 +265,9 @@ pub fn resolve(name: &str) -> Option<usize> {
         "GetEventMask" => get_event_mask as *const () as usize,
         "GetIRDetectorCount" => get_ir_detector_count as *const () as usize,
         "GetSteeringPosition" => get_steering_position as *const () as usize,
-        // event mask, outputs, LED display, diagnostics, steering, IR detectors, wheel spinner
-        "SetEventMask" | "SetOutput" | "ClearOutput" | "SetExtendedOutput" | "ClearExtendedOutput" | "SetDiagnosticState" | "SetLedDisplay" | "InitSteeringKickStart"
+        "SetLedDisplay" => set_led_display as *const () as usize,
+        // event mask, outputs, diagnostics, steering, IR detectors, wheel spinner
+        "SetEventMask" | "SetOutput" | "ClearOutput" | "SetExtendedOutput" | "ClearExtendedOutput" | "SetDiagnosticState" | "InitSteeringKickStart"
         | "GetSteeringStatus" | "SetSteeringParameters" | "SetSteeringUpdateRate" | "SetIRDetectorCount" | "StartIRDetector" | "StartWheelSpinner" => {
             ok as *const () as usize
         }

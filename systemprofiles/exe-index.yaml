@@ -428,6 +428,7 @@
 - {game: skullgirls-2nd-encore, exe: game.exe, size: 4203520, md5: 196bba14ca630f4793c81f9a046bb654}
 - {game: skycurser, exe: runner, size: 4372092, md5: 50c15eb0f986f4ae621e3b1f2988d168}
 - {game: skylanders-cloud-patrol, exe: Skylanders.exe, size: 10512896, md5: 33b949272bc3821698f8241f103b9521}
+- {game: snaky-tickets, exe: Sneaky-Snake.exe, size: 9037312, md5: 55cba7981b162cf98c3dd31fe9b99ebe}
 - {game: snk-heroines, exe: Game/game.exe, size: 14088192, md5: 406c003a084bb19ede121498d02befbb}
 - {game: sonic-blast-heroes, exe: game_release.exe, size: 3506176, md5: 0f8f04db4315e31c3180ee8d608d4e65}
 - {game: sonic-dash-extreme, exe: exe/SonicDash_R_Ring.exe, size: 5947392, md5: 595227ac3f86b880aa6827544105ba9a}

@@ -1,0 +1,48 @@
+# Snaky Tickets (Adrenaline Amusements, Unity 5.2, Mono, 32-bit) - template, override values in
+# userprofiles/adrenaline/snaky-tickets.yaml.
+# Two players, a joystick each (a snake steered on the floor, a player joins by moving it).
+# The payload emulates the cabinet's Kaboom Adrio two-feeder board (coins, the operator's
+# keypad, the ticket feeders), its Matrix dongle (docs §6.3k) and its joysticks (the game's
+# keys, WAL_ADRENALINE_STICK_KEYS: the cabinet's BFG pads are absent, XInput not connected).
+# The dump's executable is packed and decrypts Assembly-CSharp.dll when Mono reads it.
+system: adrenaline
+name: Snaky Tickets
+
+dll_overrides:
+  # Unity loads xinput1_3.dll at start: the payload
+  xinput1_3: "n,b"
+
+# loaded at the executable's entry point
+payload_loader: true
+
+env:
+  # the players' joysticks: the game's keys (player 1 W A S D, player 2 the arrows)
+  WAL_ADRENALINE_STICK_KEYS: "1"
+  # free play (the common WAL_FREEPLAY): the operator's credits per game at 0, set from the
+  # board calls of the game's main thread
+  WAL_ADRIO2_FREEPLAY: "1"
+
+native_map:
+  up: stick_up
+  down: stick_down
+  left: stick_left
+  right: stick_right
+  # the operator's keypad (the menu's up, down, select)
+  b1: up
+  b2: select
+  b3: down
+  coin: coin
+  test: operator
+  service: operator
+
+controls:
+  up: Joystick (moving it joins)
+  down: Joystick (moving it joins)
+  left: Joystick (moving it joins)
+  right: Joystick (moving it joins)
+  b1: Up (operator)
+  b2: Select (operator)
+  b3: Down (operator)
+  coin: Coin
+  test: Operator menu
+  service: Operator menu
