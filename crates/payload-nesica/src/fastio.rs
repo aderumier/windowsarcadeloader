@@ -178,7 +178,7 @@ fn native_state() -> [u8; 16] {
             d[base + byte] |= bit as u8;
         });
     }
-    // Groove Coaster 2: the boosters' layout
+    // Groove Coaster: the shared booster cabinet layout.
     if crate::groovecoaster::detected() {
         d[..4].copy_from_slice(&crate::groovecoaster::switches().to_le_bytes());
     }

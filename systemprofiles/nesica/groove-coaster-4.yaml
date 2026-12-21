@@ -1,0 +1,58 @@
+# Groove Coaster 4 MAX Diamond Galaxy 4.74 (RHYTHMVADERS 4; Taito, NESiCAxLive, Type X Zero) -
+# template, override values in userprofiles/nesica/groove-coaster-4.yaml.
+# game.exe (32-bit, Direct3D 9, portrait 720x1280). The cabinet: two boosters (a stick with a
+# button on top each) on the FastIO board, the NESiCA reader on COM2, the card server through NESYS.
+# Cabinet I/O and NESiCA integration are shared where verified; executable patches are
+# version-specific and GC2 offsets must never be applied to this game.
+system: nesica
+name: "Groove Coaster 4 MAX Diamond Galaxy 4.74"
+
+# The game's debug pad (DirectInput): no input there, the boosters are the FastIO board's.
+hide: [dinput8.dll]
+
+env:
+  WAL_NESICA_GAME: groovecoaster474
+  WAL_DINPUT_DISABLE: "1"
+  # NESiCA reader: the executable's COM1 patched to COM2 (groovecoaster.rs); security challenges
+  # answered with the key the game reads from C:\TypeXZEROTemp.dat (created with zeros when missing).
+  WAL_NESICA_RFID_SECURITY: "1"
+  WAL_NESICA_RFID_PORT: COM2
+  WAL_NESICA_RFID_KEY_FILE: C:\TypeXZEROTemp.dat
+  # The GUI's card (always on the reader otherwise): the title starts a game by itself when a
+  # card is on the reader, so no attract. Put on by a press, taken off at the end of the credit
+  # (NESYS game end) for 10 s at least.
+  WAL_NESICA_CARD_TAKE_OFF: "10"
+  # Its 720x1280 window, then a 720x1280 full screen mode: a borderless 9:16 window centered on
+  # the screen, its device windowed.
+  WAL_D3D9_WINDOWED_SIZE: 720x1280
+  WAL_D3D9_KEEP_WINDOW: "1"
+  WAL_D3D9_ASPECT: "9:16"
+  WAL_WINDOW_SIZE: aspect
+  WAL_WINDOW_POPUP: "1"
+  WAL_DESKTOP_UNMANAGED: "1"
+  WAL_DESKTOP_ACTIVE: "1"
+  # Black strips beside the portrait picture (nothing paints the screen's sides).
+  WAL_BEZEL: black
+
+# No free play option: GC2's free-play function (+0x203450) is not at that place in this build.
+
+# Control names (the GUI's mapping rows): one player, two boosters.
+controls:
+  up: Left booster up
+  down: Left booster down
+  left: Left booster left
+  right: Left booster right
+  b1: Left booster button
+  rx: Right booster left / right
+  ry: Right booster up / down
+  b5: Right booster up
+  b6: Right booster down
+  b7: Right booster left
+  b8: Right booster right
+  b2: Right booster button
+  b3: Select (test menu)
+  start: Enter
+  coin: Coin
+  service: Service
+  test: Test
+  card: NESiCA card
