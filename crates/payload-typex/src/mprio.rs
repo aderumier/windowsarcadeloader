@@ -225,6 +225,8 @@ mod state_trace {
 /// Units (`EIO_UNIT_NAME`): KR roulette, KS roulette speed, ME meters, SW switches, DB debug,
 /// E1 errors, KM mixer, KX roulette cover, LX LEDs, SX / DX / E2 second board's switches, debug,
 /// errors, BX balls.
+pub(crate) use center::{ROLL, ball_state};
+
 mod center {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -288,13 +290,36 @@ mod center {
     struct Balls {
         command: (u32, u32),
         fallen: u32,
-        next: Option<std::time::Instant>,
+        /// The rolling ball: when it falls, its pocket (chosen at launch: [`crate::mprball`]
+        /// rolls it there).
+        next: Option<(std::time::Instant, u32)>,
+        /// The pockets of the round's fallen balls.
+        pockets: Vec<u32>,
         sequence: u32,
         seed: u32,
     }
-    static BALLS: Mutex<Balls> = Mutex::new(Balls { command: (0, 0), fallen: 0, next: None, sequence: 0, seed: 0x1234_5678 });
+    static BALLS: Mutex<Balls> = Mutex::new(Balls { command: (0, 0), fallen: 0, next: None, pockets: Vec::new(), sequence: 0, seed: 0x1234_5678 });
+
+    /// The roulette's balls for [`crate::mprball`]: the rolling one (when it falls, its pocket),
+    /// the pockets of the fallen ones.
+    pub(crate) fn ball_state() -> (Option<(std::time::Instant, u32)>, Vec<u32>) {
+        let balls = BALLS.lock().unwrap();
+        (balls.next, balls.pockets.clone())
+    }
+
+    impl Balls {
+        /// Launches the next ball: its pocket drawn (xorshift on the clock).
+        fn launch(&mut self) {
+            let mut x = self.seed ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            self.seed = x;
+            self.next = Some((std::time::Instant::now() + ROLL, x % 18));
+        }
+    }
     /// How long a ball rolls before it falls into a pocket.
-    const ROLL: std::time::Duration = std::time::Duration::from_secs(4);
+    pub(crate) const ROLL: std::time::Duration = std::time::Duration::from_secs(4);
 
     /// The center's roulette command: sent once (`KR:9,1`), `KR:0,0` (none) on the next polls.
     fn roulette_command(a: u32, b: u32) {
@@ -310,31 +335,30 @@ mod center {
             if b == 0 || b <= balls.fallen {
                 balls.fallen = 0;
                 balls.next = None;
+                balls.pockets.clear();
             }
             if balls.fallen < b {
-                balls.next = Some(std::time::Instant::now() + ROLL);
+                balls.launch();
             }
         } else {
             balls.fallen = 0;
             balls.next = None;
+            balls.pockets.clear();
         }
     }
 
     fn balls() -> String {
         let mut balls = BALLS.lock().unwrap();
-        if balls.next.is_none_or(|d| std::time::Instant::now() < d) {
+        let Some((_, pocket)) = balls.next.filter(|&(d, _)| std::time::Instant::now() >= d) else {
             return "BX:@,0,0,10,0".into();
-        }
-        // xorshift on the clock: the pocket
-        let mut x = balls.seed ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        balls.seed = x;
-        let pocket = x % 18;
+        };
         balls.fallen += 1;
+        balls.pockets.push(pocket);
         balls.sequence = (balls.sequence + 1) & 0xF;
-        balls.next = (balls.fallen < balls.command.1).then(|| std::time::Instant::now() + ROLL);
+        balls.next = None;
+        if balls.fallen < balls.command.1 {
+            balls.launch();
+        }
         log!("mprio: ball {} of {} into pocket {pocket}", balls.fallen, balls.command.1);
         format!("BX:{},0,0,{:x},0", (b'A' + pocket as u8) as char, balls.sequence)
     }
