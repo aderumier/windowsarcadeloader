@@ -11,7 +11,7 @@
 //!
 //! Switch bits (`tagSwBit`): 0 JUMP, 1 PAY, 2 medal sensor, 3 medal error, 4 hopper sensor,
 //! 5 hopper error, 6 TEST, 7 SEND, 8 BACK, 9 CANCEL, 10 satellite key, 11 door, 12 coin,
-//! 13 debug. Seat N is played by player N.
+//! 13 debug. Seat 2 (the satellite's screen) is played by player 1, seat 1 by player 2.
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -95,8 +95,11 @@ pub(crate) fn init() {
     log!("mprio: satellite I/O board on {port}, DIP {dip:#06x}");
 }
 
+/// The switches of seat `seat` (0-based): the satellite's screen and touch panel are seat 2's
+/// (player 1 inserting medals into seat 1 saw no credit, its PAY paid them back), so player 1
+/// plays seat 2, player 2 seat 1.
 fn pressed(map: &ButtonMap<u32>, seat: usize) -> u32 {
-    let stick = wal_payload_common::input(seat);
+    let stick = wal_payload_common::input(SEATS - 1 - seat);
     let mut bits = 0;
     map.for_each_pressed(&stick, |b| bits |= b);
     bits

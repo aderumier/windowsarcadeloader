@@ -264,12 +264,13 @@ pub unsafe extern "system" fn get_touch_input_info(input: P, count: u32, inputs:
 /// it made, `WAL_DESKTOP_SIZE`; its touches' client points, `ScreenToClient`, are taken in
 /// them), else the size the game asked for when the payload gave its window another (the split
 /// screen's: Mario Party's satellite draws at 1280x720 in a 960x540 window and takes its
-/// touches' client points as its own pixels), else the window's.
+/// touches' client points as its own pixels: the size its first window asked for), else the
+/// window's.
 fn client_size(hwnd: HWND) -> (i32, i32) {
     if let Some(size) = desktop::client_size().or_else(desktop::size) {
         return size;
     }
-    if let Some((w, h)) = crate::window::requested(hwnd) {
+    if let Some((w, h)) = crate::window::requested(hwnd).or_else(crate::window::asked_first) {
         return (w as i32, h as i32);
     }
     let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
@@ -379,6 +380,10 @@ fn touch_loop() {
             }
             None => client_size(hwnd),
         };
+        static SIZE_LOGGED: AtomicUsize = AtomicUsize::new(0);
+        if SIZE_LOGGED.swap(((cw as usize) << 16) | ch as usize, Ordering::Relaxed) != (((cw as usize) << 16) | ch as usize) {
+            log!("{name}: touches in {cw}x{ch} client units");
+        }
         let mut down = fingers();
         if let Some((_, [l, t, w, h])) = target {
             // a touchpad: the whole pad is the target's part of the picture
