@@ -86,9 +86,10 @@ static VB_SUBMIT: AtomicUsize = AtomicUsize::new(0);
 thread_local!(static PENDING: std::cell::Cell<(usize, u32, u32, u32)> = const { std::cell::Cell::new((0, 0, 0, 0)) });
 
 /// Research (`WAL_TYPEX_MTSHADER_TRACE`): the first vertex of each input layout and stride the
-/// game's draws write (vertex allocation 0x6b9780 (count, stride), draw submission 0x6ba530).
+/// game's draws write (vertex allocation 0x7da420 (count, stride), draw submission 0x7db1d0).
+/// The allocation's start up to its `ret 8`: 0x7da190 begins the same, with five arguments.
 fn trace_vertices() {
-    const ALLOC: &[u8] = &[0x55, 0x8B, 0xE9, 0xF6, 0x45, 0x4C, 0x50, 0x74, 0x06, 0x33, 0xC0];
+    const ALLOC: &[u8] = &[0x55, 0x8B, 0xE9, 0xF6, 0x45, 0x4C, 0x50, 0x74, 0x06, 0x33, 0xC0, 0x5D, 0xC2, 0x08, 0x00];
     const SUBMIT: &[u8] = &[0x81, 0xEC, 0xEC, 0x00, 0x00, 0x00, 0x53, 0x8B, 0xD9, 0x8B, 0x43, 0x4C, 0xA8, 0x40];
     let img = image();
     let find = |code: &[u8]| img.windows(code.len()).position(|w| w == code).map(|f| img.as_ptr() as usize + f);
@@ -187,6 +188,13 @@ unsafe extern "thiscall" fn get_shader(
 ) -> *mut c_void {
     let orig: GetShader = unsafe { std::mem::transmute(GET_SHADER.load(Ordering::Relaxed)) };
     let shader = unsafe { orig(this, technique, pass, k0, k1, k2, fallback) };
+    if name(technique) == "TMaterialStd" {
+        d3dlog::models_seen();
+    }
+    if d3dlog::on() {
+        let layout = if wal_payload_common::crash::readable(k1 as usize, 4) { unsafe { *(k1 as *const u32) } } else { 0 };
+        log!("d3d 0x0 getter {} pass {pass} layout {}", name(technique), name(layout));
+    }
     // research: the parameter slots set in the draw context (slot value at k1 + 0x3c + 8 * slot,
     // its handle after it)
     if std::env::var("WAL_TYPEX_MTSHADER_TRACE").is_ok() {
@@ -216,7 +224,13 @@ unsafe extern "thiscall" fn get_shader(
         let made = MADE.lock().unwrap();
         if let Some((_, _, textures)) = made.iter().find(|(_, s, _)| *s == shader as usize) {
             let base = (k1 as usize).wrapping_add(0x3c);
-            if textures.iter().any(|&t| unsafe { *((base + t * 8) as *const u32) } == 0) {
+            if let Some(&t) = textures.iter().find(|&&t| unsafe { *((base + t * 8) as *const u32) } == 0) {
+                static MISSING: std::sync::Mutex<Vec<(u32, usize)>> = std::sync::Mutex::new(Vec::new());
+                let mut missing = MISSING.lock().unwrap();
+                if !missing.contains(&(technique, t)) && missing.len() < 32 {
+                    missing.push((technique, t));
+                    log!("mtshader: {} pass {pass} not drawn: texture slot {t} unset", name(technique));
+                }
                 return std::ptr::null_mut();
             }
         }
@@ -229,6 +243,25 @@ unsafe extern "thiscall" fn get_shader(
         [0; 4]
     };
     let key = (technique, pass, layouts[0]);
+    // one build at a time: the render threads ask for the same shader together (two builds of
+    // one shader crashed both, eip 5 from 0x64b372). Reentrant: a build may ask for another.
+    static BUILD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    static OWNER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let me = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
+    let _build = (OWNER.load(Ordering::Acquire) != me).then(|| {
+        let g = BUILD.lock().unwrap_or_else(|e| e.into_inner());
+        OWNER.store(me, Ordering::Release);
+        g
+    });
+    struct Release(bool);
+    impl Drop for Release {
+        fn drop(&mut self) {
+            if self.0 {
+                OWNER.store(0, Ordering::Release);
+            }
+        }
+    }
+    let _release = Release(_build.is_some());
     if let Some((_, s, _)) = MADE.lock().unwrap().iter().find(|(k, _, _)| *k == key) {
         return *s as *mut c_void;
     }
@@ -581,6 +614,9 @@ mod d3dlog {
 
     pub static FRAME: AtomicUsize = AtomicUsize::new(0);
     static ON: AtomicBool = AtomicBool::new(false);
+    pub fn on() -> bool {
+        ON.load(Ordering::Relaxed)
+    }
     /// (vtable index, name, original)
     static ORIG: [AtomicUsize; 64] = [const { AtomicUsize::new(0) }; 64];
 
@@ -610,7 +646,24 @@ mod d3dlog {
         if p.is_null() {
             return "null".into();
         }
-        (0..n.min(8) as usize).map(|k| format!("{:p}", unsafe { *p.add(k) })).collect::<Vec<_>>().join(",")
+        (0..n.min(8) as usize)
+            .map(|k| {
+                let v = unsafe { *p.add(k) };
+                if v.is_null() {
+                    return "0x0".to_string();
+                }
+                // the view's resource (ID3D11View::GetResource)
+                let mut r: *mut c_void = std::ptr::null_mut();
+                let get: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) = unsafe { std::mem::transmute(*(*(v as *const *const usize)).add(7)) };
+                unsafe { get(v, &mut r) };
+                if !r.is_null() {
+                    let rel: unsafe extern "system" fn(*mut c_void) -> u32 = unsafe { std::mem::transmute(*(*(r as *const *const usize)).add(2)) };
+                    unsafe { rel(r) };
+                }
+                format!("{v:p}={r:p}")
+            })
+            .collect::<Vec<_>>()
+            .join(",")
     }
     hook!(ps_srv, 8, (s: u32, n: u32, v: *const *mut c_void), format!("{s} [{}] format {}", ptrs(n, v), srv_format(n, v)));
     fn srv_format(n: u32, v: *const *mut c_void) -> String {
@@ -630,6 +683,8 @@ mod d3dlog {
     hook!(ps_shader, 9, (sh: *mut c_void, c: *const c_void, n: u32), format!("{sh:p} {c:p} {n}"));
     hook!(vs_shader, 11, (sh: *mut c_void, c: *const c_void, n: u32), format!("{sh:p} {c:p} {n}"));
     hook!(draw_indexed, 12, (n: u32, s: u32, b: i32), format!("{n} {s} {b}"));
+    hook!(draw_indexed_instanced, 20, (n: u32, k: u32, s: u32, b: i32, si: u32), format!("{n} x{k} {s} {b} {si}"));
+    hook!(draw_instanced, 21, (n: u32, k: u32, s: u32, si: u32), format!("{n} x{k} {s} {si}"));
     unsafe extern "system" fn draw(ctx: *mut c_void, n: u32, s: u32) {
         if ON.load(Ordering::Relaxed) {
             log!("d3d {:#x} draw {n} {s} {}", caller(), read_vertices(ctx, s, n));
@@ -709,12 +764,35 @@ mod d3dlog {
     hook!(copy_region, 46, (dst: *mut c_void, ds: u32, x: u32, y: u32, z: u32, src: *mut c_void, ss: u32, b: *const [u32; 6]), format!("{dst:p} at {x} <- {src:p} {:?}", if b.is_null() { None } else { Some(unsafe { *b }) }));
     hook!(clear_rt, 50, (v: *mut c_void, c: *const [f32; 4]), format!("{v:p} {:?}", unsafe { *c }));
 
+    static DEV_ORIG: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
+    unsafe extern "system" fn create_input_layout(dev: *mut c_void, d: *const [usize; 7], n: u32, code: *const c_void, len: usize, out: *mut *mut c_void) -> i32 {
+        let f: unsafe extern "system" fn(*mut c_void, *const [usize; 7], u32, *const c_void, usize, *mut *mut c_void) -> i32 =
+            unsafe { std::mem::transmute(DEV_ORIG[0].load(Ordering::Relaxed)) };
+        let r = unsafe { f(dev, d, n, code, len, out) };
+        static N: AtomicUsize = AtomicUsize::new(0);
+        if r < 0 || N.fetch_add(1, Ordering::Relaxed) < 40 {
+            let els: Vec<String> = (0..n as usize).map(|k| unsafe {
+                let e = &*d.add(k);
+                let name = std::ffi::CStr::from_ptr(e[0] as *const std::ffi::c_char).to_string_lossy();
+                format!("{name}{} fmt {} @{}", e[1], e[2], e[4])
+            }).collect();
+            log!("mtshader: CreateInputLayout {r:#x}: {}", els.join(", "));
+        }
+        r
+    }
+    unsafe extern "system" fn create_deferred(dev: *mut c_void, flags: u32, out: *mut *mut c_void) -> i32 {
+        let f: unsafe extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> i32 = unsafe { std::mem::transmute(DEV_ORIG[1].load(Ordering::Relaxed)) };
+        let r = unsafe { f(dev, flags, out) };
+        log!("mtshader: deferred context {r:#x} {:p}", unsafe { *out });
+        r
+    }
     pub fn install(ctx: *mut c_void) {
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| unsafe {
             use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
             let vt = *(ctx as *const *mut usize);
-            let hooks: [(usize, usize); 13] = [
+            let hooks: [(usize, usize); 15] = [
+                (20, draw_indexed_instanced as *const () as usize), (21, draw_instanced as *const () as usize),
                 (46, copy_region as *const () as usize), (18, ia_vb as *const () as usize),
                 (8, ps_srv as *const () as usize), (9, ps_shader as *const () as usize), (11, vs_shader as *const () as usize),
                 (12, draw_indexed as *const () as usize), (13, draw as *const () as usize), (17, input_layout as *const () as usize),
@@ -728,17 +806,39 @@ mod d3dlog {
                 *vt.add(i) = f;
             }
             VirtualProtect(vt as *const c_void, 64 * 4, old, &mut old);
+            // the device's input layouts (CreateInputLayout, 11) and deferred contexts (27)
+            let mut device: *mut c_void = std::ptr::null_mut();
+            let get: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) = std::mem::transmute(*vt.add(3));
+            get(ctx, &mut device);
+            if !device.is_null() {
+                let dvt = *(device as *const *mut usize);
+                VirtualProtect(dvt as *const c_void, 64 * 4, PAGE_EXECUTE_READWRITE, &mut old);
+                DEV_ORIG[0].store(*dvt.add(11), Ordering::Relaxed);
+                *dvt.add(11) = create_input_layout as *const () as usize;
+                DEV_ORIG[1].store(*dvt.add(27), Ordering::Relaxed);
+                *dvt.add(27) = create_deferred as *const () as usize;
+                VirtualProtect(dvt as *const c_void, 64 * 4, old, &mut old);
+            }
             log!("mtshader: d3d log installed");
         });
     }
 
     /// Called at each present: logs frame `WAL_TYPEX_MTSHADER_D3DLOG`.
+    /// `auto`: the frame 100 frames after the first model's shader request.
+    pub static AUTO_AT: AtomicUsize = AtomicUsize::new(usize::MAX);
+    pub fn models_seen() {
+        let _ = AUTO_AT.compare_exchange(usize::MAX, FRAME.load(Ordering::Relaxed) + 100, Ordering::Relaxed, Ordering::Relaxed);
+    }
     pub fn frame(ctx: *mut c_void) {
         static AT: OnceLock<usize> = OnceLock::new();
-        let at = *AT.get_or_init(|| std::env::var("WAL_TYPEX_MTSHADER_D3DLOG").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
+        let at = *AT.get_or_init(|| match std::env::var("WAL_TYPEX_MTSHADER_D3DLOG").ok().as_deref() {
+            Some("auto") => usize::MAX,
+            v => v.and_then(|v| v.parse().ok()).unwrap_or(0),
+        });
         if at == 0 {
             return;
         }
+        let at = if at == usize::MAX { AUTO_AT.load(Ordering::Relaxed) } else { at };
         install(ctx);
         let n = FRAME.fetch_add(1, Ordering::Relaxed) + 1;
         if n == at {

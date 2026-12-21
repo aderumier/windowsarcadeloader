@@ -16,6 +16,7 @@ pub fn source(technique: &str, pass: u32, layout: &str, kind: &Kind) -> Option<S
         ("TSystem", "IASystemCopy", _) => COPY,
         ("TGUI", "IAGUI", 0) => GUI_FLAT,
         ("TGUI", "IAGUI", _) => GUI,
+        ("TMaterialStd", _, 0) => return material(layout, kind),
         // 3D techniques (models, effects): not written yet, drawn as nothing (no vertex input:
         // their draws may not give their input layout)
         (t, _, _) if t.starts_with('T') => return Some(format!("{COMMON}\n{NOTHING}")),
@@ -171,6 +172,99 @@ VO VS(VI i) {
 }
 float4 PS(VO i) : SV_Target { return i.color; }
 "#;
+
+/// Models (TMaterialStd pass 0): the albedo map times the vertex color. Static meshes placed by
+/// their world matrix (slot 353: three rows, translation in w), skinned ones by their joint's
+/// matrix in `tMatrixMap` (three texels per joint, 256 joints a row; slot 516: 1/256, the draw's
+/// first joint / 256, its row / 64, written at 0x6334a7), then the camera (slot 349: view
+/// projection, `mul(p, m)`).
+fn material(layout: &str, kind: &Kind) -> Option<String> {
+    let Kind::InputLayout { elems, .. } = kind else { return None };
+    let has = |n: &str| elems.iter().any(|e| e.name == n && e.sindex == 0);
+    if !has("Position") || !has("TexCoord") {
+        return Some(format!("{COMMON}\n{NOTHING}"));
+    }
+    let mut src = format!("{COMMON}\n{}\n", vertex_input(kind)?);
+    src += "Texture2D tAlbedoMap;\n";
+    src += "cbuffer CBWalSlot349 { row_major float4x4 gViewProj; };\n";
+    if layout.starts_with("IASkin") {
+        // the joints and their weights: one joint in position w (16-bit), two in half floats
+        // (the first one's weight in position w), four in bytes (weights: position w, then
+        // half floats or bytes)
+        let (joints, weights) = if !has("Joint") {
+            ("uint4(round(v.Position.w * 32767), 0, 0, 0)", "float4(1, 0, 0, 0)")
+        } else if layout.contains("2wt") && layout.contains("TB") {
+            ("uint4(v.Joint.xy, 0, 0)", "float4(v.Position.w, 1 - v.Position.w, 0, 0)")
+        } else if has("Weight") && layout.contains("TB4") {
+            ("uint4(v.Joint)", "float4(v.Position.w, v.Weight.xy, 1 - v.Position.w - v.Weight.x - v.Weight.y)")
+        } else if has("Weight") {
+            ("uint4(v.Joint)", "v.Weight / max(dot(v.Weight, 1), 0.0001)")
+        } else {
+            ("uint4(v.Joint.xy, 0, 0)", "float4(v.Position.w, 1 - v.Position.w, 0, 0)")
+        };
+        src += &format!(
+            r#"
+Texture2D tMatrixMap;
+cbuffer CBWalSlot516 {{ float4 gMatrixAt; }};
+float3x4 joint(uint j) {{
+    int x = ((int)(gMatrixAt.y * 256 + 0.5) + (int)j) * 3;
+    int y = (int)(gMatrixAt.z * 64 + 0.5);
+    return float3x4(tMatrixMap.Load(int3(x, y, 0)), tMatrixMap.Load(int3(x + 1, y, 0)), tMatrixMap.Load(int3(x + 2, y, 0)));
+}}
+float3 place(V v) {{
+    float4 p = float4(v.Position.xyz, 1);
+    uint4 j = {joints};
+    float4 w = {weights};
+    float3 r = mul(joint(j.x), p) * w.x;
+    if (w.y > 0) r += mul(joint(j.y), p) * w.y;
+    if (w.z > 0) r += mul(joint(j.z), p) * w.z;
+    if (w.w > 0) r += mul(joint(j.w), p) * w.w;
+    return r;
+}}
+"#
+        );
+    } else {
+        src += r#"
+cbuffer CBWalSlot353 { float4 gWorld[3]; };
+float3 place(V v) { float4 p = float4(v.Position.xyz, 1); return float3(dot(gWorld[0], p), dot(gWorld[1], p), dot(gWorld[2], p)); }
+"#;
+    }
+    // vertex colors at half scale (0x7f: 1)
+    let color = if has("Color") { "float4(v.Color.rgb * 2, v.Color.a)" } else { "float4(1, 1, 1, 1)" };
+    // research (`WAL_TYPEX_MTSHADER_DBG`): 1 magenta models, 2 also without the camera
+    let dbg: u32 = std::env::var("WAL_TYPEX_MTSHADER_DBG").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let pos = if dbg == 4 {
+        "mul(float4(place(v), 1), gViewProj)"
+    } else if dbg >= 3 {
+        "float4(v.Position.xy * (abs(v.Position.x) > 2 ? 0.004 : 0.9), 0.5, 1)"
+    } else if dbg >= 2 { "float4(place(v).xy * 0.004, 0.5, 1)" } else { "mul(float4(place(v), 1), gViewProj)" };
+    let tint = match layout {
+        "IASkinTB1wt" => "float4(1, 0, 0, 1)",
+        "IASkinTB2wt" => "float4(0, 1, 0, 1)",
+        "IASkinTB4wt" => "float4(0, 0, 1, 1)",
+        "IASkinTBC1wt" => "float4(1, 1, 0, 1)",
+        "IASkinTBC2wt" => "float4(0, 1, 1, 1)",
+        "IASkinTB8wt" => "float4(1, 0.5, 0, 1)",
+        _ => "float4(1, 1, 1, 1)",
+    };
+    let tinted = format!("{tint} * (0.5 + 0.5 * tAlbedoMap.Sample(SSLinear, i.uv).g)");
+    let ps = if dbg == 4 {
+        tinted.as_str()
+    } else if dbg >= 1 { "float4(1, 0, 1, 1) + tAlbedoMap.Sample(SSLinear, i.uv) * 0.001" } else { "tAlbedoMap.Sample(SSLinear, i.uv) * i.color" };
+    src += &format!(
+        r#"
+struct VO {{ float4 pos : SV_Position; float4 color : COLOR0; float2 uv : TEXCOORD0; }};
+VO VS(VI i) {{
+    V v = unpack(i);
+    VO o;
+    o.pos = {pos};
+    o.color = {color}; o.uv = v.TexCoord.xy; return o;
+}}
+float4 PS(VO i) : SV_Target {{ return {ps}; }}
+"#
+    );
+    Some(src)
+}
 
 /// A technique not written yet: nothing drawn (every vertex outside the clip volume).
 const NOTHING: &str = r#"

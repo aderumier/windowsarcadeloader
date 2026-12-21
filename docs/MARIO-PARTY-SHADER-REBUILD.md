@@ -157,7 +157,10 @@ constructor (0x73d080), which reflects them.
 
 Research switches (payload log): `WAL_TYPEX_MTSHADER_TRACE` (draw parameters per technique),
 `WAL_TYPEX_MTSHADER_SHOT=<s>` (back buffer BMP beside the exe), `WAL_TYPEX_MTSHADER_D3DLOG=<frame>`
-(one frame's D3D11 calls with the vertices read back from the GPU).
+(one frame's D3D11 calls with the vertices read back from the GPU and each view's resource;
+`auto`: 100 frames after the first model; it also logs the input layouts the device creates),
+`WAL_TYPEX_MTSHADER_DBG` (models: 1 magenta, 2 without the camera, 3 raw positions, 4 one color
+per vertex format).
 
 ## What the center's scene needs from the package
 
@@ -176,4 +179,25 @@ Research switches (payload log): `WAL_TYPEX_MTSHADER_TRACE` (draw parameters per
   draws' matrix blocks (8 x 0xc0 bytes).
 * **A null instance block** (0x633d09 copied into address 0): the copy now skips a null
   destination (`instance_copy_guard`); the code after the loop handles a null block.
-* 3D techniques have no HLSL yet: a stand-in draws nothing (`hlsl.rs` `NOTHING`).
+* **Models (TMaterialStd pass 0, `hlsl.rs` `material`)**: albedo map times the vertex color
+  (stored at half scale, 0x7f = 1). The parameters, read from the draw parameters at the
+  shader getter:
+  * slot 349: the camera, view projection in rows 0-3 (`mul(p, m)`; the center's camera is
+    orthographic, 220 x 165 seen from z 100), view rows 7-10, its inverse 11-14;
+  * slot 353: a static mesh's world matrix, three rows with the translation in w;
+  * `tMatrixMap` (820, 768 x 64): the joints' matrices, three texels each, 256 a row; slot 516
+    (written at 0x6334a7): 1/256, the draw's first joint / 256, its row / 64. A draw with at most
+    9 joints also has them in slots 517-519 (a pointer and float4 count).
+* **Model vertex formats** (`.mod` 0xd2, mesh +0x14 handle, `objects.rs`): skinned positions
+  16-bit normalized; one joint: in position w (the engine merges it into one 4-component
+  element); two joints: half floats, the first weight in position w; four: bytes, weights
+  position w then two half floats. Slot 46 (no name known, Kinkyu's stage) is forged with its id.
+* **TSystem pass 0 is an "under" blend** (source + destination × source alpha): it lays the
+  half-size effects buffer (cleared to alpha 1) over the scene's copy, and the final picture
+  over the cleared back buffer. Drawn as an opaque copy it replaced the 3D scene with black.
+* **The getter is serialized**: two render threads asked for the same shader together and two
+  builds of one shader crashed both (eip 5 from 0x64b372).
+* Still without HLSL (a stand-in draws nothing, `hlsl.rs` `NOTHING`): shadows (TShadowCast,
+  TShadowReceive), TPrimitive and TPrimitive2D (the satellite's 3D views reach its screen
+  through them: their textures are slots 902 (id 0x75926), 905 tPrimSceneMap, 906 (id 0x72798),
+  932 tGUIBaseMap), the other material techniques.
