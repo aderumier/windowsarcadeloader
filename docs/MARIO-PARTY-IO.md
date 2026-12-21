@@ -18,14 +18,24 @@ PC lines (LF): `LP`, `SW`, `ST:0,a,b`, `C<n>:a,b`, `Y<n>:a,b`, `H<n>:command,med
 COM2 is the LED board (`cMprLedControl`): binary frames of 4-byte LED records (LED number * 2 + 1,
 then its colour bytes, all even) ended by 0xFF, sent when the LEDs change; the board answers
 ACK (0x06) within 200 ms, 15 missing ones are error 5101 (COM2). The satellite's number (seats
-1-2, 3-4, 5-6) comes from a flags word, bit 1 satellite 2, bit 2 satellite 3 (likely the `DP`
-DIP switches).
+1-2, 3-4, 5-6) is an operator setting of its backup, bits 1 (satellite 2) and 2 (satellite 3)
+of its first word, read by one getter (0x40f290 of this build): `WAL_TYPEX_MPR_SATELLITE=1..3`
+makes it answer that number.
 
 ## Network
 
 The center and its satellites find each other by UDP broadcasts on port 10001: on one PC or
 across PCs they run linked (`WAL_LINK=1`, the center cabinet 1, `link.rs`); a satellite alone
-stops on error 4010 NETWORK TIMEOUT.
+stops on error 4010 NETWORK TIMEOUT. The center takes its satellites at its start: one started
+long after it (the center already running its rounds alone) is not answered (4010). The center
+has no input of its own: on a desktop it stalled while another window had the focus
+(`WAL_DESKTOP_ACTIVE=1`).
+
+On one PC the launcher's split screen runs them together (`WAL_SPLITSCREEN`, the profile's
+`splitscreen_*`): instance 1 the center (`MPRCenter.exe /multidisplay`, no player), instances
+2-4 satellites 1-3 played by players 1-3, all in one window, each screen at the same scale:
+side by side for two, the center above the satellites for three or four (its picture holds both
+its screens, shown at 8:3).
 
 ## Center (COM1 board MPRA, COM2 board MPRB)
 
@@ -36,6 +46,16 @@ switches, DB debug, E1 errors, KM mixer; MPRB KX roulette cover, LX LEDs, SX swi
 E2 errors, BX balls. A board answer echoes the center's two command values first (the command
 acknowledged), then the unit's state: `KR:<cmd>,<arg>,<status>,...` (status 8 stopped and
 ready), `KX:<cmd>,<position>,<position>` (cover at the commanded position).
+
+Roulette: a command is sent once (`KR:9,1`), `KR:0,0` (none) on the next polls; the board keeps
+answering the last one. `KR:<cmd>,<arg>,<status>,<launched>,<v5>,<v6>`: during a round the
+center sends `KR:9,n` for its n-th ball (status 9 while it turns), `<launched>` the balls
+launched (the center counts no more balls in the pockets than launched plus the lucky gates':
+else error 2101-2118 MAIN POCKET n ERROR, its pocket; back to 0 resets its counts). A ball
+fallen: `BX:<pocket>,0,0,<sequence>,0`, the pocket a letter from `A` (0-17 pockets, 18-20 the
+lucky gates), the sequence one more (mod 16) each ball, 0x10 none. The payload drops a ball into
+a random pocket 4 s after each `KR:9,n`; after the round's last ball the center raises the cover
+(`KX:1,10f`) and stops the roulette.
 
 Switches: `SW:<w0>,<w1>,<w2>,<w3>,0,0` (32-bit words, `STRUCT_IO_UNIT_INPUT_BIT_ASSIGN`: lifter,
 mixer, roulette rotation / position sensors, the medal channels between stations, active low

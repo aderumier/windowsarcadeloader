@@ -7,10 +7,14 @@
 //!
 //! - `split` (default): both in the main window, the game screen on the left half, the second
 //!   screen on the right half, each 4:3 (black around); the second window kept off the screen
-//!   and hidden, its picture drawn into the main one (`wal_payload_common::subwindow_d3d11`).
+//!   and hidden, its picture drawn into the main one (`wal_payload_common::subwindow_d3d11`)
+//!   and its own `Present` skipped (gamescope would flicker between the two windows).
 //! - `swap`: as `split`, the second screen on the left.
 //! - `game`: the game screen alone (the second window hidden).
 //! - `monitors`: the second window where the game puts it (its own monitor).
+//!
+//! In the launcher's split screen (center and satellites on one PC, `WAL_SPLITSCREEN`) the two
+//! screens fill the halves of the captured picture, shown at 8:3.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -109,8 +113,14 @@ unsafe extern "system" fn show_window(hwnd: HWND, cmd: i32) -> i32 {
     unsafe { real(hwnd, cmd) }
 }
 
-/// A 4:3 screen in the left or right half of the main window (fractions of it).
+/// A 4:3 screen in the left or right half of the main window (fractions of it). Captured by the
+/// split screen (center and satellites in one launcher window): the whole half, the picture
+/// shown at 8:3 by the launcher (no black around, the screens' pixels all kept).
 fn half(right: bool) -> [f32; 4] {
+    if wal_payload_common::split_capture::active() {
+        wal_payload_common::split_capture::set_aspect(8, 3);
+        return [if right { 0.5 } else { 0.0 }, 0.0, 0.5, 1.0];
+    }
     let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     unsafe { GetClientRect(MAIN.load(Ordering::Relaxed) as HWND, &mut r) };
     let (w, h) = ((r.right - r.left).max(1) as f32, (r.bottom - r.top).max(1) as f32);
@@ -233,6 +243,7 @@ pub(crate) fn init() {
     open_second_window();
     if matches!(mode(), Mode::Split | Mode::Swap) {
         subwindow_d3d11::init(layout);
+        subwindow_d3d11::hide_source();
     }
     log!("mpr screens: {:?}", mode());
 }

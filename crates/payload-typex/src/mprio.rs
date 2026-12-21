@@ -71,6 +71,7 @@ pub(crate) fn init() {
     if wal_payload_common::link::init() > 0 {
         log!("mprio: linked, cabinet {}", wal_payload_common::link::cabinet());
     }
+    satellite_number();
     // the satellite's LED board (`cMprLedControl`): a frame of 4-byte LED records (the LED's
     // number * 2 + 1, then its colour, every byte even) ended by 0xFF, sent when the LEDs
     // change; the board acknowledges each frame with ACK (0x06), awaited 200 ms (15 missing:
@@ -99,6 +100,35 @@ fn pressed(map: &ButtonMap<u32>, seat: usize) -> u32 {
     let mut bits = 0;
     map.for_each_pressed(&stick, |b| bits |= b);
     bits
+}
+
+/// `WAL_TYPEX_MPR_SATELLITE` (1-3): this satellite's number (seats 1-2, 3-4, 5-6), an operator
+/// setting of its backup (bits 1 and 2 of its first word), answered by its getter (the split
+/// screen's satellites on one PC, each its own).
+fn satellite_number() {
+    use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
+    let Some(n) = std::env::var("WAL_TYPEX_MPR_SATELLITE").ok().and_then(|v| v.trim().parse::<u8>().ok()).filter(|n| (1..=3).contains(n)) else {
+        return;
+    };
+    // mov eax,[ecx+4]; mov eax,[eax]; test al,4; je +6; mov eax,3; ret
+    const GETTER: [u8; 15] = [0x8B, 0x41, 0x04, 0x8B, 0x00, 0xA8, 0x04, 0x74, 0x06, 0xB8, 0x03, 0x00, 0x00, 0x00, 0xC3];
+    let img = unsafe {
+        let base = windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) as *const u8;
+        let pe = base.add(*(base.add(0x3C) as *const u32) as usize);
+        std::slice::from_raw_parts(base, *(pe.add(0x50) as *const u32) as usize)
+    };
+    let Some(at) = img.windows(GETTER.len()).position(|w| w == GETTER) else {
+        return log!("mprio: satellite number getter not found");
+    };
+    let p = (img.as_ptr() as usize + at) as *mut u8;
+    let code = [0xB8, n, 0, 0, 0, 0xC3];
+    let mut old = 0;
+    unsafe {
+        VirtualProtect(p.cast(), code.len(), PAGE_EXECUTE_READWRITE, &mut old);
+        std::ptr::copy_nonoverlapping(code.as_ptr(), p, code.len());
+        VirtualProtect(p.cast(), code.len(), old, &mut old);
+    }
+    log!("mprio: satellite {n} (getter at {:#x})", p as usize);
 }
 
 fn led(data: &[u8]) -> Vec<u8> {
@@ -225,8 +255,17 @@ mod center {
     fn unit(board: usize, key: &str, arg: &dyn Fn(usize) -> u32) -> String {
         let (a, b) = (arg(0), arg(1));
         match (board, key) {
-            // roulette: status 8, stopped and ready
-            (0, "KR") => format!("KR:{a:x},{b:x},8,0,0,0"),
+            // roulette: the command it runs (9: turning, the balls falling into its pockets,
+            // `b` of them awaited), else 8: stopped and ready
+            (0, "KR") => {
+                // the last command (`KR:0,0` on the polls after it: none), the status, the balls
+                // launched (the center's pockets count no more balls than launched: else error
+                // 2101-2118, MAIN POCKET n ERROR; back to 0: its counts reset)
+                let balls = BALLS.lock().unwrap();
+                let (a, b) = balls.command;
+                let launched = if a == 9 { (balls.fallen + 1).min(b) } else { 0 };
+                format!("KR:{a:x},{b:x},{:x},{launched:x},0,0", if a == 9 { 9 } else { 8 })
+            }
             (0, "KM") => format!("KM:{a:x},{b:x}"),
             (0, "KS") => format!("KS:{a:x},{b:x},0"),
             (0, "ME") => format!("ME:{a:x},{b:x},0"),
@@ -234,10 +273,64 @@ mod center {
             (1, "E2") => format!("E2:{a:x},{b:x},0"),
             // roulette cover: at the commanded position
             (1, "KX") => format!("KX:{a:x},{b:x},{b:x}"),
-            (1, "BX") => "BX:N,0,0,0,0".into(),
+            // balls: a ball fallen into a pocket, once ([`balls`]), else none (sequence 0x10)
+            (1, "BX") => balls(),
             (1, "DX") => format!("DX:{a:x},{b:x},0,0,0,0,0"),
             _ => String::new(),
         }
+    }
+
+    /// The roulette's balls: while the roulette turns for `n` balls (`KR:9,n`), one is launched,
+    /// falls into a pocket a few seconds later, the next launched, until `n` fell
+    /// (`BX:<pocket 'A'..>,0,0,<sequence>,0`, the sequence one more each ball; the center counts
+    /// the balls, `+0x454` of its board object).
+    /// Pockets 0-17 (18-20 are the lucky gates).
+    struct Balls {
+        command: (u32, u32),
+        fallen: u32,
+        next: Option<std::time::Instant>,
+        sequence: u32,
+        seed: u32,
+    }
+    static BALLS: Mutex<Balls> = Mutex::new(Balls { command: (0, 0), fallen: 0, next: None, sequence: 0, seed: 0x1234_5678 });
+    /// How long a ball rolls before it falls into a pocket.
+    const ROLL: std::time::Duration = std::time::Duration::from_secs(4);
+
+    /// The center's roulette command: sent once (`KR:9,1`), `KR:0,0` (none) on the next polls.
+    fn roulette_command(a: u32, b: u32) {
+        let mut balls = BALLS.lock().unwrap();
+        if (a, b) == (0, 0) || balls.command == (a, b) {
+            return;
+        }
+        balls.command = (a, b);
+        log!("mprio: roulette command {a:x},{b:x} ({} balls fallen)", balls.fallen);
+        if a == 9 {
+            if balls.fallen < b {
+                balls.next = Some(std::time::Instant::now() + ROLL);
+            }
+        } else {
+            balls.fallen = 0;
+            balls.next = None;
+        }
+    }
+
+    fn balls() -> String {
+        let mut balls = BALLS.lock().unwrap();
+        if balls.next.is_none_or(|d| std::time::Instant::now() < d) {
+            return "BX:@,0,0,10,0".into();
+        }
+        // xorshift on the clock: the pocket
+        let mut x = balls.seed ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        balls.seed = x;
+        let pocket = x % 18;
+        balls.fallen += 1;
+        balls.sequence = (balls.sequence + 1) & 0xF;
+        balls.next = (balls.fallen < balls.command.1).then(|| std::time::Instant::now() + ROLL);
+        log!("mprio: ball {} of {} into pocket {pocket}", balls.fallen, balls.command.1);
+        format!("BX:{},0,0,{:x},0", (b'A' + pocket as u8) as char, balls.sequence)
     }
 
     fn board1(data: &[u8]) -> Vec<u8> {
@@ -275,6 +368,9 @@ mod center {
             if let Some((key, value)) = line.split_once(':') {
                 let v: Vec<u32> = value.split(',').map(|x| u32::from_str_radix(x.trim(), 16).unwrap_or(0)).collect();
                 let mut commands = COMMANDS.lock().unwrap();
+                if board == 0 && key == "KR" {
+                    roulette_command(v.first().copied().unwrap_or(0), v.get(1).copied().unwrap_or(0));
+                }
                 match commands.iter_mut().find(|(b, k, _)| *b == board && k == key) {
                     Some(c) => c.2 = v,
                     None => commands.push((board, key.to_string(), v)),
