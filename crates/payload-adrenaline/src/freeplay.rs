@@ -1,11 +1,9 @@
 //! Free play (`WAL_ADRENALINE_FREEPLAY`, else the common `WAL_FREEPLAY`) of the games on
-//! Adrenaline's Unity template (Tomb Raider, Crazy Tower): the game's free mode is its operator
-//! setting credits per game at 0 (`OperatorMenu.IsFreeGameMode`); set in the loaded settings
-//! (off: 0 made 1), every second from a call of the game's main thread.
+//! Adrenaline's Unity template (Tomb Raider, Crazy Tower, Snaky Tickets): the game's free mode
+//! is its operator setting credits per game at 0 (`OperatorMenu.IsFreeGameMode`); set in the
+//! loaded settings (off: 0 made 1), every second from a call of the game's main thread.
 
-#[cfg(target_pointer_width = "64")]
 use std::sync::Mutex;
-#[cfg(target_pointer_width = "64")]
 use std::time::Instant;
 
 use wal_payload_common::log;
@@ -52,7 +50,6 @@ pub fn set(m: &Mono, core: mono::P) {
 }
 
 /// From a function the game's main thread calls every frame: [`set`] once a second.
-#[cfg(target_pointer_width = "64")]
 pub fn frame() {
     static LAST: Mutex<Option<Instant>> = Mutex::new(None);
     {
@@ -62,6 +59,14 @@ pub fn frame() {
         }
         *last = Some(Instant::now());
     }
+    now();
+}
+
+/// From a function of the game's main thread: [`set`] now (Snaky Tickets: the operator
+/// settings just loaded).
+pub fn now() {
     let Some(m) = mono::mono() else { return };
-    set(m, m.image("UnityEngine.CoreModule"));
+    // `Resources`: UnityEngine.CoreModule since Unity 2017.2, UnityEngine before (Unity 5)
+    let core = m.image("UnityEngine.CoreModule");
+    set(m, if core.is_null() { m.image("UnityEngine") } else { core });
 }
