@@ -163,7 +163,9 @@ pub fn build(objects: &[Object]) -> Vec<u8> {
     let mut o = Out { buf: Vec::new(), pool: vec![0], pooled: HashMap::new() };
     o.buf.extend_from_slice(b"MFX\0");
     o.u32(0x35 | 0x21 << 16);
-    o.u32(0); // shader_version
+    // shader_version: materials (.mrl) and models (.mod) are refused unless they carry the same
+    // (header +0x10); every material of the game has this one
+    o.u32(0x4160_38c8);
     o.u32(objects.len() as u32);
     o.u32(0); // string pool, patched
     let table = o.buf.len();

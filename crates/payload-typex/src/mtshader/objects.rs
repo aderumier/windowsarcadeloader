@@ -398,6 +398,26 @@ const NAMES: &[(u16, &str)] = &[
     (2753, "TReCalcNormal"),
     (2754, "TMirror"),
     (2755, "TInfParticle"),
+    // names unknown, forged with the id (crc20) the materials give them: a material whose
+    // handle has no object is refused (0x8ffad0) and its whole archive with it. A cbuffer, a
+    // sampler, a texture and the material functions
+    (508, "CBWalMaterial37a74"),
+    (527, "SSWal12f572"),
+    (859, "tWal761aa"),
+    (1337, "FWala734c"),
+    (1348, "FWal7aa3a"),
+    (1349, "FWal3a7fd9"),
+    (1366, "FWald7ba6"),
+    (1384, "FWal9467a"),
+    (1401, "FWal1e2e6"),
+    (1418, "FWald52bf"),
+    (1422, "FWal33ae8"),
+    (1423, "FWal2ec96a"),
+    (1424, "FWal620a4"),
+    (1428, "FWal292c8"),
+    (1429, "FWal1a0cc0"),
+    (1431, "FWal39551"),
+    (1442, "FWalf8b71"),
 ];
 
 /// Objects the materials refer to whose name is unknown: slot, id (crc20), name prefix.
@@ -415,9 +435,36 @@ const BY_SLOT: &[(u16, &str)] = &[
     // and the sprite's world matrix (0x600710); their handles carry no id
     (705, "CBWalGUIScreen"),
     (706, "CBWalGUIWorld"),
+    // the instanced draws' block: the object pointer table's + 0x82c, read at 0x633b84 for its
+    // size (+ 0x18) and default values (+ 0x24): a cbuffer's layout. Eight 0xc0-byte blocks of
+    // instance matrices (field descriptors at 0xaf5c64). Without it the draw has no block
+    // (0x633d09 copied into address 0)
+    (523, "CBWalInstance"),
+    // its second block (+ 0x830, the same layout: field descriptors at 0xaf5c84), copied when
+    // the draw keeps its previous matrices (0x633bee)
+    (524, "CBWalInstancePrev"),
     // the depth copies' source (TSystem pass 5): its handle's id is crc("tDepthMap")
     (792, "tDepthMap"),
 ];
+
+/// The engine's own cbuffers, reached by slot (`mov reg,[objects + slot * 4]`, then a block of
+/// the object's size, `+ 0x18`, allocated in the draw's buffer and filled with fixed records):
+/// a zero-sized placeholder let those records overrun the draw's buffer. Names unknown: each a
+/// cbuffer `CBWalSlot<slot>` of [`ENGINE_CBUFFER_DWORDS`].
+const ENGINE_CBUFFERS: &[u16] = &[
+    349, 350, 351, 352, 353, 354, 356, 357, 358, 451, 452, 453, 454, 455, 456, 507,
+    510, 512, 513, 514, 516, 520, 521, 522, 533, 552, 554, 555, 556, 557, 560, 561,
+    562, 570, 574, 575, 579, 580, 583, 584, 585, 586, 587, 588, 589, 590, 591, 609,
+    618, 619, 627, 630, 638, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649, 650,
+    651, 652, 653, 654, 655, 667, 669, 670, 671, 673, 674, 676, 677, 678, 679, 680,
+    681, 682, 683, 685, 686, 687, 688, 691, 693, 694, 695, 696, 697, 698, 699, 700,
+    701, 702, 703, 704, 707, 708, 709, 710, 711, 712, 734, 735, 736, 737, 738, 739,
+    740, 742, 743, 744, 745, 746, 747, 748, 749, 759, 760, 761, 762, 766, 767, 768,
+    769, 770, 771, 773, 774, 775, 779, 780, 781, 782, 785, 786, 787,
+];
+
+/// Size given to the engine's cbuffers whose record size is unknown (1 KB).
+const ENGINE_CBUFFER_DWORDS: u32 = 256;
 
 /// Vertex formats of the input layouts the payload's shaders draw: element name (the HLSL
 /// semantic), format, count, offset; stride. From the game's vertex writers.
@@ -483,6 +530,12 @@ fn kind(name: &str, dummy_pass: &Pass) -> Kind {
     let upper = |i: usize| b.get(i).is_some_and(|c| c.is_ascii_uppercase());
     match () {
         _ if name.starts_with("IA") => layout(name).unwrap_or_else(placeholder_layout),
+        _ if name.starts_with("CBWalInstance") => Kind::CBuffer { dwords: 8 * 0xc0 / 4 },
+        // the materials' two cbuffers (slots 348, 508): a material's command copies the
+        // cbuffer's size from its data (288 and 128 bytes in every material): a larger one
+        // overran the draw's buffer
+        _ if name.starts_with("CBMaterial_") => Kind::CBuffer { dwords: 288 / 4 },
+        _ if name.starts_with("CBWalMaterial") => Kind::CBuffer { dwords: 128 / 4 },
         _ if name.starts_with("CB") => Kind::CBuffer { dwords: 64 },
         _ if name.starts_with("SS") => Kind::Sampler { bits: SAMPLER_LINEAR },
         _ if name.starts_with("BS") => blend(name),
@@ -520,6 +573,9 @@ pub fn objects() -> Vec<Object> {
     }
     for &(i, name) in BY_SLOT {
         v[i as usize] = Object { name: name.to_string(), kind: kind(name, &dummy) };
+    }
+    for &i in ENGINE_CBUFFERS {
+        v[i as usize] = Object { name: format!("CBWalSlot{i}"), kind: Kind::CBuffer { dwords: ENGINE_CBUFFER_DWORDS } };
     }
     for &(i, id, prefix) in UNNAMED {
         let name = forge_name(prefix, id);

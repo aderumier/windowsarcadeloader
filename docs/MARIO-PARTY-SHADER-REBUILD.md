@@ -158,3 +158,22 @@ constructor (0x73d080), which reflects them.
 Research switches (payload log): `WAL_TYPEX_MTSHADER_TRACE` (draw parameters per technique),
 `WAL_TYPEX_MTSHADER_SHOT=<s>` (back buffer BMP beside the exe), `WAL_TYPEX_MTSHADER_D3DLOG=<frame>`
 (one frame's D3D11 calls with the vertices read back from the GPU).
+
+## What the center's scene needs from the package
+
+* **`shader_version`** (header +8) = 0x416038c8: materials (`.mrl` +0x10) and shader packages
+  are refused otherwise, and a refused material takes its whole archive down (models, motions:
+  "resource could not be loaded" fatal error).
+* **Every handle a material names must exist** (material creation 0x8ffad0 resolves them by
+  crc20, 0x65fdc0): 17 objects of unknown name (a cbuffer, a sampler, a texture, 14 material
+  functions) are forged with their crc (`objects.rs`).
+* **The material cbuffers' sizes**: a material command copies its cbuffer's size from the
+  material's data: slot 348 (`CBMaterial_…`) 288 bytes, slot 508 128 bytes in every material.
+* **The engine's own cbuffers are reached by slot** (`objects + slot * 4`, the package's object
+  table) and sized by the object (`+0x18` dwords, `+0x24` default values): 141 slots (349-787)
+  are cbuffers `CBWalSlot<n>` of 1 KB. Zero-sized placeholders made their fixed records overrun
+  the draw's buffer (render thread crashes on garbage pointers). Slots 523/524 are the instanced
+  draws' matrix blocks (8 x 0xc0 bytes).
+* **A null instance block** (0x633d09 copied into address 0): the copy now skips a null
+  destination (`instance_copy_guard`); the code after the loop handles a null block.
+* 3D techniques have no HLSL yet: a stand-in draws nothing (`hlsl.rs` `NOTHING`).

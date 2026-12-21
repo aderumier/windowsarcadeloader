@@ -153,6 +153,7 @@ fn hook_getter() {
     };
     let at = img.as_ptr() as usize + f;
     null_texture_guard(img);
+    instance_copy_guard(img);
     match img.windows(CREATE_SHADER_CODE.len()).position(|w| w == CREATE_SHADER_CODE) {
         Some(c) => CREATE_SHADER.store(img.as_ptr() as usize + c, Ordering::Relaxed),
         None => log!("mtshader: shader constructor not found"),
@@ -245,7 +246,7 @@ unsafe extern "thiscall" fn get_shader(
     }
     let (made, textures) = unsafe { make_shader(this, technique, pass, layouts) };
     if made.is_null() {
-        log!("mtshader: no shader for {} pass {pass} layout {} (keys {k0:#x} {k1:#x} {k2:#x})", name(technique), name(layouts[0]));
+        log!("mtshader: no shader for {} pass {pass} layout {} {:#x} (keys {k0:#x} {k1:#x} {k2:#x})", name(technique), name(layouts[0]), layouts[0]);
     } else {
         log!("mtshader: shader for {} pass {pass} layout {}", name(technique), name(layouts[0]));
     }
@@ -287,6 +288,38 @@ fn null_texture_guard(img: &[u8]) {
             log!("mtshader: null texture guard at {at:#x}");
         }
     }
+}
+
+static MEMCPY: AtomicUsize = AtomicUsize::new(0);
+
+/// The instanced draws (0x633b84 in the center build) copy each instance's matrices into a block
+/// of the draw's buffer: without one (null, which the code after the loop handles) the copy
+/// wrote to address 0. The copy's `memcpy` call now skips a null destination.
+fn instance_copy_guard(img: &[u8]) {
+    // shr ecx,0xc; and ecx,0x3ff; lea eax,[eax+ecx*4]; push eax; call memcpy
+    const COPY: [u8; 11] = [0x81, 0xE1, 0xFF, 0x03, 0x00, 0x00, 0x8D, 0x04, 0x88, 0x50, 0xE8];
+    let Some(f) = img.windows(COPY.len()).position(|w| w == COPY) else {
+        log!("mtshader: instance copy not found");
+        return;
+    };
+    let call = img.as_ptr() as usize + f + COPY.len() - 1;
+    unsafe extern "C" fn copy(dest: *mut u8, src: *const u8, n: usize) -> *mut u8 {
+        if (dest as usize) < 0x10000 {
+            return dest;
+        }
+        let f: unsafe extern "C" fn(*mut u8, *const u8, usize) -> *mut u8 = unsafe { std::mem::transmute(MEMCPY.load(Ordering::Relaxed)) };
+        unsafe { f(dest, src, n) }
+    }
+    unsafe {
+        use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
+        let rel = (call + 1) as *mut i32;
+        MEMCPY.store((call + 5).wrapping_add(rel.read_unaligned() as usize), Ordering::Relaxed);
+        let mut old = 0;
+        VirtualProtect(rel as _, 4, PAGE_EXECUTE_READWRITE, &mut old);
+        rel.write_unaligned((copy as *const () as usize).wrapping_sub(call + 5) as i32);
+        VirtualProtect(rel as _, 4, old, &mut old);
+    }
+    log!("mtshader: instance copy guard at {call:#x}");
 }
 
 /// `nDraw::SHADER_CODE`.

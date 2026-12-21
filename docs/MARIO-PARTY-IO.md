@@ -35,5 +35,9 @@ smaller than its `SetupComm` request.
 
 Its boot (state machine at 0x4af130 of this build, `WAL_TYPEX_MPR_STATE_TRACE=4af130` logs it):
 backup board (`zendbackup.rs`), CAPCOM logo, the boards' versions, the mechanics' check (counter
-to 0x1ff), title, roulette and cover set up (`KR:5`, `KX:2,100`), then `KR:9` and the roulette
-tracking (2160 pulses a turn) waits for the lifter's ball-out switch: not emulated yet.
+to 0x1ff), title, roulette and cover set up (`KR:5`, `KX:2,100`), roulette at home (`KR:9`, the
+mechanics' state 4 from `KR` status 8, `SW` word 0 bit 7 position A, word 3 bits 3-6 = 12 and bit
+2), the resource archives, then the game scene (state 0x65): the round field display's betting.
+
+The roulette has its own screen: `/multidisplay` (or `-multidisplay`) on the command line opens
+a second window, "SubDisplay".

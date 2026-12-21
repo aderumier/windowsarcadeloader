@@ -16,6 +16,9 @@ pub fn source(technique: &str, pass: u32, layout: &str, kind: &Kind) -> Option<S
         ("TSystem", "IASystemCopy", _) => COPY,
         ("TGUI", "IAGUI", 0) => GUI_FLAT,
         ("TGUI", "IAGUI", _) => GUI,
+        // 3D techniques (models, effects): not written yet, drawn as nothing (no vertex input:
+        // their draws may not give their input layout)
+        (t, _, _) if t.starts_with('T') => return Some(format!("{COMMON}\n{NOTHING}")),
         _ => return None,
     };
     Some(format!("{COMMON}\n{}\n{body}", vertex_input(kind)?))
@@ -167,4 +170,11 @@ VO VS(VI i) {
     o.color = v.Color; return o;
 }
 float4 PS(VO i) : SV_Target { return i.color; }
+"#;
+
+/// A technique not written yet: nothing drawn (every vertex outside the clip volume).
+const NOTHING: &str = r#"
+struct VO { float4 pos : SV_Position; };
+VO VS(uint id : SV_VertexID) { VO o; o.pos = float4(0, 0, 2, 1); return o; }
+float4 PS(VO i) : SV_Target { return float4(0, 0, 0, 0); }
 "#;

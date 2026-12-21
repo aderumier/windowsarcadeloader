@@ -159,31 +159,6 @@ mod state_trace {
         if LAST.swap(state, Ordering::Relaxed) != state {
             log!("mprio: boot state {state:#x} ({this:p})");
         }
-        // research: the center's two serial applications (COM1, COM2)
-        static N: AtomicUsize = AtomicUsize::new(0);
-        if N.fetch_add(1, Ordering::Relaxed) % 300 == 0 {
-            let o = unsafe { *(0xb6a320usize as *const usize) };
-            if o != 0 {
-                let b = |x: usize| unsafe { *((o + x) as *const u8) };
-                let d = |x: usize| unsafe { *((o + x) as *const u32) };
-                log!(
-                    "mprio: obj {o:#x}: 28 {} 98 {} a0 {} a4 {:#x} a8 {:#x} fc {} fd {} fe {} ff {} 100 {} 10c {} 10d {} 110 {:#x} 114 {} d8 {} d9 {} dc {} e0 {} ec {} f0 {:#x} f4 {:#x}",
-                    d(0x28), b(0x98), b(0xa0), d(0xa4), d(0xa8), b(0xfc), b(0xfd), b(0xfe), b(0xff), b(0x100), b(0x10c), b(0x10d), d(0x110), d(0x114), b(0xd8), b(0xd9), d(0xdc), d(0xe0), b(0xec), d(0xf0), d(0xf4)
-                );
-            }
-            for slot in [0xb63a8cusize, 0xb63a90] {
-                let app = unsafe { *(slot as *const usize) };
-                if app == 0 {
-                    continue;
-                }
-                let b = |o: usize| unsafe { *((app + o) as *const u8) };
-                let d = |o: usize| unsafe { *((app + o) as *const u32) };
-                log!(
-                    "mprio: app {slot:#x}: port {} send {} start {} ver {} sendfail {} rx {} {} wait {} {} link {} {} {} {} sw {}",
-                    d(4), b(0x415), b(0x428), b(0x96c), d(0x430), d(0x420), d(0x9ac), d(0x418), d(0x41c), b(0x429), b(0x42a), b(0x42b), b(0x42c), b(0x9a8)
-                );
-            }
-        }
         let f: unsafe extern "thiscall" fn(P) = unsafe { std::mem::transmute(ORIG.load(Ordering::Relaxed)) };
         unsafe { f(this) }
     }
@@ -306,7 +281,7 @@ mod center {
         }
         if lines.iter().any(|l| *l == "/S") {
             // the switches, every frame (the firmware's formats)
-            out.push_str(if board == 0 { "SW:36360000,0,0,0,0,0\r\n" } else { "SX:80000000,0,0\r\n" });
+            out.push_str(if board == 0 { "SW:36360080,0,0,64,0,0\r\n" } else { "SX:80000000,0,0\r\n" });
         }
         out.push_str("/E\r\n\u{3}");
         out.into_bytes()
