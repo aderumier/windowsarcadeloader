@@ -42,9 +42,10 @@ static ORIG: AtomicUsize = AtomicUsize::new(0);
 /// given for them (see `stand_in`).
 static STAND_INS: OnceLock<&'static [&'static str]> = OnceLock::new();
 static STAND_IN_HANDLES: Mutex<Vec<(usize, &'static str)>> = Mutex::new(Vec::new());
-/// Mono's `LoadLibraryW` and `LoadLibraryA`.
+/// Mono's `LoadLibraryW`, `LoadLibraryA` and `LoadLibraryExW` (Unity 2022's Mono).
 static ORIG_LOAD_W: AtomicUsize = AtomicUsize::new(0);
 static ORIG_LOAD_A: AtomicUsize = AtomicUsize::new(0);
+static ORIG_LOAD_EX_W: AtomicUsize = AtomicUsize::new(0);
 
 /// Modules the payload emulates whole: when Mono cannot load one (missing, or of the other
 /// architecture: Disney Crossy Road, a 64-bit game whose dump has the 32-bit board and dongle
@@ -90,6 +91,16 @@ fn stand_in_for(path: &str) -> usize {
 unsafe extern "system" fn load_library_w(path: *const u16) -> usize {
     let orig: unsafe extern "system" fn(*const u16) -> usize = unsafe { std::mem::transmute(ORIG_LOAD_W.load(Ordering::Relaxed)) };
     let h = unsafe { orig(path) };
+    if h != 0 || path.is_null() {
+        return h;
+    }
+    let len = (0..).take_while(|&i| unsafe { *path.add(i) } != 0).count();
+    stand_in_for(&String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(path, len) }))
+}
+
+unsafe extern "system" fn load_library_ex_w(path: *const u16, file: *mut c_void, flags: u32) -> usize {
+    let orig: unsafe extern "system" fn(*const u16, *mut c_void, u32) -> usize = unsafe { std::mem::transmute(ORIG_LOAD_EX_W.load(Ordering::Relaxed)) };
+    let h = unsafe { orig(path, file, flags) };
     if h != 0 || path.is_null() {
         return h;
     }
@@ -207,6 +218,9 @@ fn hook_runtime() -> bool {
             }
             if let Some(o) = unsafe { iat::hook_module(mono, "kernel32.dll", "LoadLibraryA", load_library_a as *const () as usize) } {
                 ORIG_LOAD_A.store(o, Ordering::Relaxed);
+            }
+            if let Some(o) = unsafe { iat::hook_module(mono, "kernel32.dll", "LoadLibraryExW", load_library_ex_w as *const () as usize) } {
+                ORIG_LOAD_EX_W.store(o, Ordering::Relaxed);
             }
         }
         // Unity 2021's IL2CPP: the DllImports' functions from baselib.dll's GetProcAddress

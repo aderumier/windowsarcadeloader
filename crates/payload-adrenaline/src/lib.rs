@@ -30,6 +30,10 @@
 //!   played with the mouse (`mouse.rs`: TouchScript's Windows touches at the cursor, a dot where
 //!   it touches); its full screen at the portrait desktop's size (`screen.rs`).
 //!
+//! - Crazy Tower (Unity 2022.3, Mono, 64-bit): four players around a tabletop screen, one
+//!   button each, on the Kaboom Adrio four-feeder board, polled (`adrio.rs`); free play
+//!   (`freeplay.rs`) from its polls.
+//!
 //! - Fruit Ninja FX 2 (Halfbrick's native engine, 32-bit, Direct3D 9): Infinity Blade FX's
 //!   hardware (the touch frame's client and the dongle imported, the board on a serial port);
 //!   the fruit sliced with the mouse or a gun (`pqmt.rs`: a trigger pull draws a slice), its
@@ -62,6 +66,7 @@ mod adrio;
 mod adrio2;
 #[cfg(target_pointer_width = "64")]
 mod drakon;
+mod freeplay;
 #[cfg(target_pointer_width = "64")]
 mod hdrp;
 #[cfg(target_pointer_width = "64")]
@@ -320,8 +325,9 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
         let native = native || jetpack::init();
         if !native {
             // Disney Crossy Road (64-bit): the dump's board and dongle libraries are 32-bit;
-            // Flappy Tickets: no dongle library in the dump
-            mono_imports::stand_in(&["kaboomadriofxplustwofeeders.dll", "matrix32.dll"]);
+            // Flappy Tickets: no dongle library in the dump; Crazy Tower (64-bit): its imports
+            // name the 32-bit libraries, the dump has the 64-bit ones (`...64.dll`)
+            mono_imports::stand_in(&["kaboomadriofxplustwofeeders.dll", "kaboomadriofxplusfourfeeders.dll", "matrix32.dll"]);
             mono_imports::hook(resolve);
         }
         if steering::enabled() {

@@ -90,6 +90,7 @@
 - {game: crazy-ride, exe: SysStart/Game/CrazyCab/CrazyTaxiGame/Binaries/Win64/CrazyTaxiGame-Win64-Shipping.exe, size: 45742592, md5: 19ccfdf9c4226f3825cb73eed5b136d9}
 - {game: crazy-shoot, exe: game/CrazyShoot, size: 15479760, md5: 32ce008523a63fd71e8ff30ac7486933}
 - {game: crazy-speed-arcade, exe: release/Client_r.exe, size: 5332992, md5: 2bff59462a1d23e416cc8dfff4ad68ac}
+- {game: crazy-tower, exe: Adrenaline_CrazyTower.exe, size: 666624, md5: 619931044173e22ef213e91ffacd6d1c}
 - {game: crimzon-clover, exe: game.exe, size: 3868160, md5: 0cae020b4b55ee44b87fe6c19a9ab4fc}
 - {game: crossbeats-rev, exe: App/Rev_v11.exe, size: 12412416, md5: 2a709743da5fa9a192d31c0c5f38f510}
 - {game: crossbeats-rev-sunrise, exe: Rev_v11.exe, size: 9925632, md5: cd228e6e49e54d7b354127ac52545de0}

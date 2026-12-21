@@ -9474,6 +9474,32 @@ each (the Spider-Sense reflex game). `spider-man-homecoming.windowsloader` point
 - **Play.** 4 coins a player, the player's button to join, then the button during the
   Spider-Sense. Natives `button coin` (each player), `operator select`.
 
+#### Crazy Tower
+
+Sarbakan for Adrenaline, a tower stacking game for up to four players around a tabletop screen,
+one button each. The dump is a Unity 2022.3 rebuild (Mono, Direct3D 11, 64-bit) of the
+Unity 5 game: `Adrenaline_CrazyTower.exe` (the stock player, its product name), no other
+loader. Its `CabinetDisplayLayout` composes the four players' views in one picture at the
+desktop's size (`CabinetLayout.Mode` 1 in its player preferences): any screen size, no
+desktop size or bezel. Its top two views are turned for players across a table
+(`CabinetLayout.RotateUpper`, default 1, toggled in an F6 menu the keyboard filter hides): the
+profile's `files/crazy-tower/layout.reg` sets it to 0 at each launch (all four upright).
+
+- **Libraries.** Its `DllImport`s keep the 32-bit names (`KaboomAdrioFxPlusFourFeeders`,
+  `matrix32`); the dump has the 64-bit `...64.dll` files. Unity 2022's Mono loads them with
+  `LoadLibraryExW`: `mono_imports.rs`'s stand-ins hook it besides `LoadLibraryW` / `A`, and
+  both are emulated whole (`adrio.rs`, `matrix.rs`).
+- **Board.** The four-feeder board without callbacks (`InitLib(n, null...)`): the game polls
+  `GetReadInputAdrio5` every frame, as Spider-Man does. Player n's button is its button 1
+  (bit 2n, the `start` native: `native_map` b1 / start), coins on door n, the operator's keypad
+  (test opens the operator menu, up / down / select).
+- **Free play** (`freeplay.rs`, Tomb Raider's: the template's `OperatorMenu`): credits per game
+  0 (else 1 instead of 0), set once a second from the board polls (64-bit payload).
+- **Payload loading.** Unity loads `xinput1_3.dll` at start: no `payload_loader` (loaded at
+  the entry point, Mono aborted at its start: exception 0xe0000001 in `mono-2.0-bdwgc.dll`).
+- **Open.** The operator menu's panel is white, only its selected line drawn (the rebuild's
+  UI); its settings work.
+
 #### Drakon: Realm Keepers
 
 Sarbakan's Unity 2021.3 game (IL2CPP: `GameAssembly.dll`, Direct3D 11, 64-bit; the dump is the
@@ -11765,6 +11791,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump, a Linux
 | `disney-crossy-road` | Disney Crossy Road | adrenaline | user 100% (2026-11-03), 2 buttons, portrait (64-bit, wal-loader64), stretched bezel | as Crossy Road |
 | `shooty-skies` | Shooty Skies | adrenaline | user 100% (2026-11-03), 2 joysticks (the game's keys) + buttons, portrait (64-bit), stretched bezel | as Crossy Road, stick keys |
 | `flappy-tickets` | Flappy Tickets | adrenaline | user 100% (2026-11-03), 2 buttons, portrait, stretched bezel | as Crossy Road |
+| `crazy-tower` | Crazy Tower | adrenaline | user OK (2026-12-21), views upright; headless: attract, free play, coins, 4 players' buttons, operator menu | Unity 2022.3 rebuild: four-feeder board polled, 32-bit library names stood in (`LoadLibraryExW`), free play |
 | `mech-dinosaur` | Mech Dinosaur | arcadepc | user 100% (2026-10-26, all maps open), 4 guns | JxSoftWare's "RobotDragon" (Unity 2017.2, 64-bit, §6.3i): rebuilt dump; the payload emulates the JX COM1 board (`jxboard.rs`) |
 | `wisdom-zombies` | Wisdom Zombies | arcadepc | user 100% (2026-10-26, all maps open), 4 water guns | JxSoftWare's "ShotZembies" (§6.3i): same board as Mech Dinosaur, up/down swapped |
 | `top-gun-2` | Top Gun 2 | arcadepc | works (headless tests 2026-11-04: coins, start, aim and shots scoring, operator menu; user: display, crosshairs; 2026-11-05 user: levels full screen in landscape; 2026-11-22: aim at any screen size), 2 camera guns, landscape option | JXCompany's "ShotRedLight" (Unity 2017.2, 64-bit, §6.3i): rebuilt dump without BepInEx/ReShade (`TopGun2.exe`); the payload emulates the JX COM1 board (`jxboard.rs`, `jxcamera`), the SoftKey HID dongle and the camera tracker's positions; landscape by default (levels full screen, not stretched; menus, attract and loading in the bezel), portrait 1080x1920 fitted as an option, crosshair |
