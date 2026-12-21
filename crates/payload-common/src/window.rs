@@ -963,6 +963,8 @@ unsafe extern "system" fn show_window(hwnd: HWND, cmd: i32) -> i32 {
 const WS_POPUP: u32 = 0x8000_0000;
 const WS_CHILD: u32 = 0x4000_0000;
 const WS_VISIBLE: u32 = 0x1000_0000;
+const WS_MAXIMIZE: u32 = 0x0100_0000;
+const WS_MINIMIZE: u32 = 0x2000_0000;
 /// Caption, frame, system menu, minimize/maximize boxes.
 const WS_DECORATIONS: u32 = 0x00C0_0000 | 0x0004_0000 | 0x0008_0000 | 0x0002_0000 | 0x0001_0000;
 /// Extended styles adding a border.
@@ -1174,9 +1176,9 @@ pub(crate) fn remember_created(hwnd: HWND, parent: HWND, style: u32, w: i32, h: 
 
 fn created_window(hwnd: HWND, parent: HWND, style: u32, w: i32, h: i32, forced: (i32, i32)) -> HWND {
     // owned windows too (Mario Party's satellite: its second window, "SubDisplay", owned by the
-    // first, its empty picture a white rectangle over the launcher's window); a second window
-    // composed into the first is the game's own ([`crate::subwindow_d3d11`])
-    if !hwnd.is_null() && style & WS_CHILD == 0 && crate::split_capture::active() && (top_level(parent) || !crate::subwindow_d3d11::hides_source()) {
+    // first, its empty picture a white rectangle over the launcher's window; the center's, its
+    // picture read from its back buffer, [`crate::subwindow_d3d11`])
+    if !hwnd.is_null() && style & WS_CHILD == 0 && crate::split_capture::active() {
         keep_off_screen(hwnd);
     }
     remember_created(hwnd, parent, style, w, h, forced);
@@ -1200,11 +1202,48 @@ fn keep_off_screen(hwnd: HWND) {
     let (l, t, w, h) = (LEFT.load(Ordering::Relaxed), TOP.load(Ordering::Relaxed), WIDTH.load(Ordering::Relaxed) as i32, HEIGHT.load(Ordering::Relaxed) as i32);
     unsafe { SetWindowPos(hwnd as _, std::ptr::null_mut(), l, t, w, h, SWP_HIDEWINDOW | SWP_NOACTIVATE | SWP_NOZORDER) };
     log!("window: {hwnd:?} kept hidden off the screen (split screen)");
+    watch_off_screen();
+}
+
+/// The windows kept off the screen hidden again whenever shown (Mario Party: maximized, `WS_VISIBLE |
+/// WS_MAXIMIZE` past its window procedure, Wine then mapped it over the whole monitor, black over
+/// the launcher's window).
+fn watch_off_screen() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindow, IsWindowVisible, SW_HIDE, ShowWindowAsync};
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
+        std::thread::spawn(|| {
+            let mut times = 0;
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                let windows: Vec<usize> = OFF_SCREEN.lock().unwrap().iter().map(|(w, _)| *w).collect();
+                for w in windows {
+                    if unsafe { IsWindow(w as _) } != 0 && unsafe { IsWindowVisible(w as _) } != 0 {
+                        if times < 8 {
+                            times += 1;
+                            log!("window: {:#x} shown, hidden again (split screen)", w);
+                        }
+                        unsafe { ShowWindowAsync(w as _, SW_HIDE) };
+                    }
+                }
+            }
+        });
+    });
 }
 
 unsafe extern "system" fn off_screen_proc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize {
     use windows_sys::Win32::UI::WindowsAndMessaging::{CallWindowProcW, DefWindowProcW, SWP_SHOWWINDOW, WINDOWPOS};
     const WM_WINDOWPOSCHANGING: u32 = 0x0046;
+    const WM_STYLECHANGING: u32 = 0x007C;
+    // never shown nor maximized by its style (Mario Party: WS_VISIBLE | WS_MAXIMIZE set, Wine then
+    // mapped the window over the whole monitor, black over the launcher's)
+    if msg == WM_STYLECHANGING && wparam as i32 == GWL_STYLE && lparam != 0 {
+        let s = unsafe { &mut *(lparam as *mut windows_sys::Win32::UI::WindowsAndMessaging::STYLESTRUCT) };
+        if s.styleNew & (WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE) != 0 {
+            s.styleNew &= !(WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE);
+            log!("window: {hwnd:?} kept hidden (style {:#x})", s.styleNew);
+        }
+    }
     if msg == WM_WINDOWPOSCHANGING && lparam != 0 {
         let pos = unsafe { &mut *(lparam as *mut WINDOWPOS) };
         pos.x = LEFT.load(Ordering::Relaxed);

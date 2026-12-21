@@ -57,12 +57,6 @@ pub fn hide_source() {
 }
 
 /// Whether this `Present` is the hidden source's, skipped (`border_d3d11`).
-/// The second window's picture composed into the first ([`hide_source`]): its window the
-/// composing game's own.
-pub(crate) fn hides_source() -> bool {
-    HIDE_SOURCE.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 pub(crate) fn skip_present(swap: P) -> bool {
     use std::sync::atomic::Ordering;
     HIDE_SOURCE.load(Ordering::Relaxed) && swap as usize != 0 && swap as usize == SOURCE_SWAP.load(Ordering::Relaxed)
