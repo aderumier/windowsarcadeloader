@@ -16,6 +16,19 @@ env:
   # Online only: the certificate's server list (`ms`, `ss`, and `s3`: NxL2NESYSLib.dll crashed
   # without it).
   WAL_NESICA_NESYS_HOST: card_id=7020392010281502,ms=127.0.0.1,ss=127.0.0.1,s3=127.0.0.1
+  # the common free play option: the system settings' coins per credit 0 (the test menu's
+  # FREE PLAY)
+  WAL_NXL2_FREEPLAY: CoinCreditCoin=0
+
+options:
+  - title: Game
+    options:
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins (the test menu's FREE PLAY). Off: the game's own coin
+          setting. Batocera: FREE PLAY in the game's advanced settings.
 
 # Gamepad: the console layout, X = A (light slash), Y = B (medium slash), B = C (heavy
 # slash), A = D (kick). Top row 3 (r1: R1 in the modern and classic layouts) = light +
