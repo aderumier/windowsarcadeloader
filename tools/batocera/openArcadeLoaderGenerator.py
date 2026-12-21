@@ -237,9 +237,13 @@ class OpenArcadeLoaderGenerator(Generator):
         _logger.debug('openarcadeloader options %s:\n%s', layer, '\n'.join(lines))
 
         command = [str(WAL_DIR / 'arcade-loader'), 'run', str(rom), '--root', str(WAL_DIR), '--profile', str(layer)]
-        bezel = _custom_bezel(system, rom)
-        self._bezel_internal = bezel is not None
-        if bezel is not None:
+        # BEZEL off: black around the picture (no profile bezel, no custom one)
+        no_bezel = system.config.get('wal_bezel') == '0'
+        bezel = None if no_bezel else _custom_bezel(system, rom)
+        self._bezel_internal = no_bezel or bezel is not None
+        if no_bezel:
+            command.append('--no-bezel')
+        elif bezel is not None:
             _logger.debug('openarcadeloader custom bezel %s', bezel)
             command += ['--bezel', str(bezel)]
         os.chdir(WAL_DIR)
