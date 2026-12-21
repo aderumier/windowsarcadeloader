@@ -7,14 +7,30 @@ name: Super Alpine Racer
 # 1360x768 back buffer). No I/O board: the game's own "No I/O Board found" path, its inputs
 # set through its SetControl from the virtual sticks (payload h2o.rs), its keyboard/mouse
 # controls off.
+# The payload turns the picture itself (WAL_ROTATE below), through DXVK's d3d8 on Linux and
+# Windows' Direct3D 8. A dump with the older ReShade setup (ArcCabView/: dgVoodoo's D3D8 as
+# d3d8.dll, ReShade as d3d11.dll, dgVoodoo.conf, ReShade.ini): those files hidden.
+hide: [d3d8.dll, d3d11.dll, dgVoodoo.conf, ReShade.ini, ArcCabView]
 env:
   WAL_RAWTHRILLS_GAME: alpine
-# ReShade setup (ArcCabView: the picture rotated to the landscape screen, bezel): dgVoodoo's
-# D3D8 (Direct3D 11) as d3d8.dll, ReShade as d3d11.dll, ArcCabView/ and ReShade.ini. Without
-# it (reshade: false, or a dump without d3d11.dll), both are hidden and the portrait picture
-# goes through DXVK's d3d8: the dump's own d3d8.dll (d3d8to9) crashes assembling its shaders
-# with Wine's d3dx9.
-reshade_files: [d3d8.dll, d3d11.dll]
+  # The vertical game's sideways 1360x768 picture turned upright (a quarter turn clockwise) and
+  # scaled to the screen's height, in a screen-sized swap chain of the payload's
+  # (rotate_d3d8.rs); "0": the picture as the game draws it (a portrait screen).
+  WAL_ROTATE: "90"
+  # The dump's cabinet art (bezel.png, 1920x1080, transparent where the picture shows), blended
+  # over the turned picture; a dump without it: black around.
+  WAL_BEZEL: bezel.png
+
+options:
+  - title: Display
+    options:
+      - key: WAL_ROTATE
+        label: Rotation
+        kind: choice
+        choices: ["90", "270", "0"]
+        description: >-
+          90: the vertical game upright on a landscape screen (the bezel around it). 270: turned
+          the other way. 0: the picture as the game draws it, for a screen turned on its side.
 
 # The skis: swing = lx, edge = rx, START = start, VIEW 1 / 2 = b1 / b2, bill acceptor = b4,
 # volume up / down (test menu navigation) = up / down, player 2's coin = coin 2. Swing and
