@@ -42,6 +42,13 @@ pub(crate) fn init() {
             std::thread::sleep(std::time::Duration::from_millis(200));
         }
     });
+    // its touches belong to its main window (the app's + 0x12c, its window procedure 0x6ee820;
+    // + 0x130 its sub display's, registered first: touches there reach no button)
+    touch::set_touch_window(|| {
+        let base = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) } as usize;
+        let app = unsafe { *((base + 0x89dd18) as *const usize) };
+        (app != 0).then(|| unsafe { *((app + 0x12c) as *const usize) }).filter(|&h| h != 0)
+    });
     touch::set_button(button::B8);
     touch::start("mprtouch", "WAL_TYPEX_MPR_TOUCH");
     if wal_payload_common::crosshair::init_d3d11(|x, y| Some((x, y)), SEATS) {

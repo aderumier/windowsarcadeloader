@@ -130,9 +130,11 @@ pub unsafe extern "system" fn get_system_metrics(index: i32) -> i32 {
     }
 }
 
-/// The window the game registered for touches, subclassed ([`touch_proc`]).
-static TOUCH_HWND: AtomicUsize = AtomicUsize::new(0);
-static TOUCH_ORIG_PROC: AtomicUsize = AtomicUsize::new(0);
+/// The windows the game registered for touches (subclassed, [`touch_proc`]) and their own
+/// procedures. The touches go to the first the payload sized (its main window: Mario Party's
+/// satellite registers its hidden sub display's window first, its touches there reached no
+/// button; the main window is resized after it registered), else the first.
+static TOUCH_PROCS: std::sync::Mutex<Vec<(usize, usize)>> = std::sync::Mutex::new(Vec::new());
 
 /// The payload's private message carrying a `WM_TOUCH` (`RegisterWindowMessageW`): Windows
 /// never delivers a posted `WM_TOUCH` to the window procedure (Tetote X Connect's Unity read no
@@ -143,32 +145,73 @@ fn wal_touch_message() -> u32 {
 }
 
 unsafe extern "system" fn touch_proc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize) -> isize {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{CallWindowProcW, WNDPROC};
-    let orig: WNDPROC = unsafe { std::mem::transmute(TOUCH_ORIG_PROC.load(Ordering::Relaxed)) };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CallWindowProcW, DefWindowProcW, WNDPROC};
+    let orig = TOUCH_PROCS.lock().ok().and_then(|p| p.iter().find(|(h, _)| *h == hwnd as usize).map(|&(_, p)| p));
+    let Some(orig) = orig else { return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) } };
+    let orig: WNDPROC = unsafe { std::mem::transmute(orig) };
     let msg = if msg == wal_touch_message() { WM_TOUCH } else { msg };
     unsafe { CallWindowProcW(orig, hwnd, msg, wparam, lparam) }
 }
 
-/// `hwnd` subclassed once: the touches posted to it are its `WM_TOUCH`.
+/// `hwnd` subclassed once (the touches posted to it are its `WM_TOUCH`), and made the touches'
+/// window if it is the first, or the payload sized it and not the current one.
 fn subclass_touch_window(hwnd: HWND) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GWLP_WNDPROC, SetWindowLongPtrW};
-    if hwnd.is_null() || TOUCH_HWND.load(Ordering::Relaxed) != 0 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GWLP_WNDPROC, GetWindowLongPtrW, SetWindowLongPtrW};
+    if hwnd.is_null() {
         return;
     }
     let _ = wal_touch_message();
-    let old = unsafe { SetWindowLongPtrW(hwnd, GWLP_WNDPROC, touch_proc as *const () as usize as _) } as usize;
-    if old != 0 {
-        TOUCH_ORIG_PROC.store(old, Ordering::Relaxed);
-        TOUCH_HWND.store(hwnd as usize, Ordering::Relaxed);
+    // the window's procedure recorded before it is replaced, the lock not held while it is: a
+    // message sent meanwhile runs [`touch_proc`], which takes the lock (a second window's
+    // subclass froze the game's window thread)
+    {
+        let mut procs = TOUCH_PROCS.lock().unwrap();
+        if procs.iter().any(|(h, _)| *h == hwnd as usize) {
+            return;
+        }
+        let old = unsafe { GetWindowLongPtrW(hwnd, GWLP_WNDPROC) } as usize;
+        if old == 0 {
+            return;
+        }
+        procs.push((hwnd as usize, old));
     }
+    unsafe { SetWindowLongPtrW(hwnd, GWLP_WNDPROC, touch_proc as *const () as usize as _) };
+}
+
+/// The game's own choice of its touch window among those it registered ([`set_touch_window`]).
+static PICK: std::sync::OnceLock<fn() -> Option<usize>> = std::sync::OnceLock::new();
+
+/// A game whose touches belong to one of several registered windows names it (Mario Party's
+/// satellite: its main window; it registers its hidden sub display's first).
+pub fn set_touch_window(pick: fn() -> Option<usize>) {
+    let _ = PICK.set(pick);
+}
+
+/// The window the touches go to (see [`TOUCH_PROCS`]), null before the game registered one.
+fn touch_hwnd() -> HWND {
+    let picked = PICK.get().and_then(|p| p());
+    let procs = TOUCH_PROCS.lock().unwrap();
+    let h = procs
+        .iter()
+        .find(|(h, _)| Some(*h) == picked)
+        .or_else(|| procs.iter().find(|(h, _)| crate::window::requested(*h as HWND).is_some()))
+        .or(procs.first())
+        .map_or(0, |&(h, _)| h);
+    drop(procs);
+    static LAST: AtomicUsize = AtomicUsize::new(0);
+    if h != 0 && LAST.swap(h, Ordering::Relaxed) != h {
+        log!("{}: touches to window {:#x}", CONFIG.get().map_or("wmtouch", |c| c.name), h);
+    }
+    h as HWND
 }
 
 /// The message a touch is posted as to `hwnd`: the private one to the subclassed window.
 fn touch_message_for(hwnd: HWND) -> u32 {
-    if hwnd as usize == TOUCH_HWND.load(Ordering::Relaxed) && hwnd as usize != 0 { wal_touch_message() } else { WM_TOUCH }
+    if TOUCH_PROCS.lock().unwrap().iter().any(|(h, _)| *h == hwnd as usize) { wal_touch_message() } else { WM_TOUCH }
 }
 
-pub unsafe extern "system" fn register_touch_window(hwnd: HWND, _flags: u32) -> i32 {
+pub unsafe extern "system" fn register_touch_window(hwnd: HWND, flags: u32) -> i32 {
+    log!("{}: RegisterTouchWindow {hwnd:?} {flags:#x}", CONFIG.get().map_or("wmtouch", |c| c.name));
     subclass_touch_window(hwnd);
     if !REGISTERED.swap(true, Ordering::Relaxed) {
         log!("{}: the game's touch window registered: the touches posted", CONFIG.get().map_or("wmtouch", |c| c.name));
@@ -319,7 +362,7 @@ fn touch_loop() {
         let target = TARGET.get().and_then(|f| f());
         // the window the game registered (hidden in the launcher's split screen: no visible
         // game window to find)
-        let registered = TOUCH_HWND.load(Ordering::Relaxed) as HWND;
+        let registered = touch_hwnd();
         let hwnd = match target {
             Some((w, _)) => w as HWND,
             None if !registered.is_null() => registered,
