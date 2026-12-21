@@ -18,7 +18,19 @@ const NAMES: &[(u16, &str)] = &[
     (10, "IASwing"),
     (12, "IASwingHighPrecision"),
     (18, "IATetraDeform2"),
+    // the models' vertex formats (the handles of their meshes, `.mod` +0x14)
+    (19, "IASkinBridge1wt"),
+    (20, "IASkinBridge2wt"),
+    (21, "IASkinBridge4wt"),
+    (22, "IASkinBridge8wt"),
+    (24, "IASkinTB1wt"),
+    (26, "IASkinTBC1wt"),
+    (28, "IASkinTB2wt"),
+    (30, "IASkinTBC2wt"),
+    (32, "IASkinTB4wt"),
+    (36, "IASkinTB8wt"),
     (54, "IANonSkinB"),
+    (55, "IANonSkinBC"),
     (61, "IASkinOTB_4WT_4M"),
     (64, "IADualParaboloid"),
     (67, "IAPrimitiveCloud"),
@@ -425,6 +437,8 @@ const UNNAMED: &[(u16, u32, &str)] = &[
     (348, 0x7b2c2, "CBMaterial_"),
     // the texture most draws set (copies, primitives, GUI): its handle's id (0x6b6a.. writers)
     (790, 0xaf340, "tWal_"),
+    // a stage's vertex format (Kinkyu's toujyou_kaimen, result_kaimen): no name known
+    (46, 0x926fd, "IAWalStage_"),
 ];
 
 /// Objects the game's code reaches by slot only (no handle, name unknown): slot, name given here.
@@ -470,6 +484,7 @@ const ENGINE_CBUFFER_DWORDS: u32 = 256;
 /// semantic), format, count, offset; stride. From the game's vertex writers.
 fn layout(name: &str) -> Option<Kind> {
     let e = |name, fmt, count, offset| Elem { name, sindex: 0, fmt, count, start: 0, offset, instance: false };
+    let e1 = |name, fmt, count, offset| Elem { name, sindex: 1, fmt, count, start: 0, offset, instance: false };
     let (stride, elems) = match name {
         // clear (0x6b8790): clip space position, color
         "IASystemClear" => (28, vec![e("Position", Fmt::F32, 3, 0), e("Color", Fmt::F32, 4, 12)]),
@@ -477,6 +492,40 @@ fn layout(name: &str) -> Option<Kind> {
         "IASystemCopy" => (16, vec![e("Position", Fmt::F32, 2, 0), e("TexCoord", Fmt::F32, 2, 8)]),
         // GUI (0x894f..): pixel position, color, texture coordinate
         "IAGUI" => (24, vec![e("Position", Fmt::F32, 3, 0), e("Color", Fmt::U8N, 4, 12), e("TexCoord", Fmt::F32, 2, 16)]),
+        // the models' meshes (`.mod` version 0xd2), read from their vertices: skinned positions
+        // 16-bit (w: the joint of a one-joint vertex, else the first joint's weight), normals 10:10:10 (the Bridge outlines, the static meshes) or signed bytes,
+        // texture coordinates half floats
+        "IASkinBridge1wt" => (12, vec![e("Position", Fmt::S16N, 4, 0), e("Normal", Fmt::Ucmp3N, 3, 8)]),
+        "IASkinBridge2wt" => (16, vec![e("Position", Fmt::S16N, 4, 0), e("Normal", Fmt::Ucmp3N, 3, 8), e("Joint", Fmt::U8, 4, 12)]),
+        "IASkinBridge4wt" => (20, vec![e("Position", Fmt::S16N, 4, 0), e("Joint", Fmt::U8, 4, 8), e("Weight", Fmt::U8N, 4, 12), e("Normal", Fmt::Ucmp3N, 3, 16)]),
+        "IASkinBridge8wt" => (28, vec![
+            e("Position", Fmt::S16N, 4, 0), e("Joint", Fmt::U8, 4, 8), e1("Joint", Fmt::U8, 4, 12), e("Weight", Fmt::U8N, 4, 16), e1("Weight", Fmt::U8N, 4, 20),
+            e("Normal", Fmt::Ucmp3N, 3, 24),
+        ]),
+        "IASkinTB1wt" => (20, vec![e("Position", Fmt::S16N, 4, 0), e("Normal", Fmt::S8N, 4, 8), e("Tangent", Fmt::S8N, 4, 12), e("TexCoord", Fmt::F16, 2, 16)]),
+        "IASkinTBC1wt" => (24, vec![
+            e("Position", Fmt::S16N, 4, 0), e("Normal", Fmt::S8N, 4, 8), e("Tangent", Fmt::S8N, 4, 12), e("TexCoord", Fmt::F16, 2, 16),
+            e("Color", Fmt::U8N, 4, 20),
+        ]),
+        "IASkinTB2wt" => (24, vec![e("Position", Fmt::S16N, 4, 0), e("Normal", Fmt::S8N, 4, 8), e("Tangent", Fmt::S8N, 4, 12), e("TexCoord", Fmt::F16, 2, 16), e("Joint", Fmt::F16, 2, 20)]),
+        "IASkinTBC2wt" => (28, vec![
+            e("Position", Fmt::S16N, 4, 0), e("Normal", Fmt::S8N, 4, 8), e("Tangent", Fmt::S8N, 4, 12), e("TexCoord", Fmt::F16, 2, 16), e("Joint", Fmt::F16, 2, 20),
+            e("Color", Fmt::U8N, 4, 24),
+        ]),
+        "IASkinTB4wt" => (28, vec![
+            e("Position", Fmt::S16N, 4, 0), e("Normal", Fmt::S8N, 4, 8), e("Tangent", Fmt::S8N, 4, 12), e("Joint", Fmt::U8, 4, 16), e("TexCoord", Fmt::F16, 2, 20),
+            e("Weight", Fmt::F16, 2, 24),
+        ]),
+        "IASkinTB8wt" => (36, vec![
+            e("Position", Fmt::S16N, 4, 0), e("Normal", Fmt::S8N, 4, 8), e("Weight", Fmt::U8N, 4, 12), e("Joint", Fmt::U8, 4, 16), e1("Joint", Fmt::U8, 4, 20),
+            e("TexCoord", Fmt::F16, 2, 24), e1("Weight", Fmt::U8N, 4, 28), e("Tangent", Fmt::S8N, 4, 32),
+        ]),
+        "IANonSkinB" => (20, vec![e("Position", Fmt::F32, 3, 0), e("Normal", Fmt::Ucmp3N, 3, 12), e("TexCoord", Fmt::F16, 2, 16)]),
+        "IANonSkinBC" => (24, vec![e("Position", Fmt::F32, 3, 0), e("Normal", Fmt::Ucmp3N, 3, 12), e("TexCoord", Fmt::F16, 2, 16), e("Color", Fmt::U8N, 4, 20)]),
+        n if n.starts_with("IAWalStage_") => (32, vec![
+            e("Position", Fmt::F32, 3, 0), e("Normal", Fmt::S8N, 4, 12), e("Tangent", Fmt::S8N, 4, 16), e("TexCoord", Fmt::F16, 2, 20), e1("TexCoord", Fmt::F16, 2, 24),
+            e("Color", Fmt::U8N, 4, 28),
+        ]),
         _ => return None,
     };
     Some(Kind::InputLayout { stride, elems })
@@ -551,6 +600,8 @@ fn kind(name: &str, dummy_pass: &Pass) -> Kind {
 /// Slots of the payload's depth (off) and rasterizer (no culling) states.
 const DS_NONE: u32 = 751;
 const RS_NONE: u32 = 752;
+/// Slot of the payload's "under" blend: source + destination * source alpha.
+const BS_UNDER: u32 = 753;
 
 /// Every slot of the package, then the payload's own functions.
 pub fn objects() -> Vec<Object> {
@@ -585,6 +636,7 @@ pub fn objects() -> Vec<Object> {
     // the payload's states, in slots no code reaches (a pass holds 10-bit state slots)
     v[DS_NONE as usize] = Object { name: "DSWalNone".into(), kind: Kind::DepthStencil { bits0: 0, bits1: 0 } };
     v[RS_NONE as usize] = Object { name: "RSWalNone".into(), kind: Kind::Rasterizer { bits: 1 | 1 << 7 } };
+    v[BS_UNDER as usize] = Object { name: "BSWalUnder".into(), kind: Kind::Blend { bits0: 0xFF << 1 | 1 << 9 | 4 << 17, bits1: 1 | 5 << 8, masks: [0x0F; 8] } };
     // 2D techniques: no culling, no depth; the GUI alpha blended
     for o in v.iter_mut() {
         let blend = match o.name.as_str() {
@@ -592,9 +644,14 @@ pub fn objects() -> Vec<Object> {
             "TGUI" => 374,
             _ => continue,
         };
+        let system = o.name == "TSystem";
         if let Kind::Technique { passes } = &mut o.kind {
-            for p in passes {
-                p.blend = blend;
+            for (i, p) in passes.iter_mut().enumerate() {
+                // TSystem pass 0 lays a picture over its target by its alpha: the half-size
+                // effects (cleared to alpha 1, after pass 5) over the scene's copy, and the
+                // final picture over the back buffer (cleared black). Copied as is, the
+                // empty effects replaced the scene
+                p.blend = if system && i == 0 { BS_UNDER } else { blend };
                 p.rasterizer = RS_NONE;
                 p.depth = DS_NONE;
             }
