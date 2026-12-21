@@ -126,7 +126,7 @@ dist/arcade-loader show <profile>                     # merged profile
 WINEDEBUG=+loaddll,err+all dist/arcade-loader <profile>                 # wine debug channels
 ```
 
-Payload log: `<prefix>/drive_c/wal/<system>/<game>/wal-<system>.log` (FastIO commands, input changes).
+Game log: `logs/<game id>.log` next to the launcher (Batocera: `/userdata/system/logs/openarcadeloader/<game id>.log`), rewritten at each launch: the launcher's messages, then the payload's (FastIO commands, input changes); `--debug` (GUI: Debug logs) adds Wine's errors, DXVK's and the game's debug messages, the Linux loader's `DEBUG_MSGS`.
 
 ## Status
 

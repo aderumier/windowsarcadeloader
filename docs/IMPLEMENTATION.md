@@ -11301,8 +11301,10 @@ simpler than hooks (registry values written at load, files in the run dir).
 * `arcade-loader <profile> --dry-run`: full env and command, nothing changed on disk.
 * `arcade-loader show <profile>`: merged profile and the layers used.
 * `arcade-loader input-test [profile]`: live virtual sticks, device detection messages.
-* Payload log: `<prefix>/drive_c/wal/<system>/<game>/wal-<system>.log` (hooks installed,
-  launcher connection, FastIO registers seen and their changes, P1 input changes).
+* Game log: `logs/<game id>.log` next to the launcher (Batocera: `/userdata/system/logs/openarcadeloader/`), the launcher's messages then the payload's (hooks installed,
+  launcher connection, FastIO registers seen and their changes, P1 input changes), rewritten
+  at each launch. `--debug` (GUI: Debug logs): Wine's errors and exceptions, DXVK's and
+  vkd3d's messages, the game's `OutputDebugString` messages, the Linux loader's `DEBUG_MSGS`.
 * Wine: `WINEDEBUG=+loaddll,+seh,+process,err+all,warn+module arcade-loader <profile>`.
   `warn+module` shows missing host libraries (e.g. `ELFCLASS64` = a 64-bit lib picked for a
   32-bit `i386-unix` module → missing lib32 package or use `wow64`).

@@ -176,7 +176,12 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
     // its configuration, written at each start in the game's run directory
     let run_dir = profile.path(&profile.linuxloader.run_dir).join(profile.slug() + &split::suffix(opts.instance));
     let ini_file = run_dir.join(INI);
-    let ini = ini_text(&platform_ini(&profile.linuxloader, cfg!(windows)), &game_env, &|v| screen_placeholders(v, screen, &profile.env))?;
+    let mut sections = platform_ini(&profile.linuxloader, cfg!(windows));
+    // --debug: the Linux loader's debug messages
+    if opts.debug {
+        sections.entry("System".into()).or_default().insert("DEBUG_MSGS".into(), Value::from(1));
+    }
+    let ini = ini_text(&sections, &game_env, &|v| screen_placeholders(v, screen, &profile.env))?;
 
     let exe_name = exe.file_name().context("executable without name")?;
     let dump_root = {
@@ -234,6 +239,10 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
         .env(TCP_PORT, profile.port.to_string())
         // the virtual sticks' inputs to the Linux loader's actions (`b1=Trigger,lx=GunX`)
         .env(TCP_MAP, profile.native_map.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(","));
+    if opts.debug {
+        // its 64-bit Windows bridge's log
+        cmd.env("LL64_LOG", "1");
+    }
     if profile.input.guns_enabled && !opts.no_input {
         let count = crate::guns::count();
         eprintln!("launcher: {count} lightgun(s) (WAL_GUN_COUNT)");
@@ -247,6 +256,10 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
     }
     // own process group: whatever the game leaves is killed with it at the end
     own_group(&mut cmd);
+    // its messages (standard output) with the launcher's: in the game's log
+    if !opts.dry_run {
+        cmd.stdout(std::io::stderr());
+    }
 
     eprintln!("game: {} ({}), Linux loader", profile.name.as_deref().unwrap_or(&profile.id), profile.id);
     eprintln!("profile layers: {:?}", profile.sources);
