@@ -108,6 +108,7 @@ pub mod stdio;
 #[cfg(windows)]
 pub mod com_local;
 pub mod dsound_speakers;
+pub mod dsound_capture;
 pub mod peek;
 pub mod dshow;
 pub mod vmr_position;
