@@ -8,7 +8,7 @@
 #   systemprofiles/, tools/windows/launcher.yaml and README.txt, squashoverlay's mount.exe from
 #   github.com/aderumier/mount_squashfs_overlay for the .squashfs images, the Linux loader's
 #   Windows build in linuxloader/)
-# The Linux loader is the latest release of github.com/aderumier/linuxloader (its
+# The Linux loader is the latest release of github.com/openarcadeloader/linuxloader (its
 # linuxloader-linux.tar.gz and linuxloader-win32.zip; linuxloader/VERSION: its tag).
 # - a pushed tag: published as the GitHub release of that tag (<version> = the tag)
 # - run by hand (Actions tab, "Run workflow"): the archives as the run's artifact only, no
@@ -67,10 +67,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(gh release view -R aderumier/linuxloader --json tagName --jq .tagName)
+          tag=$(gh release view -R openarcadeloader/linuxloader --json tagName --jq .tagName)
           echo "Linux loader $tag"
           echo "LINUXLOADER_VERSION=$tag" >> "$GITHUB_ENV"
-          gh release download "$tag" -R aderumier/linuxloader -D linuxloader-release \
+          gh release download "$tag" -R openarcadeloader/linuxloader -D linuxloader-release \
             -p linuxloader-linux.tar.gz -p linuxloader-win32.zip
           # the launcher runs linuxloader/linuxloader (.exe on Windows)
           tar -tzf linuxloader-release/linuxloader-linux.tar.gz | grep -x './linuxloader' >/dev/null
@@ -136,4 +136,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" open-arcade-loader.tar.gz open-arcade-loader.tar.gz.sha256 \
             open-arcade-loader-win64.zip open-arcade-loader-win64.zip.sha256 \
-            --title "$GITHUB_REF_NAME" --notes "Linux loader: $LINUXLOADER_VERSION (github.com/aderumier/linuxloader)" --generate-notes
+            --title "$GITHUB_REF_NAME" --notes "Linux loader: $LINUXLOADER_VERSION (github.com/openarcadeloader/linuxloader)" --generate-notes
