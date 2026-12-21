@@ -107,6 +107,142 @@ fn patch_game() -> bool {
         Some(il) => log!("tmnt: Sys_Linux.CreateUSBMountRules of {} bytes, not 1.59's: unchanged", il.len()),
         None => log!("tmnt: Sys_Linux.CreateUSBMountRules not found"),
     }
+    if hideout_open() {
+        // Game.ResetLevelStates (game over, all levels done, test menu): the Hideout back to
+        // Normal, not Locked (version 1.59: `ldc.i4.3` at 0x46)
+        const AT: usize = 0x46;
+        match m.il_code(m.method(m.class(image, "", "Game"), "ResetLevelStates", 0)) {
+            Some(il) if il.get(AT) == Some(&0x19) => {
+                il[AT] = 0x16; // ldc.i4.0
+                log!("tmnt: Game.ResetLevelStates patched (the Hideout never locked)");
+            }
+            _ => log!("tmnt: Game.ResetLevelStates not 1.59's: the Hideout locked again at a reset"),
+        }
+    }
+    true
+}
+
+/// `LevelState`: `Normal` (selectable), `Locked`.
+const LEVEL_NORMAL: i32 = 0;
+const LEVEL_LOCKED: i32 = 3;
+
+/// The Hideout, the last level, selectable from the start (`WAL_TMNT_HIDEOUT_OPEN`, default
+/// on): the cabinet opens it only once NYC, the Sewer and TCRI are done in one session.
+fn hideout_open() -> bool {
+    std::env::var("WAL_TMNT_HIDEOUT_OPEN").map_or(true, |v| !matches!(v.trim(), "0" | "false" | "off"))
+}
+
+/// The level select screen (`LevelSelScript`) and the time of its last `Update` ([`now_ms`]).
+static LEVELSEL: AtomicUsize = AtomicUsize::new(0);
+static LEVELSEL_SEEN: AtomicU64 = AtomicU64::new(0);
+static LEVEL_FIELDS: OnceLock<LevelFields> = OnceLock::new();
+
+/// The level select screen's Hideout parts, and the Unity calls that light a level.
+struct LevelFields {
+    selected: usize,
+    icon: usize,
+    cursor: usize,
+    material: usize,
+    text: usize,
+    active_color: usize,
+    begin_scale: mono::P,
+    set_active: mono::P,
+    set_color: mono::P,
+    text_color: mono::P,
+    color_name: mono::P,
+}
+unsafe impl Send for LevelFields {}
+unsafe impl Sync for LevelFields {}
+
+extern "C" fn levelsel_update(levelsel: mono::P) {
+    LEVELSEL.store(levelsel as usize, Ordering::Release);
+    LEVELSEL_SEEN.store(now_ms(), Ordering::Release);
+}
+
+/// The level select screen's hooks for the open Hideout (`LevelSelScript.Update`'s `this`).
+fn hook_level_select(m: &mono::Mono) {
+    let image = m.image("Assembly-CSharp");
+    let class = m.class(image, "", "LevelSelScript");
+    let offset = |n: &str| m.offset(m.field(class, n));
+    let core = m.image("UnityEngine.CoreModule");
+    let fields = LevelFields {
+        selected: offset("m_selectedLevel"),
+        icon: offset("m_iconHideout"),
+        cursor: offset("m_CursorHideout"),
+        material: offset("m_iconHideoutMaterial"),
+        text: offset("m_LevelTextHideout_Pro"),
+        active_color: offset("m_ActiveIconColor"),
+        begin_scale: m.method(m.class(image, "", "ScaleLevelIcon"), "BeginScale", 0),
+        set_active: m.method(m.class(core, "UnityEngine", "GameObject"), "SetActive", 1),
+        // SetColor(String, Color): the first of its overloads
+        set_color: m.method(m.class(core, "UnityEngine", "Material"), "SetColor", 2),
+        text_color: m.method(m.class(m.image("UnityEngine.UI"), "UnityEngine.UI", "Graphic"), "set_color", 1),
+        color_name: m.pin(m.string("_Color")),
+    };
+    if fields.selected == 0 || fields.active_color == 0 {
+        log!("tmnt: LevelSelScript fields not found: the Hideout unlit");
+        return;
+    }
+    let _ = LEVEL_FIELDS.set(fields);
+    let hooked = m.prefix(m.method(class, "Update", 0), levelsel_update);
+    log!("tmnt: level select hooked for the Hideout ({hooked})");
+}
+
+/// The open Hideout lit like the other levels, each frame of the level select screen. The game
+/// colours each level once at the screen's `Start` (the Hideout still locked at the first
+/// visit: dark), and its selection of the Hideout (on the cabinet only ever the last level
+/// left) neither scales its icon nor shows its cursor.
+fn light_hideout(m: &mono::Mono) {
+    static COLOURED: AtomicUsize = AtomicUsize::new(0);
+    static WAS_SELECTED: AtomicBool = AtomicBool::new(false);
+    const HIDEOUT: i32 = 3;
+    let (Some(f), levelsel) = (LEVEL_FIELDS.get(), LEVELSEL.load(Ordering::Acquire) as *mut u8) else { return };
+    if levelsel.is_null() || now_ms() > LEVELSEL_SEEN.load(Ordering::Acquire) + 200 {
+        WAS_SELECTED.store(false, Ordering::Relaxed);
+        return;
+    }
+    let field = |at: usize| if at == 0 { std::ptr::null_mut() } else { unsafe { mono::read::<mono::P>(levelsel, at) } };
+    let color = unsafe { levelsel.add(f.active_color) } as mono::P;
+    if COLOURED.swap(levelsel as usize, Ordering::Relaxed) != levelsel as usize {
+        let material = field(f.material);
+        if !material.is_null() {
+            m.invoke(f.set_color, material, &mut [f.color_name, color]);
+        }
+        let text = field(f.text);
+        if !text.is_null() {
+            m.invoke(f.text_color, text, &mut [color]);
+        }
+    }
+    let selected = unsafe { mono::read::<i32>(levelsel, f.selected) } == HIDEOUT;
+    if selected && !WAS_SELECTED.load(Ordering::Relaxed) {
+        let icon = field(f.icon);
+        if !icon.is_null() {
+            m.invoke(f.begin_scale, icon, &mut []);
+        }
+        let cursor = field(f.cursor);
+        if !cursor.is_null() {
+            let mut on = 1u8;
+            m.invoke(f.set_active, cursor, &mut [(&mut on as *mut u8).cast()]);
+        }
+    }
+    WAS_SELECTED.store(selected, Ordering::Relaxed);
+}
+
+/// The Hideout's state at boot (the `Game` object's serialized `Locked`) made `Normal`, once
+/// the `Game` is known (its `Update`).
+fn open_hideout() -> bool {
+    let game = GAME.load(Ordering::Acquire) as *mut u8;
+    let Some(m) = mono::mono() else { return true };
+    if game.is_null() {
+        return false;
+    }
+    let at = m.offset(m.field(m.class(m.image("Assembly-CSharp"), "", "Game"), "m_LevelState_Hideout"));
+    if at == 0 {
+        log!("tmnt: Game.m_LevelState_Hideout not found: the Hideout locked");
+    } else if unsafe { mono::read::<i32>(game, at) } == LEVEL_LOCKED {
+        unsafe { mono::write::<i32>(game, at, LEVEL_NORMAL) };
+        log!("tmnt: the Hideout unlocked");
+    }
     true
 }
 
@@ -422,7 +558,17 @@ fn frame() {
     HOOKED.call_once(|| {
         free_play();
         hook_choice();
+        if let (true, Some(m)) = (hideout_open(), mono::mono()) {
+            hook_level_select(m);
+        }
     });
+    static HIDEOUT: AtomicBool = AtomicBool::new(false);
+    if !HIDEOUT.load(Ordering::Relaxed) && (!hideout_open() || open_hideout()) {
+        HIDEOUT.store(true, Ordering::Relaxed);
+    }
+    if let (true, Some(m)) = (hideout_open(), mono::mono()) {
+        light_hideout(m);
+    }
     let (Some(m), Some(f)) = (mono::mono(), FIELDS.get()) else { return };
     for player in 0..TURTLES {
         let to = MOVE_TO[player].load(Ordering::Acquire);

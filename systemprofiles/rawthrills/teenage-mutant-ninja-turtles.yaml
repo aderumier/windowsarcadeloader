@@ -10,6 +10,8 @@ payload_loader: true
 
 env:
   WAL_RAWTHRILLS_GAME: tmnt
+  # the Hideout (last level) selectable from the start, not only after NYC, Sewer and TCRI
+  WAL_TMNT_HIDEOUT_OPEN: "1"
 
 # full screen at the cabinet's 1920x1080 (the picture fitted to the screen by the payload)
 args: [-screen-fullscreen, "1", -screen-width, "1920", -screen-height, "1080"]
