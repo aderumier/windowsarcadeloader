@@ -1157,6 +1157,15 @@ pub fn requested(hwnd: HWND) -> Option<(u32, u32)> {
     requested.iter().find(|r| r.0 == hwnd as usize).map(|r| (r.1 as u32, r.2 as u32))
 }
 
+/// The client size the first top-level window forced to another size asked for (the game's
+/// picture: Mario Party's satellite, in the split screen, takes its touches' points as its
+/// 1280x720 pixels in its 960x540 windows).
+static ASKED_FIRST: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
+
+pub fn asked_first() -> Option<(u32, u32)> {
+    ASKED_FIRST.get().copied()
+}
+
 /// A new top-level window forced to another size: the client size it asked for remembered
 /// (its frame of the style it asked for taken off: KOF Maximum Impact's 656x519 captioned
 /// window draws 640x480, scaled as 656x519 its picture was shifted, the top of the buffer shown).
@@ -1169,6 +1178,7 @@ pub(crate) fn remember_created(hwnd: HWND, parent: HWND, style: u32, w: i32, h: 
             (w, h)
         };
         if cw > 0 && ch > 0 {
+            let _ = ASKED_FIRST.set((cw as u32, ch as u32));
             remember(hwnd, cw, ch);
         }
     }
