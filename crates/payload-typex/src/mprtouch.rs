@@ -28,6 +28,20 @@ pub(crate) fn init() {
             log!("mprtouch: {name} not hooked");
         }
     }
+    // research: the touch system's gesture set (`mGestureSet`, 0x891e40 stores it at 0xc38360):
+    // the touch handlers (0xac3f80 down, 0xac4000 move, 0xac4080 up) pass touches on at 3 only
+    std::thread::spawn(move || {
+        let at = (base + 0x838360) as *const u32;
+        let mut last = u32::MAX;
+        loop {
+            let v = unsafe { std::ptr::read_volatile(at) };
+            if v != last {
+                log!("mprtouch: gesture set {v}");
+                last = v;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    });
     touch::set_button(button::B8);
     touch::start("mprtouch", "WAL_TYPEX_MPR_TOUCH");
     if wal_payload_common::crosshair::init_d3d11(|x, y| Some((x, y)), SEATS) {

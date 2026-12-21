@@ -16,7 +16,9 @@ pub fn source(technique: &str, pass: u32, layout: &str, kind: &Kind) -> Option<S
         ("TSystem", "IASystemCopy", _) => COPY,
         ("TGUI", "IAGUI", 0) => GUI_FLAT,
         ("TGUI", "IAGUI", _) => GUI,
-        ("TMaterialStd", _, 0) => return material(layout, kind),
+        ("TMaterialStd", _, 0) => return material(layout, kind, Mode::Color),
+        ("TShadowCast", _, _) => return material(layout, kind, Mode::Cast),
+        ("TShadowReceive", _, _) => return material(layout, kind, Mode::Receive),
         ("TPrimitive2D", "IAPrimitivePolygon", 0) => PRIM_2D,
         ("TPrimitive", "IAPrimitivePolygon", 0) => PRIM_3D,
         // 3D techniques (models, effects): not written yet, drawn as nothing (no vertex input:
@@ -210,7 +212,24 @@ float4 PS(VO i) : SV_Target { return i.color; }
 /// matrix in `tMatrixMap` (three texels per joint, 256 joints a row; slot 516: 1/256, the draw's
 /// first joint / 256, its row / 64, written at 0x6334a7), then the camera (slot 349: view
 /// projection, `mul(p, m)`).
-fn material(layout: &str, kind: &Kind) -> Option<String> {
+#[derive(PartialEq)]
+enum Mode {
+    /// TMaterialStd: the albedo map times the vertex color, darkened where the light mask
+    /// (`tLightMaskMap`, the shadows the receivers wrote, screen sized) says shadow.
+    Color,
+    /// TShadowCast: depth only, seen from the light (the camera slot holds the light's camera,
+    /// one cascade of the 1024 x 3072 shadow atlas a draw); transparent texels cut out.
+    Cast,
+    /// TShadowReceive: the shadow amount (1 shadowed) into the light mask (cleared to 0): the
+    /// world position in the light's three cascades (slot 591 rows 3-6, 7-10, 11-14, already
+    /// mapped into the atlas's texture coordinates), tested against `tShadowMapCombine`.
+    Receive,
+}
+
+/// How dark a shadow makes a model (the light's share it takes).
+const SHADOW: &str = "0.45";
+
+fn material(layout: &str, kind: &Kind, mode: Mode) -> Option<String> {
     let Kind::InputLayout { elems, .. } = kind else { return None };
     let has = |n: &str| elems.iter().any(|e| e.name == n && e.sindex == 0);
     if !has("Position") || !has("TexCoord") {
@@ -265,7 +284,7 @@ float3 place(V v) { float4 p = float4(v.Position.xyz, 1); return float3(dot(gWor
     let color = if has("Color") { "float4(v.Color.rgb * 2, v.Color.a)" } else { "float4(1, 1, 1, 1)" };
     // research (`WAL_TYPEX_MTSHADER_DBG`): 1 magenta models, 2 also without the camera
     let dbg: u32 = std::env::var("WAL_TYPEX_MTSHADER_DBG").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-    let pos = if dbg == 4 {
+    let pos = if (4..=8).contains(&dbg) {
         "mul(float4(place(v), 1), gViewProj)"
     } else if dbg >= 3 {
         "float4(v.Position.xy * (abs(v.Position.x) > 2 ? 0.004 : 0.9), 0.5, 1)"
@@ -282,17 +301,55 @@ float3 place(V v) { float4 p = float4(v.Position.xyz, 1); return float3(dot(gWor
     let tinted = format!("{tint} * (0.5 + 0.5 * tAlbedoMap.Sample(SSLinear, i.uv).g)");
     let ps = if dbg == 4 {
         tinted.as_str()
-    } else if dbg >= 1 { "float4(1, 0, 1, 1) + tAlbedoMap.Sample(SSLinear, i.uv) * 0.001" } else { "tAlbedoMap.Sample(SSLinear, i.uv) * i.color" };
+    } else if (1..4).contains(&dbg) { "float4(1, 0, 1, 1) + tAlbedoMap.Sample(SSLinear, i.uv) * 0.001" } else { "tAlbedoMap.Sample(SSLinear, i.uv) * i.color" };
+    // `Texture2D<float4>`: a texture the draw may leave unset (the getter draws it anyway; an
+    // unset one reads 0): the light mask, on screens without shadows
+    let ps = match mode {
+        Mode::Color => {
+            src += "Texture2D<float4> tLightMaskMap;\n";
+            // research (`WAL_TYPEX_MTSHADER_DBG=5`): the light mask in red over the models
+            let mask = if (5..=8).contains(&dbg) { "c.rgb = c.rgb * 0.3 + float3(tLightMaskMap.Load(int3(i.pos.xy, 0)).r, 0, 0);" } else { "" };
+            format!("float4 c = {ps}; clip(c.a - 0.25); c.rgb *= 1 - {SHADOW} * tLightMaskMap.Load(int3(i.pos.xy, 0)).r; {mask} return c;")
+        }
+        Mode::Cast => "clip(tAlbedoMap.Sample(SSLinear, i.uv).a - 0.25); return 0;".to_string(),
+        Mode::Receive => {
+            src += r#"
+Texture2D tShadowMapCombine;
+cbuffer CBWalSlot591 { float4 gShadowHead[3]; row_major float4x4 gShadowCascade[3]; };
+float shadowed(float3 w) {
+    float sw, sh;
+    tShadowMapCombine.GetDimensions(sw, sh);
+    [unroll] for (int k = 0; k < 3; k++) {
+        float4 s = mul(float4(w, 1), gShadowCascade[k]);
+        s.xyz /= s.w;
+        if (s.x > 0 && s.x < 1 && s.y > k / 3.0 && s.y < (k + 1) / 3.0 && s.z > 0 && s.z < 1) {
+            int2 t = int2(s.xy * float2(sw, sh));
+            float n = 0;
+            [unroll] for (int y = -1; y <= 1; y++)
+                [unroll] for (int x = -1; x <= 1; x++)
+                    n += s.z - 0.002 > tShadowMapCombine.Load(int3(t + int2(x, y), 0)).r ? 1 : 0;
+            return n / 9;
+        }
+    }
+    return 0;
+}
+"#;
+            // research (`WAL_TYPEX_MTSHADER_DBG=6`): a constant 0.5
+            if dbg == 6 { "return float4(0.5, 0.5, 0.5, 0.5);".to_string() }
+            // 7: the shadow map's depth under the point (0.1 outside the cascades), 8: the point's
+            else if dbg == 7 || dbg == 8 { format!("float a = 0.1; float sw, sh; tShadowMapCombine.GetDimensions(sw, sh); [unroll] for (int k = 2; k >= 0; k--) {{ float4 s = mul(float4(i.world, 1), gShadowCascade[k]); s.xyz /= s.w; if (s.x > 0 && s.x < 1 && s.y > k / 3.0 && s.y < (k + 1) / 3.0) a = {}; }} return float4(a, a, a, a);", if dbg == 7 { "tShadowMapCombine.Load(int3(s.xy * float2(sw, sh), 0)).r" } else { "s.z" }) } else { "float a = shadowed(i.world); return float4(a, a, a, a);".to_string() }
+        }
+    };
     src += &format!(
         r#"
-struct VO {{ float4 pos : SV_Position; float4 color : COLOR0; float2 uv : TEXCOORD0; }};
+struct VO {{ float4 pos : SV_Position; float4 color : COLOR0; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; }};
 VO VS(VI i) {{
     V v = unpack(i);
     VO o;
     o.pos = {pos};
-    o.color = {color}; o.uv = v.TexCoord.xy; return o;
+    o.color = {color}; o.uv = v.TexCoord.xy; o.world = place(v); return o;
 }}
-float4 PS(VO i) : SV_Target {{ float4 c = {ps}; clip(c.a - 0.25); return c; }}
+float4 PS(VO i) : SV_Target {{ {ps} }}
 "#
     );
     Some(src)

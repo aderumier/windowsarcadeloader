@@ -160,7 +160,8 @@ Research switches (payload log): `WAL_TYPEX_MTSHADER_TRACE` (draw parameters per
 (one frame's D3D11 calls with the vertices read back from the GPU and each view's resource;
 `auto`: 100 frames after the first model; it also logs the input layouts the device creates),
 `WAL_TYPEX_MTSHADER_DBG` (models: 1 magenta, 2 without the camera, 3 raw positions, 4 one color
-per vertex format).
+per vertex format, 5 the light mask in red, 6 the receivers writing 0.5, 7 the atlas's depth, 8
+the receiver's depth in the light).
 
 ## What the center's scene needs from the package
 
@@ -203,6 +204,14 @@ per vertex format).
   satellite's 3D views reach its screen through TPrimitive2D (the scene's 768 x 512 copy).
 * **Alpha test**: models discard texels under alpha 0.25 (cut-out leaves, flowers, the center's
   rim scenery), primitives their transparent texels.
-* Still without HLSL (a stand-in draws nothing, `hlsl.rs` `NOTHING`): shadows (TShadowCast,
-  TShadowReceive), TPrimitive's other layouts (IAPrimitiveSprite), the other material
-  techniques.
+* **Shadows** (the satellite's views): TShadowCast draws the casters' depth into a 1024 x 3072
+  atlas, one cascade a tile, seen from the light (the camera slot 349 holds the light's camera
+  then); each tile is first cleared by TSystem pass 1's quad at depth 1, so that pass writes
+  depth (always): without it the atlas kept old depths and everything was in shadow.
+  TShadowReceive draws the receivers into a screen-size buffer cleared to 0: the shadow amount,
+  the world position in the three cascades (slot 591 rows 3-6, 7-10, 11-14: already the atlas's
+  texture coordinates) tested against `tShadowMapCombine` (877), 3 x 3 texels. The models read
+  that buffer as `tLightMaskMap` (853) and lose 45 % of their light in shadow (declared
+  `Texture2D<float4>`: optional, the center has no shadow pass).
+* Still without HLSL (a stand-in draws nothing, `hlsl.rs` `NOTHING`): TPrimitive's other
+  layouts (IAPrimitiveSprite), the other material techniques.
