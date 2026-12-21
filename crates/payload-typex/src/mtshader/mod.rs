@@ -203,7 +203,26 @@ unsafe extern "thiscall" fn get_shader(
         if seen.iter().filter(|k| **k == (technique, pass)).count() < 12 {
             seen.push((technique, pass));
             let base = (k1 as usize).wrapping_add(0x3c);
-            let prim = name(technique).starts_with("TPrimitive");
+            let prim = name(technique).starts_with("TPrimitive") || name(technique).starts_with("TShadow");
+            // research: one shadow draw's cbuffers in full (beside the exe)
+            if name(technique) == "TShadowReceive" || name(technique) == "TShadowCast" {
+                static DUMPED: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+                let mut d = DUMPED.lock().unwrap();
+                if !d.contains(&technique) {
+                    d.push(technique);
+                    let mut out = String::new();
+                    for cb in 0usize..1000 {
+                        let p = unsafe { *((base + cb * 8) as *const usize) };
+                        if p != 0 && wal_payload_common::crash::readable(p, 1024) {
+                            let w = unsafe { std::slice::from_raw_parts(p as *const f32, 256) };
+                            out += &format!("{cb} {:?}\n", w);
+                        }
+                    }
+                    let path = std::env::current_exe().unwrap_or_default().with_file_name(format!("wal-cb-{}.txt", name(technique)));
+                    let r = std::fs::write(&path, out);
+                    log!("mtshader: cbuffers {} -> {} {r:?}", name(technique), path.display());
+                }
+            }
             if prim {
                 for cb in 349usize..788 {
                     let p = unsafe { *((base + cb * 8) as *const usize) };

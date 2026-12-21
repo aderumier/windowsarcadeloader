@@ -605,6 +605,10 @@ const DS_NONE: u32 = 751;
 const RS_NONE: u32 = 752;
 /// Slot of the payload's "under" blend: source + destination * source alpha.
 const BS_UNDER: u32 = 753;
+/// TSystem pass 1 (the clear quad, at depth 1): depth always written. The engine clears the
+/// shadow atlas's tiles with it: without depth the atlas kept its old depths and every receiver
+/// was in shadow.
+const DS_CLEAR: u32 = 754;
 
 /// Every slot of the package, then the payload's own functions.
 pub fn objects() -> Vec<Object> {
@@ -639,6 +643,8 @@ pub fn objects() -> Vec<Object> {
     // the payload's states, in slots no code reaches (a pass holds 10-bit state slots)
     v[DS_NONE as usize] = Object { name: "DSWalNone".into(), kind: Kind::DepthStencil { bits0: 0, bits1: 0 } };
     v[RS_NONE as usize] = Object { name: "RSWalNone".into(), kind: Kind::Rasterizer { bits: 1 | 1 << 7 } };
+    // depth enable | write << 1 | func << 2 (index 7: always)
+    v[DS_CLEAR as usize] = Object { name: "DSWalClear".into(), kind: Kind::DepthStencil { bits0: 1 | 1 << 1 | 7 << 2, bits1: 0 } };
     v[BS_UNDER as usize] = Object { name: "BSWalUnder".into(), kind: Kind::Blend { bits0: 0xFF << 1 | 1 << 9 | 4 << 17, bits1: 1 | 5 << 8, masks: [0x0F; 8] } };
     // 2D techniques: no culling, no depth; the GUI alpha blended
     for o in v.iter_mut() {
@@ -656,7 +662,7 @@ pub fn objects() -> Vec<Object> {
                 // empty effects replaced the scene
                 p.blend = if system && i == 0 { BS_UNDER } else { blend };
                 p.rasterizer = RS_NONE;
-                p.depth = DS_NONE;
+                p.depth = if system && i == 1 { DS_CLEAR } else { DS_NONE };
             }
         }
     }

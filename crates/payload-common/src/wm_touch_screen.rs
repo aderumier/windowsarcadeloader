@@ -219,10 +219,15 @@ pub unsafe extern "system" fn get_touch_input_info(input: P, count: u32, inputs:
 
 /// The game window's client size in the units the game takes: the fake desktop's (the window
 /// it made, `WAL_DESKTOP_SIZE`; its touches' client points, `ScreenToClient`, are taken in
-/// them), else the window's.
+/// them), else the size the game asked for when the payload gave its window another (the split
+/// screen's: Mario Party's satellite draws at 1280x720 in a 960x540 window and takes its
+/// touches' client points as its own pixels), else the window's.
 fn client_size(hwnd: HWND) -> (i32, i32) {
     if let Some(size) = desktop::client_size().or_else(desktop::size) {
         return size;
+    }
+    if let Some((w, h)) = crate::window::requested(hwnd) {
+        return (w as i32, h as i32);
     }
     let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     unsafe { GetClientRect(hwnd, &mut r) };
