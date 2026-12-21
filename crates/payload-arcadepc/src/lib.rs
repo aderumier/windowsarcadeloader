@@ -153,8 +153,8 @@
 //! Hydro Thunder, Offroad Thunder (`WAL_ARCADEPC_BOARD=vcthunder`, x86 build): `vcthunder.rs`
 //! feeds the VCThunder runtime's keys and its DirectInput wheel, and sets free play.
 //!
-//! DCOP (`WAL_ARCADEPC_BOARD=dcop`): `dcop.rs` plays its mouse with the gun (its DemulShooter
-//! plugin only hides the game's cursor).
+//! DCOP (`WAL_ARCADEPC_BOARD=dcop`): `dcop.rs` plays its mouse with the gun and patches the
+//! unmodified game through Mono (Arduino ports, outputs, saves, cursor, resolution).
 //!
 //! Ballistics (`WAL_ARCADEPC_BOARD=ballistics`, x86 build): `ballistics.rs` posts its coin
 //! program's coin messages, accepts its display settings dialog and sets free play; its

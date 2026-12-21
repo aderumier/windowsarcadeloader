@@ -6389,9 +6389,10 @@ the game reads `..\data\bin\`). The payload is loaded at the entry point (`paylo
 #### DCOP
 
 Klockworks' one-gun live-action police shooter (`DCOP.exe`, Unity 2020.3, Mono, 64-bit,
-Direct3D 11). The dump keeps BepInEx (Unity Doorstop's `winhttp.dll`, native) and Argonlefou's
-DemulShooter plugin (`BepInEx\plugins\DCOP_BepInEx_DemulShooter_Plugin.dll` + `.ini`), its
-`launch.bat` started DemulShooter first. `.windowsloader`: `DCOP.exe`. Board `dcop` (`dcop.rs`):
+Direct3D 11). The dump came with BepInEx (Unity Doorstop's `winhttp.dll`) and Argonlefou's
+DemulShooter plugin, its `launch.bat` starting DemulShooter first: all removed from the image
+(2026-12-21), the payload doing what the plugin did. `.windowsloader`: `DCOP.exe`. Board `dcop`
+(`dcop.rs`):
 
 - **Game input.** The game plays with the mouse: `GunScript` shoots at `Input.mousePosition` on
   `Fire1` (left button, the machine gun while held), reloads on `Fire2` (right button); any key
@@ -6400,17 +6401,21 @@ DemulShooter plugin (`BepInEx\plugins\DCOP_BepInEx_DemulShooter_Plugin.dll` + `.
   play by design (`WAL_FREEPLAY` has nothing to change). The payload plays the mouse with the
   gun (`post_mouse`, Unity's `GetCursorPos` answered: `own_mouse`): its place on the window's
   picture, trigger the left button, `b2` (or a shot off the picture / with the gun off the
-  screen) the right one; start, coin, test, up / down are posted keys (Return, 5, 0, arrows).
-- **Plugin.** Its TCP input packet (port 33610) is only two bytes here (`TcpData`'s fields sorted
-  by name: `EnableInputsHack`, `HideCrosshairs`); the game never reads the plugin's own aim or
-  buttons. Its Harmony patches: Uduino's serial port discovery given no port (the cabinet's
-  Arduino only drives lamps, recoil and the gun's light: outputs), `persistentDataPath` the
-  dump's `NVRAM\` (`SAVE_TO_GAME_FOLDER=1`), the pause menu's `Escape` made `0` (Escape is its
-  exit key), `SetMouseCursor` honoring the hidden crosshair, `Screen.SetResolution` from its
-  `.ini` (1920x1080 windowed). The payload (`WAL_DEMUL_PORT`) sends it `[0, 1]` once: the game's
-  cursor (the system cursor, at the real pointer) hidden; the common crosshair option draws the
-  gun (`WAL_CROSSHAIR`, `pointer_d3d11`).
-- **Operator menu.** `0` (test) opens "DCOP SERVICE MENU" (high scores, reset, Arduino pin test,
+  screen) the right one; start, coin, test, up / down are posted keys (Return, 5, Escape,
+  arrows).
+- **The unmodified game** (`dcop::patch_game`, a thread waiting for Assembly-CSharp, before the
+  first scene): Uduino's `UduinoConnection_DesktopSerial.Discover` port loop cut (its `blt.s`
+  popped: no port opened, the cabinet's Arduino only drives lamps, recoil and the gun's light);
+  `UduinoManager.arduinoWrite` prefixed (its pins the outputs: 2 recoil, 3 direct hit, 8 police
+  light bar, 13 green test light, 16 red light, 18 white strobe, 19 gun light), `GunScript.Update`
+  (`P1_Ammo`, 0 while `gunEnabled` is off) and `LifeTracker.Update` (`P1_Life`) too;
+  `Application.get_persistentDataPath` replaced (`Mono::replace`): the game folder's `NVRAM`
+  (`hs.txt`, the high scores); `SetMouseCursor.ShowCursor` / `SetCursor` set `Cursor.visible`
+  false (the game's crosshair is the system cursor, at the real pointer; the common crosshair
+  option draws the gun's: `WAL_CROSSHAIR`, `pointer_d3d11`); the first `PauseGame.Update` calls
+  `Screen.SetResolution(1920, 1080, full screen on a faked desktop)` (the overload found by its
+  Mono description). The pause menu's own key, `Escape`, is the test button.
+- **Operator menu.** Escape (test) opens "DCOP SERVICE MENU" (high scores, reset, Arduino pin test,
   volume, resume, exit): its items are hovered and clicked with the gun, or the arrows and Return.
 - **Display.** The 1920x1080 window made a borderless popup, the screen's largest 16:9 rectangle
   (`WAL_D3D9_ASPECT`, `WAL_WINDOW_SIZE=picture`), no system cursor (`WAL_HIDE_CURSOR`). That is
@@ -6420,14 +6425,15 @@ DemulShooter plugin (`BepInEx\plugins\DCOP_BepInEx_DemulShooter_Plugin.dll` + `.
   1920x1080 pixels. There `dcop::prepare` (before `payload-common` starts) gives the game a
   1920x1080 desktop (`WAL_DESKTOP_SIZE`, the window rectangle dropped) fitted on the screen,
   stretched over it with KEEP ASPECT RATIO off (`desktop.rs`'s new `WAL_DESKTOP_STRETCH=1`: each
-  axis its own scale, only with `WAL_KEEP_ASPECT_RATIO=0`), and the plugin's
-  `Screen.SetResolution(1920, 1080, false)` is made full screen on it (`bullseye.rs`'s Mono
-  replacement): a 1920x1080 swap chain, DXVK scales it into the window. The mouse is always posted
+  axis its own scale, only with `WAL_KEEP_ASPECT_RATIO=0`), and the game's 1920x1080 is set full
+  screen on it: a 1920x1080 swap chain, DXVK scales it into the window. The mouse is always posted
   in 1920x1080 units (the gun's fraction of the window's picture).
 - Verified headless (2026-11-09): attract, start, shots scoring (241, 567, 1134), reload,
   continue / game over, the service menu opened and resumed with the gun; on a 1280x1024 output
   letterboxed 16:9 (aspect kept) and stretched over the whole screen (`WAL_KEEP_ASPECT_RATIO=0`),
   the menu item under the crosshair highlighted and clicked in both, 1920x1080 unchanged.
+- Verified headless without the plugin (2026-12-21): attract, start, shots, the service menu
+  (Escape) hovered with the gun, no system cursor, 1920x1080 and a 1280x1024 output.
 
 #### Ballistics
 
@@ -11134,12 +11140,13 @@ else the profile's file name (`sega-racing-classic`).
 * Mars Sortie (`marssortie.rs`): `MRCQ.Hardware.SetOutputKey(name, on)` / `GetOutputKey(name)`
   replaced (the state kept by the payload: the absent board's bytes were all it fed): `fire01`..
   `fire04` each station's recoil, `start01`..`04` its start lamp, `flashLight`, the rest by name.
-* The dumps carrying DemulShooter's own BepInEx plugin (Quick Shot, DCOP): its output packets
-  (`u32` length, header 2, the payload) decoded by `demul.rs` (`dcop.rs`'s plugin client too),
-  the game told by the payload's size: 13 bytes Top Gun's plugin (`ToByteArray`: playing,
-  recoil, ammo, credits, prize doors, key / screen side / gift lights, ticket motor), 9 bytes
-  DCOP's (its fields by name: direct hit, green test light, gun light, recoil, ammo, life,
-  police light bar, red light, white strobe).
+* The dumps carrying DemulShooter's own BepInEx plugin (Quick Shot): its output packets
+  (`u32` length, header 2, the payload) decoded by `demul.rs`, the game told by the payload's
+  size: 13 bytes Top Gun's plugin (`ToByteArray`: playing, recoil, ammo, credits, prize doors,
+  key / screen side / gift lights, ticket motor), 9 bytes DCOP's former plugin (its fields by
+  name: direct hit, green test light, gun light, recoil, ammo, life, police light bar, red
+  light, white strobe). DCOP's are now the payload's own, same names (`dcop.rs`: Uduino's pin
+  writes, the gun's ammo, the lives).
 * Games read in memory (DemulShooter's outputs, `outputs::mem` / `poll` / `Falling`): only for
   the builds DemulShooter knows (its `_KnownMd5Prints`, compared with the dumps' executables);
   its `Ctm` outputs are computed from the game's state (`P1_CtmRecoil` when the ammo goes down,

@@ -2,30 +2,27 @@
 # userprofiles/arcadepc/dcop.yaml.
 # One gun. The game plays with the mouse (left button shoots, right button reloads, any key or
 # button starts and continues: no coins); its cabinet Arduino (Uduino) only takes the lamps and
-# the recoil. The dump's DemulShooter BepInEx plugin keeps Uduino off the serial ports, saves to
-# NVRAM\, opens the pause menu on 0. The payload plays the mouse with the gun (docs §6.3i).
+# the recoil. The payload plays the mouse with the gun and patches the unmodified game: Uduino
+# off the serial ports, outputs, saves in NVRAM\, no system cursor, 1920x1080 (docs §6.3i).
 system: arcadepc
 name: DCOP
 
-# Unity's own log beside the game
-args: [-logFile, Player.log]
+# Unity's own log beside the game; its 1920x1080 window (the payload makes it full screen on a
+# faked 1920x1080 desktop, another screen)
+args: [-logFile, Player.log, -screen-fullscreen, "0", -screen-width, "1920", -screen-height, "1080"]
 
 dll_overrides:
   # Unity tries xinput1_4.dll first: disabled, it loads the payload (xinput1_3.dll) at start
   xinput1_4: ""
   xinput1_3: "n,b"
-  # Unity Doorstop's BepInEx loader (the plugin)
-  winhttp: "n,b"
 
 env:
   # the network outputs' game name (DemulShooter's / U-Shoot's, their MAMEHooker .ini)
   WAL_OUTPUTS_NAME: "dcop"
   WAL_ARCADEPC_BOARD: dcop
-  # the plugin's TCP port: the payload asks it to hide the game's cursor (the real pointer's)
-  WAL_DEMUL_PORT: "33610"
   # the gun's crosshair (the game's own is the hidden system cursor): the common option's default
   WAL_CROSSHAIR: "1"
-  # the plugin's .ini plays in a 1920x1080 window: a borderless one, the largest 16:9 rectangle
+  # the game plays in a 1920x1080 window: a borderless one, the largest 16:9 rectangle
   # of the screen; on a screen other than 1920x1080 the payload gives the game a 1920x1080
   # desktop instead (fitted; stretched over the screen with WAL_KEEP_ASPECT_RATIO=0)
   WAL_D3D9_ASPECT: "16:9"
@@ -49,6 +46,6 @@ controls:
   b6: Gun off screen
   start: Start / continue
   coin: Start / continue
-  test: Pause menu (operator)
+  test: Pause menu (operator, Escape)
   up: Pause menu up
   down: Pause menu down
