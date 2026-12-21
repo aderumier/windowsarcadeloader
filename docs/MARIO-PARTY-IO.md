@@ -41,3 +41,8 @@ mechanics' state 4 from `KR` status 8, `SW` word 0 bit 7 position A, word 3 bits
 
 The roulette has its own screen: `/multidisplay` (or `-multidisplay`) on the command line opens
 a second window, "SubDisplay".
+The flag `/multidisplay` sets belongs to another object than the one the window set up tests
+(0x604676), so it is never seen. `mprscreens.rs` takes the test out when the argument is
+given, answers a second DXGI output (the first again), and composes the "SubDisplay" picture
+into the main window (`WAL_TYPEX_MPR_SCREENS`: `split` default, `swap`, `game`, `monitors`).
+Center only: the satellite with `/multidisplay` stays on its logo.

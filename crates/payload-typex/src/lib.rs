@@ -52,6 +52,7 @@ mod kon_cards;
 mod mahjong;
 mod medal;
 mod mprio;
+mod mprscreens;
 mod mtshader;
 mod punch;
 mod servers;
@@ -97,6 +98,7 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         }
         medal::init();
         mprio::init();
+        mprscreens::init();
         zendbackup::init();
         wheel::init();
         mahjong::init();

@@ -202,7 +202,7 @@ mod center {
         if let Some(p) = ports.next() {
             serial::install(p, board2);
         }
-        log!("mprio: center I/O boards emulated");
+        log!("mprio: center I/O boards emulated ({})", std::env::args().skip(1).collect::<Vec<_>>().join(" "));
     }
 
     /// Each board's units and the center's last command line for each (hex values).
