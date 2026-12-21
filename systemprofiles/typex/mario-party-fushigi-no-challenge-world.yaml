@@ -7,6 +7,8 @@ env:
   WAL_TYPEX_MTSHADER: "1"
   # satellite I/O board (switches, medal selector, hopper)
   WAL_TYPEX_MPR_IO_PORT: COM1
+  # medals a press of the coin button inserts
+  WAL_TYPEX_MPR_MEDALS_PER_COIN: "10"
   # the satellite's LED board (COM2), no JVS
   WAL_TYPEX_MPR_LED_PORT: COM2
   WAL_TYPEX_JVS_PORT: COM9
