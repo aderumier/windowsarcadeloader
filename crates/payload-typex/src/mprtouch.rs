@@ -49,9 +49,21 @@ pub(crate) fn init() {
         let app = unsafe { *((base + 0x89dd18) as *const usize) };
         (app != 0).then(|| unsafe { *((app + 0x12c) as *const usize) }).filter(|&h| h != 0)
     });
+    // with both its screens (`/multidisplay`): the right seat's (player 2's) touches to its
+    // sub display's window
+    let multi = std::env::args().skip(1).any(|a| a.eq_ignore_ascii_case("/multidisplay") || a.eq_ignore_ascii_case("-multidisplay"));
+    if multi {
+        touch::set_player_window(|player| {
+            let base = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) } as usize;
+            let app = unsafe { *((base + 0x89dd18) as *const usize) };
+            (player == 1 && app != 0).then(|| unsafe { *((app + 0x130) as *const usize) }).filter(|&h| h != 0)
+        });
+        log!("mprtouch: the right seat's touches to the sub display");
+    }
     touch::set_button(button::B8);
     touch::start("mprtouch", "WAL_TYPEX_MPR_TOUCH");
-    if wal_payload_common::crosshair::init_d3d11(|x, y| Some((x, y)), SEATS) {
+    // the pointers over the main screen's picture: the right seat's not drawn with both screens
+    if wal_payload_common::crosshair::init_d3d11(|x, y| Some((x, y)), if multi { 1 } else { SEATS }) {
         log!("mprtouch: touch pointers drawn (Direct3D 11)");
     }
 }

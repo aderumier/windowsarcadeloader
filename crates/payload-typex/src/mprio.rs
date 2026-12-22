@@ -255,7 +255,21 @@ mod center {
             serial::install(p, board2);
         }
         log!("mprio: center I/O boards emulated ({})", std::env::args().skip(1).collect::<Vec<_>>().join(" "));
+        // the split screen's roulette (`overlay`): shown while a ball rolls and a few seconds
+        // after it falls
+        if wal_payload_common::split_capture::active() {
+            std::thread::spawn(|| loop {
+                let rolling = BALLS.lock().unwrap().next.is_some();
+                let fell = LAST_FALL.lock().unwrap().is_some_and(|t| t.elapsed() < SHOWN_AFTER_FALL);
+                wal_payload_common::split_capture::set_attention(rolling || fell);
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            });
+        }
     }
+
+    /// When the last ball fell, and how long the roulette stays shown after.
+    static LAST_FALL: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    const SHOWN_AFTER_FALL: std::time::Duration = std::time::Duration::from_secs(5);
 
     /// Each board's units and the center's last command line for each (hex values).
     const UNITS: [&[&str]; 2] = [&["KR", "KS", "ME", "E1", "KM"], &["KX", "E2", "BX", "DX"]];
@@ -365,6 +379,7 @@ mod center {
         };
         balls.fallen += 1;
         balls.pockets.push(pocket);
+        *LAST_FALL.lock().unwrap() = Some(std::time::Instant::now());
         balls.sequence = (balls.sequence + 1) & 0xF;
         balls.next = None;
         if balls.fallen < balls.command.1 {
