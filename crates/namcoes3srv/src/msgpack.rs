@@ -18,6 +18,7 @@ impl Value {
         Value::Str(s.to_string())
     }
 
+    #[cfg(test)]
     pub fn as_int(&self) -> Option<i64> {
         match self {
             Value::Int(i) => Some(*i),

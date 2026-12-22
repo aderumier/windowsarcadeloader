@@ -18,6 +18,8 @@ use crate::config::{Graphics, Profile};
 
 mod cabinet;
 pub mod downloads;
+// the Windows launcher's VC++ 2003 installer (win/runtimes.rs); its tests on Linux
+#[cfg_attr(unix, allow(dead_code))]
 pub mod nsis;
 mod dotnet11;
 pub mod tricks;

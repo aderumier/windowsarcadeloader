@@ -27,6 +27,7 @@ static COMPAT: AtomicBool = AtomicBool::new(false);
 /// touch lasts 2 s (the game then waits for the card to leave): the card key, or with a
 /// configured card (`auto_insert`) a press of START (the attract's START opens the player
 /// entry, which reads it).
+#[cfg_attr(not(target_arch = "x86"), allow(dead_code))]
 pub(crate) fn set_compat() {
     COMPAT.store(true, Ordering::Relaxed);
 }
@@ -61,6 +62,7 @@ static PIN_FROM: [std::sync::Mutex<Option<std::time::Instant>>; 2] = [const { st
 static PIN_ON_POLL: AtomicBool = AtomicBool::new(false);
 static LAST_POLL: [std::sync::Mutex<Option<std::time::Instant>>; 2] = [const { std::sync::Mutex::new(None) }; 2];
 
+#[cfg_attr(not(target_arch = "x86"), allow(dead_code))]
 pub(crate) fn set_pin_on_poll() {
     PIN_ON_POLL.store(true, Ordering::Relaxed);
 }
@@ -460,12 +462,14 @@ pub(crate) fn reader_card(reader: usize) -> Option<[u8; 8]> {
 }
 
 /// The digit down on player `reader`'s keypad (the numpad, or the configured PIN being typed).
+#[cfg_attr(not(target_arch = "x86"), allow(dead_code))]
 pub(crate) fn keypad_digit(reader: usize) -> Option<usize> {
     keypad_key(reader)
 }
 
 /// Types player `reader`'s configured PIN from `delay` on, once (a reader whose PIN screen
 /// follows its card's read: Dance Dance Revolution's).
+#[cfg_attr(not(target_arch = "x86"), allow(dead_code))]
 pub(crate) fn type_pin(reader: usize, delay: std::time::Duration) {
     PIN_ON_POLL.store(true, Ordering::Relaxed);
     *PIN_FROM[reader].lock().unwrap() = (std::time::Instant::now() + delay).checked_sub(PIN_DELAY);

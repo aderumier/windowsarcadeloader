@@ -47,7 +47,6 @@ const NODE_TYPE_BOOL: u32 = 52;
 const HEAP_SIZE_MB: usize = 16;
 
 type Reader = unsafe extern "C" fn(u32, *mut u8, usize) -> i32;
-type LogWriter = unsafe extern "C" fn(*mut c_void, *const u8, u32) -> u32;
 /// AVS 2.16 and later: `(chars, n, ctx)`.
 type LogWriter2 = unsafe extern "C" fn(*const u8, u32, *mut c_void) -> i32;
 

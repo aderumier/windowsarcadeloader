@@ -169,9 +169,6 @@ unsafe extern "system" fn ok3(_this: P, _a: usize, _b: usize, _c: usize) -> i32 
 unsafe extern "system" fn ok4(_this: P, _a: usize, _b: usize, _c: usize, _d: usize) -> i32 {
     DI_OK
 }
-unsafe extern "system" fn ok5(_this: P, _a: usize, _b: usize, _c: usize, _d: usize, _e: usize) -> i32 {
-    DI_OK
-}
 unsafe extern "system" fn unsupported1(_this: P, _a: usize) -> i32 {
     DIERR_UNSUPPORTED
 }
@@ -1967,15 +1964,6 @@ mod board {
     }
 
     type EnumCallback = unsafe extern "system" fn(*const u8, P) -> i32;
-
-    /// `WAL_DINPUT_WHEEL_DELAY_MS=<n>`: the wheel listed only `n` milliseconds after the game's
-    /// first enumeration (a device plugged in later, for games polling for devices).
-    fn plugged() -> bool {
-        static FIRST: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        let first = *FIRST.get_or_init(std::time::Instant::now);
-        let delay = std::env::var("WAL_DINPUT_WHEEL_DELAY_MS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
-        first.elapsed() >= std::time::Duration::from_millis(delay)
-    }
 
     /// Whether an `EnumDevices` type filter takes the board: all devices (and the HID
     /// super-type), the game controller class (DI8DEVCLASS_GAMECTRL), HID gamepad and

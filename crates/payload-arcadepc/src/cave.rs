@@ -222,7 +222,7 @@ fn patch_loader_new() {
         log!("cave: file loader allocation not found, not cleared");
         return;
     }
-    let rel = (loader_new as usize as isize - (LOADER_NEW_CALL as isize + 5)) as i32;
+    let rel = (loader_new as *const () as usize as isize - (LOADER_NEW_CALL as isize + 5)) as i32;
     let mut old = 0;
     unsafe {
         VirtualProtect(at.cast(), 5, PAGE_EXECUTE_READWRITE, &mut old);

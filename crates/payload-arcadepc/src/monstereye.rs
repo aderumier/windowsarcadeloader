@@ -341,6 +341,7 @@ extern "system" fn true2(_: i32, _: i32) -> Bool {
 extern "system" fn true3(_: i32, _: i32, _: i32) -> Bool {
     1
 }
+#[cfg_attr(target_arch = "x86", allow(dead_code))]
 extern "system" fn true4(_: i32, _: i32, _: i32, _: i32) -> Bool {
     1
 }

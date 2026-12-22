@@ -804,6 +804,8 @@ fn dump_thread(id: u32, max: usize, unwind_frames: bool) {
     // (the unwind looks the functions up too: the hang reporter's only, its thread stuck anyway)
     #[cfg(target_arch = "x86_64")]
     let frames = if ok && unwind_frames { unwind(context) } else { Vec::new() };
+    #[cfg(not(target_arch = "x86_64"))]
+    let _ = unwind_frames;
     unsafe {
         ResumeThread(thread);
         CloseHandle(thread);

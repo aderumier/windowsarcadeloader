@@ -2,7 +2,7 @@ fn main() {
     // xinput1_3.dll's export names and ordinals (see xinput1_3.def); the x86 build is also
     // Frenzy Express's xio.dll (xio.def), Hog Wild's Interface.dll (interface.def) and
     // Wasteland Racers 2071's SDC2.dll (sdc2.def) and Powerboat GT's MemAPI32.dll (memapi32.def).
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let dir = &std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let def = dir.join("xinput1_3.def");
     let xio = dir.join("xio.def");
     let interface = dir.join("interface.def");

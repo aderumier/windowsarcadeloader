@@ -12,7 +12,6 @@ crate-type = ["cdylib"]
 [dependencies]
 wal-protocol = { path = "../protocol" }
 wal-payload-common = { path = "../payload-common" }
-wal-easrv = { path = "../easrv" }
 png = "0.17"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
@@ -29,3 +28,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Threading",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+# the 32-bit games' e-Amusement (Winning Eleven, Hello! Pop'n Music)
+[target.'cfg(target_arch = "x86")'.dependencies]
+wal-easrv = { path = "../easrv" }

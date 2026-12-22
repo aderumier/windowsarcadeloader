@@ -102,7 +102,7 @@ fn ip(a: u32) -> String {
 pub unsafe fn init() {
     macro_rules! h {
         ($dll:literal, $name:literal, $slot:expr, $f:ident) => {
-            if let Some(o) = iat::hook($dll, $name, $f as *const () as usize) {
+            if let Some(o) = unsafe { iat::hook($dll, $name, $f as *const () as usize) } {
                 $slot.store(o, Ordering::Relaxed);
             }
         };

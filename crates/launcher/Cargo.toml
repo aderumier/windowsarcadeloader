@@ -22,7 +22,6 @@ libm = "0.2"
 liblzma = "0.4"
 backhand = { version = "0.25", default-features = false, features = ["gzip", "xz", "zstd", "lz4"] }
 cab = "0.6"
-msi = "0.11"
 sha2 = "0.10"
 md5 = { package = "md-5", version = "0.10" }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
@@ -33,4 +32,6 @@ libc = "0.2.190"
 x11rb = "0.13"
 
 [target.'cfg(windows)'.dependencies]
+# the .NET 1.1 installer's netfx.msi (win/dotnet11.rs)
+msi = "0.11"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Diagnostics_ToolHelp", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_DeviceAndDriverInstallation", "Win32_System_Console", "Win32_System_Pipes", "Win32_UI_Shell", "Win32_System_Registry", "Win32_System_Power", "Win32_System_Memory"] }

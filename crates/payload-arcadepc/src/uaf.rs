@@ -34,7 +34,9 @@
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+#[cfg(target_arch = "x86")]
+use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use wal_payload_common::mapping::ButtonMap;
@@ -231,6 +233,7 @@ fn replace_move_gun() {
 /// What the stubs write: the lamps (`[player * 4 + lamp]`, bytes 0..16), the seats' (16..20) and
 /// the cannons' motors (20..24), the hits (24..28), the mist (dword 7), the game manager (dword
 /// 8), the control manager (dword 9).
+#[cfg(target_arch = "x86")]
 static OUT: [AtomicU32; 10] = [const { AtomicU32::new(0) }; 10];
 
 #[cfg(target_arch = "x86")]

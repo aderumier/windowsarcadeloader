@@ -615,6 +615,7 @@ unsafe extern "C" fn xio_init_before() -> usize {
     unsafe { original() }
 }
 
+#[cfg(target_arch = "x86")]
 static XIO_CALIBRATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// XIO receives four min/max pairs at offset 0x30 in its analog parameter block.

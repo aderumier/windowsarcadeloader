@@ -33,6 +33,8 @@
 //!
 //! Natives: `trigger reload offscreen` (player 1), `key_<name>` keys (as `demul.rs`: `key_escape`
 //! the pause menu, `key_up` / `key_down` / `key_return` its navigation, `key_5` a start key).
+// the 64-bit game: its Unity hooks are not built for the 32-bit payload
+#![cfg_attr(target_arch = "x86", allow(dead_code))]
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};

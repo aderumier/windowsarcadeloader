@@ -86,7 +86,7 @@ extern "C" fn gamelog_va(fmt: *const std::ffi::c_char, args: *const c_void) {
 fn gamelog(base: usize, rva: usize) {
     let at = base + rva;
     let mut code = [0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0];
-    code[2..10].copy_from_slice(&(gamelog_stub as usize as u64).to_le_bytes());
+    code[2..10].copy_from_slice(&(gamelog_stub as *const () as usize as u64).to_le_bytes());
     patches::write(at, &code);
     log!("tekken7: game log at {rva:#x}");
 }

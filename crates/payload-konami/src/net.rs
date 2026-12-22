@@ -248,6 +248,7 @@ pub fn adapters_fit() {
 /// first). Bishi Bashi Channel: AVS2's network interface list (28 bytes each) goes into ess.dll's
 /// 112-byte buffer; a PC with 5 adapters (Wi-Fi, VPN, containers) made each query fail ("ctrl:
 /// sz_buf(112) < 140"), ess.dll retried in a new thread until its pool was full and AVS aborted.
+#[cfg_attr(target_arch = "x86", allow(dead_code))]
 pub fn adapters_cap(module: usize, max: usize) {
     CAP.store(max, Ordering::Relaxed);
     let ours = get_adapters_info as *const () as usize;

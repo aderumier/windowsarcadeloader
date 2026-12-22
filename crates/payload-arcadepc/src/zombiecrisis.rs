@@ -180,7 +180,7 @@ macro_rules! player_slots {
                     $p => {
                         extern "C" fn coins(_: This) -> i64 { COINS[$p].load(Ordering::Relaxed) as i64 }
                         extern "C" fn sub(_: This, count: i32) -> i64 {
-                            let _ = COINS[$p].fetch_update(Ordering::Relaxed, Ordering::Relaxed, |c| Some((c - count).max(0)));
+                            let _ = COINS[$p].try_update(Ordering::Relaxed, Ordering::Relaxed, |c| Some((c - count).max(0)));
                             0
                         }
                         extern "C" fn clear(_: This) -> i64 { COINS[$p].store(0, Ordering::Relaxed); 0 }

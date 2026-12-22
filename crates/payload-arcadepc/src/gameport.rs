@@ -137,7 +137,7 @@ macro_rules! per_player {
                     ("coins", $p) => { extern "C" fn f(_: P) -> i32 { COINS[$p].load(Ordering::Relaxed) } Some(f as *const () as usize) }
                     ("subcoins", $p) => {
                         extern "C" fn f(_: P, count: i32) {
-                            let _ = COINS[$p].fetch_update(Ordering::Relaxed, Ordering::Relaxed, |c| Some((c - count).max(0)));
+                            let _ = COINS[$p].try_update(Ordering::Relaxed, Ordering::Relaxed, |c| Some((c - count).max(0)));
                         }
                         Some(f as *const () as usize)
                     }

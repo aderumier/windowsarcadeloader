@@ -97,6 +97,7 @@ mod acio;
 mod ark;
 #[cfg(target_arch = "x86")]
 mod avs;
+#[cfg(target_arch = "x86")]
 mod gun_outputs;
 #[cfg(target_arch = "x86")]
 mod bms;
@@ -110,6 +111,7 @@ mod eamuse;
 mod ddr;
 #[cfg(target_arch = "x86")]
 mod deka;
+#[cfg(target_arch = "x86")]
 mod e99;
 #[cfg(target_arch = "x86")]
 mod f24;

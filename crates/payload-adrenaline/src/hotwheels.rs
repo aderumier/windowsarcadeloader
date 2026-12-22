@@ -514,6 +514,7 @@ extern "C" fn get_ir_detector_count(_board: i32, _output: u16, count: *mut u16) 
 
 /// At the game's first `DllImport`s (Assembly-CSharp loaded, its operator settings not read
 /// yet): no webcam pictures, once (nothing for a game without `FDManager`).
+#[cfg_attr(target_arch = "x86", allow(dead_code))]
 pub fn init() {
     static DONE: AtomicBool = AtomicBool::new(false);
     if DONE.load(Ordering::Relaxed) {

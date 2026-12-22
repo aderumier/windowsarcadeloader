@@ -27,7 +27,7 @@ mod synchronica;
 use windows_sys::Win32::Foundation::{HINSTANCE, TRUE};
 use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_READWRITE, PAGE_READWRITE, VirtualAlloc, VirtualProtect};
+use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualProtect};
 use windows_sys::Win32::System::Diagnostics::Debug::FlushInstructionCache;
 use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
@@ -433,7 +433,7 @@ unsafe fn hook_game_log() {
         wal_payload_common::log!("namcoes3: game log signature mismatch; skipped");
         return;
     }
-    let rel = (game_log_sink as usize as i32).wrapping_sub(entry as i32 + 5).to_le_bytes();
+    let rel = (game_log_sink as *const () as usize as i32).wrapping_sub(entry as i32 + 5).to_le_bytes();
     let mut old = 0;
     if unsafe { VirtualProtect(entry.cast(), 5, PAGE_EXECUTE_READWRITE, &mut old) } == 0 { return; }
     unsafe {
@@ -513,7 +513,7 @@ unsafe fn hook_error_registrar() {
     if base == 0 { return; }
     let registrar = base + 0x2095c0; // nominal 0x6095c0
     let resume = base + 0x2095c6;    // nominal 0x6095c6 (mov eax,[0xec2a04])
-    let hook = err_registrar_hook as usize;
+    let hook = err_registrar_hook as *const () as usize;
     let trampoline = unsafe {
         VirtualAlloc(std::ptr::null_mut(), 0x100, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE)
     } as usize;

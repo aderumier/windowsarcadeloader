@@ -688,12 +688,12 @@ unsafe extern "C" fn wassert(message: *const u16, file: *const u16, line: u32) {
 unsafe extern "system" fn debug_break() {
     static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     if COUNT.fetch_add(1, Ordering::Relaxed) < 50 {
-        let mut frames = [std::ptr::null_mut(); 1];
+        let mut frames = [0usize; 1];
         unsafe extern "system" {
-            fn RtlCaptureStackBackTrace(skip: u32, count: u32, frames: *mut *mut std::ffi::c_void, hash: *mut u32) -> u16;
+            fn RtlCaptureStackBackTrace(skip: u32, count: u32, frames: *mut usize, hash: *mut u32) -> u16;
         }
         unsafe { RtlCaptureStackBackTrace(1, 1, frames.as_mut_ptr(), std::ptr::null_mut()) };
-        let at = (frames[0] as usize).wrapping_sub(crate::game_base());
+        let at = frames[0].wrapping_sub(crate::game_base());
         log!("wmmt5: DebugBreak from {at:#x} ignored");
     }
 }

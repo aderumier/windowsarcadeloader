@@ -22,6 +22,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetClientRect, MSG, PostMessageW, WM_KEYFIRST, WM_KEYLAST, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEFIRST, WM_MOUSELAST, WM_MOUSEMOVE, WM_NULL,
 };
 
+#[cfg_attr(not(target_arch = "x86"), allow(dead_code))]
 type P = *mut c_void;
 
 /// `wParam` bit of the payload's mouse messages (no MK_ flag uses it).

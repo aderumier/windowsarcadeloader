@@ -213,12 +213,12 @@ unsafe extern "system" fn network_error(out: *mut usize, code: u32) -> *mut usiz
         *out.add(1) = base + 0x19231a8;
     }
     if logging() {
-        let mut frames = [std::ptr::null_mut(); 3];
+        let mut frames = [0usize; 3];
         unsafe extern "system" {
-            fn RtlCaptureStackBackTrace(skip: u32, count: u32, frames: *mut *mut std::ffi::c_void, hash: *mut u32) -> u16;
+            fn RtlCaptureStackBackTrace(skip: u32, count: u32, frames: *mut usize, hash: *mut u32) -> u16;
         }
         unsafe { RtlCaptureStackBackTrace(1, 3, frames.as_mut_ptr(), std::ptr::null_mut()) };
-        let at: Vec<String> = frames.iter().map(|f| format!("{:#x}", (*f as usize).wrapping_sub(base))).collect();
+        let at: Vec<String> = frames.iter().map(|f| format!("{:#x}", f.wrapping_sub(base))).collect();
         log!("net: error {code} ({code:#x}) from {}", at.join(" < "));
     }
     out

@@ -974,7 +974,6 @@ unsafe extern "system" fn crash_handler(ep: *const u8) -> i32 {
         return 0;
     }
     let code = unsafe { record.read_unaligned() };
-    let xaddr = unsafe { record.add(3).read_unaligned() };
     let access = unsafe { record.add(4).read_unaligned() }; // 0 read, 1 write
     let fault = unsafe { record.add(5).read_unaligned() }; // faulting memory address
     let dw = |o: usize| unsafe { ((ctx as usize + o) as *const u32).read_unaligned() };
@@ -1021,7 +1020,7 @@ fn hook_crash() {
         return;
     };
     let f: RtlAddVec = unsafe { std::mem::transmute(p) };
-    let r = unsafe { f(1, crash_handler as usize) };
+    let r = unsafe { f(1, crash_handler as *const () as usize) };
     log!("frogger: crash catcher installed ({r:#x})");
 }
 

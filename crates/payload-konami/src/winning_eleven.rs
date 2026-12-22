@@ -158,7 +158,7 @@ fn game_log_init() {
         log!("winning eleven: game log function differs, no game log");
         return;
     }
-    let rel = (game_log as usize).wrapping_sub(at + 5) as i32;
+    let rel = (game_log as *const () as usize).wrapping_sub(at + 5) as i32;
     let mut old = 0;
     unsafe {
         VirtualProtect(at as *const c_void, 5, PAGE_EXECUTE_READWRITE, &mut old);

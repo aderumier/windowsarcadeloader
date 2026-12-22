@@ -653,6 +653,7 @@ mod dgvoodoo_tests {
 }
 
 /// Enables IMAGE_FILE_LARGE_ADDRESS_AWARE in a copy of a PE32 executable.
+#[cfg_attr(unix, allow(dead_code))]
 pub fn copy_large_address_aware(src: &Path, dst: &Path) -> Result<()> {
     copy_with_pe_flags(src, dst, true, false)
 }

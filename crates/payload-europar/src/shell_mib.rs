@@ -182,6 +182,7 @@ fn round(round: u8, data: [u8; 4]) -> [u8; 4] {
 }
 
 /// `MIBCore.AuthenticatedData`'s scramble of an answer, which must give the challenge.
+#[cfg(test)]
 fn scramble(mut data: [u8; 4]) -> [u8; 4] {
     let first = (KEY[1] << 4).wrapping_add(KEY[3]);
     data.iter_mut().for_each(|b| *b ^= first);

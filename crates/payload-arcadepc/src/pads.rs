@@ -161,26 +161,31 @@ pub(crate) fn key_held(vk: i32) -> bool {
 /// player 1 is its mouse).
 static RELOAD_LEFT_TRIGGER: AtomicBool = AtomicBool::new(false);
 
+#[cfg_attr(target_arch = "x86", allow(dead_code))]
 pub(crate) fn reload_on_left_trigger() {
     RELOAD_LEFT_TRIGGER.store(true, Ordering::Relaxed);
 }
 
 /// Whether `player`'s trigger is held (on or off the screen).
+#[cfg_attr(target_arch = "x86", allow(dead_code))]
 pub(crate) fn trigger_held(player: usize) -> bool {
     pressed(player).contains(&Native::Trigger)
 }
 
 /// Whether `player` holds native `name` (`NATIVES`).
+#[cfg_attr(target_arch = "x86", allow(dead_code))]
 pub(crate) fn held(player: usize, name: &str) -> bool {
     NATIVES.iter().find(|(n, _)| *n == name).is_some_and(|(_, native)| pressed(player).contains(native))
 }
 
 /// Whether `player`'s reload button is held.
+#[cfg_attr(target_arch = "x86", allow(dead_code))]
 pub(crate) fn reload_held(player: usize) -> bool {
     pressed(player).contains(&Native::Reload)
 }
 
 /// Whether `player`'s gun is off the screen.
+#[cfg_attr(target_arch = "x86", allow(dead_code))]
 pub(crate) fn offscreen_held(player: usize) -> bool {
     pressed(player).contains(&Native::Offscreen)
 }

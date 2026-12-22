@@ -750,11 +750,11 @@ mod probe {
         unsafe { real(function, object, stack, result) };
         let key = unsafe { *((function + 0x18) as *const u64) };
         let value = if result.is_null() { -1 } else { (unsafe { *result }) as i32 };
-        let mut seen = SEEN.lock().unwrap();
-        let seen = seen.get_or_insert_with(Default::default);
+        let mut guard = SEEN.lock().unwrap();
+        let seen = guard.get_or_insert_with(Default::default);
         if seen.get(&key) != Some(&value) {
             seen.insert(key, value);
-            drop(seen);
+            drop(guard);
             log!("probe: {}.{} -> {value}", name(object), name(function));
         }
     }

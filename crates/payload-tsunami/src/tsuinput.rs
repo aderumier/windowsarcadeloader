@@ -649,7 +649,7 @@ pub fn init() {
     // Watchdog: Wine re-fixes the game's IAT on later module loads and can restore the hooked
     // CoCreateInstance slot; re-hook it whenever it drifts.
     if let Some(slot) = unsafe { wal_payload_common::iat::hook_addr("ole32.dll", "CoCreateInstance") } {
-        let hook = co_create_instance as usize;
+        let hook = co_create_instance as *const () as usize;
         std::thread::spawn(move || {
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(200));

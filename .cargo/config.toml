@@ -1,5 +1,8 @@
 [target.i686-pc-windows-gnu]
 linker = "i686-w64-mingw32-gcc"
+# the payloads' stdcall exports (DllMain@12, BngRwAttach@24...) linked to their undecorated
+# .def names: ld's default fixup, without its warning on each one
+rustflags = ["-C", "link-arg=-Wl,--enable-stdcall-fixup"]
 
 [target.x86_64-pc-windows-gnu]
 linker = "x86_64-w64-mingw32-gcc"
