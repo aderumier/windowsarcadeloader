@@ -302,7 +302,7 @@ mod center {
         /// The rolling ball: when it falls, its pocket (chosen at launch: [`crate::mprball`]
         /// rolls it there).
         next: Option<(std::time::Instant, u32)>,
-        /// The pockets of the round's fallen balls.
+        /// The pocket of the last fallen ball (shown until the next ball is launched).
         pockets: Vec<u32>,
         sequence: u32,
         seed: u32,
@@ -310,7 +310,7 @@ mod center {
     static BALLS: Mutex<Balls> = Mutex::new(Balls { command: (0, 0), fallen: 0, next: None, pockets: Vec::new(), sequence: 0, seed: 0x1234_5678 });
 
     /// The roulette's balls for [`crate::mprball`]: the rolling one (when it falls, its pocket),
-    /// the pockets of the fallen ones.
+    /// the pocket of the last fallen one until the next is launched.
     pub(crate) fn ball_state() -> (Option<(std::time::Instant, u32)>, Vec<u32>) {
         let balls = BALLS.lock().unwrap();
         (balls.next, balls.pockets.clone())
@@ -324,6 +324,8 @@ mod center {
             x ^= x >> 17;
             x ^= x << 5;
             self.seed = x;
+            // the previous ball leaves the picture: only the one in play is drawn
+            self.pockets.clear();
             self.next = Some((std::time::Instant::now() + ROLL, x % 18));
         }
     }
