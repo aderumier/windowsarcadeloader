@@ -4,9 +4,15 @@
 //! codes (`BTN_LEFT`, `BTN_RIGHT`, `BTN_MIDDLE`, `BTN_SIDE`, `BTN_EXTRA`), `offscreen` and the
 //! wheel's `wheel_up` / `wheel_down` notches.
 //!
+//! * One pointer per physical device: Raw Input lists every mouse collection of a HID device
+//!   (a Razer Viper V4 Pro has two, the second never moves; a Razer BlackWidow keyboard has a
+//!   macro one): the collections of one USB device (its parent device node) are read as one.
 //! * Guns: Windows has no udev tags: the known lightguns' USB ids (Sinden, Gun4IR, Ultimarc
 //!   AimTrak), else a product name naming a gun. Players 1, 2... in Windows' device order.
-//! * Mice fill the remaining players: relative motion moves a position over a virtual screen of
+//! * Mice fill the remaining players, a keyboard's mouse collection (the device's first
+//!   interface is a keyboard) after the real mice. The GUI's priority list
+//!   (`userprofiles/pointers.yaml`, `players.rs`) goes first.
+//! * Relative motion moves a position over a virtual screen of
 //!   `input.mouse_screen` pixels. A device reporting absolute positions (a gun in mouse mode)
 //!   is read as a gun whatever its kind.
 //! * `input.mouse_wrap`: every mouse rolls one wrapping position of player 1 (trackball games).
@@ -22,12 +28,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use wal_protocol::MAX_PLAYERS;
+use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
+    CM_Get_Device_IDW, CM_Get_Parent, CM_LOCATE_DEVNODE_NORMAL, CM_Locate_DevNodeW, CR_SUCCESS,
+};
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Input::{
     GetRawInputData, GetRawInputDeviceInfoW, GetRawInputDeviceList, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTDEVICELIST,
-    RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDI_DEVICENAME, RIM_TYPEMOUSE, RegisterRawInputDevices,
+    RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDI_DEVICENAME, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE, RegisterRawInputDevices,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, HWND_MESSAGE, MSG, RegisterClassW, WM_INPUT,
@@ -35,12 +44,15 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::mapping::RawKey;
+use crate::players;
 
 /// A device update: (pointer index, input, value).
 pub type PointerEvent = (usize, RawKey, i32);
 
 pub struct Pointer {
     pub path: PathBuf,
+    /// USB `vendor:product` (the priority list's id).
+    pub id: String,
     pub name: String,
     pub is_gun: bool,
     pub player: usize,
@@ -78,13 +90,27 @@ const GUN_IDS: &[(u16, u16)] = &[
 
 const BTN_LEFT: u16 = 0x110;
 
-/// A mouse device of Raw Input.
-struct Device {
+/// A mouse or keyboard collection of Raw Input.
+struct Collection {
     handle: HANDLE,
     /// Its interface path (`\\?\HID#VID_16C0&PID_0F38...`).
     path: String,
+    /// Its physical device: the USB device's instance id.
+    device: String,
+    /// Its USB interface (`MI_xx`, 0 without one).
+    interface: u32,
+}
+
+/// A physical mouse device: its mouse collections, read as one pointer.
+struct Device {
+    handles: Vec<HANDLE>,
+    /// Its first interface's collection path.
+    path: String,
+    id: String,
     name: String,
     gun: bool,
+    /// A keyboard's mouse collection (macros): its first interface is a keyboard.
+    keyboard: bool,
 }
 
 /// `VID_xxxx&PID_yyyy` of an interface path.
@@ -129,8 +155,56 @@ fn product_name(path: &str) -> Option<String> {
     }
 }
 
-/// The mouse devices, in Windows' order, without the remote desktop's.
-fn devices() -> Vec<Device> {
+/// The instance id of a device interface path: `\\?\HID#VID_..&PID_..&MI_01&Col02#b&f98&0&0001#{guid}`
+/// -> `HID\VID_..&PID_..&MI_01&Col02\b&f98&0&0001`.
+fn instance_id(path: &str) -> String {
+    let p = path.strip_prefix(r"\\?\").unwrap_or(path);
+    let p = p.rsplit_once('#').filter(|(_, guid)| guid.starts_with('{')).map_or(p, |(p, _)| p);
+    p.replace('#', "\\")
+}
+
+/// The device node of `id`'s parent: its instance id.
+fn parent_id(id: &str) -> Option<String> {
+    unsafe {
+        let mut node = 0u32;
+        if CM_Locate_DevNodeW(&mut node, wide(id).as_ptr(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS {
+            return None;
+        }
+        let mut parent = 0u32;
+        if CM_Get_Parent(&mut parent, node, 0) != CR_SUCCESS {
+            return None;
+        }
+        // MAX_DEVICE_ID_LEN
+        let mut buf = [0u16; 201];
+        if CM_Get_Device_IDW(parent, buf.as_mut_ptr(), buf.len() as u32, 0) != CR_SUCCESS {
+            return None;
+        }
+        let len = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+        Some(String::from_utf16_lossy(&buf[..len]))
+    }
+}
+
+/// The physical device of an interface path: the HID collection's parent, past a composite
+/// device's interface (`USB\VID_..&PID_..&MI_01\..` -> `USB\VID_..&PID_..\<serial>`); the path
+/// itself when Windows does not tell.
+fn physical_id(path: &str) -> String {
+    let Some(mut id) = parent_id(&instance_id(path)) else { return path.to_ascii_uppercase() };
+    if id.to_ascii_uppercase().contains("&MI_") {
+        if let Some(up) = parent_id(&id) {
+            id = up;
+        }
+    }
+    id.to_ascii_uppercase()
+}
+
+/// The USB interface of a path (`&MI_xx`), 0 without one.
+fn interface(path: &str) -> u32 {
+    let upper = path.to_ascii_uppercase();
+    upper.find("&MI_").and_then(|at| u32::from_str_radix(upper.get(at + 4..at + 6)?, 16).ok()).unwrap_or(0)
+}
+
+/// The Raw Input collections of a kind, in Windows' order, without the remote desktop's.
+fn collections(kind: u32) -> Vec<Collection> {
     let mut out = Vec::new();
     unsafe {
         let mut n = 0u32;
@@ -144,7 +218,7 @@ fn devices() -> Vec<Device> {
             return out;
         }
         list.truncate(got as usize);
-        for d in list.iter().filter(|d| d.dwType == RIM_TYPEMOUSE) {
+        for d in list.iter().filter(|d| d.dwType == kind) {
             let mut len = 0u32;
             GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICENAME, std::ptr::null_mut(), &mut len);
             let mut buf = vec![0u16; len as usize + 1];
@@ -153,15 +227,41 @@ fn devices() -> Vec<Device> {
             }
             let end = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
             let path = String::from_utf16_lossy(&buf[..end]);
-            // the remote desktop's virtual mouse
-            if path.to_ascii_uppercase().contains("RDP_MOU") {
+            // the remote desktop's virtual devices
+            if path.to_ascii_uppercase().contains("RDP_") {
                 continue;
             }
-            let name = product_name(&path).unwrap_or_else(|| "mouse".into());
-            let gun = is_gun(&path, &name);
-            out.push(Device { handle: d.hDevice, path, name, gun });
+            let device = physical_id(&path);
+            out.push(Collection { handle: d.hDevice, interface: interface(&path), path, device });
         }
     }
+    out
+}
+
+/// The physical mouse devices in the launcher's order: guns, mice, keyboards' mouse
+/// collections, each kind in Windows' order.
+fn devices() -> Vec<Device> {
+    let keyboards = collections(RIM_TYPEKEYBOARD);
+    let mut out: Vec<Device> = Vec::new();
+    let mut groups: Vec<(String, Vec<Collection>)> = Vec::new();
+    for c in collections(RIM_TYPEMOUSE) {
+        match groups.iter_mut().find(|(d, _)| *d == c.device) {
+            Some((_, list)) => list.push(c),
+            None => groups.push((c.device.clone(), vec![c])),
+        }
+    }
+    for (device, mut list) in groups {
+        list.sort_by_key(|c| c.interface);
+        let first = list[0].interface;
+        let keyboard = keyboards.iter().any(|k| k.device == device && k.interface < first);
+        let path = list[0].path.clone();
+        let name = list.iter().find_map(|c| product_name(&c.path)).unwrap_or_else(|| "mouse".into());
+        let gun = list.iter().any(|c| is_gun(&c.path, &name));
+        let id = usb_ids(&path).map_or_else(|| device.clone(), |(v, p)| format!("{v:04x}:{p:04x}"));
+        out.push(Device { handles: list.iter().map(|c| c.handle).collect(), path, id, name, gun, keyboard });
+    }
+    // stable: Windows' order within a kind
+    out.sort_by_key(|d| (!d.gun, d.keyboard));
     out
 }
 
@@ -199,7 +299,15 @@ struct State {
 
 /// Finds the guns, then the mice for the remaining players, and reads them on a thread of its
 /// own, sending their updates to `tx`.
-pub fn start(use_mice: bool, max_mice: usize, mouse_screen: [u32; 2], wrap: bool, _grab: bool, tx: Sender<PointerEvent>) -> Vec<Pointer> {
+pub fn start(
+    use_mice: bool,
+    max_mice: usize,
+    mouse_screen: [u32; 2],
+    wrap: bool,
+    _grab: bool,
+    priority: &[players::Pad],
+    tx: Sender<PointerEvent>,
+) -> Vec<Pointer> {
     let all = devices();
     let size = mouse_screen.map(|s| s.max(1) as i32);
     let mut pointers = Vec::new();
@@ -208,19 +316,29 @@ pub fn start(use_mice: bool, max_mice: usize, mouse_screen: [u32; 2], wrap: bool
     if wrap {
         let names: Vec<&str> = all.iter().map(|d| d.name.as_str()).collect();
         if let Some(first) = all.first() {
-            pointers.push(Pointer { path: first.path.clone().into(), name: names.join(", "), is_gun: false, player: 0 });
+            pointers.push(Pointer { path: first.path.clone().into(), id: first.id.clone(), name: names.join(", "), is_gun: false, player: 0 });
         }
-        for d in &all {
-            by_handle.insert(d.handle as usize, 0);
+        for h in all.iter().flat_map(|d| &d.handles) {
+            by_handle.insert(*h as usize, 0);
         }
     } else {
-        let (guns, mice): (Vec<&Device>, Vec<&Device>) = all.iter().partition(|d| d.gun);
-        let gun_count = guns.len();
-        let mice = mice.into_iter().filter(|_| use_mice).take(if max_mice == 0 { usize::MAX } else { max_mice });
-        for d in guns.into_iter().chain(mice).take(MAX_PLAYERS) {
+        let mut mice = 0;
+        let read: Vec<&Device> = all
+            .iter()
+            .filter(|d| {
+                let take = d.gun || (use_mice && (max_mice == 0 || mice < max_mice));
+                mice += (take && !d.gun) as usize;
+                take
+            })
+            .collect();
+        let keyed: Vec<_> = read.iter().enumerate().map(|(i, d)| players::Device { key: i, guid: d.id.clone(), path: None }).collect();
+        for i in players::order(&keyed, priority, &[]).into_iter().take(MAX_PLAYERS) {
+            let d = read[i];
             let index = pointers.len();
-            by_handle.insert(d.handle as usize, index);
-            pointers.push(Pointer { path: d.path.clone().into(), name: d.name.clone(), is_gun: index < gun_count, player: index });
+            for h in &d.handles {
+                by_handle.insert(*h as usize, index);
+            }
+            pointers.push(Pointer { path: d.path.clone().into(), id: d.id.clone(), name: d.name.clone(), is_gun: d.gun, player: index });
         }
     }
     if pointers.is_empty() {
@@ -379,6 +497,15 @@ mod tests {
         assert!(is_gun(r"\\?\HID#VID_16C0&PID_0F38#x", "mouse"));
         assert!(is_gun(r"\\?\HID#VID_1234&PID_0001#x", "GUN4IR Pro"));
         assert!(!is_gun(r"\\?\HID#VID_046D&PID_C077#x", "USB Optical Mouse"));
+    }
+
+    #[test]
+    fn instance_ids_and_interfaces() {
+        let path = r"\\?\HID#VID_1532&PID_00E6&MI_01&Col02#b&f98fb37&0&0001#{378de44c-56ef-11d1-bc8c-00a0c91405dd}";
+        assert_eq!(instance_id(path), r"HID\VID_1532&PID_00E6&MI_01&Col02\b&f98fb37&0&0001");
+        assert_eq!(interface(path), 1);
+        assert_eq!(interface(r"\\?\HID#VID_1532&PID_0228&MI_02#8&39b1bc8c&0&0000#{378de44c}"), 2);
+        assert_eq!(interface(r"\\?\HID#VID_046D&PID_C077#7&1&0&0000#{378de44c}"), 0);
     }
 
     #[test]

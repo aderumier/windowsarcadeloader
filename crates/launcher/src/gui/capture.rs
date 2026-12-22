@@ -31,8 +31,9 @@ pub enum InputEvent {
     JoyButton { id: u32, index: u8, down: bool },
     JoyAxis { id: u32, index: u8, value: i32 },
     JoyHat { id: u32, index: u8, bits: u8 },
-    /// The lightguns and mice found: (name, is a gun), in player order.
-    Pointers(Vec<(String, bool)>),
+    /// The lightguns and mice found: (name, USB id, is a gun), in the launcher's order without
+    /// a priority list.
+    Pointers(Vec<(String, String, bool)>),
     /// A gun or mouse button (evdev code), pressed.
     GunKey { code: u16, down: bool },
     /// A gun or mouse position: axis 0 = x, 1 = y (-32768 left/top..32767).
@@ -61,8 +62,8 @@ pub fn start(wake: impl Fn() + Send + Clone + 'static) -> Receiver<InputEvent> {
         let (tx, wake) = (tx.clone(), wake.clone());
         std::thread::spawn(move || {
             let (gun_tx, events) = channel();
-            let found = guns::start(true, 0, [1920, 1080], false, false, gun_tx);
-            let _ = tx.send(InputEvent::Pointers(found.into_iter().map(|p| (p.name, p.is_gun)).collect()));
+            let found = guns::start(true, 0, [1920, 1080], false, false, &[], gun_tx);
+            let _ = tx.send(InputEvent::Pointers(found.into_iter().map(|p| (p.name, p.id, p.is_gun)).collect()));
             wake();
             for (index, key, value) in events {
                 let ev = match key {

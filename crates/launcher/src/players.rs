@@ -20,6 +20,7 @@ use wal_protocol::MAX_PLAYERS;
 use crate::config::USER_PROFILES;
 
 const FILE: &str = "players.yaml";
+const POINTERS_FILE: &str = "pointers.yaml";
 
 /// The frontend's player order: evdev device nodes, P1 first.
 pub const ORDER_ENV: &str = "WAL_PLAYER_PADS";
@@ -45,12 +46,30 @@ pub struct Device<T> {
     pub path: Option<String>,
 }
 
-fn path(root: &Path) -> PathBuf {
-    root.join(USER_PROFILES).join(FILE)
+fn path(root: &Path, file: &str) -> PathBuf {
+    root.join(USER_PROFILES).join(file)
 }
 
+/// The gamepads' priority list.
 pub fn load(root: &Path) -> Result<Priority> {
-    let path = path(root);
+    load_file(root, FILE)
+}
+
+pub fn save(root: &Path, list: &Priority) -> Result<()> {
+    save_file(root, FILE, list, "# Player priority (launcher GUI): P1 first, by SDL GUID")
+}
+
+/// The lightguns' and mice's priority list (`guid`: their USB `vendor:product` id).
+pub fn load_pointers(root: &Path) -> Result<Priority> {
+    load_file(root, POINTERS_FILE)
+}
+
+pub fn save_pointers(root: &Path, list: &Priority) -> Result<()> {
+    save_file(root, POINTERS_FILE, list, "# Lightgun and mouse priority (launcher GUI): P1 first, by USB vendor:product")
+}
+
+fn load_file(root: &Path, file: &str) -> Result<Priority> {
+    let path = path(root, file);
     if !path.exists() {
         return Ok(Priority::new());
     }
@@ -59,8 +78,8 @@ pub fn load(root: &Path) -> Result<Priority> {
     Ok(list.unwrap_or_default())
 }
 
-pub fn save(root: &Path, list: &Priority) -> Result<()> {
-    let path = path(root);
+fn save_file(root: &Path, file: &str, list: &Priority, header: &str) -> Result<()> {
+    let path = path(root, file);
     if list.is_empty() {
         if path.exists() {
             std::fs::remove_file(&path).with_context(|| format!("removing {}", path.display()))?;
@@ -69,8 +88,7 @@ pub fn save(root: &Path, list: &Priority) -> Result<()> {
     }
     std::fs::create_dir_all(root.join(USER_PROFILES))?;
     let text = serde_yaml_ng::to_string(list)?;
-    std::fs::write(&path, format!("# Player priority (launcher GUI): P1 first, by SDL GUID\n{text}"))
-        .with_context(|| format!("writing {}", path.display()))
+    std::fs::write(&path, format!("{header}\n{text}")).with_context(|| format!("writing {}", path.display()))
 }
 
 /// The frontend's order (`WAL_PLAYER_PADS`).

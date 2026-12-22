@@ -153,13 +153,25 @@ impl<'a> Hub<'a> {
         let pointers = if config.input.guns_enabled {
             let m = mapping::compile(&config.input.gun, mapping::parse_gun_source).context("input.gun")?;
             let (tx, rx) = channel();
-            let found = guns::start(config.input.guns_mouse, config.input.guns_mice, config.input.mouse_screen, config.input.mouse_wrap, config.input.guns_grab, tx);
+            let priority = players::load_pointers(&config.root).unwrap_or_else(|e| {
+                eprintln!("input: {e:#}");
+                players::Priority::new()
+            });
+            let found = guns::start(
+                config.input.guns_mouse,
+                config.input.guns_mice,
+                config.input.mouse_screen,
+                config.input.mouse_wrap,
+                config.input.guns_grab,
+                &priority,
+                tx,
+            );
             if found.is_empty() {
                 eprintln!("input: no lightgun or mouse found");
             }
             for (i, p) in found.iter().enumerate() {
                 let kind = if p.is_gun { "lightgun" } else { "mouse" };
-                eprintln!("input: {kind} '{}' ({}) -> player {}", p.name, p.path.display(), p.player + 1);
+                eprintln!("input: {kind} '{}' [{}] ({}) -> player {}", p.name, p.id, p.path.display(), p.player + 1);
                 devices.insert(DevKey::Pointer(i), DeviceState::new(p.player, m.clone()));
             }
             Some(rx)

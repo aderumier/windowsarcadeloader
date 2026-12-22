@@ -134,9 +134,11 @@ struct Capture {
     gun_rest: Vec<[i32; 2]>,
 }
 
-/// A lightgun or a mouse aiming like one (player order).
+/// A lightgun or a mouse aiming like one (the launcher's order without a priority list).
 struct Pointer {
     name: String,
+    /// USB `vendor:product` (the priority list's id).
+    id: String,
     is_gun: bool,
     pos: [i32; 2],
     offscreen: bool,
@@ -248,6 +250,9 @@ struct App {
     show_players: bool,
     priority: Priority,
     priority_selected: Option<usize>,
+    /// The lightguns' and mice's priority list and its selected entry.
+    pointer_priority: Priority,
+    pointer_selected: Option<usize>,
     /// The button layout window (`pad_layout.rs`): the machine's gamepad layouts, the
     /// controller edited (None: every controller's layout).
     show_layout: bool,
@@ -329,6 +334,10 @@ impl App {
             status = format!("{e:#}");
             Priority::new()
         });
+        let pointer_priority = players::load_pointers(&root).unwrap_or_else(|e| {
+            status = format!("{e:#}");
+            Priority::new()
+        });
         let pad_layout = pad_layout::load(&root).unwrap_or_else(|e| {
             status = format!("{e:#}");
             LayoutSettings::default()
@@ -372,6 +381,8 @@ impl App {
             show_players: false,
             priority,
             priority_selected: None,
+            pointer_priority,
+            pointer_selected: None,
             show_layout: false,
             pad_layout,
             layout_target: None,
@@ -607,7 +618,7 @@ impl App {
                     self.pointers = Some(
                         found
                             .iter()
-                            .map(|(name, is_gun)| Pointer { name: name.clone(), is_gun: *is_gun, pos: [0, 0], offscreen: false })
+                            .map(|(name, id, is_gun)| Pointer { name: name.clone(), id: id.clone(), is_gun: *is_gun, pos: [0, 0], offscreen: false })
                             .collect(),
                     );
                 }
@@ -1508,7 +1519,8 @@ impl App {
         let enabled = sel.profile.input.guns_enabled;
         let base = sel.layers.base.get("input").and_then(|i| i.get("guns_enabled")).and_then(Value::as_bool).unwrap_or(false);
         ui.label(
-            "Every lightgun, then every mouse aiming like one (players in device order: guns first). \
+            "Every lightgun, then every mouse aiming like one (players in device order: guns first, \
+             or the order of 🎮 Players). \
              Aim = the gun position (x / y), pointing off screen = a gun aiming outside the screen.",
         );
         let mut on = enabled;
@@ -1525,7 +1537,7 @@ impl App {
                 ui.weak("No lightgun or mouse readable in /dev/input (add your user to the input group).");
             }
             Some(pointers) => {
-                for (i, p) in pointers.iter().enumerate() {
+                for (i, p) in self.pointer_order().into_iter().map(|i| &pointers[i]).enumerate() {
                     ui.horizontal(|ui| {
                         ui.label(format!("P{} {} {}", i + 1, if p.is_gun { "🔫" } else { "🖱" }, p.name));
                         for (axis, v) in ["x", "y"].iter().zip(p.pos) {
@@ -2013,45 +2025,7 @@ impl App {
         ui.add_space(6.0);
         ui.strong("Priority");
         let connected = |guid: &str| self.devices.values().filter(|d| d.guid.eq_ignore_ascii_case(guid)).count();
-        let mut moved = None;
-        ui.horizontal(|ui| {
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.set_min_width(400.0);
-                ui.vertical(|ui| {
-                    if self.priority.is_empty() {
-                        ui.weak("Empty: the frontend's order.");
-                    }
-                    for (i, pad) in self.priority.iter().enumerate() {
-                        // its rank among the entries of its id, against the devices of that id
-                        let rank = self.priority[..i].iter().filter(|p| p.guid.eq_ignore_ascii_case(&pad.guid)).count();
-                        let text = format!("{}. {}", i + 1, pad.name);
-                        let text = if rank < connected(&pad.guid) {
-                            egui::RichText::new(text)
-                        } else {
-                            egui::RichText::new(format!("{text} (not connected)")).weak()
-                        };
-                        let selected = self.priority_selected == Some(i);
-                        if ui.selectable_label(selected, text).on_hover_text(&pad.guid).clicked() {
-                            self.priority_selected = (!selected).then_some(i);
-                        }
-                    }
-                });
-            });
-            ui.vertical(|ui| {
-                let sel = self.priority_selected.filter(|i| *i < self.priority.len());
-                let n = self.priority.len();
-                if ui.add_enabled(sel.is_some_and(|i| i > 0), egui::Button::new("▲ Up")).clicked() {
-                    moved = sel.map(|i| (i, Some(i - 1)));
-                }
-                if ui.add_enabled(sel.is_some_and(|i| i + 1 < n), egui::Button::new("▼ Down")).clicked() {
-                    moved = sel.map(|i| (i, Some(i + 1)));
-                }
-                if ui.add_enabled(sel.is_some(), egui::Button::new("✖ Remove")).clicked() {
-                    moved = sel.map(|i| (i, None));
-                }
-            });
-        });
-        if let Some((i, to)) = moved {
+        if let Some((i, to)) = priority_list(ui, &self.priority, &mut self.priority_selected, connected, "Empty: the frontend's order.") {
             let pad = self.priority.remove(i);
             if let Some(to) = to {
                 self.priority.insert(to, pad);
@@ -2112,6 +2086,73 @@ impl App {
         }
         for (p, names) in by_player {
             ui.label(format!("P{}: {}", p + 1, names.join(" + ")));
+        }
+
+        ui.add_space(12.0);
+        ui.separator();
+        self.pointers_ui(ui);
+    }
+
+    /// The pointers' indices in player order: the priority list's, then the launcher's.
+    fn pointer_order(&self) -> Vec<usize> {
+        let Some(pointers) = &self.pointers else { return Vec::new() };
+        let devices: Vec<_> =
+            pointers.iter().enumerate().map(|(i, p)| players::Device { key: i, guid: p.id.clone(), path: None }).collect();
+        players::order(&devices, &self.pointer_priority, &[])
+    }
+
+    /// The lightguns' and mice's priority list.
+    fn pointers_ui(&mut self, ui: &mut egui::Ui) {
+        ui.strong("Lightguns and mice");
+        ui.label(
+            "By default the lightguns first, then the mice, a keyboard's mouse part last, in device order. \
+             The connected devices of this list go first, in its order: P1, P2... the others follow. \
+             Two identical devices (same USB id) take their entries in device order.",
+        );
+        ui.add_space(6.0);
+        let pointers: &[Pointer] = self.pointers.as_deref().unwrap_or_default();
+        let connected = |id: &str| pointers.iter().filter(|p| p.id.eq_ignore_ascii_case(id)).count();
+        if let Some((i, to)) =
+            priority_list(ui, &self.pointer_priority, &mut self.pointer_selected, connected, "Empty: guns, then mice, in device order.")
+        {
+            let entry = self.pointer_priority.remove(i);
+            if let Some(to) = to {
+                self.pointer_priority.insert(to, entry);
+            }
+            self.pointer_selected = to;
+            self.status = save_pointer_priority(&self.root, &self.pointer_priority);
+        }
+
+        ui.add_space(8.0);
+        ui.strong("Connected");
+        if pointers.is_empty() {
+            ui.weak("No lightgun or mouse found.");
+        }
+        let mut add = None;
+        let mut seen: HashMap<String, usize> = HashMap::new();
+        for p in pointers {
+            let id = p.id.to_ascii_lowercase();
+            let nth = *seen.entry(id.clone()).and_modify(|n| *n += 1).or_insert(0);
+            let listed = self.pointer_priority.iter().filter(|e| e.guid.eq_ignore_ascii_case(&id)).count() > nth;
+            ui.horizontal(|ui| {
+                ui.label(format!("{} {}", if p.is_gun { "🔫" } else { "🖱" }, p.name)).on_hover_text(&p.id);
+                if listed {
+                    ui.weak("in the list");
+                } else if ui.button("➕ Add").clicked() {
+                    add = Some(players::Pad { guid: p.id.clone(), name: p.name.clone() });
+                }
+            });
+        }
+        if let Some(entry) = add {
+            self.pointer_priority.push(entry);
+            self.status = save_pointer_priority(&self.root, &self.pointer_priority);
+        }
+
+        ui.add_space(8.0);
+        ui.strong("Players in a game now");
+        for (player, i) in self.pointer_order().into_iter().take(wal_protocol::MAX_PLAYERS).enumerate() {
+            let p = &pointers[i];
+            ui.label(format!("P{}: {} {}", player + 1, if p.is_gun { "🔫" } else { "🖱" }, p.name));
         }
     }
 
@@ -2696,4 +2737,62 @@ fn find_dump_files(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
             find_dump_files(&path, depth - 1, out);
         }
     }
+}
+
+/// Saves the lightguns' and mice's priority list: the status line.
+fn save_pointer_priority(root: &std::path::Path, list: &Priority) -> String {
+    match players::save_pointers(root, list) {
+        Ok(()) => "saved the lightgun and mouse priority".into(),
+        Err(e) => format!("{e:#}"),
+    }
+}
+
+/// A priority list with its Up / Down / Remove buttons; `connected`: the devices of an id.
+/// The move asked: (entry, its new place or `None`: removed).
+fn priority_list(
+    ui: &mut egui::Ui,
+    list: &[players::Pad],
+    selected: &mut Option<usize>,
+    connected: impl Fn(&str) -> usize,
+    empty: &str,
+) -> Option<(usize, Option<usize>)> {
+    let mut moved = None;
+    ui.horizontal(|ui| {
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.set_min_width(400.0);
+            ui.vertical(|ui| {
+                if list.is_empty() {
+                    ui.weak(empty);
+                }
+                for (i, pad) in list.iter().enumerate() {
+                    // its rank among the entries of its id, against the devices of that id
+                    let rank = list[..i].iter().filter(|p| p.guid.eq_ignore_ascii_case(&pad.guid)).count();
+                    let text = format!("{}. {}", i + 1, pad.name);
+                    let text = if rank < connected(&pad.guid) {
+                        egui::RichText::new(text)
+                    } else {
+                        egui::RichText::new(format!("{text} (not connected)")).weak()
+                    };
+                    let is = *selected == Some(i);
+                    if ui.selectable_label(is, text).on_hover_text(&pad.guid).clicked() {
+                        *selected = (!is).then_some(i);
+                    }
+                }
+            });
+        });
+        ui.vertical(|ui| {
+            let sel = selected.filter(|i| *i < list.len());
+            let n = list.len();
+            if ui.add_enabled(sel.is_some_and(|i| i > 0), egui::Button::new("▲ Up")).clicked() {
+                moved = sel.map(|i| (i, Some(i - 1)));
+            }
+            if ui.add_enabled(sel.is_some_and(|i| i + 1 < n), egui::Button::new("▼ Down")).clicked() {
+                moved = sel.map(|i| (i, Some(i + 1)));
+            }
+            if ui.add_enabled(sel.is_some(), egui::Button::new("✖ Remove")).clicked() {
+                moved = sel.map(|i| (i, None));
+            }
+        });
+    });
+    moved
 }

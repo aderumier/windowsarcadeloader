@@ -13,6 +13,11 @@
 //!   `input.mouse_screen` pixels. A touchpad's own mouse node (same HID device as the
 //!   touchpad: ELAN i2c touchpads have one, it never moves) is skipped, so a laptop's single
 //!   mouse is its TrackPoint.
+//! * One pointer per physical mouse: the mouse nodes of one USB device (a Razer Viper V4 Pro
+//!   has more than one) are read as one. A keyboard's mouse node (its USB device's first
+//!   interface is a keyboard: a Razer BlackWidow's macro node) comes after the real mice.
+//! * The GUI's priority list (`userprofiles/pointers.yaml`, `players.rs`) goes first: its
+//!   connected devices take P1, P2... in its order.
 //!
 //! * A virtual device that is also a keyboard (Batocera's `batocera hotkeys`, which declares
 //!   mouse motion and buttons) is no mouse. A streaming client's absolute pointer (Sunshine's
@@ -42,6 +47,7 @@ use evdev::{AbsoluteAxisCode, Device, EventSummary, KeyCode, RelativeAxisCode, S
 use wal_protocol::MAX_PLAYERS;
 
 use crate::mapping::RawKey;
+use crate::players;
 
 /// Consecutive reports at the edge before a gun counts as off-screen: a Sinden emits isolated
 /// 0 / max samples when it briefly loses the border.
@@ -57,6 +63,8 @@ pub type PointerEvent = (usize, RawKey, i32);
 
 pub struct Pointer {
     pub path: PathBuf,
+    /// USB `vendor:product` (the priority list's id).
+    pub id: String,
     pub name: String,
     pub is_gun: bool,
     pub player: usize,
@@ -117,6 +125,32 @@ fn is_touchpad(path: &Path, dev: &Device) -> bool {
         && dev.supported_keys().is_some_and(|k| k.contains(KeyCode::BTN_TOUCH))
 }
 
+/// The USB device of an evdev node (the sysfs directory with `idVendor`), if it is one.
+fn usb_device(path: &Path) -> Option<PathBuf> {
+    let name = path.file_name()?.to_str()?;
+    let dev = std::fs::canonicalize(format!("/sys/class/input/{name}/device")).ok()?;
+    dev.ancestors().find(|d| d.join("idVendor").is_file()).map(Path::to_path_buf)
+}
+
+/// `vendor:product` of an evdev node (`/sys/class/input/eventN/device/id`).
+fn usb_id(path: &Path) -> String {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let read = |f: &str| std::fs::read_to_string(format!("/sys/class/input/{name}/device/id/{f}")).map(|s| s.trim().to_string()).unwrap_or_default();
+    format!("{}:{}", read("vendor"), read("product"))
+}
+
+/// The USB interface of an evdev node (udev's `ID_USB_INTERFACE_NUM`), 0 without one.
+fn usb_interface(path: &Path) -> u32 {
+    udev_property(path, "ID_USB_INTERFACE_NUM").and_then(|v| u32::from_str_radix(&v, 16).ok()).unwrap_or(0)
+}
+
+/// A pointer to read: its nodes (a physical mouse's every mouse node).
+struct Found {
+    nodes: Vec<(PathBuf, Device)>,
+    id: String,
+    is_gun: bool,
+}
+
 /// The lightguns plugged, players 1, 2... (told to the game before it starts: `WAL_GUN_COUNT`;
 /// Mission: Impossible gives a player two guns with four of them).
 pub fn count() -> usize {
@@ -127,7 +161,15 @@ pub fn count() -> usize {
 
 /// Finds the guns, then the mice for the remaining players, and starts a reader thread for
 /// each one, sending its updates to `tx`.
-pub fn start(use_mice: bool, max_mice: usize, mouse_screen: [u32; 2], wrap: bool, grab: bool, tx: Sender<PointerEvent>) -> Vec<Pointer> {
+pub fn start(
+    use_mice: bool,
+    max_mice: usize,
+    mouse_screen: [u32; 2],
+    wrap: bool,
+    grab: bool,
+    priority: &[players::Pad],
+    tx: Sender<PointerEvent>,
+) -> Vec<Pointer> {
     if wrap {
         return start_trackball(mouse_screen, tx);
     }
@@ -135,12 +177,15 @@ pub fn start(use_mice: bool, max_mice: usize, mouse_screen: [u32; 2], wrap: bool
     devices.sort_by_key(|(p, _)| event_number(p));
     let touchpads: Vec<PathBuf> =
         devices.iter().filter(|(p, d)| is_touchpad(p, d)).filter_map(|(p, _)| hid_device(p)).collect();
+    // the keyboards' USB device and interface
+    let keyboards: Vec<(PathBuf, u32)> =
+        devices.iter().filter(|(p, _)| is_keyboard(p)).filter_map(|(p, _)| Some((usb_device(p)?, usb_interface(p)))).collect();
     let tagged = devices.iter().any(|(p, _)| is_tagged_gun(p));
     let is_gun = |p: &Path, d: &Device| if tagged { is_tagged_gun(p) } else { is_untagged_gun(p, d) };
     let (guns, others): (Vec<_>, Vec<_>) = devices.into_iter().partition(|(p, d)| is_gun(p, d));
     let (streaming, others): (Vec<_>, Vec<_>) =
         others.into_iter().partition(|(p, d)| use_mice && is_virtual(p) && !is_keyboard(p) && is_absolute_pointer(p, d));
-    let mut mice: Vec<_> = others
+    let mice: Vec<_> = others
         .into_iter()
         // `ID_INPUT_MOUSE=0`: a gun's raw node, not a mouse
         .filter(|(p, d)| {
@@ -151,28 +196,56 @@ pub fn start(use_mice: bool, max_mice: usize, mouse_screen: [u32; 2], wrap: bool
                 && !hid_device(p).is_some_and(|h| touchpads.contains(&h))
         })
         .collect();
-    // plugged-in (USB) mice before the built-in pointers (touchpad, TrackPoint): with
-    // `guns_mice: 1` on a laptop, the external mouse aims
-    mice.sort_by_key(|(p, _)| (udev_property(p, "ID_BUS").as_deref() != Some("usb"), event_number(p)));
-    let mice = mice.into_iter().take(if max_mice == 0 { usize::MAX } else { max_mice });
-
-    let gun_count = guns.len();
-    let mut pointers = Vec::new();
-    for (path, dev) in guns.into_iter().chain(mice).take(MAX_PLAYERS) {
-        let index = pointers.len();
-        let is_gun = index < gun_count;
-        let pointer = Pointer { path, name: dev.name().unwrap_or("?").to_string(), is_gun, player: index };
-        let tx = tx.clone();
-        if is_gun {
-            let mut dev = dev;
-            if grab && let Err(e) = dev.grab() {
-                eprintln!("input: {}: not grabbed ({e}): its clicks also reach the desktop", pointer.path.display());
-            }
-            std::thread::spawn(move || read_gun(index, dev, tx));
-        } else {
-            std::thread::spawn(move || read_mouse(index, dev, mouse_screen, tx));
+    // a physical mouse's nodes together (by USB device; a node of its own without one)
+    let mut groups: Vec<(Option<PathBuf>, Vec<(PathBuf, Device)>)> = Vec::new();
+    for (p, d) in mice {
+        let usb = usb_device(&p);
+        match groups.iter_mut().find(|(u, _)| usb.is_some() && *u == usb) {
+            Some((_, nodes)) => nodes.push((p, d)),
+            None => groups.push((usb, vec![(p, d)])),
         }
-        pointers.push(pointer);
+    }
+    let mut mice: Vec<(bool, bool, u32, Found)> = groups
+        .into_iter()
+        .map(|(usb, mut nodes)| {
+            nodes.sort_by_key(|(p, _)| usb_interface(p));
+            let first = usb_interface(&nodes[0].0);
+            let keyboard = usb.as_ref().is_some_and(|u| keyboards.iter().any(|(k, i)| k == u && *i < first));
+            let not_usb = udev_property(&nodes[0].0, "ID_BUS").as_deref() != Some("usb");
+            let event = nodes.iter().map(|(p, _)| event_number(p)).min().unwrap_or(u32::MAX);
+            let id = usb_id(&nodes[0].0);
+            (keyboard, not_usb, event, Found { nodes, id, is_gun: false })
+        })
+        .collect();
+    // plugged-in (USB) mice before the built-in pointers (touchpad, TrackPoint): with
+    // `guns_mice: 1` on a laptop, the external mouse aims; keyboards' mouse nodes last
+    mice.sort_by_key(|(keyboard, not_usb, event, _)| (*keyboard, *not_usb, *event));
+    let mice = mice.into_iter().map(|(.., f)| f).take(if max_mice == 0 { usize::MAX } else { max_mice });
+    let guns = guns.into_iter().map(|(p, d)| Found { id: usb_id(&p), nodes: vec![(p, d)], is_gun: true });
+    let mut found: Vec<Option<Found>> = guns.chain(mice).map(Some).collect();
+
+    let keyed: Vec<_> = found
+        .iter()
+        .enumerate()
+        .map(|(i, f)| players::Device { key: i, guid: f.as_ref().map(|f| f.id.clone()).unwrap_or_default(), path: None })
+        .collect();
+    let mut pointers = Vec::new();
+    for i in players::order(&keyed, priority, &[]).into_iter().take(MAX_PLAYERS) {
+        let Some(f) = found[i].take() else { continue };
+        let index = pointers.len();
+        let (path, name) = (f.nodes[0].0.clone(), f.nodes[0].1.name().unwrap_or("?").to_string());
+        for (node, mut dev) in f.nodes {
+            let tx = tx.clone();
+            if f.is_gun {
+                if grab && let Err(e) = dev.grab() {
+                    eprintln!("input: {}: not grabbed ({e}): its clicks also reach the desktop", node.display());
+                }
+                std::thread::spawn(move || read_gun(index, dev, tx));
+            } else {
+                std::thread::spawn(move || read_mouse(index, dev, mouse_screen, tx));
+            }
+        }
+        pointers.push(Pointer { path, id: f.id, name, is_gun: f.is_gun, player: index });
     }
     // the streaming client's absolute pointer: its relative mouse's player (the same hand)
     for (path, dev) in streaming {
@@ -183,7 +256,7 @@ pub fn start(use_mice: bool, max_mice: usize, mouse_screen: [u32; 2], wrap: bool
             None => break,
         };
         let index = pointers.len();
-        let pointer = Pointer { path, name: dev.name().unwrap_or("?").to_string(), is_gun: false, player };
+        let pointer = Pointer { id: usb_id(&path), path, name: dev.name().unwrap_or("?").to_string(), is_gun: false, player };
         let tx = tx.clone();
         std::thread::spawn(move || read_gun(index, dev, tx));
         pointers.push(pointer);
@@ -355,7 +428,7 @@ fn start_trackball(screen: [u32; 2], tx: Sender<PointerEvent>) -> Vec<Pointer> {
         let (position, tx) = (position.clone(), tx.clone());
         std::thread::spawn(move || read_rolling(dev, touchpad, size, position, tx));
     }
-    first.map(|path| Pointer { path, name: names.join(", "), is_gun: false, player: 0 }).into_iter().collect()
+    first.map(|path| Pointer { id: String::new(), path, name: names.join(", "), is_gun: false, player: 0 }).into_iter().collect()
 }
 
 /// A mouse's motion, or a touchpad finger's, rolling the shared trackball `position`.
