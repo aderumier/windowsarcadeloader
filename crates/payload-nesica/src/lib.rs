@@ -44,7 +44,13 @@ mod fastio;
 #[cfg(target_pointer_width = "64")]
 mod galaxy;
 #[cfg(target_pointer_width = "64")]
+mod galaxy_items;
+#[cfg(target_pointer_width = "64")]
+mod galaxy_match;
+#[cfg(target_pointer_width = "64")]
 mod galaxy_server;
+#[cfg(target_pointer_width = "64")]
+mod galaxy_tables;
 mod grip;
 mod groovecoaster;
 mod groovecoaster_server;

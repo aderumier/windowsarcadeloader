@@ -596,17 +596,22 @@ fn cabinet(exe: usize) {
 }
 
 /// The cabinet's NESiCA reception hours (the test menu's, the dump's 8:00 to 20:45): the shop
-/// is always open (`UTestModeWork::IsNesicaReceptionTime`, +0x27FF360: `start <= now < end -
-/// margin`, "閉店中です" and no game outside them) answers yes.
+/// is always open. `UTestModeWork::IsNesicaReceptionTime` (+0x27FF360: `start <= now < end -
+/// margin`, "閉店中です" and no game outside them) answers yes, and the minutes left before
+/// closing (+0x2811E30: `end - now`, 0 when closed; at 0 the attract's version check goes
+/// offline and the card is refused, "現在カードを使用出来ません") are a whole day.
 fn all_day(exe: usize) {
     const AT: usize = 0x27ff360;
-    // mov [rsp+0x10], edx
-    if unsafe { ((exe + AT) as *const [u8; 4]).read_unaligned() } != [0x89, 0x54, 0x24, 0x10] {
-        log!("galaxy: unknown executable at +{AT:#x}: NESiCA reception hours left as they are");
+    const LEFT: usize = 0x2811e30;
+    // mov [rsp+0x10], edx / mov [rsp+8], rcx; sub rsp, 0x38
+    let known = unsafe { ((exe + AT) as *const [u8; 4]).read_unaligned() } == [0x89, 0x54, 0x24, 0x10]
+        && unsafe { ((exe + LEFT) as *const [u8; 9]).read_unaligned() } == [0x48, 0x89, 0x4c, 0x24, 0x08, 0x48, 0x83, 0xec, 0x38];
+    if !known {
+        log!("galaxy: unknown executable at +{AT:#x} / +{LEFT:#x}: NESiCA reception hours left as they are");
         return;
     }
-    // mov al, 1; ret
-    wal_payload_common::patches::apply_list(&format!("{AT:x}:B001C3"));
+    // mov al, 1; ret / mov eax, 1440; ret
+    wal_payload_common::patches::apply_list(&format!("{AT:x}:B001C3,{LEFT:x}:B8A0050000C3"));
 }
 
 /// Jumps from `at` to `hook`; the `len` bytes there (whole instructions, none relative) run
