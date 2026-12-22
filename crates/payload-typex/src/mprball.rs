@@ -4,7 +4,8 @@
 //! turning ring of pockets, the real ball rolls over it. The emulated board ([`crate::mprio`])
 //! launches the balls and picks their pockets; here they are drawn: each ball rolls on the
 //! ring's track against the ring, slows down and drops into its pocket's tile at the moment the
-//! board reports it, then turns with the ring until the round ends (`KR:9,0`).
+//! board reports it, then turns with the ring until the next ball is launched or the round ends
+//! (`KR:9,0`): one ball on the picture at a time.
 //!
 //! The ring: the 18 `uMprRoulettePocket` objects (vtable 0xac30d0, the pocket's number in the
 //! z of their world matrix: -1500 - n) turn about z; pocket n's tile is on the screen at the
