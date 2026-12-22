@@ -268,6 +268,13 @@ struct App {
     scanning: Option<Receiver<ScanResult>>,
     /// Scanned folders that are one of several versions of a game, waiting for the user's choice.
     variants: Vec<exe_index::Found>,
+    /// The executable of the game being launched, checked against the index (its MD5): the
+    /// game's index and the worker's result.
+    exe_check: Option<(usize, Receiver<Option<exe_index::Check>>)>,
+    /// A game whose executable is not a known version: the user's go-ahead awaited.
+    exe_warning: Option<(usize, exe_index::Check)>,
+    /// Launch targets started anyway (unknown executable): not asked again.
+    exe_accepted: std::collections::HashSet<PathBuf>,
 }
 
 impl App {
@@ -377,6 +384,9 @@ impl App {
             runtimes,
             scanning: None,
             variants: Vec::new(),
+            exe_check: None,
+            exe_warning: None,
+            exe_accepted: Default::default(),
         }
     }
 
@@ -857,7 +867,88 @@ impl App {
         };
     }
 
+    /// The game started once its executable is checked: a version the index does not know asks
+    /// the user first (the profile may not fit it).
     fn launch(&mut self, game: usize) {
+        let DumpState::Ready { target, .. } = self.dump_state(game) else { return };
+        if self.exe_check.is_some() {
+            return;
+        }
+        if self.exe_accepted.contains(&target) {
+            return self.start(game);
+        }
+        let (send, recv) = std::sync::mpsc::channel();
+        let (root, id) = (self.root.clone(), self.games[game].id.clone());
+        std::thread::spawn(move || {
+            // unreadable: no warning, the launcher's log says why
+            let _ = send.send(exe_index::check_target(&root, &id, &target).ok().flatten());
+        });
+        self.status = format!("{}: checking its executable…", self.games[game].name);
+        self.exe_check = Some((game, recv));
+    }
+
+    fn poll_exe_check(&mut self, ctx: &egui::Context) {
+        let Some((game, recv)) = &self.exe_check else { return };
+        let game = *game;
+        match recv.try_recv() {
+            Ok(check) => {
+                self.exe_check = None;
+                match check {
+                    Some(c) if !c.matches() => self.exe_warning = Some((game, c)),
+                    _ => self.start(game),
+                }
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.exe_check = None;
+                self.start(game);
+            }
+        }
+    }
+
+    /// The executable is not a known version: start anyway, or not.
+    fn exe_warning_window(&mut self, ctx: &egui::Context) {
+        let Some((game, check)) = self.exe_warning.clone() else { return };
+        let mut answer: Option<bool> = None;
+        egui::Window::new("⚠ Unknown game version").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(
+            ctx,
+            |ui| {
+                ui.label(format!(
+                    "{}: this dump's executable is not a version the loader was made and tested for. \
+                     The game may not start, or show errors (I/O board, dongle, network...).",
+                    self.games[game].name
+                ));
+                ui.add_space(6.0);
+                ui.monospace(format!("{}\nsize {}\nmd5  {}", check.exe, check.size, check.md5));
+                ui.add_space(4.0);
+                ui.label("Known versions:");
+                for e in &check.known {
+                    ui.monospace(format!("size {}\nmd5  {}", e.size, e.md5));
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button("▶ Continue anyway").clicked() {
+                        answer = Some(true);
+                    }
+                    if ui.button("Cancel").clicked() {
+                        answer = Some(false);
+                    }
+                });
+            },
+        );
+        let Some(go) = answer else { return };
+        self.exe_warning = None;
+        if go {
+            if let DumpState::Ready { target, .. } = self.dump_state(game) {
+                self.exe_accepted.insert(target);
+            }
+            self.start(game);
+        } else {
+            self.status = format!("{}: not started (unknown executable version)", self.games[game].name);
+        }
+    }
+
+    fn start(&mut self, game: usize) {
         let DumpState::Ready { target: file, .. } = self.dump_state(game) else { return };
         // a Linux loader game uses no Wine prefix nor runtime: it starts anyway
         let wine_game = self.games[game].system != crate::linuxloader::SYSTEM;
@@ -2372,6 +2463,7 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_inputs();
         self.poll_running(ctx);
+        self.poll_exe_check(ctx);
         #[cfg(unix)]
         self.prefixes.poll(ctx);
         #[cfg(windows)]
@@ -2452,6 +2544,7 @@ impl eframe::App for App {
         #[cfg(windows)]
         self.runtimes.window(ui.ctx());
         self.variants_window(ui.ctx());
+        self.exe_warning_window(ui.ctx());
         self.wheels_window(ui.ctx());
         self.players_window(ui.ctx());
         self.layout_window(ui.ctx());

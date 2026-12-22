@@ -106,9 +106,10 @@ usage:
   arcade-loader prepare <dump> | <gameid> [--root DIR] [--profile FILE]...
       Create the game's wine prefix and install its winetricks verbs (prefix_tricks and
       tricks), without running the game (Linux only).
-  arcade-loader exe-index <folder>... [--root DIR]
-      Add the executables of the game images and dump folders under the folders (their
-      <gameid>.windowsloader files) to systemprofiles/exe-index.yaml: the frontend's scan
+  arcade-loader exe-index <folder or image>... [--root DIR]
+      Add the executables of the game images and dump folders under the folders, or of the
+      images and dump files named (their <gameid>.windowsloader files), to
+      systemprofiles/exe-index.yaml: the frontend's scan
       recognises a dump without its .windowsloader file from its executable's MD5.";
 
 struct Args {
@@ -634,9 +635,37 @@ fn custom_bezel(wine: &mut wine::Wine, env: &std::collections::BTreeMap<String, 
     eprintln!("launcher: bezel {}", image.display());
 }
 
+/// The game's executable in the log: its size and MD5, and whether the executable index knows
+/// that version (another version of the dump: the profile may not fit it).
+fn log_exe_version(profile: &Profile) {
+    if profile.exe.is_empty() {
+        return;
+    }
+    // the dump file's path: Windows' own, else Wine's Z: drive (the Linux root)
+    let file = if cfg!(windows) {
+        PathBuf::from(&profile.exe)
+    } else {
+        PathBuf::from(profile.exe.strip_prefix("Z:").unwrap_or(&profile.exe).replace('\\', "/"))
+    };
+    let parts: Vec<String> = file.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    let rel = parts[parts.len().saturating_sub(profile.exe_depth + 1)..].join("/");
+    match exe_index::check_file(&profile.root, &profile.id, &file, &rel) {
+        Ok(check) => {
+            eprintln!("launcher: executable {}", check.line());
+            if !check.matches() {
+                eprintln!("launcher: WARNING: this game's executable is not a version the loader was made for: it may not work");
+            }
+        }
+        Err(e) => eprintln!("launcher: executable not checked: {e:#}"),
+    }
+}
+
 fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> Result<()> {
     // the game's log (the launcher's messages, the payload's lines)
     let log = if opts.dry_run { None } else { logs::start(&format!("{}{}", profile.slug(), split::suffix(opts.instance))) };
+    if !opts.dry_run {
+        log_exe_version(profile);
+    }
     // a Linux loader game: no Wine
     if profile.system == linuxloader::SYSTEM {
         if opts.bezel.is_some() || opts.no_bezel {

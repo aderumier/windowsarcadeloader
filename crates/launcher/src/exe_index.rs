@@ -83,6 +83,63 @@ fn hex(digest: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// A game's executable checked against the index: the version the dump holds.
+#[derive(Clone, Debug)]
+pub struct Check {
+    /// Path relative to the dump root, `/` separated.
+    pub exe: String,
+    pub size: u64,
+    pub md5: String,
+    /// The index's executables of the game (empty: a game not in the index).
+    pub known: Vec<Entry>,
+}
+
+impl Check {
+    /// A version of the index, or a game the index does not list.
+    pub fn matches(&self) -> bool {
+        self.known.is_empty() || self.known.iter().any(|e| e.md5 == self.md5)
+    }
+
+    /// The log line: the executable's size and MD5, and whether the index has them.
+    pub fn line(&self) -> String {
+        let verdict = if self.known.is_empty() {
+            "not in the executable index".to_string()
+        } else if self.matches() {
+            "a known version".to_string()
+        } else {
+            format!("UNKNOWN version, known: {}", self.expected())
+        };
+        format!("{}: size {}, md5 {} ({verdict})", self.exe, self.size, self.md5)
+    }
+
+    /// The known versions: MD5 and size of each.
+    pub fn expected(&self) -> String {
+        self.known.iter().map(|e| format!("{} ({} bytes)", e.md5, e.size)).collect::<Vec<_>>().join(", ")
+    }
+}
+
+fn check_entry(root: &Path, game: &str, found: Entry) -> Check {
+    let game = game.rsplit('/').next().unwrap_or(game).to_ascii_lowercase();
+    let known = load(root).unwrap_or_default().into_iter().filter(|e| e.game == game).collect();
+    Check { exe: found.exe, size: found.size, md5: found.md5, known }
+}
+
+/// The executable `file` (`rel`: its path in the dump) of game `game` (id or slug) checked
+/// against the index of the profiles root `root`.
+pub fn check_file(root: &Path, game: &str, file: &Path, rel: &str) -> Result<Check> {
+    let f = File::open(file).with_context(|| format!("opening {}", file.display()))?;
+    let (md5, size) = md5_of(BufReader::new(f)).with_context(|| format!("reading {}", file.display()))?;
+    Ok(check_entry(root, game, Entry { game: String::new(), exe: rel.to_string(), size, md5, marker: None, marker_size: None }))
+}
+
+/// The executable of a launch target (a dump file or a SquashFS image) of game `game` checked
+/// against the index; `None` when the target names no executable of the game.
+pub fn check_target(root: &Path, game: &str, target: &Path) -> Result<Option<Check>> {
+    let slug = game.rsplit('/').next().unwrap_or(game).to_ascii_lowercase();
+    let (entries, _) = if squashfs::is_image(target) { image_entries(target)? } else { folder_entry(target)? };
+    Ok(entries.into_iter().find(|e| e.game == slug).map(|e| check_entry(root, game, e)))
+}
+
 /// MD5 and size of a stream.
 fn md5_of(mut r: impl Read) -> std::io::Result<(String, u64)> {
     let mut h = Md5::new();
@@ -171,8 +228,8 @@ fn find_sources(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// `arcade-loader exe-index <folder>...`: the executables of the images and dump folders
-/// under the folders (games with a profile only) added to the index.
+/// `arcade-loader exe-index <folder or image>...`: the executables of the images and dump
+/// folders under the folders (or of the images, dump files named) (games with a profile only) added to the index.
 pub fn build(root: &Path, dirs: &[PathBuf]) -> Result<()> {
     let known: BTreeSet<String> = crate::config::game_ids(root)?
         .iter()
@@ -180,7 +237,12 @@ pub fn build(root: &Path, dirs: &[PathBuf]) -> Result<()> {
         .collect();
     let mut sources = Vec::new();
     for d in dirs {
-        find_sources(d, 4, &mut sources);
+        // an image or a dump file itself, else a folder of them
+        if d.is_file() {
+            sources.push(d.clone());
+        } else {
+            find_sources(d, 4, &mut sources);
+        }
     }
     sources.sort();
     let total = sources.len();
@@ -448,5 +510,42 @@ mod tests {
         twice[2].marker_size = Some(5);
         assert_eq!(identify(&dir, &twice), found);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn version_check() {
+        let dir = std::env::temp_dir().join(format!("wal-exe-check-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(SYSTEM_PROFILES)).unwrap();
+        let exe = dir.join("game.exe");
+        std::fs::write(&exe, b"abc").unwrap();
+        // md5("abc")
+        let abc = "900150983cd24fb0d6963f7d28e17f72";
+        let index = |md5: &str| {
+            let e = Entry { game: "g".into(), exe: "game.exe".into(), size: 3, md5: md5.into(), marker: None, marker_size: None };
+            save(&dir, &[e].into_iter().collect()).unwrap();
+        };
+        index(abc);
+        let c = check_file(&dir, "sys/g", &exe, "game.exe").unwrap();
+        assert!(c.matches() && c.line().contains("a known version"), "{}", c.line());
+        index("0123");
+        let c = check_file(&dir, "sys/g", &exe, "game.exe").unwrap();
+        assert!(!c.matches() && c.line().contains("UNKNOWN version, known: 0123 (3 bytes)"), "{}", c.line());
+        // a game the index does not list: no warning
+        let c = check_file(&dir, "sys/other", &exe, "game.exe").unwrap();
+        assert!(c.matches() && c.known.is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A real image of ./games (skipped without it): its executable a known version.
+    #[test]
+    fn version_check_image() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let image = root.join("games/adrenaline/Crazy Tower.squashfs");
+        if !image.is_file() {
+            return;
+        }
+        let c = check_target(&root, "adrenaline/crazy-tower", &image).unwrap().expect("crazy-tower's executable");
+        assert!(c.matches() && !c.known.is_empty(), "{}", c.line());
+        eprintln!("{}", c.line());
     }
 }
