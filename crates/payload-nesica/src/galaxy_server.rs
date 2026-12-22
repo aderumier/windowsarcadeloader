@@ -9,19 +9,15 @@
 //! HTTP, `POST /<api>` with a form body (`application/x-www-form-urlencoded`, lists as JSON
 //! text), answered JSON with the request's `X-GALAXY-API-ID` echoed. The API as the arcade's
 //! server answered it (protocol notes of ArcadeMachinist's StarwingParadox mock server): `version`
-//! (the client and data versions), `resource` (the game data tables to download: served from
-//! the cabinet's copies in `D:\Saved\ACRSaved\SaveData`), `player/profile/load` (the card's
-//! player, created on first use), `player/register`, `player/login`, `player/login_bonus`,
+//! (the client and data versions, the stages offered), `resource` (the game data tables to
+//! download: served from the cabinet's copies in `D:\Saved\ACRSaved\SaveData`),
+//! `player/profile/load` (the card's player, created on first use), `player/register` (the
+//! starting items), `player/login` (login days, the boss battle open), `player/login_bonus`,
 //! `game_data/load`, `game_data/load/mission`, `game_data/save` (each list merged by its keys),
-//! `matching/server` (the matching server: `tcphost=`), `matching/match_id/generate`, `ranking/*`
-//! (empty rankings); every other request `{"result": 1}`.
-//!
-//! The matching server (`matching/server`, `tcphost=`): TCP, each message a u32 length (little
-//! endian) then a `PbMessage` (the game's `message.proto`, its descriptor in the executable:
-//! 1 id, 2 type, then the field numbered as the type with the message). `Ping` answered `Pong`
-//! (the game is online only with it: `UOnlineObserverWork`'s WebServer bit), `RequestEntryMatching`
-//! `ResponseEntryMatching`, `RequestCancelMatching` `ResponseCancelMatching`; every other request
-//! `Response` Ok.
+//! `battle/record*`, `battle/skip_rank`, `mission/normal`, `mission/reward/get`, `gacha/draw`,
+//! `shop/buy`, `shop/mecha_parts/change_color` (`galaxy_items.rs`), `matching/server` (the
+//! matching server, `galaxy_match.rs`: matches against the computer), `matching/match_id/generate`,
+//! `ranking/*` (empty rankings); every other request `{"result": 1}`.
 //!
 //! Records: `galaxy\<card id>.json` in the D: data folder (the player's fields and lists).
 //! `WAL_GALAXY_SERVER_LOG=1` logs each request's body and answer.
@@ -34,12 +30,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use wal_payload_common::json::Json;
 use wal_payload_common::log;
 
-/// The HTTP API's port, and the matching server's.
+use crate::galaxy_items as items;
+
+/// The HTTP API's port.
 pub(crate) const PORT: u16 = 37705;
-pub(crate) const MATCHING_PORT: u16 = 37706;
 
 /// The client and data versions the game reports (its SVN revision).
-const VERSION: &str = "70571";
+pub(crate) const VERSION: &str = "70571";
 
 /// The lists of the player's game data, and the fields that identify an entry of each (an entry
 /// saved replaces the one with the same keys).
@@ -58,6 +55,13 @@ const LISTS: &[(&str, &[&str])] = &[
     ("mecha_sets", &["mecha_set_id"]),
     ("mecha_set_parts", &["mecha_set_id", "part_id"]),
     ("mecha_colors", &["mecha_color_id"]),
+    ("mecha_parts", &["part_id", "mecha_id"]),
+    ("mecha_presets", &["preset_id"]),
+    ("mecha_preset_parts", &["preset_id", "part_id"]),
+    ("weapons", &["weapon_id"]),
+    ("weapon_roles", &["role_id"]),
+    ("weapon_role_presets", &["role_id", "preset_id"]),
+    ("weapon_role_preset_slots", &["role_id", "preset_id", "slot_id"]),
     ("weapon_set", &["weapon_set_id"]),
     ("weapon_set_slots", &["weapon_set_id", "slot_id"]),
     ("side_weapons", &["side_weapon_id"]),
@@ -98,7 +102,7 @@ const PLAYER_DEFAULTS: &[(&str, &str)] = &[
     ("max_rank_id_2on2", "0"),
 ];
 
-fn verbose() -> bool {
+pub(crate) fn verbose() -> bool {
     static V: OnceLock<bool> = OnceLock::new();
     *V.get_or_init(|| std::env::var("WAL_GALAXY_SERVER_LOG").is_ok_and(|v| v.trim() == "1"))
 }
@@ -109,7 +113,7 @@ pub(crate) fn start() {
     ONCE.call_once(|| match TcpListener::bind(("127.0.0.1", PORT)) {
         Ok(listener) => {
             log!("galaxy: game server on 127.0.0.1:{PORT}");
-            let _ = crate::nesys::GAME_SERVER.set(format!("httphost=127.0.0.1:{PORT},tcphost=127.0.0.1:{MATCHING_PORT},env=production"));
+            let _ = crate::nesys::GAME_SERVER.set(format!("httphost=127.0.0.1:{PORT},tcphost=127.0.0.1:{},env=production", crate::galaxy_match::PORT));
             std::thread::spawn(move || {
                 for stream in listener.incoming().flatten() {
                     std::thread::spawn(move || {
@@ -123,139 +127,7 @@ pub(crate) fn start() {
         Err(e) => log!("galaxy: game server: 127.0.0.1:{PORT}: {e}"),
     });
     static MATCHING: std::sync::Once = std::sync::Once::new();
-    MATCHING.call_once(start_matching);
-}
-
-/// Starts the matching server (once).
-fn start_matching() {
-    match TcpListener::bind(("127.0.0.1", MATCHING_PORT)) {
-        Ok(listener) => {
-            log!("galaxy: matching server on 127.0.0.1:{MATCHING_PORT}");
-            std::thread::spawn(move || {
-                for stream in listener.incoming().flatten() {
-                    std::thread::spawn(move || {
-                        if let Err(e) = matching(stream) {
-                            log!("galaxy: matching server: {e}");
-                        }
-                    });
-                }
-            });
-        }
-        Err(e) => log!("galaxy: matching server: 127.0.0.1:{MATCHING_PORT}: {e}"),
-    }
-}
-
-mod pb {
-    pub const RESPONSE: u64 = 100;
-    pub const PING: u64 = 102;
-    pub const PONG: u64 = 103;
-    pub const REQUEST_ENTRY_MATCHING: u64 = 200;
-    pub const RESPONSE_ENTRY_MATCHING: u64 = 201;
-    pub const REQUEST_CANCEL_MATCHING: u64 = 202;
-    pub const RESPONSE_CANCEL_MATCHING: u64 = 203;
-}
-
-/// A protobuf message being written.
-#[derive(Default)]
-struct Out(Vec<u8>);
-
-impl Out {
-    fn varint(&mut self, mut v: u64) {
-        loop {
-            let b = (v & 0x7f) as u8;
-            v >>= 7;
-            if v == 0 {
-                self.0.push(b);
-                return;
-            }
-            self.0.push(b | 0x80);
-        }
-    }
-    /// A varint field (zero: omitted, as proto3 does).
-    fn u(mut self, field: u64, v: u64) -> Out {
-        if v != 0 {
-            self.varint(field << 3);
-            self.varint(v);
-        }
-        self
-    }
-    fn msg(mut self, field: u64, m: Out) -> Out {
-        self.varint(field << 3 | 2);
-        self.varint(m.0.len() as u64);
-        self.0.extend_from_slice(&m.0);
-        self
-    }
-}
-
-/// A message's varint fields and the bytes of its length delimited ones, in order.
-fn pb_fields(mut d: &[u8]) -> Vec<(u64, u64, &[u8])> {
-    fn varint(d: &mut &[u8]) -> Option<u64> {
-        let mut v = 0u64;
-        for shift in (0..64).step_by(7) {
-            let (&b, rest) = d.split_first()?;
-            *d = rest;
-            v |= u64::from(b & 0x7f) << shift;
-            if b < 0x80 {
-                return Some(v);
-            }
-        }
-        None
-    }
-    let mut out = Vec::new();
-    while let Some(tag) = varint(&mut d) {
-        let field = tag >> 3;
-        match tag & 7 {
-            0 => match varint(&mut d) {
-                Some(v) => out.push((field, v, &[][..])),
-                None => break,
-            },
-            2 => {
-                let Some(len) = varint(&mut d) else { break };
-                let len = (len as usize).min(d.len());
-                out.push((field, 0, &d[..len]));
-                d = &d[len..];
-            }
-            5 if d.len() >= 4 => d = &d[4..],
-            1 if d.len() >= 8 => d = &d[8..],
-            _ => break,
-        }
-    }
-    out
-}
-
-/// One cabinet's connection: requests answered until it closes.
-fn matching(mut stream: TcpStream) -> std::io::Result<()> {
-    loop {
-        let mut len = [0u8; 4];
-        stream.read_exact(&mut len)?;
-        let mut message = vec![0u8; u32::from_le_bytes(len) as usize];
-        stream.read_exact(&mut message)?;
-        let f = pb_fields(&message);
-        let field = |n: u64| f.iter().find(|(k, _, _)| *k == n);
-        let (id, typ) = (field(1).map_or(0, |x| x.1), field(2).map_or(0, |x| x.1));
-        let body = field(typ).map_or(&[][..], |x| x.2);
-        let (reply_type, reply) = match typ {
-            pb::PING => (pb::PONG, Out::default().u(1, id).u(2, now() * 1000)),
-            pb::REQUEST_ENTRY_MATCHING => {
-                let b = pb_fields(body);
-                let get = |n: u64| b.iter().find(|(k, _, _)| *k == n).map_or(0, |x| x.1);
-                log!("galaxy: matching entry: player {} card {} play mode {} stage {}", get(1), get(3), get(7), get(18));
-                (pb::RESPONSE_ENTRY_MATCHING, Out::default().u(1, id).u(2, 30))
-            }
-            pb::REQUEST_CANCEL_MATCHING => (pb::RESPONSE_CANCEL_MATCHING, Out::default().u(1, id)),
-            _ => {
-                log!("galaxy: matching request type {typ} answered Ok");
-                (pb::RESPONSE, Out::default().u(1, id))
-            }
-        };
-        if typ != pb::PING || verbose() {
-            log!("galaxy: matching {typ} -> {reply_type}");
-        }
-        let out = Out::default().u(1, id).u(2, reply_type).msg(reply_type, reply);
-        let mut frame = (out.0.len() as u32).to_le_bytes().to_vec();
-        frame.extend_from_slice(&out.0);
-        stream.write_all(&frame)?;
-    }
+    MATCHING.call_once(crate::galaxy_match::start);
 }
 
 /// One request, answered; the connection closed.
@@ -308,7 +180,7 @@ fn serve(stream: TcpStream) -> std::io::Result<()> {
 }
 
 /// A form body's fields (JSON text values parsed).
-fn form(body: &str) -> Json {
+pub(crate) fn form(body: &str) -> Json {
     let mut fields = Json::obj();
     for pair in body.split('&').filter(|p| !p.is_empty()) {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
@@ -369,13 +241,30 @@ fn ok() -> Json {
     Json::obj().with("result", Json::num(1))
 }
 
-fn api(path: &str, f: &Json) -> Json {
+/// A field's number, written as text or not (0 when none).
+pub(crate) fn number(j: &Json, key: &str) -> u64 {
+    j.get(key).map_or(0, value)
+}
+
+/// A value's number, written as text or not (0 when none).
+pub(crate) fn value(v: &Json) -> u64 {
+    match v {
+        Json::Str(s) => s.trim().parse().ok().or_else(|| s.trim().parse::<f64>().ok().filter(|f| *f >= 0.0).map(|f| f as u64)).unwrap_or(0),
+        Json::Bool(b) => u64::from(*b),
+        v => v.as_u64().unwrap_or(0),
+    }
+}
+
+pub(crate) fn api(path: &str, f: &Json) -> Json {
     match path {
-        "version" => Json::obj().with("client_version", VERSION).with("data_version", VERSION).with("stage_ids", Vec::<Json>::new()),
+        "version" => Json::obj()
+            .with("client_version", VERSION)
+            .with("data_version", VERSION)
+            .with("stage_ids", crate::galaxy_match::stage_ids().into_iter().map(Json::num).collect::<Vec<_>>()),
         "resource" => resource(),
         "player/profile/load" => {
             let card = f.s("nesys_id").to_string();
-            let record = with_record(&card, |_| {});
+            let record = with_record(&card, items::open_menus);
             let id = player_id(&card);
             let mut cards = CARDS.lock().unwrap();
             if !cards.iter().any(|(i, _)| *i == id) {
@@ -395,6 +284,8 @@ fn api(path: &str, f: &Json) -> Json {
                         p.set(&k, v);
                     }
                 }
+                items::starting_items(r);
+                items::open_menus(r);
             });
             log!("galaxy: player {} registered ({})", record.get("player").map_or(0, |p| p.u("player_id")), player_field(&record, "player_name"));
             ok()
@@ -403,24 +294,41 @@ fn api(path: &str, f: &Json) -> Json {
             let record = with_player(f, |r| {
                 let today = today();
                 let logins = r.get("logins").cloned().unwrap_or_else(Json::obj);
-                let same_day = if logins.s("day") == today { logins.u("same_day") + 1 } else { 1 };
-                let days = logins.u("days") + u64::from(logins.s("day") != today);
-                r.set("logins", Json::obj().with("day", today).with("same_day", Json::num(same_day)).with("days", Json::num(days)));
+                let last = logins.s("day").to_string();
+                let same_day = if last == today { logins.u("same_day") + 1 } else { 1 };
+                let days = logins.u("days") + u64::from(last != today);
+                // consecutive days: one more after yesterday's login, one after a gap
+                let consecutive = if last == today {
+                    logins.u("consecutive").max(1)
+                } else if last == day(now().saturating_sub(86400)) {
+                    logins.u("consecutive") + 1
+                } else {
+                    1
+                };
+                r.set(
+                    "logins",
+                    Json::obj().with("day", today).with("same_day", Json::num(same_day)).with("days", Json::num(days)).with("consecutive", Json::num(consecutive)),
+                );
+                items::open_menus(r);
             });
             log!("galaxy: player {} logged in", player_field(&record, "player_id"));
+            let (open, next) = crate::galaxy_match::boss_matches();
             let mut login = profile(&record);
             login.set("greeting_ids", vec![Json::num(1)]);
             login.set("battle_count", Json::num(record.u("battle_count")));
             login.set("burst_match", false);
             login.set("next_burst_begin", "");
             login.set("next_burst_end", "");
-            login.set("open_boss_matches", Vec::<Json>::new());
-            login.set("next_boss_matches", Vec::<Json>::new());
+            login.set("open_boss_matches", open);
+            login.set("next_boss_matches", next);
             login
         }
-        "player/login_bonus" => ok().with("login_bonuses", Vec::<Json>::new()).with("update_items", Json::obj()),
-        "game_data/load" => game_data(&with_player(f, |_| {})),
-        "game_data/load/mission" => Json::obj().with("missions", with_player(f, |_| {}).get("lists").and_then(|l| l.get("missions")).cloned().unwrap_or(Json::Arr(Vec::new()))),
+        "player/login_bonus" => {
+            let record = with_player(f, |_| {});
+            ok().with("login_bonuses", Vec::<Json>::new()).with("update_items", Json::obj().with("game_moneys", items::wallet(&record)))
+        }
+        "game_data/load" => game_data(&with_player(f, items::open_menus)),
+        "game_data/load/mission" => Json::obj().with("missions", items::list(&with_player(f, |_| {}), "missions")),
         "game_data/save" => {
             let record = with_player(f, |r| {
                 for (k, v) in fields(f) {
@@ -433,18 +341,36 @@ fn api(path: &str, f: &Json) -> Json {
                         p.set(&k, v);
                     }
                 }
+                items::open_menus(r);
             });
-            ok().with("missions", list(&record, "missions"))
+            ok().with("missions", items::list(&record, "missions"))
         }
         "battle/record" | "battle/record_2on2" => {
-            with_player(f, |r| {
+            let duo = path.ends_with("2on2");
+            let mut reply = ok();
+            let record = with_player(f, |r| {
                 let n = r.u("battle_count") + 1;
                 r.set("battle_count", Json::num(n));
+                reply = items::battle(r, f, duo);
             });
-            ok()
+            log!("galaxy: player {} battle {}: {} on stage {}", player_field(&record, "player_id"), f.s("match_id"), f.s("battle_result"), f.s("stage_id"));
+            crate::galaxy_match::battle_recorded(number(f, "player_id"), number(f, "match_id"), number(f, "stage_id"), f.s("battle_result"), duo);
+            reply
         }
-        "matching/server" => Json::obj().with("ip_addr", format!("127.0.0.1:{MATCHING_PORT}")),
-        "matching/match_id/generate" => Json::obj().with("match_id", Json::num(10000 + now() % 90000)),
+        "battle/skip_rank" => with_player_reply(f, skip_rank),
+        "mission/normal" => with_player_reply(f, |r, _| items::mission_normal(r)),
+        "mission/reward/get" => with_player_reply(f, items::mission_reward),
+        "gacha/draw" => with_player_reply(f, items::gacha),
+        "shop/buy" => with_player_reply(f, items::shop_buy),
+        "shop/mecha_parts/change_color" => with_player_reply(f, items::change_color),
+        "matching/server" => Json::obj().with("ip_addr", format!("127.0.0.1:{}", crate::galaxy_match::PORT)),
+        "matching/match_id/generate" => {
+            // the battles the game sets up without the matching server (the computer's): the
+            // stage it asks for, a rotation's when it is one
+            let match_id = 10000 + now() % 90000;
+            crate::galaxy_match::generated(number(f, "player_id"), number(f, "stage_id"), match_id);
+            Json::obj().with("match_id", Json::num(match_id))
+        }
         p if p.starts_with("ranking/") => {
             let ranking = Json::obj()
                 .with("updated_at", "")
@@ -464,6 +390,38 @@ fn api(path: &str, f: &Json) -> Json {
     }
 }
 
+/// The request's player's record changed by `f`, which answers (`result` 0 without the player).
+fn with_player_reply(form: &Json, f: impl FnOnce(&mut Json, &Json) -> Json) -> Json {
+    let mut reply = Json::obj().with("result", Json::num(0));
+    let found = with_player_found(form, |r| reply = f(r, form));
+    if !found {
+        log!("galaxy: no card for player {}", form.s("player_id"));
+    }
+    reply
+}
+
+/// `battle/skip_rank`: the player promoted to `rank_id` (`is_2on2`: the 2 on 2's) with
+/// `rank_point` inside that rank's range (`Rank`); never lowered.
+fn skip_rank(r: &mut Json, f: &Json) -> Json {
+    let duo = f.s("is_2on2") == "1";
+    let (rank, points) = (number(f, "rank_id"), number(f, "rank_point"));
+    let t = crate::galaxy_tables::table("Rank");
+    let Some(row) = t.find("Id", rank as i64).next() else { return Json::obj().with("result", Json::num(0)) };
+    let (low, high) = if duo { ("InitialPoint_2on2", "RequiredPoint_2on2") } else { ("InitialPoint", "RequiredPoint") };
+    if (points as i64) < t.num(row, low) || (points as i64) > t.num(row, high) {
+        return Json::obj().with("result", Json::num(0));
+    }
+    let s = if duo { "_2on2" } else { "" };
+    if let Some(p) = r.get_mut("player") {
+        for (key, v) in [(format!("rank_id{s}"), rank), (format!("max_rank_id{s}"), rank), (format!("rank_point{s}"), points)] {
+            let old = number(p, &key);
+            p.set(&key, Json::num(old.max(v)));
+        }
+    }
+    log!("galaxy: player {} skipped to rank {rank}{s} ({points} points)", player_field(r, "player_id"));
+    ok()
+}
+
 /// An object's fields, in order.
 fn fields(j: &Json) -> Vec<(String, Json)> {
     match j {
@@ -472,23 +430,26 @@ fn fields(j: &Json) -> Vec<(String, Json)> {
     }
 }
 
-/// The player's data (`player/profile/load`): its fields, login counts and progress.
+/// The player's data (`player/profile/load`): its fields, login counts, equipped emblem and
+/// progress.
 fn profile(record: &Json) -> Json {
     let mut p = record.get("player").cloned().unwrap_or_else(Json::obj);
     let logins = record.get("logins").cloned().unwrap_or_else(Json::obj);
     let same_day = if logins.s("day") == today() { logins.u("same_day") } else { 0 };
     p.set("same_day_login_count", Json::num(same_day));
     p.set("total_login_days", Json::num(logins.u("days")));
-    p.set("consecutive_login_days", Json::num(u64::from(same_day > 0)));
-    p.set("emblem", emblem());
-    p.set("progresses", list(record, "progresses"));
+    p.set("consecutive_login_days", Json::num(logins.u("consecutive").max(u64::from(same_day > 0))));
+    p.set("emblem", emblem(record));
+    p.set("progresses", items::shown_progresses(items::list(record, "progresses")));
     p.set("last_pref_ranking_order_id", Json::num(0));
     p.set("pref_ranking_top_player_count", Json::num(0));
     p.set("official_player_type_id", Json::num(0));
     p
 }
 
-fn emblem() -> Json {
+/// The equipped emblem's design (`emblem_id` of the player's emblems), else an empty one.
+fn emblem(record: &Json) -> Json {
+    let id = record.get("player").map_or(0, |p| number(p, "emblem_id"));
     let part = || {
         Json::obj()
             .with("part_id", Json::num(0))
@@ -496,53 +457,65 @@ fn emblem() -> Json {
             .with("scale", vec![Json::num(1), Json::num(1)])
             .with("angle", Json::num(0))
     };
-    Json::obj().with("outline", part()).with("main_design", part()).with("sub_design", part())
+    let saved = items::list(record, "emblems").items().iter().find(|e| number(e, "emblem_id") == id).cloned();
+    let layer = |k: &str| saved.as_ref().and_then(|e| e.get(k)).filter(|l| matches!(l, Json::Obj(_))).cloned().unwrap_or_else(part);
+    Json::obj().with("outline", layer("outline")).with("main_design", layer("main_design")).with("sub_design", layer("sub_design"))
 }
 
 /// The player's game data (`game_data/load`).
 fn game_data(record: &Json) -> Json {
     let mut d = Json::obj().with("player", profile(record));
     for (name, _) in LISTS {
-        d.set(name, list(record, name));
+        let l = items::list(record, name);
+        d.set(name, if *name == "progresses" { items::shown_progresses(l) } else { l });
     }
-    d.set("violation_point", Json::num(player_field(record, "violation_point").parse::<u64>().unwrap_or(0)));
-    d.set("winning_streaks_2on2", Json::num(0));
+    d.set("violation_point", Json::num(number(record.get("player").unwrap_or(&Json::Null), "violation_point")));
+    d.set("winning_streaks_2on2", Json::num(items::duo_streak(record)));
     d
 }
 
-fn list(record: &Json, name: &str) -> Json {
-    record.get("lists").and_then(|l| l.get(name)).cloned().unwrap_or(Json::Arr(Vec::new()))
-}
-
 /// A list's saved entries merged into the record: an entry replaces the one with the same keys
-/// (its fields over the saved ones), else is added.
+/// (its fields over the saved ones), else is added. A progress is never lowered, a mission whose
+/// rewards were taken (status 400) is kept, a mech part's paint is kept when the game sends none.
 fn merge(record: &mut Json, name: &str, saved: Json) {
     let keys: &[&str] = LISTS.iter().find(|(n, _)| *n == name).map_or(&[], |(_, k)| k);
-    if record.get("lists").is_none() {
-        record.set("lists", Json::obj());
-    }
-    let lists = record.get_mut("lists").expect("lists");
-    let mut items = match lists.get(name) {
-        Some(Json::Arr(items)) => items.clone(),
-        _ => Vec::new(),
-    };
+    let mut items = items::list(record, name).items().to_vec();
     if keys.is_empty() {
         log!("galaxy: game data list {name} (no known keys) replaced");
         items = saved.items().to_vec();
     } else {
-        let id = |e: &Json| keys.iter().map(|k| e.get(k).map(|v| v.to_string()).unwrap_or_default()).collect::<Vec<_>>();
+        let id = |e: &Json| keys.iter().map(|k| e.get(k).map(key_text).unwrap_or_default()).collect::<Vec<_>>();
         for entry in saved.items() {
-            match items.iter_mut().find(|e| id(e) == id(entry)) {
+            let mut entry = entry.clone();
+            if matches!(name, "mecha_parts" | "mecha_set_parts") {
+                items::keep_paint(record, name, &mut entry);
+            }
+            match items.iter_mut().find(|e| id(e) == id(&entry)) {
                 Some(old) => {
-                    for (k, v) in fields(entry) {
+                    if name == "missions" && number(old, "mission_status") == 400 {
+                        continue;
+                    }
+                    let status = number(old, "status");
+                    for (k, v) in fields(&entry) {
                         old.set(&k, v);
                     }
+                    if name == "progresses" && number(old, "status") < status {
+                        old.set("status", Json::num(status));
+                    }
                 }
-                None => items.push(entry.clone()),
+                None => items.push(entry),
             }
         }
     }
-    lists.set(name, Json::Arr(items));
+    items::list_mut(record, name).clone_from(&items);
+}
+
+/// A key field's text (a number written as text or not: the same).
+fn key_text(v: &Json) -> String {
+    match v {
+        Json::Str(s) => s.clone(),
+        v => v.to_string(),
+    }
 }
 
 fn player_field(record: &Json, key: &str) -> String {
@@ -555,13 +528,23 @@ fn player_field(record: &Json, key: &str) -> String {
 
 // ---- records ----
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 /// Today (UTC), `YYYY-MM-DD`.
 fn today() -> String {
-    let days = (now() / 86400) as i64;
+    day(now())
+}
+
+/// A time's day (UTC), `YYYY-MM-DD`.
+fn day(t: u64) -> String {
+    datetime(t)[..10].to_string()
+}
+
+/// A time (UTC), `YYYY-MM-DD HH:MM:SS`.
+pub(crate) fn datetime(t: u64) -> String {
+    let days = (t / 86400) as i64;
     // civil from days (Howard Hinnant's algorithm)
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -572,7 +555,8 @@ fn today() -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}")
+    let s = t % 86400;
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
 static LOCK: Mutex<()> = Mutex::new(());
@@ -610,17 +594,40 @@ fn with_record(card: &str, f: impl FnOnce(&mut Json)) -> Json {
     record
 }
 
-/// The record of the request's `player_id` (the cards' records searched for it).
+/// The card of a player id (the cards' records searched for it).
+fn card_of(id: u64) -> Option<String> {
+    let known = CARDS.lock().unwrap().iter().find(|(i, _)| *i == id).map(|(_, c)| c.clone());
+    known.or_else(|| find_card(id))
+}
+
+/// The record of the request's `player_id`, changed by `f` and saved.
 fn with_player(form: &Json, f: impl FnOnce(&mut Json)) -> Json {
-    let id: u64 = form.s("player_id").parse().unwrap_or(0);
-    let card = CARDS.lock().unwrap().iter().find(|(i, _)| *i == id).map(|(_, c)| c.clone()).or_else(|| find_card(id));
-    match card {
+    let id = number(form, "player_id");
+    match card_of(id) {
         Some(card) => with_record(&card, f),
         None => {
             log!("galaxy: no card for player {id}");
             Json::obj().with("player", Json::obj().with("player_id", Json::num(id)))
         }
     }
+}
+
+/// The record of the request's `player_id` changed by `f` and saved; false without one.
+fn with_player_found(form: &Json, f: impl FnOnce(&mut Json)) -> bool {
+    match card_of(number(form, "player_id")) {
+        Some(card) => {
+            with_record(&card, f);
+            true
+        }
+        None => false,
+    }
+}
+
+/// A player's record (unchanged), when there is one.
+pub(crate) fn player_record(id: u64) -> Option<Json> {
+    let card = card_of(id)?;
+    let _guard = LOCK.lock().unwrap();
+    std::fs::read_to_string(record_path(&card)).ok().and_then(|t| Json::parse(&t))
 }
 
 /// Player ids and their cards (seen this session).

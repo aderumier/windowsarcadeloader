@@ -1608,18 +1608,52 @@ payload's pipe. Profile `nesica2/hoshi-to-tsubasa-no-paradox`, the D: drive the 
   "カードを使用せずプレイ" only (guest play, computer players). The payload's server (protocol
   notes of ArcadeMachinist's StarwingParadox mock server, no code from it):
   * HTTP on 127.0.0.1:37705, `POST /<api>`, form bodies (lists as JSON text), JSON answers with
-    `X-GALAXY-API-ID` echoed: `version` (client / data 70571), `resource` (the game data tables:
-    the cabinet's copies in `D:\Saved\ACRSaved\SaveData`, served as `GET /sw-data/<name>.csv`),
-    `player/profile/load` (by `nesys_id`, the card: created on first use, the arcade server's
-    defaults), `player/register`, `player/login`, `player/login_bonus`, `game_data/load`,
-    `game_data/load/mission`, `game_data/save` (each list merged by its keys: missions by
-    `mission_id`, mecha set parts by `mecha_set_id` + `part_id`...), `battle/record*`,
+    `X-GALAXY-API-ID` echoed: `version` (client / data 70571, the stages offered),
+    `resource` (the game data tables: the cabinet's copies in `D:\Saved\ACRSaved\SaveData`,
+    served as `GET /sw-data/<name>.csv`), `player/profile/load` (by `nesys_id`, the card: created
+    on first use, the arcade server's defaults), `player/register` (the arcade server's starting
+    items: the first mech's five parts and five presets, twelve weapons and the three roles' five
+    presets of four, 5000 CP), `player/login` (login days, consecutive ones, the boss battle
+    open: `open_boss_matches` / `next_boss_matches`, `YYYY-MM-DD HH:MM:SS` text), `player/login_bonus`
+    (the wallet), `game_data/load`, `game_data/load/mission`, `game_data/save` (each list merged
+    by its keys: missions by `mission_id` (one whose rewards were taken, status 400, kept), mecha
+    set parts by `mecha_set_id` + `part_id`...; a progress never lowered; a part painted by the
+    shop keeps its colour when the game saves none), `battle/record*`, `battle/skip_rank`,
     `matching/server`, `matching/match_id/generate`, `ranking/*` (empty); others `{"result": 1}`.
-    Records `galaxy\<card id>.json` in the D: data folder.
-  * The matching server (TCP 127.0.0.1:37706, `PbMessage` framing of the game's `message.proto`,
-    its descriptor in the executable): `Ping` answered `Pong` (`UOnlineObserverWork`'s WebServer
-    bit: offline without it), `RequestEntryMatching`, `RequestCancelMatching`; others `Response`
-    Ok.
+    Records `galaxy\<card id>.json` in the D: data folder. The data tables are read by their
+    columns' names (`galaxy_tables.rs`).
+  * Progress: the menus the arcade opened with time (shops, customizations, missions, the boss
+    battle: 30 `progress_key`s) open once the tutorial is done with a partner; the store "burst"
+    battles (`coop`, `coop_2on2`, several cabinets of one shop) are shown closed.
+  * Earnings (`galaxy_items.rs`): a battle's record pays CP once a match (national 1500 won /
+    1000 lost, 2 on 2 900 / 600, boss 2500 / 1500, + score / 25 up to 500; mode 2 500, training
+    modes 3, 4, 10, 11 nothing), counts the winning streaks and the normal missions' figures
+    (`NormalMission` / `BuddyNormalMission` types: login days 100-101, play hours 200, battles
+    201, items owned 300-305, wins 400, score 402, roles' attack / taken / support 403-405, nice
+    plays 406, kills 407-408, damage 409-412, roles' minutes 413-415; a partner's wins and
+    streak), their titles given by `mission/normal`; `mission/reward/get` gives a cleared mission's
+    rewards (`Mission`, `MissionClear`, reward sets 99 of `RewardSetDetail`) once;
+    `gacha/draw` the battle's reward draw (`GachaReward` by rate, an item not owned while there
+    is one, else its CP exchange; a retry gets the same draw); `shop/buy` the reward for its CP
+    price (refused without enough); `shop/mecha_parts/change_color` a part's paint (the colour
+    owned, the part and the current set's one painted). Rewards by `Reward` item type: 1 CP, 3
+    weapon, 4 mech part (`RobotPartDesign`), 5 colour, 6 emblem part, 7 title, 11 line colour,
+    12 win pose. The battle's answer: streaks, the saved rank points (not updated), the stage's
+    `AvgMinuteScore`. The player's emblem is the equipped one (`emblem_id` of its emblems).
+  * The matching server (TCP 127.0.0.1:37706, `galaxy_match.rs`, `PbMessage` framing of the
+    game's `message.proto`, its descriptor in the executable): `Ping` answered `Pong`
+    (`UOnlineObserverWork`'s WebServer bit: offline without it); `RequestEntryMatching` (200)
+    answered `ResponseEntryMatching` (201) then a match against the computer at once:
+    `NotifyMatchMade` (302, packet id + 1: the match with the player's team, `VsCPU`, and the
+    dedicated server whose address is the stage's map, `/Game/Stage/<folder>/<map>` of
+    `StageTable`, the cabinet travelling to it) and `NotifyMatchBegin` (304). The stage follows a
+    rotation (`galaxy_rotation.json` in the D: data folder; a battle recorded to its end moves it
+    on): national (stages 1xxxx), boss (play mode 102, Kizana: the scheduled bosses 30000x of
+    `StageRotation` map type 256 rule 24, difficulty 10, rule 24, the boss as coop mode index),
+    2 on 2 (game mode 1: `StageTable` mode 1). `RequestJoinMatching` (206) answered (207) joined
+    when it is the connection's match; `NotifyMatchFailure` (204) forgets it;
+    `RequestCancelMatching` answered; the store burst group requests (208-216) answered at once
+    (short timeout, refused); others `Response` Ok.
   * The card screen allows card play only with a network interface (`CheckInfoNESYS`: the shop
     table and the LAN interface's MAC address): NESYS request 0x28 (`CLibMain::RequestNwifInfo`)
     answered as 0x17 (adapter info, reply 0x11F: status, DHCP, gateway, IP, mask, DHCP server,
