@@ -2376,6 +2376,22 @@ impl App {
         if !w.note.is_empty() {
             ui.colored_label(ui.visuals().warn_fg_color, &w.note);
         }
+        let mut rotation = None;
+        if matches!(w.step, Step::Start | Step::Left | Step::Right) {
+            ui.horizontal(|ui| {
+                ui.label("Wheel rotation, stop to stop (degrees):");
+                let mut r = w.cal.rotation.unwrap_or(900);
+                if ui.add(egui::DragValue::new(&mut r).range(90..=2520).speed(10)).changed() {
+                    rotation = Some(r);
+                }
+            })
+            .response
+            .on_hover_text(
+                "As the wheel is set (its driver or software may lock it to less). The games steer over \
+                 their cabinet's lock (270 degrees unless the game's profile says otherwise): full lock \
+                 that far, the rest of the turn held there.",
+            );
+        }
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             for (i, v) in axes.iter().enumerate() {
@@ -2393,6 +2409,9 @@ impl App {
         }
         ui.add_space(6.0);
         let step = w.step;
+        if let (Some(r), Some(w)) = (rotation, &mut self.wizard) {
+            w.cal.rotation = Some(r);
+        }
         let mut done = false;
         let mut cancel = false;
         ui.horizontal(|ui| {

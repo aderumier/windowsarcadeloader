@@ -302,7 +302,12 @@ those profiles add `tricks: [d3dcompiler_47]`.
     = -32768 / 32767), gas -> `r2`, brake -> `l2`, clutch -> `+righty` (released 0, pressed
     32767: the gamepad triggers' range, the reference of the games' test menu calibrations), each
     end with a 3 % band giving exactly its value; wheel buttons and hat directions -> the gamepad
-    buttons chosen. A game's `input.devices` entry for the device wins (raw map, no calibration).
+    buttons chosen. The steering is calibrated stop to stop with the wheel's `rotation` (degrees,
+    the model's by default) and narrowed at launch to the game's lock (`input.wheel_lock`, 270):
+    full lock that many degrees apart, held beyond, the FFB spring center scaled the same way; the
+    rotation is the Linux driver's `range` when it has one (Batocera's lock: used as it is). The
+    wizard takes an axis only when it moved in the step over several events (a Logitech PRO's
+    unused axes jump once, 0 -> -32768, on Windows). A game's `input.devices` entry for the device wins (raw map, no calibration).
     The GUI reads them as gamepads in its Wheel tab captures (their own SDL gamepad events
     dropped); the Gamepad tab takes only the other gamepads.
   * Initial joystick axes are read at open time (pedals rest at non-zero values).

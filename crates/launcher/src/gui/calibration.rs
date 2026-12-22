@@ -1,11 +1,20 @@
 //! Wheel calibration wizard: the steering axis' ends, the pedals' rest and pressed positions,
 //! then the wheel buttons that act as each gamepad button (`wheels.rs`). The axes are found by
 //! what moves: per axis, the lowest and highest values seen during a step.
+//!
+//! An axis counts only when it moved in the step itself, over several events: on Windows a
+//! wheel's unused axes (the Logitech PRO's 4 to 7) read 0 until their first event, a single
+//! jump to -32768, which looked like a full turn or a pressed pedal (a steering of axis 7
+//! with both ends at -32768, the pedals on its neighbours).
 
-use crate::wheels::{BUTTONS, Calibration, Pedal, Steering};
+use crate::wheels::{self, BUTTONS, Calibration, Pedal, Steering};
 
 /// Smallest move from rest that counts as the axis being turned or pressed.
 const MOVED: i32 = 8000;
+
+/// Fewest events of an axis in a step for it to count: a turned wheel or a pressed pedal sends a
+/// stream, an unused axis one jump.
+const EVENTS: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -33,6 +42,8 @@ pub struct Wizard {
     rest: Vec<i32>,
     low: Vec<i32>,
     high: Vec<i32>,
+    /// The axes' events in this step.
+    events: Vec<u32>,
 }
 
 /// A hat direction's raw source name (`hat0up`), the first direction of `bits`.
@@ -48,24 +59,27 @@ pub fn hat_source(index: u8, bits: u8) -> String {
 
 impl Wizard {
     pub fn new(id: u32, name: String, axes: &[i32]) -> Wizard {
+        // the rotation between the stops: the model's, else a common one (the GUI edits it)
+        let rotation = Some(wheels::model_rotation(&name).unwrap_or(900));
         Wizard {
             id,
             name,
             step: Step::Start,
-            cal: Calibration::default(),
+            cal: Calibration { rotation, ..Default::default() },
             note: String::new(),
             current: axes.to_vec(),
             rest: axes.to_vec(),
             low: axes.to_vec(),
             high: axes.to_vec(),
+            events: vec![0; axes.len()],
         }
     }
 
     pub fn instruction(&self) -> String {
         match self.step {
             Step::Start => "Center the wheel and release every pedal, then Next.".into(),
-            Step::Left => "Turn the wheel fully left (as far as the games should steer), then Next or any wheel button.".into(),
-            Step::Right => "Turn the wheel fully right, then Next or any wheel button.".into(),
+            Step::Left => "Turn the wheel fully left, to its stop, then Next or any wheel button.".into(),
+            Step::Right => "Turn the wheel fully right, to its stop, then Next or any wheel button.".into(),
             Step::Gas => "Press the gas pedal fully, then Next or any wheel button (Skip: no gas pedal).".into(),
             Step::Brake => "Press the brake pedal fully, then Next or any wheel button (Skip: no brake pedal).".into(),
             Step::Clutch => "Press the clutch pedal fully, then Next or any wheel button (Skip: no clutch).".into(),
@@ -84,7 +98,9 @@ impl Wizard {
             for v in [&mut self.current, &mut self.rest, &mut self.low, &mut self.high] {
                 v.resize(i + 1, 0);
             }
+            self.events.resize(i + 1, 0);
         }
+        self.events[i] += 1;
         self.current[i] = value;
         self.low[i] = self.low[i].min(value);
         self.high[i] = self.high[i].max(value);
@@ -109,7 +125,10 @@ impl Wizard {
 
     /// Next (an axis step: what moved).
     pub fn next(&mut self) {
-        let moved = |s: &Wizard, i: usize, end: i32| (end - s.rest[i]).abs();
+        // how far from rest an end of axis i is, if the axis moved in this step (else 0)
+        let moved = |s: &Wizard, i: usize, end: i32| {
+            if s.events[i] < EVENTS || s.high[i] - s.low[i] <= MOVED { 0 } else { (end - s.rest[i]).abs() }
+        };
         match self.step {
             Step::Start => {
                 self.rest = self.current.clone();
@@ -132,7 +151,7 @@ impl Wizard {
                 let i = s.axis as usize;
                 // the other side of the center
                 let end = if s.left < s.center { self.high[i] } else { self.low[i] };
-                if moved(self, i, end) <= MOVED {
+                if moved(self, i, end) <= MOVED || (end - s.left).abs() <= MOVED {
                     return self.note = "the wheel did not turn right".into();
                 }
                 s.right = end;
@@ -191,6 +210,7 @@ impl Wizard {
         // the next step's movements from where the axes are now
         self.low = self.current.clone();
         self.high = self.current.clone();
+        self.events.iter_mut().for_each(|n| *n = 0);
     }
 }
 
@@ -211,14 +231,19 @@ mod tests {
         }
         w.pressed("button3".into());
         assert_eq!(w.step, Step::Right);
-        w.axis_moved(0, 31000);
+        for v in [-10000, 5000, 20000, 31000] {
+            w.axis_moved(0, v);
+        }
         w.next();
         assert_eq!(w.cal.steering, Some(Steering { axis: 0, left: -30000, center: 100, right: 31000 }));
-        w.axis_moved(1, -32768);
-        w.axis_moved(1, 32767);
+        for v in [0, -32768, 0, 32767] {
+            w.axis_moved(1, v);
+        }
         w.next();
         assert_eq!(w.cal.gas, Some(Pedal { axis: 1, rest: 32767, full: -32768 }));
-        w.axis_moved(2, -32000);
+        for v in [10000, -10000, -32000] {
+            w.axis_moved(2, v);
+        }
         w.next();
         assert_eq!(w.cal.brake, Some(Pedal { axis: 2, rest: 32767, full: -32000 }));
         w.skip();
@@ -242,14 +267,65 @@ mod tests {
         w.next();
         w.skip();
         assert_eq!(w.step, Step::Gas);
-        w.axis_moved(1, -32768);
-        w.axis_moved(1, 0);
+        for v in [-16000, -32768, -16000, 0] {
+            w.axis_moved(1, v);
+        }
         w.next();
-        w.axis_moved(1, 32767);
-        w.axis_moved(1, 0);
+        for v in [16000, 32767, 16000, 0] {
+            w.axis_moved(1, v);
+        }
         w.next();
         assert_eq!(w.cal.gas, Some(Pedal { axis: 1, rest: 0, full: -32768 }));
         assert_eq!(w.cal.brake, Some(Pedal { axis: 1, rest: 0, full: 32767 }));
         assert_eq!(w.cal.steering, None);
+    }
+
+    #[test]
+    fn unused_axes_jumping_once() {
+        // the Logitech PRO on Windows: steering axis 0, gas 2, brake 3; axes 4 to 7 read 0
+        // until one event each, -32768
+        let mut w = Wizard::new(1, "Logitech PRO Racing Wheel".into(), &[0; 8]);
+        w.next();
+        for a in 4..8 {
+            w.axis_moved(a, -32768);
+        }
+        for v in [-3000, -12000, -25000, -32768] {
+            w.axis_moved(0, v);
+        }
+        w.next();
+        assert_eq!(w.step, Step::Right);
+        for v in [-20000, 0, 15000, 32767] {
+            w.axis_moved(0, v);
+        }
+        w.next();
+        assert_eq!(w.cal.steering, Some(Steering { axis: 0, left: -32768, center: 0, right: 32767 }));
+        w.next();
+        assert_eq!(w.step, Step::Gas, "no pedal pressed: the jumped axes do not count");
+        for v in [-8000, -20000, -32768] {
+            w.axis_moved(2, v);
+        }
+        w.next();
+        assert_eq!(w.cal.gas, Some(Pedal { axis: 2, rest: 0, full: -32768 }));
+        for v in [-8000, -20000, -32768] {
+            w.axis_moved(3, v);
+        }
+        w.next();
+        assert_eq!(w.cal.brake, Some(Pedal { axis: 3, rest: 0, full: -32768 }));
+    }
+
+    #[test]
+    fn right_not_left_again() {
+        let mut w = Wizard::new(1, "Wheel".into(), &[0]);
+        w.next();
+        for v in [-10000, -20000, -32768] {
+            w.axis_moved(0, v);
+        }
+        w.next();
+        // back to the left end, never right of it
+        for v in [-30000, -32000, -32768] {
+            w.axis_moved(0, v);
+        }
+        w.next();
+        assert_eq!(w.step, Step::Right);
     }
 }

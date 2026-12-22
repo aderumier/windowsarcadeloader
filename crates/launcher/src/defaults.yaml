@@ -343,6 +343,11 @@ input:
   # mapping is the gamepad's above, with these entries over it (same source names; none removes
   # one): a game's wheel layout when it differs from its gamepad one.
   wheel: {}
+  # The game's steering lock, degrees (its cabinet wheel's): a calibrated wheel steers from full
+  # left to full right over this much of its rotation, held at full lock beyond (the wheel's
+  # rotation from its calibration, or its driver's lock on Linux: a wheel Batocera locks to 270
+  # is used as it is).
+  wheel_lock: 270
 
   # Keyboards (evdev key names) -> virtual stick, per player.
   keyboard_enabled: true

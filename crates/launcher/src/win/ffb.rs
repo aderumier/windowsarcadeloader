@@ -49,6 +49,8 @@ pub struct Wheel {
     gains: [i32; 4],
     effects: [Option<SDL_HapticEffectID>; 4],
     state: State,
+    /// The game's part of the wheel's travel, per mille (its steering lock: `set_travel`).
+    travel: i64,
 }
 
 /// The SDL joystick whose device path is `path` (opened by the input hub), if any.
@@ -126,12 +128,19 @@ impl Wheel {
                 gains: [pct(cfg.gain_constant), pct(cfg.gain_spring), pct(cfg.gain_damper), pct(cfg.gain_vibration)],
                 effects: [None; 4],
                 state: State { constant: 0, spring: 0, spring_center: 0, spring_saturation: output::FFB_MAX, damper: 0, vibration: 0, period: 0 },
+                travel: 1000,
             })
         }
     }
 
     fn has(&self, t: SDL_HapticEffectType) -> bool {
         self.features & t.0 as u32 != 0
+    }
+
+    /// The game's steering over `permille` of the wheel's travel (its lock): the spring's
+    /// center scaled to it.
+    pub fn set_travel(&mut self, permille: i64) {
+        self.travel = permille.clamp(1, 1000);
     }
 
     /// Applies a force feedback output (protocol scale).
@@ -232,7 +241,9 @@ impl Wheel {
                 e
             }
             Slot::Spring if self.has(SDL_HAPTIC_SPRING) => {
-                let center = (s.spring_center.clamp(-output::FFB_MAX, output::FFB_MAX) as i64 * 0x7FFF / output::FFB_MAX as i64) as i16;
+                // the game's travel (its lock) is part of the wheel's
+                let center = (s.spring_center.clamp(-output::FFB_MAX, output::FFB_MAX) as i64 * self.travel / 1000 * 0x7FFF
+                    / output::FFB_MAX as i64) as i16;
                 Self::condition(SDL_HAPTIC_SPRING, self.level(slot, s.spring), self.saturation(slot, s.spring_saturation), center)
             }
             Slot::Spring => {

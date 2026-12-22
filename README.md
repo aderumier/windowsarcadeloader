@@ -13,8 +13,10 @@ launcher ([docs/LINUXLOADER-INTEGRATION.md](docs/LINUXLOADER-INTEGRATION.md), in
 * Frontend: `dist/arcade-loader` without a game opens the GUI: every game, its controls mapped
   per device (keyboard, gamepad, wheel) into `userprofiles/`, its dump folder, launch. Esc (any
   keyboard) or Back+Start stops the game. "Wheel calibration" calibrates a wheel and its pedals
-  once (`userprofiles/wheels.yaml`): it is then read as a gamepad with the gamepad's full ranges;
-  each game's Wheel tab maps it, by default as its gamepad mapping.
+  once (`userprofiles/wheels.yaml`), stop to stop with the wheel's rotation (1080 for a Logitech
+  PRO): it is then read as a gamepad with the gamepad's full ranges, its steering over the game's
+  lock (`input.wheel_lock`, 270 degrees by default; a wheel its Linux driver locks, as Batocera
+  does, is used as it is); each game's Wheel tab maps it, by default as its gamepad mapping.
   "Players" sets which gamepad is P1, P2...: a priority list (`userprofiles/players.yaml`, by
   SDL GUID) whose connected devices go first, in its order, over the frontend's order; a gamepad
   joins a wheel, always P1.

@@ -58,6 +58,8 @@ pub struct Wheel {
     /// The damper uploaded by hand (`raw_damper`), its id.
     damper_id: Option<i16>,
     state: State,
+    /// The game's part of the wheel's travel, per mille (its steering lock: `set_travel`).
+    travel: i64,
 }
 
 impl Wheel {
@@ -108,7 +110,14 @@ impl Wheel {
             effects: [None, None, None, None],
             damper_id: None,
             state: State::default(),
+            travel: 1000,
         })
+    }
+
+    /// The game's steering over `permille` of the wheel's travel (its lock): the spring's
+    /// center scaled to it.
+    pub fn set_travel(&mut self, permille: i64) {
+        self.travel = permille.clamp(1, 1000);
     }
 
     /// Applies a force feedback output (protocol scale).
@@ -177,7 +186,9 @@ impl Wheel {
                 let l = self.level(slot, s.spring);
                 let sat = self.saturation(slot, s.spring_saturation);
                 // the center along the axis: its positive side the wheel turned right
-                let center = (s.spring_center.clamp(-output::FFB_MAX, output::FFB_MAX) as i64 * 0x7FFF / output::FFB_MAX as i64) as i16;
+                // the game's travel (its lock) is part of the wheel's
+                let center = (s.spring_center.clamp(-output::FFB_MAX, output::FFB_MAX) as i64 * self.travel / 1000 * 0x7FFF
+                    / output::FFB_MAX as i64) as i16;
                 let c = FFCondition { right_saturation: sat, left_saturation: sat, right_coefficient: l, left_coefficient: l, deadband: 0, center };
                 FFEffectKind::Spring { condition: [c, c] }
             }

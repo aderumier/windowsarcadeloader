@@ -445,12 +445,26 @@ impl<'a> Hub<'a> {
         };
         let calibration = dev_cfg.is_none().then(|| wheels::find(&self.calibrations, &joy_name).cloned()).flatten();
 
+        // a calibrated wheel's part of its travel the game's lock keeps (per mille)
+        let mut lock_keep = 1000;
         let (handle, mapping) = if let Some(cal) = calibration {
             let joy = match joy.map(Ok).unwrap_or_else(|| self.joysticks.open(id)) {
                 Ok(j) => j,
                 Err(e) => return eprintln!("input: cannot open wheel {joy_name}: {e}"),
             };
-            (Handle::Wheel(joy, cal), self.wheel_map.clone())
+            let lock = self.config.input.wheel_lock;
+            let driver = wheels::driver_rotation(&players::sdl_path(raw_id).unwrap_or_default());
+            let rotation = driver.or(cal.rotation);
+            lock_keep = wheels::lock_keep(lock, rotation);
+            match rotation {
+                Some(r) => eprintln!(
+                    "input: wheel lock {lock} of {r} degrees ({}){}",
+                    if driver.is_some() { "its driver's range" } else { "calibration" },
+                    if lock_keep < 1000 { "" } else { ": the whole turn" }
+                ),
+                None => eprintln!("input: wheel rotation unknown (calibrate it again): the whole turn steers"),
+            }
+            (Handle::Wheel(joy, cal.locked(lock, driver)), self.wheel_map.clone())
         } else if is_pad && !dev_cfg.is_some_and(|d| d.raw) {
             let pad = match self.gamepads.open(id) {
                 Ok(p) => p,
@@ -517,7 +531,8 @@ impl<'a> Hub<'a> {
         eprintln!("input: {kind} '{name}' ({path}, {}) -> player {}", players::sdl_guid(raw_id), player + 1);
         if self.config.input.ffb.enabled {
             // the device's evdev node: a wheel when it supports a constant force
-            if let Some(wheel) = (!path.is_empty()).then(|| ffb::Wheel::open(&path, &self.config.input.ffb)).flatten() {
+            if let Some(mut wheel) = (!path.is_empty()).then(|| ffb::Wheel::open(&path, &self.config.input.ffb)).flatten() {
+                wheel.set_travel(lock_keep);
                 self.wheels.insert(raw_id, wheel);
             }
         }

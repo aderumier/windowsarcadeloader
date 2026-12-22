@@ -11,6 +11,12 @@
 //!
 //! Each end has a small band (3 % of its half) that gives exactly its value: a released pedal
 //! is 0 and a fully turned wheel is the stick's end even with a jittering sensor.
+//!
+//! The steering is calibrated stop to stop, with the wheel's rotation there (`rotation`,
+//! degrees). A game steers over its cabinet's lock (profile `input.wheel_lock`, 270 by
+//! default): its full left and right are that many degrees apart, the rest of the turn held at
+//! the end (`Calibration::locked`). A wheel its driver already locks (Linux `range`, as
+//! Batocera sets it) reports its whole axis over the lock: its rotation is that range.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -55,6 +61,10 @@ pub struct Calibration {
     pub brake: Option<Pedal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clutch: Option<Pedal>,
+    /// The wheel's rotation between the calibrated stops, degrees (none: the steering is used
+    /// as calibrated).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<u32>,
     /// Gamepad button name (`a`, `r1`, `dpup`...) -> the wheel's raw source (`button4`, `hat0up`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub buttons: BTreeMap<String, String>,
@@ -111,6 +121,68 @@ impl Steering {
         } else {
             -(scale(v, self.center, self.left, 32768) as i32)
         }
+    }
+}
+
+impl Steering {
+    /// The steering over `keep` per mille of its travel each side: its ends nearer the center.
+    pub fn narrowed(self, keep: i64) -> Steering {
+        let near = |end: i32| self.center + ((end - self.center) as i64 * keep / 1000) as i32;
+        Steering { left: near(self.left), right: near(self.right), ..self }
+    }
+}
+
+/// The rotations of known wheels, degrees, by a part of their name.
+const MODEL_ROTATIONS: [(&str, u32); 12] = [
+    ("PRO Racing Wheel", 1080),
+    ("G923", 900),
+    ("G920", 900),
+    ("G29", 900),
+    ("G27", 900),
+    ("G25", 900),
+    ("Driving Force GT", 900),
+    ("T300", 1080),
+    ("T150", 1080),
+    ("TMX", 900),
+    ("T248", 900),
+    ("TX Racing", 900),
+];
+
+/// A wheel's rotation by its model (its device name), if known.
+pub fn model_rotation(name: &str) -> Option<u32> {
+    let lower = name.to_ascii_lowercase();
+    MODEL_ROTATIONS.iter().find(|(m, _)| lower.contains(&m.to_ascii_lowercase())).map(|(_, r)| *r)
+}
+
+/// The rotation a wheel's driver locks it to, degrees: Linux's `range` of the wheel's HID device
+/// (hid-logitech, hid-lg4ff), from its evdev node (`/dev/input/eventN`).
+#[cfg(target_os = "linux")]
+pub fn driver_rotation(path: &str) -> Option<u32> {
+    let node = Path::new(path).file_name()?.to_str()?;
+    let text = std::fs::read_to_string(format!("/sys/class/input/{node}/device/device/range")).ok()?;
+    text.trim().parse().ok().filter(|r| *r > 0)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn driver_rotation(_path: &str) -> Option<u32> {
+    None
+}
+
+/// The part of a wheel's travel a lock keeps, per mille: `lock` of `rotation` degrees (1000: all,
+/// a lock as wide as the wheel or wider, or no rotation known).
+pub fn lock_keep(lock: u32, rotation: Option<u32>) -> i64 {
+    match rotation {
+        Some(r) if r > 0 && lock > 0 && lock < r => lock as i64 * 1000 / r as i64,
+        _ => 1000,
+    }
+}
+
+impl Calibration {
+    /// The calibration a game uses: the steering narrowed to `lock` degrees of the wheel's
+    /// `rotation` (its driver's lock, else the calibration's).
+    pub fn locked(&self, lock: u32, rotation: Option<u32>) -> Calibration {
+        let keep = lock_keep(lock, rotation.or(self.rotation));
+        Calibration { steering: self.steering.map(|s| s.narrowed(keep)), ..self.clone() }
     }
 }
 
@@ -212,6 +284,29 @@ mod tests {
         assert_eq!(s.value(10000), -32768);
         assert_eq!(s.value(-12000), 32767);
         assert!(s.value(-5000) > 15000 && s.value(-5000) < 17500);
+    }
+
+    #[test]
+    fn lock_of_the_rotation() {
+        let cal = Calibration {
+            steering: Some(Steering { axis: 0, left: -32768, center: 0, right: 32767 }),
+            rotation: Some(1080),
+            ..Default::default()
+        };
+        // 270 of 1080 degrees: full lock at a quarter of the travel, held beyond
+        let s = cal.locked(270, None).steering.unwrap();
+        assert_eq!((s.left, s.right), (-8192, 8191));
+        assert_eq!(s.value(8191), 32767);
+        assert_eq!(s.value(32767), 32767);
+        assert_eq!(s.value(-20000), -32768);
+        assert!((s.value(4096) - 16384).abs() < 600);
+        // the driver locks it to 270 already (Batocera): as calibrated
+        assert_eq!(cal.locked(270, Some(270)), cal);
+        // no rotation known, a lock wider than the wheel: as calibrated
+        assert_eq!(Calibration { rotation: None, ..cal.clone() }.locked(270, None).steering, cal.steering);
+        assert_eq!(cal.locked(1440, None), cal);
+        assert_eq!(model_rotation("Logitech PRO Racing Wheel"), Some(1080));
+        assert_eq!(model_rotation("Logitech G29 Driving Force Racing Wheel"), Some(900));
     }
 
     #[test]

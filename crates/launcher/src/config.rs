@@ -217,6 +217,9 @@ pub struct InputConfig {
     pub exit_keys: Vec<String>,
     pub gamepad: MapTable,
     pub wheel: MapTable,
+    /// The game's steering lock, degrees: a calibrated wheel steers its full left and right
+    /// over this much of its rotation (`wheels.rs`).
+    pub wheel_lock: u32,
     pub keyboard_enabled: bool,
     pub keyboard: BTreeMap<String, MapTable>,
     pub keyboard_ramp_ms: u32,
