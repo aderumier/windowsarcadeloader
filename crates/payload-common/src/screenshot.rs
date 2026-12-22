@@ -887,8 +887,9 @@ unsafe extern "system" fn present_ex(dev: P, src: P, dst: P, window: P, dirty: P
     if let Some(chain) = unsafe { crate::rotate_d3d9::compose(dev, window, DEVICE_WINDOW.load(Ordering::Relaxed) as P) } {
         return unsafe { present_overlay(dev, chain) };
     }
-    if dst.is_null()
-        && let Some(chain) = unsafe { letterbox(dev, src, window) }
+    let framed = unsafe { framed_destination(dst) };
+    if (dst.is_null() || framed.is_some())
+        && let Some(chain) = unsafe { letterbox(dev, src, window, framed) }
     {
         return unsafe { present_overlay(dev, chain) };
     }
@@ -1856,8 +1857,9 @@ unsafe extern "system" fn present(dev: P, src: P, dst: P, window: P, dirty: P) -
     if let Some(chain) = unsafe { crate::rotate_d3d9::compose(dev, window, DEVICE_WINDOW.load(Ordering::Relaxed) as P) } {
         return unsafe { present_overlay(dev, chain) };
     }
-    if dst.is_null()
-        && let Some(chain) = unsafe { letterbox(dev, src, window) }
+    let framed = unsafe { framed_destination(dst) };
+    if (dst.is_null() || framed.is_some())
+        && let Some(chain) = unsafe { letterbox(dev, src, window, framed) }
     {
         return unsafe { present_overlay(dev, chain) };
     }
@@ -2132,7 +2134,7 @@ static LETTERBOX_STRETCH_LOGGED: AtomicBool = AtomicBool::new(false);
 /// rectangle of that aspect of a swap chain the size of the game window's client area, black
 /// around, on a child window covering that area. The swap chain to present, `None`
 /// without an aspect (or when it cannot be created: a `Present` destination rectangle then).
-unsafe fn letterbox(dev: P, src: P, window: P) -> Option<P> {
+unsafe fn letterbox(dev: P, src: P, window: P, picture: Option<(u32, u32)>) -> Option<P> {
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, SW_HIDE, ShowWindow};
     let aspect = *ASPECT.lock().unwrap();
@@ -2151,7 +2153,7 @@ unsafe fn letterbox(dev: P, src: P, window: P) -> Option<P> {
     }
 
     let desktop_aspect=crate::desktop::size().filter(|_| crate::border::config().is_some()).map(|(w,h)|(w as u32,h as u32));
-    let (aw, ah) = aspect.or(desktop_aspect).unwrap_or((cw as u32, ch as u32));
+    let (aw, ah) = aspect.or(picture).or(desktop_aspect).unwrap_or((cw as u32, ch as u32));
     let overlay = letterbox_window(hwnd);
     if overlay.is_null() {
         LETTERBOX_FAILED.store(true, Ordering::Relaxed);
@@ -2211,6 +2213,10 @@ unsafe fn letterbox(dev: P, src: P, window: P) -> Option<P> {
             rect=[x+rect[0]*(r-x)/cw,y+rect[1]*(b-y)/ch,x+rect[2]*(r-x)/cw,y+rect[3]*(b-y)/ch];
         }
         letterbox_bezel(dev, target, cw, ch);
+        if crate::border::config().is_some() {
+            let (fw, fh) = (cw as f32, ch as f32);
+            *FRAMED_PICTURE.lock().unwrap() = Some([rect[0] as f32 / fw, rect[2] as f32 / fw, rect[1] as f32 / fh, rect[3] as f32 / fh]);
+        }
         let hr = stretch(dev, back, src as *const i32, target, rect.as_ptr(), D3DTEXF_LINEAR);
         if hr < 0 && !LETTERBOX_STRETCH_LOGGED.swap(true, Ordering::Relaxed) {
             log!("d3d9: letterbox StretchRect failed: {hr:#x}");
@@ -2220,6 +2226,34 @@ unsafe fn letterbox(dev: P, src: P, window: P) -> Option<P> {
     }
     letterbox_place(overlay, cw, ch);
     Some(chain)
+}
+
+static FRAMED_PICTURE: Mutex<Option<[f32; 4]>> = Mutex::new(None);
+
+/// With the Sinden frame, the part of the game's window the letterbox shows its picture in
+/// (left, right, top, bottom fractions), for guns aiming over the whole screen.
+pub fn framed_picture() -> Option<[f32; 4]> {
+    *FRAMED_PICTURE.lock().unwrap()
+}
+
+/// With the Sinden frame, a game's own `Present` destination (Block King Ball Shooter: its 4:3
+/// picture at the window's left edge) is dropped: the picture goes centered inside the frame,
+/// black around, at that destination's aspect. That aspect, `None` without the frame or a
+/// destination.
+unsafe fn framed_destination(dst: P) -> Option<(u32, u32)> {
+    static LOGGED: AtomicBool = AtomicBool::new(false);
+    if dst.is_null() || crate::border::config().is_none() {
+        return None;
+    }
+    let [l, t, r, b] = unsafe { std::ptr::read(dst as *const [i32; 4]) };
+    let (w, h) = (r - l, b - t);
+    if w <= 0 || h <= 0 {
+        return None;
+    }
+    if !LOGGED.swap(true, Ordering::Relaxed) {
+        log!("d3d9: Present destination {w}x{h} at {l},{t} centered inside the Sinden frame");
+    }
+    Some((w as u32, h as u32))
 }
 
 /// The letterbox's swap chain released (before a device `Reset`).

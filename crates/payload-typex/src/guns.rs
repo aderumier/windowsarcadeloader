@@ -251,8 +251,15 @@ pub(crate) fn set_picture(left: f32, right: f32, top: f32, bottom: f32) {
 
 /// -32768..=32767 over the screen -> -32768..=32767 over the picture (`lo`..`hi` fractions),
 /// and whether it is outside.
-fn in_picture(v: i16, lo: usize, hi: usize) -> (i16, bool) {
-    let (lo, hi) = (f32::from_bits(PICTURE[lo].load(Ordering::Relaxed)), f32::from_bits(PICTURE[hi].load(Ordering::Relaxed)));
+fn in_picture(v: i16, lo_index: usize, hi_index: usize) -> (i16, bool) {
+    let (mut lo, mut hi) = (f32::from_bits(PICTURE[lo_index].load(Ordering::Relaxed)), f32::from_bits(PICTURE[hi_index].load(Ordering::Relaxed)));
+    // the picture the Sinden frame's letterbox centered (Block King Ball Shooter's 4:3)
+    if lo <= 0.0
+        && hi >= 1.0
+        && let Some(framed) = wal_payload_common::screenshot::framed_picture()
+    {
+        (lo, hi) = (framed[lo_index], framed[hi_index]);
+    }
     if lo <= 0.0 && hi >= 1.0 {
         return (v, false);
     }
