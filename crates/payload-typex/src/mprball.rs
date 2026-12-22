@@ -4,7 +4,8 @@
 //! turning ring of character tiles; the wheel has a hole inside each tile and the real ball
 //! rolls over the holes. The emulated board ([`crate::mprio`]) launches the balls and picks
 //! their pockets; here the holes and the balls are drawn: the holes turn with the ring, each
-//! ball rolls around them against the ring, slows down and drops into its pocket's hole at the
+//! ball comes in from the outer edge and spirals down over the tiles against the ring, slows
+//! down and drops into its pocket's hole at the
 //! moment the board reports it, then turns with the ring until the next ball is launched or the
 //! round ends (`KR:9,0`): one ball on the picture at a time.
 //!
@@ -25,7 +26,8 @@ const POCKET_VTABLE: usize = 0x6c30d0;
 /// hole's and the ball's sizes (pixels of the center's 1024x768 picture).
 const CENTER: (f32, f32) = (512.0, 382.0);
 const HOLE_RADIUS: f32 = 146.0;
-const TRACK_RADIUS: f32 = 158.0;
+/// Where the ball comes in: the outer edge, beyond the tiles.
+const TRACK_RADIUS: f32 = 262.0;
 const HOLE: f32 = 36.0;
 const BALL: f32 = 26.0;
 /// The ball in its hole: sunk, seen smaller.
@@ -124,16 +126,18 @@ fn quads() -> Vec<Quad> {
     if let Some(&p) = fallen.last() {
         place(0, ring + POCKET0 + 20.0 * p as f32, HOLE_RADIUS, BALL * SUNK);
     }
-    // the rolling ball: around the holes against the ring, slowing down to the ring's pace as
-    // it reaches its pocket, sliding into the hole over the last quarter
+    // the rolling ball: from the outer edge down to the holes against the ring, circling
+    // inward as it slows down to the ring's pace, its pocket's hole reached at the end; it
+    // sinks into the hole over the last tenth
     if let Some((due, p)) = rolling {
         let left = due.saturating_duration_since(Instant::now()).as_secs_f32();
         let u = 1.0 - (left / crate::mprio::ROLL.as_secs_f32()).clamp(0.0, 1.0);
         let behind = ROLLED * (1.0 - u) * (1.0 - u);
-        let drop = ((u - 0.75) / 0.25).clamp(0.0, 1.0);
-        let drop = drop * drop * (3.0 - 2.0 * drop);
-        let radius = TRACK_RADIUS + (HOLE_RADIUS - TRACK_RADIUS) * drop;
-        place(0, ring + POCKET0 + 20.0 * p as f32 + behind, radius, BALL * (1.0 + (SUNK - 1.0) * drop));
+        // down the slope: on the edge while fast, dropping inward as it slows down
+        let down = u * u;
+        let radius = TRACK_RADIUS + (HOLE_RADIUS - TRACK_RADIUS) * down;
+        let sink = ((u - 0.9) / 0.1).clamp(0.0, 1.0);
+        place(0, ring + POCKET0 + 20.0 * p as f32 + behind, radius, BALL * (1.0 + (SUNK - 1.0) * sink));
     }
     quads
 }
