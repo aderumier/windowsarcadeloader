@@ -1,0 +1,542 @@
+# source	translation	text (namespace:key, empty: all)	first place
+ボタン入力テスト	Button Input Test		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+コントロールパネルテスト	Control Panel Test		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+アーケードコントローラーのレバー入力テスト	Arcade Controller Lever Input Test		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+メインメニューに戻る：「上ボタン+下ボタン」または「ボタン１+スタートボタン」同時押し	Back to main menu: press "Up button + Down button" or "Button 1 + Start button" together		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+ボタン１	Button 1		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+ボタン２	Button 2		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+ボタン３	Button 3		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+ボタン４	Button 4		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+ボタン５	Button 5		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+ボタン６	Button 6		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+スタートボタン	Start Button		Blueprint/WBP_TestModeArcadeControllerCheckHud.uasset
+テストモード	TEST MODE		Blueprint/WBP_TestModeBaseHud.uasset
+マジシャンズ デッド	Magician's Dead		Blueprint/WBP_TestModeBaseHud.uasset
+ロケテスト　Version	Location Test Version		Blueprint/WBP_TestModeBaseHud.uasset
+1ページ目と2ページ目の期間集計情報を削除します。　総合集計には影響はありません。	Deletes the period totals of pages 1 and 2. The overall totals are not affected.		Blueprint/WBP_TestModeBookKeeping.uasset
+項目選択：グリップコントローラー↑↓ 	Select item: grip controller ↑↓		Blueprint/WBP_TestModeBookKeeping.uasset
+決定：上ボタン / ボタン１	Confirm: Up button / Button 1		Blueprint/WBP_TestModeBookKeeping.uasset
+メインメニューに戻る：「上ボタン」「下ボタン」同時押し、または「メニューに戻る」で「ボタン１」を押すか「ボタン２」を押してください。	Back to main menu: press "Up button" and "Down button" together, or press "Button 1" or "Button 2" on "Back to menu".		Blueprint/WBP_TestModeBookKeeping.uasset
+メインメニューに戻る：「上ボタン+下ボタン」同時押しか、「メインメニューに戻る」で「上ボタン」を押すか、「スタートボタン」を押してください。	Back to main menu: press "Up button + Down button" together, press "Up button" on "Back to main menu", or press "Start button".		Blueprint/WBP_TestModeBookKeeping.uasset
+コインエラー	Coin error		Blueprint/WBP_TestModeBookKeeping.uasset
+NESiCAリーダーエラー	NESiCA reader error		Blueprint/WBP_TestModeBookKeeping.uasset
+グリップコントローラーエラー	Grip controller error		Blueprint/WBP_TestModeBookKeeping.uasset
+モーションセンサーエラー	Motion sensor error		Blueprint/WBP_TestModeBookKeeping.uasset
+入出力装置エラー　USBIO	I/O device error USBIO		Blueprint/WBP_TestModeBookKeeping.uasset
+入出力装置エラー　DLL	I/O device error DLL		Blueprint/WBP_TestModeBookKeeping.uasset
+次のページへ	Next page		Blueprint/WBP_TestModeBookKeeping.uasset
+200円プレイ回数：	200-yen plays:		Blueprint/WBP_TestModeBookKeeping.uasset
+正常に動作している場合、センサー内に手を入れると反応します。	When it works, it reacts to a hand put in the sensor.		Blueprint/WBP_TestModeBookKeeping.uasset
+分	min		Blueprint/WBP_TestModeBookKeeping.uasset
+ブックキーピング	Bookkeeping		Blueprint/WBP_TestModeBookKeeping.uasset
+回	 times		Blueprint/WBP_TestModeBookKeeping.uasset
+秒	s		Blueprint/WBP_TestModeBookKeeping.uasset
+はい　	Yes		Blueprint/WBP_TestModeBookKeeping.uasset
+項目選択：グリップコントローラー↑↓	Select item: grip controller ↑↓		Blueprint/WBP_TestModeBookKeeping.uasset
+期間集計を削除します。	Delete the period totals.		Blueprint/WBP_TestModeBookKeeping.uasset
+よろしいですか？	Are you sure?		Blueprint/WBP_TestModeBookKeeping.uasset
+％	%		Blueprint/WBP_TestModeBookKeeping.uasset
+メインメニューに戻る	Back to main menu		Blueprint/WBP_TestModeBookKeeping.uasset
+いいえ	No		Blueprint/WBP_TestModeBookKeeping.uasset
+前のページへ	Previous page		Blueprint/WBP_TestModeBookKeeping.uasset
+エラーログ件数	Error log entries		Blueprint/WBP_TestModeBookKeeping.uasset
+件	 entries		Blueprint/WBP_TestModeBookKeeping.uasset
+時間制モード回数(500円)：	Time mode plays (500 yen):		Blueprint/WBP_TestModeBookKeeping.uasset
+時間制モード回数(1000円)：	Time mode plays (1000 yen):		Blueprint/WBP_TestModeBookKeeping.uasset
+モード選択からのチュートリアル回数　：	Tutorials from mode select:		Blueprint/WBP_TestModeBookKeeping.uasset
+稼働時間の合計：	Total operating time:		Blueprint/WBP_TestModeBookKeeping.uasset
+時間	h		Blueprint/WBP_TestModeBookKeeping.uasset
+100円プレイ回数：	100-yen plays:		Blueprint/WBP_TestModeBookKeeping.uasset
+総合集計	Overall totals		Blueprint/WBP_TestModeBookKeeping.uasset
+プレイ時間の合計：	Total play time:		Blueprint/WBP_TestModeBookKeeping.uasset
+稼働率：	Operating rate:		Blueprint/WBP_TestModeBookKeeping.uasset
+プレイ回数：	Plays:		Blueprint/WBP_TestModeBookKeeping.uasset
+平均プレイ時間：	Average play time:		Blueprint/WBP_TestModeBookKeeping.uasset
+エラー内容	Error		Blueprint/WBP_TestModeBookKeeping.uasset
+エラーログ（最新２０件）	Error log (latest 20)		Blueprint/WBP_TestModeBookKeeping.uasset
+サービススイッチログ（最新２０件）	Service switch log (latest 20)		Blueprint/WBP_TestModeBookKeeping.uasset
+右下レバー入力回数	Lever down-right		Blueprint/WBP_TestModeBookKeeping.uasset
+上レバー入力回数	Lever up		Blueprint/WBP_TestModeBookKeeping.uasset
+グリップコントローラー\r\nレバー入力回数	Grip controller\r\nlever inputs		Blueprint/WBP_TestModeBookKeeping.uasset
+下レバー入力回数	Lever down		Blueprint/WBP_TestModeBookKeeping.uasset
+右レバー入力回数	Lever right		Blueprint/WBP_TestModeBookKeeping.uasset
+左レバー入力回数	Lever left		Blueprint/WBP_TestModeBookKeeping.uasset
+右上レバー入力回数	Lever up-right		Blueprint/WBP_TestModeBookKeeping.uasset
+左上レバー入力回数	Lever up-left		Blueprint/WBP_TestModeBookKeeping.uasset
+サービススイッチログ件数	Service switch log entries		Blueprint/WBP_TestModeBookKeeping.uasset
+左下レバー入力回数	Lever down-left		Blueprint/WBP_TestModeBookKeeping.uasset
+上ボタン入力回数	Up button		Blueprint/WBP_TestModeBookKeeping.uasset
+グリップコントローラー\r\nボタン入力、レバー押し込み回数	Grip controller\r\nbuttons, lever pushes		Blueprint/WBP_TestModeBookKeeping.uasset
+下ボタン入力回数	Down button		Blueprint/WBP_TestModeBookKeeping.uasset
+レバー押し込み回数	Lever push		Blueprint/WBP_TestModeBookKeeping.uasset
+サービススイッチ回数：	Service switch presses:		Blueprint/WBP_TestModeBookKeeping.uasset
+期間集計	Period totals		Blueprint/WBP_TestModeBookKeeping.uasset
+タイトルからのチュートリアル回数　　：	Tutorials from title:		Blueprint/WBP_TestModeBookKeeping.uasset
+１ミッション無料プレイサービス回数　：	Free one-mission plays:		Blueprint/WBP_TestModeBookKeeping.uasset
+フリープレイ回数：	Free plays:		Blueprint/WBP_TestModeBookKeeping.uasset
+期間集計の削除	Delete period totals		Blueprint/WBP_TestModeBookKeeping.uasset
+USB IOが接続されていません。	USB IO is not connected.		Blueprint/WBP_TestModeCardCheck.uasset
+未接続	Not connected		Blueprint/WBP_TestModeCardCheck.uasset
+正常終了	Completed		Blueprint/WBP_TestModeCardCheck.uasset
+未処理	Not processed		Blueprint/WBP_TestModeCardCheck.uasset
+自動読み込み中	Auto reading		Blueprint/WBP_TestModeCardCheck.uasset
+USB IOが接続されていないので読み込みができません。	USB IO is not connected: cannot read.		Blueprint/WBP_TestModeCardCheck.uasset
+NESiCAリーダーが未接続です。	The NESiCA reader is not connected.		Blueprint/WBP_TestModeCardCheck.uasset
+USB IOが接続されていないので読み込み情報を取得できません。	USB IO is not connected: no read information.		Blueprint/WBP_TestModeCardCheck.uasset
+NESiCAリーダーが未接続なので読み込み情報を取得できません。	The NESiCA reader is not connected: no read information.		Blueprint/WBP_TestModeCardCheck.uasset
+NESiCAテスト	NESiCA Test		Blueprint/WBP_TestModeCardCheck.uasset
+NESiCAをNESiCAリーダーに置いてください	Place a NESiCA on the NESiCA reader		Blueprint/WBP_TestModeCardCheck.uasset
+USB IO ステータス	USB IO status		Blueprint/WBP_TestModeCardCheck.uasset
+：	:		Blueprint/WBP_TestModeCardCheck.uasset
+NESiCA読み込み状況	NESiCA read status		Blueprint/WBP_TestModeCardCheck.uasset
+NESiCAのシリアルナンバー	NESiCA serial number		Blueprint/WBP_TestModeCardCheck.uasset
+メインメニューに戻る：「上ボタン+下ボタン」同時押し、または「スタートボタン」を押してください	Back to main menu: press "Up button + Down button" together, or press "Start button"		Blueprint/WBP_TestModeCardCheck.uasset
+NESiCA受付終了時間	NESiCA acceptance end		Blueprint/WBP_TestModeCardSearchSetUp.uasset
+NESiCA受付時間設定	NESiCA Acceptance Hours		Blueprint/WBP_TestModeCardSearchSetUp.uasset
+時	h		Blueprint/WBP_TestModeCardSearchSetUp.uasset
+NESiCA受付開始時間	NESiCA acceptance start		Blueprint/WBP_TestModeCardSearchSetUp.uasset
+NESiCA受付時間外のコイン投入	Coins outside NESiCA hours		Blueprint/WBP_TestModeCardSearchSetUp.uasset
+値の修正：グリップコントローラー←→ 	Change value: grip controller ←→		Blueprint/WBP_TestModeCardSearchSetUp.uasset
+モーションセンサーテスト	Motion Sensor Test		Blueprint/WBP_TestModeDeviceCheck.uasset
+モーションセンサー接続状態：	Motion sensor connection:		Blueprint/WBP_TestModeDeviceCheck.uasset
+センサー内で手を動かすと各指先の軌道を確認できます。	Move a hand in the sensor to see each fingertip's path.		Blueprint/WBP_TestModeDeviceCheck.uasset
+クロスハッチ表示	Crosshatch		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+モニターテスト	Monitor Test		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+カラーバー：上ボタン / 「ボタン１」	Color bars: Up button / "Button 1"		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+カラーバー表示	Color bars		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+白：上ボタン / 「ボタン１」	White: Up button / "Button 1"		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+白表示	White		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+赤：上ボタン / 「ボタン１」	Red: Up button / "Button 1"		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+赤表示	Red		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+緑：上ボタン / 「ボタン１」	Green: Up button / "Button 1"		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+緑表示	Green		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+青：上ボタン / 「ボタン１」	Blue: Up button / "Button 1"		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+青表示	Blue		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+クロスハッチ：上ボタン / 「ボタン１」	Crosshatch: Up button / "Button 1"		Blueprint/WBP_TestModeDisplayCheckHud.uasset
+設定を削除し、工場出荷状態に戻す。	Deletes the settings and restores the factory state.		Blueprint/WBP_TestModeFactoryForwardingSetUp.uasset
+メインメニューに戻ります。	Returns to the main menu.		Blueprint/WBP_TestModeFactoryForwardingSetUp.uasset
+出荷状態に戻す。	Restore the factory state.		Blueprint/WBP_TestModeFactoryForwardingSetUp.uasset
+工場出荷状態に戻す	Factory Reset		Blueprint/WBP_TestModeFactoryForwardingSetUp.uasset
+工場出荷状態に戻します。	Restores the factory state.		Blueprint/WBP_TestModeFactoryForwardingSetUp.uasset
+工場出荷状態に戻さない	Do not reset		Blueprint/WBP_TestModeFactoryForwardingSetUp.uasset
+保存をしてメインメニューに戻ります	Save and return to the main menu		Blueprint/WBP_TestModeFinalCheckHud.uasset
+保存をせずにメインメニューに戻ります	Return to the main menu without saving		Blueprint/WBP_TestModeFinalCheckHud.uasset
+変更内容を保存します。	Saves the changes.		Blueprint/WBP_TestModeFinalCheckHud.uasset
+大会モード、イベントモードでは同じイベントコードに設定されている筐体同士がマッチングされます。	In tournament and event modes, cabinets with the same event code are matched together.		Blueprint/WBP_TestModeGameSettingHud.uasset
+イベントモードを設定します。　大会モードはOFFになります。	Sets the event mode. Tournament mode turns OFF.		Blueprint/WBP_TestModeGameSettingHud.uasset
+大会モードを設定します。　イベントモードはOFFになります。	Sets the tournament mode. Event mode turns OFF.		Blueprint/WBP_TestModeGameSettingHud.uasset
+座席番号を設定します。（１～３）	Sets the seat number (1-3).		Blueprint/WBP_TestModeGameSettingHud.uasset
+システム設定のフリープレイのON/OFFも連動して変化します。イベントモードでフリープレイをOFFにする際はシステム設定から切り替えて下さい。	Free play ON/OFF of the system settings changes with it. To turn free play OFF in event mode, change it in the system settings.		Blueprint/WBP_TestModeGameSettingHud.uasset
+システム設定のフリープレイのON/OFFも連動して変化します。大会モードでフリープレイをOFFにする際はシステム設定から切り替えて下さい。	Free play ON/OFF of the system settings changes with it. To turn free play OFF in tournament mode, change it in the system settings.		Blueprint/WBP_TestModeGameSettingHud.uasset
+未収得	Not obtained		Blueprint/WBP_TestModeGameSettingHud.uasset
+取得中	Obtaining		Blueprint/WBP_TestModeGameSettingHud.uasset
+枚	 tickets		Blueprint/WBP_TestModeGameSettingHud.uasset
+座席番号	Seat number		Blueprint/WBP_TestModeGameSettingHud.uasset
+時間制モードの残り時間があるため、「大会モード」「イベントモード」への変更はできません。	Time mode has time left: "Tournament mode" and "Event mode" cannot be set.		Blueprint/WBP_TestModeGameSettingHud.uasset
+ゲーム設定	Game Settings		Blueprint/WBP_TestModeGameSettingHud.uasset
+残り大会支援チケット枚数	Tournament support tickets left		Blueprint/WBP_TestModeGameSettingHud.uasset
+項目選択：グリップコントローラー↑↓ \r\nイベントコード桁変更：グリップコントローラー←→	Select item: grip controller ↑↓ \r\nEvent code digit: grip controller ←→		Blueprint/WBP_TestModeGameSettingHud.uasset
+店舗内マッチンググループ	In-store matching group		Blueprint/WBP_TestModeGameSettingHud.uasset
+大会モード	Tournament mode		Blueprint/WBP_TestModeGameSettingHud.uasset
+ステージセレクトのスキップ	Skip stage select		Blueprint/WBP_TestModeGameSettingHud.uasset
+イベントコード	Event code		Blueprint/WBP_TestModeGameSettingHud.uasset
+値の修正：上ボタン / ボタン１	Change value: Up button / Button 1		Blueprint/WBP_TestModeGameSettingHud.uasset
+イベントモード	Event mode		Blueprint/WBP_TestModeGameSettingHud.uasset
+全フォースセットの使用	Use all force sets		Blueprint/WBP_TestModeGameSettingHud.uasset
+・	•		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+レバーの押し込み	Lever push		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+グリップコントローラー接続状態	Grip controller connection		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+グリップコントローラーテスト	Grip Controller Test		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+グリップコントローラーのレバー入力テスト	Grip controller lever input test		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+接続中	Connected		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+Y方向レバー値	Lever Y value		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+グリップコントローラーのボタン入力テスト	Grip controller button input test		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+上ボタン	Up button		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+下ボタン	Down button		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+X方向レバー値	Lever X value		Blueprint/WBP_TestModeGripControllerCheckHud.uasset
+各種バージョン情報を見る為の項目です。	Shows the version information.		Blueprint/WBP_TestModeMainMenuHud.uasset
+ブックキーピングを閲覧する為の項目です。	Shows the bookkeeping.		Blueprint/WBP_TestModeMainMenuHud.uasset
+時間制モードの設定をします。	Sets the time mode.		Blueprint/WBP_TestModeMainMenuHud.uasset
+大会モード、イベントモード等の設定を行います。	Sets the tournament mode, event mode and more.		Blueprint/WBP_TestModeMainMenuHud.uasset
+コントロールパネルが正常に機能していることを確認する項目です。	Checks that the control panel works.		Blueprint/WBP_TestModeMainMenuHud.uasset
+オペレーション用スイッチの動作確認を行う為の項目です。	Checks the operation switches.		Blueprint/WBP_TestModeMainMenuHud.uasset
+あり	Yes		Blueprint/WBP_TestModeMainMenuHud.uasset
+なし	None		Blueprint/WBP_TestModeMainMenuHud.uasset
+接続エラー3	Connection error 3		Blueprint/WBP_TestModeMainMenuHud.uasset
+接続エラー2	Connection error 2		Blueprint/WBP_TestModeMainMenuHud.uasset
+正常動作中	Working		Blueprint/WBP_TestModeMainMenuHud.uasset
+残クレジット数：	Credits left:		Blueprint/WBP_TestModeMainMenuHud.uasset
+メインメニュー	MAIN MENU		Blueprint/WBP_TestModeMainMenuHud.uasset
+モーションセンサー接続状態	Motion sensor connection		Blueprint/WBP_TestModeMainMenuHud.uasset
+USB IOの接続状態	USB IO connection		Blueprint/WBP_TestModeMainMenuHud.uasset
+オンライン接続状態	Online connection		Blueprint/WBP_TestModeMainMenuHud.uasset
+ハードウェア接続状態	HARDWARE STATUS		Blueprint/WBP_TestModeMainMenuHud.uasset
+時間制モードの残り時間	Time mode time left		Blueprint/WBP_TestModeMainMenuHud.uasset
+ゲームへ戻る：「テストモード終了」を選択してください。	Back to game: select "Exit Test Mode".		Blueprint/WBP_TestModeMainMenuHud.uasset
+システム設定	System Settings		Blueprint/WBP_TestModeMainMenuHud.uasset
+オペレートスイッチテスト	Operation Switch Test		Blueprint/WBP_TestModeMainMenuHud.uasset
+サウンドテスト	Sound Test		Blueprint/WBP_TestModeMainMenuHud.uasset
+時間制モード設定	Time Mode Settings		Blueprint/WBP_TestModeMainMenuHud.uasset
+ネットワーク設定	Network Settings		Blueprint/WBP_TestModeMainMenuHud.uasset
+テストモード終了	Exit Test Mode		Blueprint/WBP_TestModeMainMenuHud.uasset
+バージョン情報	Version Info		Blueprint/WBP_TestModeMainMenuHud.uasset
+NESYSサービスとの接続をテストします。	Tests the connection to the NESYS service.		Blueprint/WBP_TestModeNetworkSetUp.uasset
+ゲームサーバーとの接続をテストします。	Tests the connection to the game server.		Blueprint/WBP_TestModeNetworkSetUp.uasset
+終了して、ネットワーク設定に戻ります。	Ends and returns to the network settings.		Blueprint/WBP_TestModeNetworkSetUp.uasset
+ネットワーク設定メインメニューに戻る：「上ボタン+下ボタン」同時押しか、「ネットワーク設定に戻る」で「上ボタン」を押すか、「スタートボタン」を押してください。	Back to network settings: press "Up button + Down button" together, press "Up button" on "Back to network settings", or press "Start button".		Blueprint/WBP_TestModeNetworkSetUp.uasset
+取得できませんでした	Could not obtain		Blueprint/WBP_TestModeNetworkSetUp.uasset
+失敗	Failed		Blueprint/WBP_TestModeNetworkSetUp.uasset
+成功	Succeeded		Blueprint/WBP_TestModeNetworkSetUp.uasset
+ネットワーク設定メインメニューに戻る：「上ボタン」「ボタン１」を押すか、「上ボタン+下ボタン」同時押しか、「スタートボタン」を押してください。	Back to network settings: press "Up button" or "Button 1", press "Up button + Down button" together, or press "Start button".		Blueprint/WBP_TestModeNetworkSetUp.uasset
+ゲームサーバー	Game server		Blueprint/WBP_TestModeNetworkSetUp.uasset
+ゲームサーバー接続テスト	Game Server Connection Test		Blueprint/WBP_TestModeNetworkSetUp.uasset
+グローバル IP	Global IP		Blueprint/WBP_TestModeNetworkSetUp.uasset
+情報を取得中です・・・	Getting information...		Blueprint/WBP_TestModeNetworkSetUp.uasset
+店舗名	Store name		Blueprint/WBP_TestModeNetworkSetUp.uasset
+バイキング東新宿	Viking Higashi-Shinjuku		Blueprint/WBP_TestModeNetworkSetUp.uasset
+ローカル IP	Local IP		Blueprint/WBP_TestModeNetworkSetUp.uasset
+ゲートウェイ	Gateway		Blueprint/WBP_TestModeNetworkSetUp.uasset
+MACアドレス	MAC address		Blueprint/WBP_TestModeNetworkSetUp.uasset
+NESYSサービスのバージョン	NESYS service version		Blueprint/WBP_TestModeNetworkSetUp.uasset
+NESYSライブラリのバージョン	NESYS library version		Blueprint/WBP_TestModeNetworkSetUp.uasset
+ネットワーク設定に戻る	Back to network settings		Blueprint/WBP_TestModeNetworkSetUp.uasset
+情報を再取得	Get information again		Blueprint/WBP_TestModeNetworkSetUp.uasset
+NESYSサービス接続テスト	NESYS Service Connection Test		Blueprint/WBP_TestModeNetworkSetUp.uasset
+集客デモ中のサウンド再生の[ON/OFF]を設定します。	Sets the sound [ON/OFF] during the attract demo.		Blueprint/WBP_TestModeSoundTestCheck.uasset
+集客デモ中のサウンドのボリュームを設定します。	Sets the sound volume during the attract demo.		Blueprint/WBP_TestModeSoundTestCheck.uasset
+マスターボリュームは筐体から調節をして下さい。	Set the master volume on the cabinet.		Blueprint/WBP_TestModeSoundTestCheck.uasset
+デモサウンド音量	Demo sound volume		Blueprint/WBP_TestModeSoundTestCheck.uasset
+スピーカーテスト	Speaker test		Blueprint/WBP_TestModeSoundTestCheck.uasset
+BGM再生	Play BGM		Blueprint/WBP_TestModeSoundTestCheck.uasset
+デモサウンドON/OFF	Demo sound ON/OFF		Blueprint/WBP_TestModeSoundTestCheck.uasset
+USB IOエラー	USB IO error		Blueprint/WBP_TestModeSwitchCheckHud.uasset
+初期化中	Initializing		Blueprint/WBP_TestModeSwitchCheckHud.uasset
+USB IO接続状態：	USB IO connection:		Blueprint/WBP_TestModeSwitchCheckHud.uasset
+該当するオペレートスイッチを押している間「ON」になります。	Shows "ON" while its operation switch is pressed.		Blueprint/WBP_TestModeSwitchCheckHud.uasset
+コインスイッチ：	Coin switch:		Blueprint/WBP_TestModeSwitchCheckHud.uasset
+テストスイッチ：	Test switch:		Blueprint/WBP_TestModeSwitchCheckHud.uasset
+サービススイッチ：	Service switch:		Blueprint/WBP_TestModeSwitchCheckHud.uasset
+タイトルからの無料超能力体験の設定をします。	Sets the free power trial from the title.		Blueprint/WBP_TestModeSystemCheckHud.uasset
+タイトルからの無料超能力体験ON/OFF	Free trial from the title ON/OFF		Blueprint/WBP_TestModeSystemCheckHud.uasset
+時間制モードの残り時間があるため、システム設定の変更はできません。	Time mode has time left: the system settings cannot be changed.		Blueprint/WBP_TestModeSystemCheckHud.uasset
+フリープレイON/OFF	Free play ON/OFF		Blueprint/WBP_TestModeSystemCheckHud.uasset
+土曜日	Saturday		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+金曜日	Friday		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+木曜日	Thursday		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+水曜日	Wednesday		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+火曜日	Tuesday		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+月曜日	Monday		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+日曜日	Sunday		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+時間制モード設定を終了して、メインメニューに戻ります。	Ends the time mode settings and returns to the main menu.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+時間制モードを再開、開始します。	Resumes or starts the time mode.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+土曜日の設定を行います。	Sets Saturday.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+金曜日の設定を行います。	Sets Friday.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+木曜日の設定を行います。	Sets Thursday.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+水曜日の設定を行います。	Sets Wednesday.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+火曜日の設定を行います。	Sets Tuesday.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+月曜日の設定を行います。	Sets Monday.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+日曜日の設定を行います。	Sets Sunday.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+時間制モードの再開を行わず、時間制モード設定に戻ります。	Returns to the time mode settings without resuming the time mode.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+前回の時間制モードの残り時間をリセットし、時間制モードを終了してテストモードを終了します。	Resets the previous time mode's time left, ends the time mode and exits the test mode.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+テストモードを終了し、上記残り時間で時間制モードを再開します。	Exits the test mode and resumes the time mode with the time left above.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+10CREDITの時間制モードで開始されました	Started in 10-CREDIT time mode		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+5CREDITの時間制モードで開始されました	Started in 5-CREDIT time mode		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+しばらくお待ちください。	Please wait.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+残り時間は	Time left:		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+前回の時間制モードは正しく終了されませんでした。	The previous time mode did not end properly.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+使用しない	Not used		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+です。	.		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+～	-		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+時間制モードを再開する	Resume the time mode		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+時間制モード設定 ＞	Time Mode Settings >		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+設定１を使用	Use setting 1		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+設定１開始時間	Setting 1 start		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+終日設定を適応する	Apply the all-day setting		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+時間制モードメニューへ戻る	Back to time mode menu		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+時間制モードメニューに戻る：「上ボタン+下ボタン」同時押しか、「時間制モードメニューに戻る」で「上ボタン」を押すか、「スタートボタン」を押してください。	Back to time mode menu: press "Up button + Down button" together, press "Up button" on "Back to time mode menu", or press "Start button".		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+設定１終了時間	Setting 1 end		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+設定２を使用	Use setting 2		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+設定２開始時間	Setting 2 start		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+設定２終了時間	Setting 2 end		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+時間の変更：グリップコントローラー←→ 	Change time: grip controller ←→		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+時間制モードを終了し、ゲームを再開する	End the time mode and resume the game		Blueprint/WBP_TestModeTimeLimitModeSetUp.uasset
+モーションセンサーサービスバージョン	Motion sensor service version		Blueprint/WBP_TestModeVersionInformation.uasset
+各バージョン情報を表示します。	Shows each version information.		Blueprint/WBP_TestModeVersionInformation.uasset
+モーションセンサーDLLバージョン	Motion sensor DLL version		Blueprint/WBP_TestModeVersionInformation.uasset
+USB IOバージョン	USB IO version		Blueprint/WBP_TestModeVersionInformation.uasset
+マジシャンズデッドバージョン	Magician's Dead version		Blueprint/WBP_TestModeVersionInformation.uasset
+前のページへ戻ります。	Returns to the previous page.		Blueprint/WBP_TestModeBookKeeping.uasset
+次のページへ移動します。	Moves to the next page.		Blueprint/WBP_TestModeBookKeeping.uasset
+ブックキーピングを終了して、メインメニューに戻ります。	Ends the bookkeeping and returns to the main menu.		Blueprint/WBP_TestModeBookKeeping.uasset
+削除して、ブックキーピングに戻る。	Delete and return to the bookkeeping.		Blueprint/WBP_TestModeBookKeeping.uasset
+削除をせず、ブックキーピングに戻る。	Return to the bookkeeping without deleting.		Blueprint/WBP_TestModeBookKeeping.uasset
+期間集計情報を削除します。　総合集計には影響はありません。	Deletes the period totals. The overall totals are not affected.		Blueprint/WBP_TestModeBookKeeping.uasset
+NESiCA以外のカードが置かれています。	A card other than a NESiCA is on the reader.		Blueprint/WBP_TestModeCardCheck.uasset
+NESiCA受付時間設定を終了して、メインメニューに戻ります。	Ends the NESiCA acceptance hours and returns to the main menu.		Blueprint/WBP_TestModeCardSearchSetUp.uasset
+NESiCAの受付終了時間を設定します。　この時間を経過するとNESiCAは使えなくなります。	Sets the NESiCA acceptance end. After this time, NESiCA cannot be used.		Blueprint/WBP_TestModeCardSearchSetUp.uasset
+NESiCAの受付開始時間を設定します。　この時間になるまでNESiCAは使えません。	Sets the NESiCA acceptance start. NESiCA cannot be used before this time.		Blueprint/WBP_TestModeCardSearchSetUp.uasset
+設定を削除し、工場出荷状態に戻します。	Deletes the settings and restores the factory state.		Blueprint/WBP_TestModeFactoryForwardingSetUp.uasset
+出荷状態に戻さず、メインメニューに戻ります。	Returns to the main menu without restoring the factory state.		Blueprint/WBP_TestModeFactoryForwardingSetUp.uasset
+ゲーム設定を終了して、メインメニューに戻ります。	Ends the game settings and returns to the main menu.		Blueprint/WBP_TestModeGameSettingHud.uasset
+全スキルフォースセットが使用できるようになります。	Makes every skill force set available.		Blueprint/WBP_TestModeGameSettingHud.uasset
+同じグループ設定がされている筐体間で店舗内マッチングを行います（A～G）	Matches cabinets of the same group in the store (A-G)		Blueprint/WBP_TestModeGameSettingHud.uasset
+テストモードを終了する際に使用します。	Exits the test mode.		Blueprint/WBP_TestModeMainMenuHud.uasset
+ネットワークの接続テストや設定を行います。	Tests and sets the network connection.		Blueprint/WBP_TestModeMainMenuHud.uasset
+テストモードで設定するすべての項目を工場出荷時の値に戻す為の項目です。	Restores every test mode setting to its factory value.		Blueprint/WBP_TestModeMainMenuHud.uasset
+NESiCAの受付時間の設定を行う為の項目です。	Sets the NESiCA acceptance hours.		Blueprint/WBP_TestModeMainMenuHud.uasset
+NESiCAの読み取りをテストする為の項目です。	Tests the NESiCA reading.		Blueprint/WBP_TestModeMainMenuHud.uasset
+オペレート設定を行う為の項目です。	Sets the operation settings.		Blueprint/WBP_TestModeMainMenuHud.uasset
+音量調整、スピーカーの動作確認を行う為の項目です。	Adjusts the volume and checks the speakers.		Blueprint/WBP_TestModeMainMenuHud.uasset
+モーションセンサーが正常に機能していることを確認する項目です。	Checks that the motion sensor works.		Blueprint/WBP_TestModeMainMenuHud.uasset
+グリップコントローラーが正常に機能していることを確認する項目です。	Checks that the grip controller works.		Blueprint/WBP_TestModeMainMenuHud.uasset
+モニターが正常に機能していることを確認する為の項目です。	Checks that the monitor works.		Blueprint/WBP_TestModeMainMenuHud.uasset
+ネットワーク設定を終了して、メインメニューに戻ります。	Ends the network settings and returns to the main menu.		Blueprint/WBP_TestModeNetworkSetUp.uasset
+再接続をします。	Reconnects.		Blueprint/WBP_TestModeNetworkSetUp.uasset
+決定：「上ボタン」「ボタン１」	Confirm: "Up button" / "Button 1"		Blueprint/WBP_TestModeNetworkSetUp.uasset
+両方	Both		Blueprint/WBP_TestModeSoundTestCheck.uasset
+左側	Left		Blueprint/WBP_TestModeSoundTestCheck.uasset
+右側	Right		Blueprint/WBP_TestModeSoundTestCheck.uasset
+無音	Silent		Blueprint/WBP_TestModeSoundTestCheck.uasset
+「ON」でゲーム内のBGM再生の確認をします。	"ON" plays the game's BGM.		Blueprint/WBP_TestModeSoundTestCheck.uasset
+上ボタンで「無音」「右側」「左側」「両方」の順番に再生してテストします。	The Up button plays "Silent", "Right", "Left", "Both" in turn.		Blueprint/WBP_TestModeSoundTestCheck.uasset
+「←→レバー」で音量を調節します。	Adjust the volume with the "←→ lever".		Blueprint/WBP_TestModeSoundTestCheck.uasset
+無限	Unlimited		Blueprint/WBP_TestModeSystemCheckHud.uasset
+５	5		Blueprint/WBP_TestModeSystemCheckHud.uasset
+４	4		Blueprint/WBP_TestModeSystemCheckHud.uasset
+３	3		Blueprint/WBP_TestModeSystemCheckHud.uasset
+２	2		Blueprint/WBP_TestModeSystemCheckHud.uasset
+１	1		Blueprint/WBP_TestModeSystemCheckHud.uasset
+不可	Off		Blueprint/WBP_TestModeSystemCheckHud.uasset
+フリープレイの設定をします。	Sets the free play.		Blueprint/WBP_TestModeSystemCheckHud.uasset
+マジシャンズデッドキャンペーンあいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよわをんＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ１２３４５６７８９０一二三四五六七八九			GUI/Common/Blueprint/DemoMessage/WBP_DemoMessageTitle.uasset
+現在オフラインモードです。NESICAを使ったプレイはできません。	Offline mode. NESiCA play is not available.		GUI/Common/Blueprint/ErrorMessageWidget/WBP_Announcements.uasset
+※開発専用エラー			GUI/Common/Blueprint/ErrorMessageWidget/WBP_DevelopmentErrorMessage.uasset
+通信エラーが発生しました\r\nバトルを終了します	A communication error occurred\r\nThe battle ends		GUI/Common/Blueprint/ErrorMessageWidget/WBP_ProgressStopMessage.uasset
+お店の人を呼んで下さい\r\n	Please call the staff\r\n		GUI/Common/Blueprint/ErrorMessageWidget/WBP_PushTestSwitchMessage.uasset
+テストモードを経由し、ゲームを再開して下さい。	Restart the game through the test mode.		GUI/Common/Blueprint/ErrorMessageWidget/WBP_PushTestSwitchMessage.uasset
+発生したエラーが解消されました。	The error has been cleared.		GUI/Common/Blueprint/ErrorMessageWidget/WBP_PushTestSwitchMessage.uasset
+最後に解消したエラー：0	Last cleared error: 0		GUI/Common/Blueprint/ErrorMessageWidget/WBP_PushTestSwitchMessage.uasset
+お店の人を呼んで下さい	Please call the staff		GUI/Common/Blueprint/ErrorMessageWidget/WBP_SystemErrorMessage.uasset
+エラーが発生しました\r\nテストモードを使用し、各種接続を確認して下さい\r\n	An error occurred\r\nCheck each connection in the test mode\r\n		GUI/Common/Blueprint/ErrorMessageWidget/WBP_SystemErrorMessage.uasset
+エラーコード	Error code		GUI/Common/Blueprint/ErrorMessageWidget/WBP_SystemErrorMessage.uasset
+システムエラー	System error		GUI/Common/Blueprint/ErrorMessageWidget/WBP_SystemErrorMessage.uasset
+3分以上操作入力がありません	No input for 3 minutes or more		GUI/Common/Blueprint/ErrorMessageWidget/WBP_TutorialErrorNoInputBegin.uasset
+操作がありません	No input		GUI/Common/Blueprint/ErrorMessageWidget/WBP_TutorialErrorNoInputCountDown.uasset
+チュートリアルを終了します	The tutorial ends		GUI/Common/Blueprint/ErrorMessageWidget/WBP_TutorialErrorNoInputCountDown.uasset
+プレイヤーネーム十字がログインしました。	Player Name logged in.		GUI/Common/Blueprint/GroupNews/WBP_GroupNews.uasset
+ID：0000			GUI/Common/Blueprint/Tips/WBP_Tips.uasset
+Ｔｉｐｓ全角３２文字■■■■■□□□□□■■■■■□□□□□■■\r\n■■■■■□□□□□■■■■■□□□□□■■■■■□□□□□■■\r\n■■■■■□□□□□■■■■■□□□□□■■■■■□□□□□■■			GUI/Common/Blueprint/Tips/WBP_Tips.uasset
+タイトル全角２４文字■■■■■□□□□□■■■■			GUI/Common/Blueprint/Tips/WBP_Tips.uasset
+HIDDEN/開発用TEXT　エフェクトなどの表示限界370×233			GUI/Common/Blueprint/WBP_PlayerTitle.uasset
+NESiCA1枚につきミッションが1プレイ無料で遊べます	One free mission play per NESiCA		GUI/Common/Blueprint/window/WBP_TwoSelectionWindow.uasset
+ジャンプを空中で二度押し	Press jump twice in the air		GUI/In_Game/Hud/Blueprint/CommandGuide/WBP_CommandGuide.uasset
+射撃	Shoot		GUI/In_Game/Hud/Blueprint/CommandGuide/WBP_CommandGuide.uasset
+回	 times		GUI/In_Game/Hud/Blueprint/CommandGuide/WBP_CommandGuide.uasset
+ダウンまでの合計ダメージ	Total damage until down		GUI/In_Game/Hud/Blueprint/DamageInfo/WBP_DamageInfo.uasset
+ダメージログ	Damage log		GUI/In_Game/Hud/Blueprint/DamageInfo/WBP_DamageInfo.uasset
+合計キル数	Total kills		GUI/In_Game/Hud/Blueprint/DamageInfo/WBP_DamageInfo.uasset
+００・プレイヤー名全角十字			GUI/In_Game/Hud/Blueprint/DamageInfo/WBP_DamageInfoText.uasset
+7・プレイヤー全角10字			GUI/In_Game/Hud/Blueprint/HeadBar/WBP_HeadBar.uasset
+シナジーアイコン一時仕様未使用			GUI/In_Game/Hud/Blueprint/HeadBar/WBP_HeadBar.uasset
+6・プレイヤー■■■■□ が 6・プレイヤー■■■■□ を倒した			GUI/In_Game/Hud/Blueprint/Log/WBP_Kill_Log.uasset
+レッドドラゴン	Red Dragon		GUI/In_Game/Hud/Blueprint/Summon/DT_SummonGuideTexture.uasset
+ゴブリン	Goblin		GUI/In_Game/Hud/Blueprint/Summon/DT_SummonNameTexture.uasset
+最大数19文字、超えると見切れます。			GUI/In_Game/Hud/Blueprint/TeammateStatus/WBP_TeammateStatus.uasset
+８・プレイヤー全角十文字			GUI/In_Game/Hud/Blueprint/TeammateStatus/WBP_TeammateStatus.uasset
+1・プレイヤー名前十文字			GUI/In_Game/Hud/Blueprint/WBP_PlayerStatus.uasset
+シンボルチャット最大16文字まで			GUI/In_Game/Hud/Blueprint/WBP_SymbolChat.uasset
+８・バイキングネーム１０に倒されました	Defeated by Viking Name		GUI/In_Game/Kill_Cam/Blueprint/WBP_KillCamera.uasset
+メッセージ最大全角十二字			GUI/In_Game/Kill_Cam/Blueprint/WBP_KillCameraPlayerTag.uasset
+Texture上で上の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+Texture上で左の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+Texture上で右の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+Texture上で下の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex右側の小川上部			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex右側の小川中部			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex右側の小川右端			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+Tex中心部左上の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+Tex中心部左下の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+Tex中心部右上の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+Tex中心部右下の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+Tex下部の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+Tex上部の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex中心池			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex左側の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex右側の水辺			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex中心下部水辺左端			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex中心下部水辺中部			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex中心下部水辺右端			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex左側の水辺左			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex左側の水辺右			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex右側の水辺左			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+tex右側の水辺右			GUI/In_Game/Mini_Map/Data/DT_Minimap.uasset
+体力が低下しています■■１５字			GUI/Out_Game/Briefing/Blueprint/Chat/Log/Parts/WBP_BrefingChatLogParts2.uasset
+３･プレイヤーネーム十字 >> ３･プレイヤーネーム十字			GUI/Out_Game/Briefing/Blueprint/Chat/Log/Parts/WBP_BrefingChatLogParts2.uasset
+あいうえおかきく１０あいうえおかきく２０\r\nあいうえおかきく３０あいうえおかきく４０			GUI/Out_Game/Briefing/Blueprint/Chat/Log/WBP_BriefingChatLogPanelBase2.uasset
+ミッション内容	Mission		GUI/Out_Game/Briefing/Blueprint/Chat/Log/WBP_BriefingChatLogPanelBase2.uasset
+※だれ			GUI/Out_Game/Briefing/Blueprint/Chat/Message/Parts/WBP_BriefingChatToTalkParts2.uasset
+※ここは全角ＡＬＬ			GUI/Out_Game/Briefing/Blueprint/Chat/Message/Parts/WBP_BriefingChatToTalkParts2.uasset
+ソフト側で使用中			GUI/Out_Game/Briefing/Blueprint/Cost/WBP_BriefingTeamTotalCostParts_Blue2.uasset
+NEXT/初級A	NEXT/Beginner A		GUI/Out_Game/Briefing/Blueprint/StageInfo/WBP_BrefingStageImageMini.uasset
+人差し指を動かす	Move the index finger		GUI/Out_Game/Briefing/Blueprint/UserInfo/Force/Command/WBP_BriefingWidgetSkillCommandIcon2.uasset
+？	?		GUI/Out_Game/Briefing/Blueprint/UserInfo/Force/Parts/WBP_BriefingSkillForceNameData2.uasset
+始□□□■□□□□■□□□□終			GUI/Out_Game/Briefing/Blueprint/UserInfo/Force/Parts/WBP_BriefingSkillForceParts2.uasset
+照射	Beam		GUI/Out_Game/Briefing/Blueprint/UserInfo/Force/Parts/WBP_BriefingWidgetSkillDetailName2.uasset
+スキル１５字□□□■□□□□□■			GUI/Out_Game/Briefing/Blueprint/UserInfo/Force/Parts/WBP_BriefingWidgetSkillDetailName2.uasset
+火力 	Power		GUI/Out_Game/Briefing/Blueprint/UserInfo/Force/Parts/WBP_BriefingWidgetSkillDetailName2.uasset
+射程 	Range		GUI/Out_Game/Briefing/Blueprint/UserInfo/Force/Parts/WBP_BriefingWidgetSkillDetailName2.uasset
+ﾀｲﾌﾟ 	Type		GUI/Out_Game/Briefing/Blueprint/UserInfo/Force/Parts/WBP_BriefingWidgetSkillDetailName2.uasset
+東新宿バイキング			GUI/Out_Game/Briefing/Blueprint/UserInfo/WBP_BriefingUserPanelBase2.uasset
+テストチーム・尾畑組			GUI/Out_Game/Briefing/Blueprint/UserInfo/WBP_BriefingUserPanelBase3.uasset
+ＢＹＫＩＮＧ１０文字			GUI/Out_Game/Briefing/Blueprint/UserInfo/WBP_BriefingUserPanelBase3.uasset
+店舗／新宿バイキング１０字ＡＢＣＤＥ			GUI/Out_Game/Briefing/Blueprint/UserInfo/WBP_BriefingUserPanelBase3.uasset
+障害物を配置しステージを有利に構築します。また、成長度合いで技が強力に変化します	Places obstacles to build the stage to its advantage. Its techniques grow stronger as it levels up		GUI/Out_Game/CharacterSelect/Blueprint/WBP_CharacterInfo.uasset
+ボタンを押して次の説明へ	Press the button for the next explanation		GUI/Out_Game/Learning/Blueprint/WBP_Ler_HUD.uasset
+スタートボタン長押しで終了	Hold the Start button to quit		GUI/Out_Game/Learning/Blueprint/WBP_Ler_HUD.uasset
+文字			GUI/Out_Game/Learning/Blueprint/Widget/WBP_Ler_GuideMessage.uasset
+ボタンで次へ	Button: next		GUI/Out_Game/Learning/Blueprint/Widget/WBP_Ler_GuideWindow.uasset
+説明文			GUI/Out_Game/Learning/Blueprint/Widget/WBP_Ler_GuideWindow_Parts.uasset
+はい	Yes		GUI/Out_Game/Learning/Blueprint/Widget/WBP_Ler_HUD_DEBUG.uasset
+いいえ	No		GUI/Out_Game/Learning/Blueprint/Widget/WBP_Ler_HUD_DEBUG.uasset
+スキップしますか？	Skip?		GUI/Out_Game/Learning/Blueprint/Widget/WBP_Ler_HUD_DEBUG.uasset
+ボタンで確認を終了する	Button: end the check		GUI/Out_Game/Learning/Blueprint/Widget/WBP_Ler_SkipPanel.uasset
+スタートボタンを押すと、現在のメンバーで出撃します	Press the Start button to sortie with the current members		GUI/Out_Game/Match/BluePrint/WBP_BeginMatching.uasset
+スタートボタンを押すと現在のメンバーで出撃します	Press the Start button to sortie with the current members		GUI/Out_Game/Match/BluePrint/WBP_BurstMatchingMessage.uasset
+ブリーフィングを開始しま	Starting the briefing		GUI/Out_Game/Match/BluePrint/WBP_EndMatching.uasset
+対戦チームメンバーをマッチング中です	Matching the opposing team's members		GUI/Out_Game/Match/BluePrint/WBP_MatchingProgressBar.uasset
+-- 戦 -- 勝 -- 敗	-- battles -- wins -- losses		GUI/Out_Game/Match/BluePrint/WBP_PlayerPanel.uasset
+9勝0敗	9 wins 0 losses		GUI/Out_Game/Match/BluePrint/WBP_PlayerPanel.uasset
+プレイヤー名１０文字			GUI/Out_Game/Match/BluePrint/WBP_PlayerPanel.uasset
+プレイヤーネーム十字			GUI/Out_Game/Match/BluePrint/WBP_PlayerPanel.uasset
+ドラゴン'sバッドカンパニー	Dragon's Bad Company		GUI/Out_Game/Match_Training/Blueprint/WBP_MatchingTraining_ForceSetPanel.uasset
+システムメッセージミッションの説明文20\r\nシステムメッセージミッションの説明文20			GUI/Out_Game/MissionSelect/BluePrint/Select/WBP_MissButton_Normal.uasset
+ミッション	Mission		GUI/Out_Game/MissionSelect/BluePrint/Select/WBP_MissionSelectButton.uasset
+プレイ中のフレンド：99人	Friends playing: 99		GUI/Out_Game/Mode_Select/BluePrint/WBP_ModeButton_MI_02.uasset
+現在ネットワークを使用したプレイは行えません	Network play is not available now		GUI/Out_Game/Mode_Select/BluePrint/WBP_ModeSelectOfflineMessage.uasset
+現在NESiCAを使用したプレイは行えません	NESiCA play is not available now		GUI/Out_Game/Mode_Select/BluePrint/WBP_ModeSelectOfflineMessage.uasset
+NESiCAを使用する場合はカードリーダーにかざしてください	To use a NESiCA, hold it over the card reader		GUI/Out_Game/NesicaCard/BluePrint/WBP_ReadCard.uasset
+CardIDを入力してください(Matchingのチェックに必要)	Enter the CardID (needed for the matching check)		GUI/Out_Game/NesicaCard/BluePrint/WBP_ReadCard.uasset
+COINを入れて下さい	Insert COIN		GUI/Out_Game/NesicaCard/BluePrint/WBP_ReadCard.uasset
+NESiCAが取り外されました再度NESiCAをかざしてください	The NESiCA was removed. Hold the NESiCA over the reader again		GUI/Out_Game/NesicaCard/BluePrint/WBP_ReadCard.uasset
+全国対戦/店内チームをプレイするにはNESiCAが必要です	A NESiCA is needed for national battles / in-store teams		GUI/Out_Game/NesicaCard/BluePrint/WBP_ReadCard.uasset
+NESiCA認証画面	NESiCA authentication		GUI/Out_Game/NesicaCard/BluePrint/WBP_ReadCard.uasset
+STARTボタンを押すとNESiCAを使用せずにゲームを開始します	Press START to begin the game without a NESiCA		GUI/Out_Game/NesicaCard/BluePrint/WBP_ReadCard.uasset
+デイリーボーナス的な何か			GUI/Out_Game/NesicaCard/BluePrint/WBP_ReadCardDailyBonus.uasset
+ー	-		GUI/Out_Game/NesicaCard/BluePrint/WBP_RegistNesica.uasset
+何戦何勝			GUI/Out_Game/NesicaCard/BluePrint/WBP_RegistNesica.uasset
+このNESiCAを新しく登録しますか？	Register this NESiCA as new?		GUI/Out_Game/NesicaCard/BluePrint/WBP_RegistNesica.uasset
+最終プレイキャラクター:	Last character played:		GUI/Out_Game/NesicaCard/BluePrint/WBP_RegistNesica.uasset
+フォルティア	Fortia		GUI/Out_Game/NesicaCard/BluePrint/WBP_RegistNesica.uasset
+最終プレイ日時:	Last played:		GUI/Out_Game/NesicaCard/BluePrint/WBP_RegistNesica.uasset
+登録者名■□□□□■			GUI/Out_Game/NesicaCard/BluePrint/WBP_RegistNesica.uasset
+スタートボタンを押して決定してください\r\n	Press the Start button to confirm\r\n		GUI/Out_Game/NesicaCard/BluePrint/WBP_RegistNesica.uasset
+仕様変更の為、一時オミット			GUI/Out_Game/NesicaCard/BluePrint/WBP_RegistNesica.uasset
+チュートリアルのため自動で選択します(文言仮)	Selected automatically for the tutorial		GUI/Out_Game/Out_Com/BluePrint/TutorialInformation/WBP_TutorialInfoMessage.uasset
+モードを選択してください	Select a mode		GUI/Out_Game/Out_Com/BluePrint/WBP_Outcom_MESS.uasset
+プレイヤー名全十文字			GUI/Out_Game/Ranking/Blueprint/WBP_RankingPanel.uasset
+所属店舗 /	Store /		GUI/Out_Game/Ranking/Blueprint/WBP_RankingPanel.uasset
+店舗名15■■■■□■■■■□			GUI/Out_Game/Ranking/Blueprint/WBP_RankingPanel.uasset
+～	-		GUI/Out_Game/Ranking/Blueprint/WBP_RankingTitleBar.uasset
+集計期間 /	Period /		GUI/Out_Game/Ranking/Blueprint/WBP_RankingTitleBar.uasset
+店舗名 /	Store /		GUI/Out_Game/Ranking/Blueprint/WBP_RankingTitleBar.uasset
+■■■■□■■■店舗名15文字			GUI/Out_Game/Ranking/Blueprint/WBP_RankingTitleBar.uasset
+更新日 /	Updated /		GUI/Out_Game/Ranking/Blueprint/WBP_RankingTitleBar.uasset
+メニュー選択用メッセージ			GUI/Out_Game/Result/Blueprint/MENU_Parts/WBP_ResultWindowItem.uasset
+/999人中	/ of 999		GUI/Out_Game/Result/Blueprint/WBP_Parts/WBP_ResultMasterClass.uasset
+1位	1st		GUI/Out_Game/Result/Blueprint/WBP_Parts/WBP_ResultMasterClass.uasset
+現ランク帯の順位	Rank in the current class		GUI/Out_Game/Result/Blueprint/WBP_Parts/WBP_ResultMasterClass.uasset
+確認用			GUI/Out_Game/Result/Blueprint/WBP_Parts/WBP_ResultNextStage.uasset
+2・プレイヤー名前十文字			GUI/Out_Game/Result/Blueprint/WBP_Parts/WBP_ResultScoreIncentive.uasset
+下記HIDDEN			GUI/Out_Game/Result/Blueprint/WBP_Parts/WBP_ResultScoreIncentive.uasset
+プレイヤー名10文字			GUI/Out_Game/Result_Demo/Blueprint/WBP_Result_SeocndThreadWip.uasset
+レイアウト確認用			GUI/Out_Game/Result_Demo/Blueprint/WBP_Result_YOU.uasset
+順位は\r\n確認用のため\r\n非表示			GUI/Out_Game/Result_Pause/Pause_ui_001.uasset
+NESiCAをかざして下さい	Hold your NESiCA over the reader		GUI/Out_Game/Title/BluePrint/WBP_Insert.uasset
+現在NESiCAを使用することはできません	NESiCA cannot be used now		GUI/Out_Game/Title/BluePrint/WBP_Insert.uasset
+画面に手をかざすと魔法が発動します	Hold your hand over the screen to cast magic		GUI/Out_Game/Title/BluePrint/WBP_Insert.uasset
+（全国対戦/店内チームをプレイするためにはNESiCAが必要となります） 	(A NESiCA is needed for national battles / in-store teams)		GUI/Out_Game/Title/BluePrint/WBP_Title.uasset
+注意ヴァージョンの表記は「Ver.※※※」です			GUI/Out_Game/Title/BluePrint/WBP_TitleCopyRight.uasset
+タイトル			Stage/Common/DT_StageStatus.uasset
+St011_初級チュートリアル			Stage/Common/DT_StageStatus.uasset
+St012_中級チュートリアル			Stage/Common/DT_StageStatus.uasset
+St100_ニューヨーク			Stage/Common/DT_StageStatus.uasset
+St101_スラム街			Stage/Common/DT_StageStatus.uasset
+St102_サイキック基地			Stage/Common/DT_StageStatus.uasset
+St200_魔法村レベル3			Stage/Common/DT_StageStatus.uasset
+St201_魔法学園			Stage/Common/DT_StageStatus.uasset
+St202_魔法省			Stage/Common/DT_StageStatus.uasset
+St901_テストステージ			Stage/Common/DT_StageStatus.uasset
+St903_新テストステージ			Stage/Common/DT_StageStatus.uasset
+St912_8 魔法村　昼			Stage/Common/DT_StageStatus.uasset
+対戦ルーム			Stage/Common/DT_StageStatus.uasset
+ライトテストステージ			Stage/Common/DT_StageStatus.uasset
+St912_8_night_魔法村　夜			Stage/Common/DT_StageStatus.uasset
+シナジー実験場			Stage/Common/DT_StageStatus.uasset
+PV1_ingame用_魔法村			Stage/Common/DT_StageStatus.uasset
+St915_グリッドステージ_QA			Stage/Common/DT_StageStatus.uasset
+St915_デモプレイ録画用			Stage/Common/DT_StageStatus.uasset
+St915_デモハンド録画用			Stage/Common/DT_StageStatus.uasset
+メインメニュー：キャラセレ			Stage/Common/DT_StageStatus.uasset
+ブリーフィング			Stage/Common/DT_StageStatus.uasset
+St020_デモプレイ録画用			Stage/Common/DT_StageStatus.uasset
+遠距離で使いやすい魔法が揃っており、オールマイティに戦えます	A full set of easy long-range spells: fights well in any situation		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+竜巻で攻撃を跳ね返すカウンター攻撃を得意とします	Excels at counterattacks, sending attacks back with tornadoes		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+ワープや自己強化などを用いて、接近戦でピカイチの戦闘能力を振るいます	Unmatched in close combat, with warps and self-enhancement		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+随一の射程を持ち、回復魔法も使用できるため、後衛で力を発揮します	The longest range and healing spells: shines in the back line		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+魔法での飛行による立体的な軌道を用いて、オールマイティに戦えます	Fights well in any situation, flying in three dimensions with magic		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+妨害魔法を多数持ち、動きを封じた相手への遠距離攻撃を得意とします	Many hindering spells: excels at long-range attacks on bound enemies		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+様々な爆弾を作り出し、地形や障害物を利用する間接攻撃を得意とします	Creates all kinds of bombs: excels at indirect attacks using terrain and obstacles		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+巨大な障害物の設置ができます。成長すると超能力の性能がアップします	Places huge obstacles. Its powers grow stronger as it levels up		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+状態異常よる敵への妨害や味方の能力強化など、戦闘補助を得意とします	Excels at support: hindering enemies with status ailments, strengthening allies		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+シールドを持ち、フォースセット別に異なる戦闘スタイルを選んで戦えます	Has a shield, and fights in a different style for each force set		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+障害物や敵の攻撃等を無視できる強力な超能力を複数持ちます	Several powerful psychic powers that ignore obstacles and enemy attacks		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+強力な格闘とスピードを併せ持ち、一撃離脱の高速接近戦を得意とします	Strong melee and speed: excels at fast hit-and-run close combat		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+シールドを設置し、攻撃を防ぎながらの撃ち合いを得意とします	Places shields: excels at shootouts while blocking attacks		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+近距離寄りのオールマイティに戦えるキャラクターです	An all-round character leaning to close range		Stage/OutGame/MainMenu/CharacterSelect/Data/DT_CharacterSlect.uasset
+グリップコントローラー：接続	Grip controller: connected		Stage/st000/WBP_BootWidget.uasset
+モーションセンサー：接続	Motion sensor: connected		Stage/st000/WBP_BootWidget.uasset
+確認中	Checking		Stage/st000/WBP_BootWidget.uasset
+初回起動の為、テストモードへ移行します	First start: entering the test mode		Stage/st000/WBP_BootWidget.uasset
+Language  ：	Language  :		Stage/st000/WBP_BootWidget.uasset
+：	:		Stage/st000/WBP_BootWidget.uasset
+Version：	Version:		Stage/st000/WBP_BootWidget.uasset
+マジシャンズデッド	Magician's Dead		Stage/st000/WBP_BootWidget.uasset
+USBIO：接続	USBIO: connected		Stage/st000/WBP_BootWidget.uasset
+RFID：接続	RFID: connected		Stage/st000/WBP_BootWidget.uasset
+羽衣等身に纏う物			System/Acce/AcceC_Chest_shoulder.uasset
+デフォメガネ用			System/Acce/AcceC_Glasses_nooffset.uasset
+正面中央につく小物			System/Acce/AcceC_Head_acce.uasset
+左側につく小物			System/Acce/AcceC_Head_acceL.uasset
+右側につく小物			System/Acce/AcceC_Head_acceR.uasset
+カチューシャ、猫耳等			System/Acce/AcceC_Head_band.uasset
+デフォ頭アクセ用			System/Acce/AcceC_Head_nooffset.uasset
+首掛けヘッドホン等			System/Acce/AcceC_Head_under.uasset
+左手武器用			System/Acce/AcceC_WeaponL_nooffset.uasset
+右手武器用			System/Acce/AcceC_WeaponR_nooffset.uasset
+２Dアレンジ01			System/Demo/DT_WinnersArrangeList.uasset
+２Dアレンジ02			System/Demo/DT_WinnersArrangeList.uasset
+Effectアレンジ01			System/Demo/DT_WinnersArrangeList.uasset
+Effectアレンジ02			System/Demo/DT_WinnersArrangeList.uasset
+Effectアレンジ03			System/Demo/DT_WinnersArrangeList.uasset
+Effectアレンジ04			System/Demo/DT_WinnersArrangeList.uasset
+Effectアレンジ05			System/Demo/DT_WinnersArrangeList.uasset
+Effectアレンジ06			System/Demo/DT_WinnersArrangeList.uasset
+Effectアレンジ07			System/Demo/DT_WinnersArrangeList.uasset
+Effectアレンジ08			System/Demo/DT_WinnersArrangeList.uasset
+Effectアレンジ09			System/Demo/DT_WinnersArrangeList.uasset
+切断されました	Disconnected		UI/OutGame/WBP_DIsconnectLevelPoster.uasset
+0人	0		UI/OutGame/WBP_OnlineRoomMenu.uasset
+準備完了	Ready		UI/OutGame/WBP_OnlineRoomMenu.uasset
+戦闘開始までお待ち下さい	Please wait for the battle to start		UI/OutGame/WBP_OnlineRoomMenu.uasset
+現在のステージがここに書かれます。			UI/OutGame/WBP_OnlineRoomMenu.uasset
+準備完了/ログイン人数：	Ready / logged in:		UI/OutGame/WBP_OnlineRoomMenu.uasset
+6人	6		UI/OutGame/WBP_OnlineRoomMenu.uasset
+セッションから抜ける	Leave the session		UI/OutGame/WBP_OnlineRoomMenu.uasset
+マッチングメニュー	Matching menu		UI/OutGame/WBP_OnlineRoomMenu.uasset
+チームA	Team A		UI/OutGame/WBP_SessionUserList.uasset
+チームB	Team B		UI/OutGame/WBP_SessionUserList.uasset
+MainMenuを起動する			UI/OutGame/WBP_TopMenu.uasset
+ルームを作成する			UI/OutGame/WBP_TopMenu.uasset
+ルームを検索する			UI/OutGame/WBP_TopMenu.uasset
+アプリケーションを終了する			UI/OutGame/WBP_TopMenu.uasset
+Turtrialを起動する			UI/OutGame/WBP_TopMenu.uasset

@@ -3945,6 +3945,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wal-magicians-text"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+]
+
+[[package]]
 name = "wal-namcoes3srv"
 version = "0.1.0"
 dependencies = [

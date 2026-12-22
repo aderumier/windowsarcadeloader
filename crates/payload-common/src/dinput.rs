@@ -83,6 +83,32 @@ use crate::{iat, log};
 
 type P = *mut c_void;
 
+/// A `DIDATAFORMAT`'s objects (`DIOBJECTDATAFORMAT`: GUID pointer, offset, type), in this
+/// build's layout: 32-bit `rgodf` at +0x14 and 16-byte objects, 64-bit `rgodf` at +0x18 and
+/// 24-byte objects (the offset and type after the 8-byte GUID pointer). The 32-bit reading of
+/// a 64-bit format took the object pointer's high half (Magician's Dead crashed).
+unsafe fn format_objects(format: *const u32) -> Vec<(*const u8, usize, u32)> {
+    const PTR: usize = std::mem::size_of::<usize>();
+    let base = format as *const u8;
+    let (obj_size, count) = unsafe { (*format.add(1) as usize, *format.add(4) as usize) };
+    let objects = unsafe { (base.add(if PTR == 8 { 0x18 } else { 0x14 }) as *const usize).read_unaligned() } as *const u8;
+    if objects.is_null() {
+        return Vec::new();
+    }
+    (0..count.min(256))
+        .map(|i| {
+            let o = unsafe { objects.add(i * obj_size.max(2 * PTR + 8)) };
+            unsafe {
+                (
+                    (o as *const usize).read_unaligned() as *const u8,
+                    (o.add(PTR) as *const u32).read_unaligned() as usize,
+                    (o.add(PTR + 4) as *const u32).read_unaligned(),
+                )
+            }
+        })
+        .collect()
+}
+
 const DI_OK: i32 = 0;
 const DIERR_UNSUPPORTED: i32 = 0x80004001u32 as i32;
 const DIERR_DEVICENOTREG: i32 = 0x80040154u32 as i32;
@@ -1341,16 +1367,11 @@ mod wheel {
         if format.is_null() {
             return DI_OK;
         }
-        let (obj_size, count, objects) = unsafe { (*format.add(1) as usize, *format.add(4) as usize, *format.add(5) as *const u8) };
         let mut fields = Vec::new();
         let (mut next_axis, mut next_button) = (0usize, 0usize);
         let listed = LISTED_AXES.load(Ordering::Relaxed);
         let mut used_axes = [false; AXIS_COUNT];
-        for i in 0..count {
-            let o = unsafe { objects.add(i * obj_size.max(16)) };
-            let (guid, offset, ty) = unsafe {
-                ((o as *const usize).read_unaligned() as *const u8, (o.add(4) as *const u32).read_unaligned() as usize, (o.add(8) as *const u32).read_unaligned())
-            };
+        for (guid, offset, ty) in unsafe { super::format_objects(format) } {
             let instance = (ty >> 8) & 0xFFFF;
             let field = if ty & 3 != 0 {
                 // an axis: by GUID, else its instance, else the next one
@@ -2515,19 +2536,9 @@ mod pads {
         if format.is_null() {
             return DI_OK;
         }
-        let (obj_size, count, objects) =
-            unsafe { (*format.add(1) as usize, *format.add(4) as usize, *format.add(5) as *const u8) };
         let mut fields = Vec::new();
         let (mut next_axis, mut next_button) = (0usize, 0usize);
-        for i in 0..count {
-            let o = unsafe { objects.add(i * obj_size.max(16)) };
-            let (guid, offset, ty) = unsafe {
-                (
-                    (o as *const usize).read_unaligned() as *const u8,
-                    (o.add(4) as *const u32).read_unaligned() as usize,
-                    (o.add(8) as *const u32).read_unaligned(),
-                )
-            };
+        for (guid, offset, ty) in unsafe { super::format_objects(format) } {
             let instance = (ty >> 8) & 0xFFFF;
             let field = if ty & 3 != 0 {
                 let axis = if guid.is_null() {

@@ -1555,7 +1555,14 @@ income mode 0x20, and (Million Arthur) HTTP posts 0x1B; later 0x4 game start, 0x
   +0x3C); the game requests a read with bit 0x40 of +0x74 (`WAL_NESICA_CARD_AUTO` then inserts the
   card). `GetStatus` 0x200.
 * Grip controller (left hand): an XInput pad (the executable's `XINPUT1_3` ordinals 2 / 3
-  hooked): stick, lower button A (jump), upper button LB (lock-on, the menus' decide), L3.
+  hooked): stick, lower button A (jump), upper button LB (lock-on, the menus' decide), L3. Its
+  connection state (test menu, the boot's "grip controller error" of an unpatched executable) is
+  the DirectInputPad plugin's: at least one DirectInput joystick, each valid (native at
+  +0x761DD0). The profile lists one fake joystick (`WAL_DINPUT_PADS=1`, no buttons); its X / Y
+  follow player 1's stick as the grip's: the plugin reports them on the gamepad's left stick
+  every frame while UE4's XInput reports only changes (centred axes recentred a held
+  direction). The directions are the grip's stick only, not also the control panel's lever
+  switches (`lup`...: the menus read both, every press moved them twice).
 * Leap Motion (right hand): `Leap.dll` (Leap SDK 3.2 C++ API, delay loaded by the plugin) is
   the payload too (`LoadLibrary*` of the executable answered with its module): the 223 imports
   exported under their MSVC names (x64 only: i686 `ld` cannot export them). Objects are the SDK's
@@ -1588,6 +1595,20 @@ income mode 0x20, and (Million Arthur) HTTP posts 0x1B; later 0x4 game start, 0x
   the card screen's handler crash on a widget it no longer has), `RequestSaveResult` (play count,
   results, character rank, missions, tutorials). Records `magiciansdead\<card>.json` in the D:
   data folder. National matches between cabinets (dedicated servers) are not available.
+* Language (`WAL_MAGICIANSDEAD_LANGUAGE`, option Language: `english` default, `original`): the
+  payload adds ` -culture=en` (or `ja`) to the command line (`GetCommandLineW`). The game has
+  English pictures and movies for the en culture (`Content/L10N/en`: tutorials, mode select,
+  title) and an English column in its message table (`DT_BppMessage`: NESiCA, tutorials,
+  errors), which its lookup (+0x6BD3D8) takes when the language byte (+0x38, `ELanguageType`
+  EN = 2) says so; nothing sets it (the boot widget's LanguageCheck event is never called): for
+  English the lookup always takes it and `GetLanguageType` (+0x707A35) answers EN. Its other
+  texts (`FText`s: test menu, boot screen, errors, matching, results...) have no translation:
+  the profile's `Localization/Game/en/Game.locres` (UE 4.12's first `.locres` layout: per
+  namespace its keys, the source's `FCrc::StrCrc32` and the translation) is built by
+  `wal-magicians-text` (`crates/magicians-text`) from `files/magicians-dead/text-en.tsv`: the
+  texts of Blueprint code (`EX_TextConst`) and of text properties, keys of 32 hexadecimal
+  digits (some with a `_<name>` suffix). The developers' menus, the animation and camera
+  tables and layout placeholders are left untranslated.
 
 **Hoshi to Tsubasa no Paradox (Square Enix / Byking, Unreal Engine 4.16, 64-bit, `galaxy.rs`,
 `subwindow_d3d11.rs`).** `AcrGame-Win64-Shipping.exe` 1.1.5.0 (its PDB in the dump: the names and
@@ -11592,7 +11613,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump, a Linux
 | `vampire-savior` | Vampire Savior: The Lord of Vampire | nesica | works (user) | NESYS on ("server not connected" when disabled) |
 | `yatagarasu` | Yatagarasu: Attack on Cataclysm | nesica | works (user: 100%), fullscreen with its side portraits, Japanese text | hide ReShade, `WAL_ANSI_CODEPAGE: 932`, language files with "MS Gothic" instead of "ＭＳ ゴシック" (`files`, fakejapanese: squares otherwise), picture drawn 854x480 in a 1280x720 back buffer and presented to 0,0 1280x720: `WAL_D3D9_WINDOWED_SIZE: 854x480` (also turns its fullscreen Reset windowed, drops the Present rectangles) in a screen-sized popup (`WAL_WINDOW_POPUP`, `WAL_WINDOW_SIZE: screen`) |
 | `hoshi-to-tsubasa-no-paradox` | Hoshi to Tsubasa no Paradox | nesica2 | works (user: 100%): NESiCA play (the loader's game server) and guest play; the touch screen drawn over the main picture, touched with the mouse (START or its button), shown / hidden with the pad's hotkey or Tab | `AcrGame-Win64-Shipping.exe` (Unreal 4.16, 64-bit) started by wal-loader; payload as `GALAXYIO.dll` (the two USB I/O boards, NESiCA reader); NESiCA hours, free play, the cabinet check and the game server (HTTP API + matching) from the payload; sub monitor window composed into the main one (Direct3D 11), Slate's place for it kept |
-| `magicians-dead` | Magician's Dead | nesica2 | works (user: 100%), NESiCA cards (new card registration, the loader's game server: profile and plays saved), tutorial and missions with computer players; Leap Motion hand from the right stick, the mouse or the touchpad | `BppGame-Win64-Shipping.exe` (Unreal 4.12, 64-bit) started by wal-loader; payload as `MAGIDEIO.dll` (I/O board, NESiCA reader) and `Leap.dll` (the Leap SDK 3.2 C++ API, a synthetic hand: shapes for the thumb flick, fist, L); grip controller = XInput pad; free play and NESiCA hours patched back (the dump's executable is another loader's build); game server `message.proto` (protobuf over TCP); no national matches |
+| `magicians-dead` | Magician's Dead | nesica2 | works (user: 100%), NESiCA cards (new card registration, the loader's game server: profile and plays saved), tutorial and missions with computer players; Leap Motion hand from the right stick, the mouse or the touchpad; English (option Language, default; original: Japanese) | `BppGame-Win64-Shipping.exe` (Unreal 4.12, 64-bit) started by wal-loader; payload as `MAGIDEIO.dll` (I/O board, NESiCA reader) and `Leap.dll` (the Leap SDK 3.2 C++ API, a synthetic hand: shapes for the thumb flick, fist, L); grip controller = XInput pad; free play and NESiCA hours patched back (the dump's executable is another loader's build); game server `message.proto` (protobuf over TCP); no national matches |
 | `street-fighter-v` | Street Fighter V Type Arcade | nesica2 | works (user: 100%), NESiCA card (registration, play records saved), free play, arcade against the computer (one player per cabinet) | `StreetFighterV.exe` (Unreal 4, 64-bit) started by wal-loader; payload as `UIO_AMIC.dll` (Taito USB I/O: switches, EX buttons, coins, NESiCA reader); NESiCAxLive delivery paks from the dump's `Patch` folder at `C:\Patch`; `Culture=ja` written (Scaleform fonts); free play by the settings loader; card server XML (card, card_detail records, card_bdata) |
 | `million-arthur-arcana-blood` | Million Arthur Arcana Blood | nesica2 | works (user: 100%: training and story modes), NESiCA network connected | NxL2Core.dll replaced by the NESiCA payload (`nxl2.rs`: inputs, coins, settings, card), NESYS on with `ms`/`ss` in the certificate's server list (`WAL_NESICA_NESYS_HOST`), its HTTP card-service reads answered (`/root/match_conf`), native d3dx9_42 |
 | `kof-xiv` | The King of Fighters XIV | nesica2 | works (user: 100%), NESiCA network connected | 64-bit NxL2Core.dll replacement (`wal_nesica64.dll`), NESYS on with `ms`/`ss` in the certificate's server list (`WAL_NESICA_NESYS_HOST`), `Resolution=1` (1080p: 1920x1080 window; 0 = 1280x720) |

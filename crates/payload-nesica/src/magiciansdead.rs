@@ -92,12 +92,9 @@ const NATIVES: &[(&str, Native)] = &[
 /// switch 2 (the first-play guide's "button for the next page"), its upper button (lock-on, the
 /// menus' decide) on L1; the hand on the right stick, its gestures R2
 /// (thumb bent: the shots), R1 (fist, opened on release), L2 (L shape), X (index finger), Y
-/// (scissors), B (thrust).
+/// (scissors), B (thrust). The directions are the grip's stick only (xinput_get_state): the
+/// menus read the control panel's lever (`lup`... switches) as well, both moved them twice.
 const DEFAULT_MAP: &[(&str, &str)] = &[
-    ("up", "lup"),
-    ("down", "ldown"),
-    ("left", "lleft"),
-    ("right", "lright"),
     ("b5", "jump+sw2"),
     ("b4", "lockon+sw1"),
     ("b7", "thumb"),
@@ -142,9 +139,65 @@ pub(crate) fn init() {
     // the real keyboard and mouse: only the launcher's input
     input_filter::init(exe, |_| false);
     free_play(exe);
+    culture(exe);
     nesica(exe);
     crate::leap::init();
     log!("magiciansdead: I/O board, grip controller and Leap Motion emulated");
+}
+
+static ORIG_COMMAND_LINE_W: AtomicUsize = AtomicUsize::new(0);
+/// The engine's culture: ` -culture=<en | ja>` on the command line.
+static CULTURE: OnceLock<&str> = OnceLock::new();
+
+/// `WAL_MAGICIANSDEAD_LANGUAGE`: `english` (the default) runs the engine in the `en` culture, its
+/// English pictures and movies (`Content/L10N/en`: tutorials, mode select, title...) and the
+/// profile's translation of the texts (`Localization/Game/en/Game.locres`); `original`: `ja`,
+/// the cabinet's Japanese. The system's language otherwise (another one: no translation).
+///
+/// English also for the game's own messages (`DT_BppMessage`: NESiCA, tutorials, errors), whose
+/// table has a Japanese and an English column: the message lookup (+0x6BD3D8) takes the English
+/// one when its language byte (`ELanguageType`, +0x38) is EN (2), which nothing sets (the boot
+/// widget's LanguageCheck event is never called). The lookup always takes it, and the
+/// Blueprints' `GetLanguageType` (+0x707A35) answers EN.
+fn culture(exe: usize) {
+    let lang = std::env::var("WAL_MAGICIANSDEAD_LANGUAGE").unwrap_or_default();
+    let culture = if lang.trim().eq_ignore_ascii_case("original") { "ja" } else { "en" };
+    CULTURE.get_or_init(|| culture);
+    if culture == "en" {
+        // cmp byte [rdi+0x38], 2; je +0x13 -> jmp +0x17 (the English column)
+        let lookup = (exe + 0x6bd3d8) as *const [u8; 6];
+        // movzx eax, byte [rcx+0x38] -> mov al, 2
+        let getter = (exe + 0x707a35) as *const [u8; 4];
+        if unsafe { lookup.read_unaligned() } == [0x80, 0x7f, 0x38, 0x02, 0x74, 0x13]
+            && unsafe { getter.read_unaligned() } == [0x0f, 0xb6, 0x41, 0x38]
+        {
+            wal_payload_common::patches::apply_list("6bd3d8:EB1790909090,707a35:B0029090");
+            log!("magiciansdead: English messages");
+        } else {
+            log!("magiciansdead: unknown executable: the messages' language left as it is");
+        }
+    }
+    match unsafe { iat::hook_module(exe, "kernel32.dll", "GetCommandLineW", command_line_w as *const () as usize) } {
+        Some(o) => {
+            ORIG_COMMAND_LINE_W.store(o, Ordering::Relaxed);
+            log!("magiciansdead: culture {culture}");
+        }
+        None => log!("magiciansdead: GetCommandLineW not imported: the system's culture"),
+    }
+}
+
+/// `GetCommandLineW` with ` -culture=<culture>`.
+unsafe extern "system" fn command_line_w() -> *const u16 {
+    static LINE: OnceLock<Vec<u16>> = OnceLock::new();
+    LINE.get_or_init(|| {
+        let f: unsafe extern "system" fn() -> *const u16 = unsafe { std::mem::transmute(ORIG_COMMAND_LINE_W.load(Ordering::Relaxed)) };
+        let orig = unsafe { f() };
+        let mut v: Vec<u16> = (0..).map(|i| unsafe { *orig.add(i) }).take_while(|&c| c != 0).collect();
+        v.extend(format!(" -culture={}", CULTURE.get().copied().unwrap_or("en")).encode_utf16());
+        v.push(0);
+        v
+    })
+    .as_ptr()
 }
 
 /// The settings' free play byte as the common option says (the dump's executable forces it on).

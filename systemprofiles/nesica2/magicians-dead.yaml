@@ -12,7 +12,16 @@ name: Magician's Dead
 payload_install: [BppGame/Binaries/Win64/MAGIDEIO.dll]
 payload_loader: true
 
+# English (WAL_MAGICIANSDEAD_LANGUAGE): the payload runs the engine in the en culture, where the
+# game has its own English pictures and movies (Content/L10N/en: tutorials, mode select...) but
+# no translation of its texts (Japanese only, test menu included): the engine looks them up in
+# Localization/Game/<culture>/Game.locres, built by wal-magicians-text (crates/magicians-text)
+# from files/magicians-dead/text-en.tsv. Original: the ja culture, the cabinet's Japanese.
+files:
+  BppGame/Content/Localization/Game/en/Game.locres: systemprofiles/nesica2/files/magicians-dead/Game.locres
+
 env:
+  WAL_MAGICIANSDEAD_LANGUAGE: english
   # The certificate's server list, as the other NESiCAxLive 2 games.
   WAL_NESICA_NESYS_HOST: card_id=7020392010281502,ms=127.0.0.1,ss=127.0.0.1
   # The card is put on the reader when the game reads it (no card input on a gamepad).
@@ -26,6 +35,13 @@ env:
   WAL_NESYS_REGISTER: "1"
   # Only the payload's input: no DirectInput pad (the game's DirectInput plugin).
   WAL_DINPUT_DISABLE: "1"
+  # The grip controller's connection state (test menu, the boot's "grip controller error"):
+  # the game needs one DirectInput joystick its DirectInputPad plugin opens. A fake one,
+  # without buttons (the grip's input is XInput). Its X / Y are player 1's stick, as the
+  # grip's: the plugin reports them on the gamepad's left stick every frame, where UE4's
+  # XInput reports only changes (centred axes: a held direction recentred at once).
+  WAL_DINPUT_PADS: "1"
+  WAL_DINPUT_PADS_BUTTONS: "none"
 
 # Pad: the grip's stick on the left stick, its lower button A (jump), its upper button L1
 # (lock-on, the menus' decide); the right hand aims with the right stick (its reticle), its
@@ -69,3 +85,15 @@ controls:
   coin: Coin
   service: Service
   test: Test
+
+options:
+  - title: Game
+    options:
+      - key: WAL_MAGICIANSDEAD_LANGUAGE
+        label: Language
+        kind: choice
+        choices: [english, original]
+        description: >-
+          English: the game's own English pictures and movies (tutorials, menus) and an
+          English translation of its texts (test menu, messages). Original: the cabinet's
+          Japanese.

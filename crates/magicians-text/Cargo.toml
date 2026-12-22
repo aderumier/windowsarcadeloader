@@ -1,0 +1,9 @@
+[package]
+name = "wal-magicians-text"
+description = "Magician's Dead texts (UE 4.12 cooked assets): export the strings, build the English Game.locres"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+anyhow = "1"
