@@ -19,7 +19,7 @@
 //!
 //! Hoshi to Tsubasa no Paradox (Unreal) loads its I/O boards' DLL: this DLL is it (`galaxy.rs`).
 //!
-//! Groove Coaster (`WAL_NESICA_GAME=groovecoaster` / `groovecoaster474`): `groovecoaster.rs`.
+//! Groove Coaster (`WAL_NESICA_GAME=groovecoaster` / `groovecoasterex` / `groovecoaster474`): `groovecoaster.rs`.
 //!
 //! Gunslinger Stratos 2 / 3 (`WAL_NESICA_GAME=gunslinger`, 64-bit, `iDmacDrv64.dll`): `gunslinger.rs`.
 //!
