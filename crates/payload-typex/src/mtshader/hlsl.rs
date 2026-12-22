@@ -170,8 +170,8 @@ float4 PS(VO i) : SV_Target { return tDepthMap.Sample(SSLinear, i.uv); }
 "#;
 
 /// GUI sprites (pass 1): sprite position (its world matrix to screen pixels, then the screen
-/// transform), vertex color, texture coordinate in texels. The GUI's "_ID" textures (BC3) hold
-/// luminance in alpha, Cr in red, Cb in blue (BT.601), opacity in green.
+/// transform), vertex color, texture coordinate in texels. The GUI's "_ID" textures are YCbCr ones,
+/// made plain colors at load (`ycbcr.rs`).
 const GUI: &str = r#"
 Texture2D tGUIBaseMap;
 cbuffer CBWalGUIScreen { float4 gScreen; };
@@ -187,10 +187,7 @@ VO VS(VI i) {
     o.color = v.Color; o.uv = v.TexCoord / float2(w, h); return o;
 }
 float4 PS(VO i) : SV_Target {
-    float4 t = tGUIBaseMap.Sample(SSLinear, i.uv);
-    float y = t.a, cr = t.r - 0.5, cb = t.b - 0.5;
-    float3 c = float3(y + 1.402 * cr, y - 0.344 * cb - 0.714 * cr, y + 1.772 * cb);
-    return float4(saturate(c), t.g) * i.color;
+    return tGUIBaseMap.Sample(SSLinear, i.uv) * i.color;
 }
 "#;
 
