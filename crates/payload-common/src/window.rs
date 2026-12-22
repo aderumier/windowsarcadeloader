@@ -258,6 +258,9 @@ pub enum SplitMode {
     Vertical,
     Horizontal,
     Monitors,
+    /// The launcher's corners layout (Mario Party: the center in the middle, the satellites'
+    /// screens in the corners): each instance renders at the whole screen's size, its aspect kept.
+    Corners,
 }
 
 pub fn split_mode(value: &str) -> Option<SplitMode> {
@@ -265,6 +268,7 @@ pub fn split_mode(value: &str) -> Option<SplitMode> {
         "vertical" => Some(SplitMode::Vertical),
         "horizontal" => Some(SplitMode::Horizontal),
         "monitors" => Some(SplitMode::Monitors),
+        "corners" => Some(SplitMode::Corners),
         _ => None,
     }
 }
@@ -276,6 +280,7 @@ pub fn split_part(mode: SplitMode, n: usize, players: usize, area: (i32, i32, i3
     let i = n.clamp(1, 4) as i32 - 1;
     let (x, y, w, h) = match mode {
         // three or four players: a 2x2 grid
+        SplitMode::Corners => (x, y, w, h),
         _ if players > 2 && mode != SplitMode::Monitors => (x + (i % 2) * (w / 2), y + (i / 2) * (h / 2), w / 2, h / 2),
         SplitMode::Vertical => (x + i.min(1) * (w / 2), y, w / 2, h),
         SplitMode::Horizontal => (x, y + i.min(1) * (h / 2), w, h / 2),

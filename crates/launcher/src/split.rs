@@ -37,7 +37,7 @@ pub const ENV: &str = "WAL_SPLITSCREEN";
 pub const INSTANCE_ENV: &str = "WAL_SPLIT_INSTANCE";
 /// The pictures' shared files (`<base>-<n>`), from the split screen's launcher to its instances.
 const SHM_ENV: &str = "WAL_SPLIT_SHM_BASE";
-pub const MODES: &[&str] = &["off", "vertical", "horizontal", "monitors"];
+pub const MODES: &[&str] = &["off", "vertical", "horizontal", "monitors", "corners"];
 /// The players' count (`WAL_SPLITSCREEN_PLAYERS`: 2 to [`MAX`], 2 by default).
 pub const PLAYERS_ENV: &str = "WAL_SPLITSCREEN_PLAYERS";
 /// The most instances (the cabinets the link games know: Mario Kart Arcade GP DX's 4 PCB-IDs).
@@ -327,6 +327,59 @@ fn packed(mode: &str, pics: &[(f32, f32)], size: (f32, f32)) -> Vec<(f32, f32, f
     out
 }
 
+/// The roulette's circle in the center's picture (radius, of the picture's height).
+const CORNERS_CIRCLE: f32 = 0.4;
+/// The center's height in the window (of the window's height).
+const CORNERS_CENTER: f32 = 0.9;
+
+/// `corners` (Mario Party): the first instance in the middle of a `size` window, the others'
+/// screens in the corners (top left, top right, bottom left, bottom right), as big as they can be
+/// without covering the center's circle; a picture of two screens side by side (at least 3:1,
+/// a satellite with `/multidisplay`) gives two corners, its left half and its right half.
+/// `pics`: each instance's display size; the parts: (instance, source part (x, w of the picture,
+/// 0..1), destination rectangle).
+fn corners(pics: &[(f32, f32)], size: (f32, f32)) -> Vec<(usize, (f32, f32), (f32, f32, f32, f32))> {
+    let (sw, sh) = size;
+    let mut out = Vec::new();
+    let Some(&(cw, ch)) = pics.first() else { return out };
+    let h = sh * CORNERS_CENTER;
+    let w = if ch > 0.0 { h * cw / ch } else { h * 4.0 / 3.0 };
+    let (cx, cy) = (sw / 2.0, sh / 2.0);
+    out.push((0, (0.0, 1.0), (cx - w / 2.0, cy - h / 2.0, w, h)));
+    let radius = h * CORNERS_CIRCLE;
+    // the corners' screens: (instance, source part, aspect)
+    let mut screens = Vec::new();
+    for (n, &(pw, ph)) in pics.iter().enumerate().skip(1) {
+        if ph <= 0.0 {
+            continue;
+        }
+        if pw / ph >= 3.0 {
+            screens.push((n, (0.0, 0.5), pw / 2.0 / ph));
+            screens.push((n, (0.5, 0.5), pw / 2.0 / ph));
+        } else {
+            screens.push((n, (0.0, 1.0), pw / ph));
+        }
+    }
+    for (k, &(n, src, aspect)) in screens.iter().take(4).enumerate() {
+        // the widest screen in a quarter clear of the circle (its inner corner outside it)
+        let clear = |tw: f32| {
+            let th = tw / aspect;
+            let (dx, dy) = ((cx - tw).max(0.0), (cy - th).max(0.0));
+            tw <= cx && th <= cy && dx * dx + dy * dy >= radius * radius
+        };
+        let (mut lo, mut hi) = (0.0f32, cx);
+        for _ in 0..30 {
+            let mid = (lo + hi) / 2.0;
+            if clear(mid) { lo = mid } else { hi = mid }
+        }
+        let (tw, th) = (lo, lo / aspect);
+        let x = if k % 2 == 0 { 0.0 } else { sw - tw };
+        let y = if k < 2 { 0.0 } else { sh - th };
+        out.push((n, src, (x, y, tw, th)));
+    }
+    out
+}
+
 /// Runs the instances: this launcher's own command line, each with `--split-instance <n>`; their
 /// pictures shown in one window (a window per monitor for `monitors`), unless headless.
 pub fn run(profile: &Profile, mode: &str) -> Result<()> {
@@ -536,6 +589,16 @@ impl Compositor {
             canvas.set_draw_color(sdl3::pixels::Color::RGB(0, 0, 0));
             canvas.clear();
             let size = canvas.output_size().map(|(w, h)| (w as f32, h as f32)).unwrap_or((1920.0, 1080.0));
+            if self.mode == "corners" && windows == 1 {
+                // the center first: the screens over the black around its circle
+                for (n, (sx, sw), (x, y, fw, fh)) in corners(&pics, size) {
+                    let Some((t, (w, h, _), _)) = &self.textures[n] else { continue };
+                    let src = sdl3::render::FRect::new(sx * *w as f32, 0.0, sw * *w as f32, *h as f32);
+                    let _ = canvas.copy(t, Some(src), Some(sdl3::render::FRect::new(x, y, fw, fh)));
+                }
+                canvas.present();
+                continue;
+            }
             let parts = if pack { packed(&self.mode, &pics, size) } else { Vec::new() };
             for (n, t) in self.textures.iter().enumerate() {
                 let Some((t, (w, h, _), _)) = t else { continue };
@@ -587,6 +650,25 @@ mod tests {
         assert!(!center.input.guns_enabled && !center.input.touch);
         assert!(first.input.guns_enabled && first.input.touch);
         assert!(second.input.guns_enabled && !second.input.touch);
+    }
+
+    #[test]
+    fn corners_layout() {
+        let s = (1920.0, 1080.0);
+        let parts = corners(&[(4.0, 3.0), (32.0, 9.0), (32.0, 9.0)], s);
+        assert_eq!(parts.len(), 5);
+        assert_eq!(parts[0], (0, (0.0, 1.0), (312.0, 54.0, 1296.0, 972.0)));
+        // instance 2's left and right screens on top, instance 3's at the bottom
+        assert_eq!((parts[1].0, parts[1].1, parts[2].0, parts[2].1), (1, (0.0, 0.5), 1, (0.5, 0.5)));
+        assert_eq!((parts[3].0, parts[4].0), (2, 2));
+        let r = 972.0 * CORNERS_CIRCLE;
+        for &(_, _, (x, y, w, h)) in &parts[1..] {
+            // a 16:9 screen, inside the window, clear of the circle
+            assert!((w / h - 16.0 / 9.0).abs() < 1e-3 && x >= 0.0 && y >= 0.0 && x + w <= 1920.01 && y + h <= 1080.01);
+            let (dx, dy) = ((960.0 - x.max(960.0f32.min(x + w))).abs(), (540.0 - y.max(540.0f32.min(y + h))).abs());
+            assert!(dx * dx + dy * dy >= r * r - 1.0, "{x} {y} {w} {h}");
+            assert!(w > 500.0);
+        }
     }
 
     #[test]
