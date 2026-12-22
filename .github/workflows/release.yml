@@ -13,11 +13,20 @@
 # - a pushed tag: published as the GitHub release of that tag (<version> = the tag)
 # - run by hand (Actions tab, "Run workflow"): the archives as the run's artifact only, no
 #   release (<version> = the branch and the commit's short hash)
+# - a push to master changing the dependencies (Cargo.lock, a Cargo.toml, this workflow), and
+#   every Monday (a new stable Rust): the build only, to save the dependencies' cache. GitHub
+#   gives a tag's run the caches of its own tag and of the default branch only: the tags' runs
+#   restore master's cache and save none (each tag's own was never read again).
 name: release
 
 on:
   push:
     tags: ["*"]
+    branches: [master]
+    # tag pushes ignore it
+    paths: [Cargo.lock, "**/Cargo.toml", .github/workflows/release.yml]
+  schedule:
+    - cron: "0 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -27,6 +36,9 @@ jobs:
   release:
     # glibc 2.39: the launcher must run on Batocera (glibc 2.40)
     runs-on: ubuntu-24.04
+    env:
+      # the archives (a tag, or run by hand); else the cache's build only
+      PACKAGE: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -48,25 +60,32 @@ jobs:
           rustup target add i686-pc-windows-gnu x86_64-pc-windows-gnu
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          # saved by master's runs only: the only cache a tag's run can read
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       # squashoverlay's mount.exe (the Windows launcher's SquashFS mounts, WinFsp)
       - uses: actions/checkout@v5
+        if: env.PACKAGE == 'true'
         with:
           repository: aderumier/mount_squashfs_overlay
           path: squashoverlay
 
       - uses: actions/setup-go@v5
+        if: env.PACKAGE == 'true'
         with:
           go-version-file: squashoverlay/go.mod
           cache: false
 
       - name: Build mount.exe
+        if: env.PACKAGE == 'true'
         working-directory: squashoverlay
         # the Makefile's build (vendor/ patched and committed, the Windows resources too)
         run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -mod=vendor -tags "xz zstd" -ldflags="-s -w" -trimpath -o mount.exe .
 
       # the Linux loader: its latest release's builds (Batocera/Linux, Windows)
       - name: Linux loader
+        if: env.PACKAGE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -94,6 +113,7 @@ jobs:
           [ "$(printf '%s\nGLIBC_2.40\n' "$glibc" | sort -V | tail -1)" = GLIBC_2.40 ]
 
       - name: Package
+        if: env.PACKAGE == 'true'
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then version=$GITHUB_REF_NAME; else version=$GITHUB_REF_NAME-${GITHUB_SHA::7}; fi
           echo "VERSION=${version//\//-}" >> "$GITHUB_ENV"
@@ -125,7 +145,7 @@ jobs:
           sha256sum open-arcade-loader-win64.zip > open-arcade-loader-win64.zip.sha256
 
       - name: Artifact
-        if: github.ref_type != 'tag'
+        if: env.PACKAGE == 'true' && github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
           name: open-arcade-loader-${{ env.VERSION }}
