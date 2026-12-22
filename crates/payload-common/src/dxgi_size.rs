@@ -45,7 +45,7 @@ pub fn init() {
     // off the screen: native DXGI fails their full screen state, Mario Party Challenge World's
     // satellite stopped at "resresetDevice() fullscreen SetFullscreenState"; Wine accepts it)
     let split = native_split();
-    if (desktop_override().is_some() || crate::screenshot::borderless() || frame_period().is_some() || trace() || split) && !HOOKED.swap(true, Ordering::AcqRel) {
+    if (desktop_override().is_some() || max_modes().is_some() || crate::screenshot::borderless() || frame_period().is_some() || trace() || split) && !HOOKED.swap(true, Ordering::AcqRel) {
         std::thread::spawn(hook_factory);
     }
 }
@@ -76,6 +76,130 @@ fn hook_gamma(factory: P) {
     }
     let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(vt(adapter, 2)) };
     unsafe { release(adapter) };
+}
+
+/// `WAL_DXGI_MAX_MODES`: the most display modes an output lists to the game.
+fn max_modes() -> Option<usize> {
+    static MAX: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    *MAX.get_or_init(|| std::env::var("WAL_DXGI_MAX_MODES").ok().and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0))
+}
+
+static MODE_LIST: AtomicUsize = AtomicUsize::new(0);
+
+/// `IDXGIOutput::GetDisplayModeList` (one vtable for every output, through the first adapter's
+/// first output) answering at most [`max_modes`] modes. Mario Party Challenge World copies its
+/// output's modes into a table of 256 with no bound (0x62f5b8 in the satellite, 0x580b58 in the
+/// center): a Windows 11 PC's monitor listing more (one per refresh rate) wrote past the table,
+/// over its count, the satellite crashed at start (access violation at 0x62f5e3).
+fn hook_mode_list(factory: P, max: usize) {
+    let vt = |o: P, i: usize| unsafe { *(*(o as *const *const usize)).add(i) };
+    let mut adapter: P = std::ptr::null_mut();
+    let enum_adapters: unsafe extern "system" fn(P, u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(vt(factory, 7)) };
+    if unsafe { enum_adapters(factory, 0, &mut adapter) } < 0 || adapter.is_null() {
+        log!("dxgi size: no adapter for the display modes");
+        return;
+    }
+    let mut output: P = std::ptr::null_mut();
+    let enum_outputs: unsafe extern "system" fn(P, u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(vt(adapter, 7)) };
+    if unsafe { enum_outputs(adapter, 0, &mut output) } >= 0 && !output.is_null() {
+        hook_slot(output, 8, mode_list as *const () as usize, &MODE_LIST);
+        log!("dxgi size: display modes listed {max} at most");
+        let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(vt(output, 2)) };
+        unsafe { release(output) };
+    } else {
+        log!("dxgi size: no output for the display modes");
+    }
+    let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(vt(adapter, 2)) };
+    unsafe { release(adapter) };
+}
+
+/// `DXGI_MODE_DESC`: width, height, refresh rate (numerator, denominator), format, scanline
+/// ordering, scaling.
+type ModeDesc = [u32; 7];
+
+/// At most `max` modes: over it, one per size (its refresh rate nearest 60 Hz), then the
+/// largest sizes (DXGI lists them from the smallest).
+fn capped_modes(modes: &[ModeDesc], max: usize) -> Vec<ModeDesc> {
+    if modes.len() <= max {
+        return modes.to_vec();
+    }
+    let distance = |m: &ModeDesc| if m[3] == 0 { f64::MAX } else { (m[2] as f64 / m[3] as f64 - 60.0).abs() };
+    let mut kept: Vec<ModeDesc> = Vec::new();
+    for m in modes {
+        match kept.iter_mut().find(|k| k[0] == m[0] && k[1] == m[1]) {
+            Some(k) if distance(m) < distance(k) => *k = *m,
+            Some(_) => {}
+            None => kept.push(*m),
+        }
+    }
+    let skip = kept.len().saturating_sub(max);
+    kept.split_off(skip)
+}
+
+unsafe extern "system" fn mode_list(output: P, format: u32, flags: u32, count: *mut u32, desc: *mut ModeDesc) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, u32, u32, *mut u32, *mut ModeDesc) -> HRESULT = unsafe { std::mem::transmute(MODE_LIST.load(Ordering::Relaxed)) };
+    let Some(max) = max_modes() else { return unsafe { orig(output, format, flags, count, desc) } };
+    if count.is_null() {
+        return unsafe { orig(output, format, flags, count, desc) };
+    }
+    // the whole list, then the part the game is given
+    let mut n = 0u32;
+    let hr = unsafe { orig(output, format, flags, &mut n, std::ptr::null_mut()) };
+    if hr < 0 {
+        return hr;
+    }
+    let mut all = vec![[0u32; 7]; n as usize];
+    let hr = if n == 0 { hr } else { unsafe { orig(output, format, flags, &mut n, all.as_mut_ptr()) } };
+    if hr < 0 {
+        return hr;
+    }
+    all.truncate(n as usize);
+    let modes = capped_modes(&all, max);
+    if modes.len() < all.len() {
+        static LOGGED: AtomicBool = AtomicBool::new(false);
+        if !LOGGED.swap(true, Ordering::Relaxed) {
+            log!("dxgi size: {} display modes (format {format}) -> {} given to the game", all.len(), modes.len());
+        }
+    }
+    if desc.is_null() {
+        unsafe { *count = modes.len() as u32 };
+        return 0;
+    }
+    let room = unsafe { *count } as usize;
+    let given = room.min(modes.len());
+    unsafe {
+        std::ptr::copy_nonoverlapping(modes.as_ptr(), desc, given);
+        *count = given as u32;
+    }
+    // DXGI_ERROR_MORE_DATA
+    if given < modes.len() { 0x887a0003u32 as i32 } else { 0 }
+}
+
+#[cfg(test)]
+mod mode_cap_tests {
+    use super::capped_modes;
+
+    fn mode(w: u32, h: u32, hz: u32) -> [u32; 7] {
+        [w, h, hz * 1000, 1000, 28, 0, 0]
+    }
+
+    #[test]
+    fn short_lists_kept() {
+        let modes = vec![mode(640, 480, 60), mode(640, 480, 144)];
+        assert_eq!(capped_modes(&modes, 256), modes);
+    }
+
+    #[test]
+    fn one_per_size_nearest_60_then_largest() {
+        let mut modes = Vec::new();
+        for (w, h) in [(640, 480), (1280, 720), (1920, 1080)] {
+            for hz in [50, 59, 120, 240] {
+                modes.push(mode(w, h, hz));
+            }
+        }
+        assert_eq!(capped_modes(&modes, 3), vec![mode(640, 480, 59), mode(1280, 720, 59), mode(1920, 1080, 59)]);
+        assert_eq!(capped_modes(&modes, 2), vec![mode(1280, 720, 59), mode(1920, 1080, 59)]);
+    }
 }
 
 static UNUSED_GAMMA: AtomicUsize = AtomicUsize::new(0);
@@ -215,6 +339,9 @@ fn hook_factory() {
     hook_slot(factory, 15, create_swap_chain_hwnd as *const () as usize, &CREATE_SWAP_CHAIN_HWND);
     if native_split() {
         hook_gamma(factory);
+    }
+    if let Some(max) = max_modes() {
+        hook_mode_list(factory, max);
     }
     let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(*(*(factory as *const *const usize)).add(2)) };
     unsafe { release(factory) };
