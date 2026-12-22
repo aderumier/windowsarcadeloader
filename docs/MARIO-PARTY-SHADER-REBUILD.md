@@ -154,6 +154,10 @@ constructor (0x73d080), which reflects them.
   = (2 / width, -2 / height, -1, 1) (0x894c60), slot 706 = the sprite's row-major world matrix
   (0x600710). Pass 0 untextured screen-space shapes, pass 1 sprites with tGUIBaseMap. "_ID"
   GUI textures (BC3) hold luminance in alpha, Cr in red, Cb in blue (BT.601), opacity in green.
+  The TGUI passes name no blend state: a pass's blend slot, when not 0, replaces the draw's
+  (0x7ded40 center), and each sprite picks its own from the 2D blend-mode table (0x551470 center,
+  0x5ffc80 satellite, slots 371..402 BSDefault, BSBlendAlpha, BSAdd, ...): the effect glows are
+  additive textures on an opaque black ground (black squares and stars when alpha blended).
 
 Research switches (payload log): `WAL_TYPEX_MTSHADER_TRACE` (draw parameters per technique),
 `WAL_TYPEX_MTSHADER_SHOT=<s>` (back buffer BMP beside the exe), `WAL_TYPEX_MTSHADER_D3DLOG=<frame>`

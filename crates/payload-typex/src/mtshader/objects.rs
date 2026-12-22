@@ -60,8 +60,26 @@ const NAMES: &[(u16, &str)] = &[
     (361, "SSLinear"),
     (368, "SSLinearMipPoint"),
     (372, "BSSolid"),
+    // the 2D blend modes (table 0xbd5d08: primitives, GUI), names found by their crc
+    (371, "BSDefault"),
     (374, "BSBlendAlpha"),
+    (377, "BSBlendInvAlpha"),
+    (378, "BSAdd"),
+    (379, "BSMul"),
     (380, "BSAddAlpha"),
+    (381, "BSAddInvAlpha"),
+    (382, "BSBlendFactor"),
+    (383, "BSBlendFactorAlpha"),
+    (384, "BSMax"),
+    (390, "BSRGBWrite"),
+    (395, "BSAddColor"),
+    (396, "BSBlendColor"),
+    (397, "BSRevSubAlpha"),
+    (398, "BSRevSubInvAlpha"),
+    (399, "BSRevSubBlendAlpha"),
+    (400, "BSRevSubColor"),
+    (401, "BSRevSubBlendColor"),
+    (402, "BSRevSub"),
     (422, "DSDefault"),
     (423, "DSZTestWrite"),
     (425, "DSZTest"),
@@ -538,7 +556,12 @@ fn layout(name: &str) -> Option<Kind> {
 const SAMPLER_LINEAR: u32 = 7;
 
 fn blend(name: &str) -> Kind {
-    // engine blend factor indices: 0 zero, 1 one, 4 src alpha, 5 inv src alpha; op 0 add
+    // nDraw::BLEND_DESC (BlendState::BlendState 0xa52960): bits0 alpha to coverage 1, enables
+    // << 1 (8), source factor << 9 (8), destination << 17 (8), op << 25; bits1 alpha source
+    // factor, destination << 8, op << 16. Factors index D3D11_BLEND from ZERO (0 zero, 1 one,
+    // 2 src color, 3 inv src color, 4 src alpha, 5 inv src alpha, 6 dest alpha, 7 inv dest alpha,
+    // 8 dest color, 9 inv dest color), ops D3D11_BLEND_OP from ADD (0 add, 1 subtract, 2 reverse
+    // subtract, 3 min, 4 max).
     // BSMRTWrite<RT0..RT3>: no blending, the render targets whose digit is 1 written
     if let Some(bits) = name.strip_prefix("BSMRTWrite") {
         let mut masks = [0u8; 8];
@@ -547,12 +570,58 @@ fn blend(name: &str) -> Kind {
         }
         return Kind::Blend { bits0: 0, bits1: 0, masks };
     }
-    let (src, dest) = match name {
-        n if n.contains("NoBlend") || n == "BSSolid" => return Kind::Blend { bits0: 0, bits1: 0, masks: [0x0F; 8] },
-        n if n.starts_with("BSAdd") || n.starts_with("BSBlendAdd") => (4, 1),
-        _ => (4, 5),
+    if name.contains("NoBlend") || name == "BSSolid" || name == "BSDefault" {
+        return Kind::Blend { bits0: 0, bits1: 0, masks: [0x0F; 8] };
+    }
+    if name == "BSRGBWrite" {
+        return Kind::Blend { bits0: 0, bits1: 0, masks: [0x07; 8] };
+    }
+    let (src, dest, op) = match name {
+        // the 2D modes outside the BSBlend<op> family
+        "BSBlendInvAlpha" => (5, 4, 0),
+        "BSMul" => (8, 0, 0),
+        "BSAddInvAlpha" => (5, 1, 0),
+        "BSBlendFactor" => (11, 12, 0),
+        "BSBlendFactorAlpha" => (4, 12, 0),
+        "BSBlendColor" => (2, 3, 0),
+        "BSRevSubInvAlpha" => (5, 1, 2),
+        _ => blend_factors(name),
     };
-    Kind::Blend { bits0: 0xFF << 1 | src << 9 | dest << 17, bits1: 1 | 5 << 8, masks: [0x0F; 8] }
+    // "RGB" states leave the target's alpha
+    let mask = if name.ends_with("RGB") { 0x07 } else { 0x0F };
+    Kind::Blend { bits0: 0xFF << 1 | src << 9 | dest << 17 | op << 25, bits1: 1 | 5 << 8, masks: [mask; 8] }
+}
+
+/// Source factor, destination factor and op of a blend state named by the MT Framework
+/// convention `BSBlend<op>[Blend]<source>[RGB]`: op Add, RevSub, Min, Max (none: blending);
+/// source Alpha (times its alpha), Color (as is), DestColor / DestAlpha (times the target);
+/// a second "Blend" also fades the target by the source's alpha.
+fn blend_factors(name: &str) -> (u32, u32, u32) {
+    const ONE: u32 = 1;
+    const SRC_ALPHA: u32 = 4;
+    const INV_SRC_ALPHA: u32 = 5;
+    const DEST_ALPHA: u32 = 6;
+    const DEST_COLOR: u32 = 8;
+    let n = name.strip_prefix("BS").unwrap_or(name);
+    let n = n.strip_prefix("Blend").unwrap_or(n).trim_end_matches("RGB");
+    let Some((op, rest)) = [("RevSub", 2), ("Add", 0), ("Min", 3), ("Max", 4)].iter().find_map(|&(p, op)| n.strip_prefix(p).map(|r| (op, r))) else {
+        // BlendAlpha, BlendBlendAlpha, others: blending
+        return (SRC_ALPHA, INV_SRC_ALPHA, 0);
+    };
+    if op == 3 || op == 4 {
+        return (ONE, ONE, op);
+    }
+    let (fade, source) = match rest.strip_prefix("Blend") {
+        Some(s) => (true, s),
+        None => (false, rest),
+    };
+    let src = match source {
+        "Color" | "" => ONE,
+        "DestColor" => DEST_COLOR,
+        "DestAlpha" => DEST_ALPHA,
+        _ => SRC_ALPHA,
+    };
+    (src, if fade { INV_SRC_ALPHA } else { ONE }, op)
 }
 
 fn depth(name: &str) -> Kind {
@@ -646,11 +715,13 @@ pub fn objects() -> Vec<Object> {
     // depth enable | write << 1 | func << 2 (index 7: always)
     v[DS_CLEAR as usize] = Object { name: "DSWalClear".into(), kind: Kind::DepthStencil { bits0: 1 | 1 << 1 | 7 << 2, bits1: 0 } };
     v[BS_UNDER as usize] = Object { name: "BSWalUnder".into(), kind: Kind::Blend { bits0: 0xFF << 1 | 1 << 9 | 4 << 17, bits1: 1 | 5 << 8, masks: [0x0F; 8] } };
-    // 2D techniques: no culling, no depth; the GUI alpha blended
+    // 2D techniques: no culling, no depth. The GUI passes name no blend state: a pass's blend
+    // replaces the draw's (0x7ded40), and each sprite sets its own from the 2D blend-mode table
+    // (0x551470: alpha, additive glows, ...)
     for o in v.iter_mut() {
         let blend = match o.name.as_str() {
             "TSystem" => 372,
-            "TGUI" => 374,
+            "TGUI" => 0,
             _ => continue,
         };
         let system = o.name == "TSystem";
