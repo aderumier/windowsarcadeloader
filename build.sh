@@ -27,6 +27,8 @@ install_file() {
 }
 mkdir -p dist/payloads
 install_file "target/$PROFILE/arcade-loader" dist/arcade-loader
+# the kernel mount helper (sudo) of the game images, next to the launcher
+install_file tools/linux/squashfs-mount dist/squashfs-mount
 if [ -n "$WINDOWS_LAUNCHER" ]; then
     install_file "target/x86_64-pc-windows-gnu/$PROFILE/arcade-loader.exe" dist/arcade-loader.exe
 fi

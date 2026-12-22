@@ -4,9 +4,13 @@
 //! configgen does: `<saves>/<image folder name>/<image name>/{upper,work}` (Batocera:
 //! `/userdata/saves/<system>/<image name>`, the same save data).
 //!
-//! As root: kernel squashfs (loop) and overlayfs mounts. Else FUSE: squashfuse and
-//! fuse-overlayfs, the image's files shown as the user's (`squash_to_uid`/`gid`: files of
-//! another owner could not be copied up).
+//! As root: kernel squashfs (loop) and overlayfs mounts. Else the same kernel mounts through
+//! `sudo -n <launcher folder>/squashfs-mount` (`tools/linux/squashfs-mount`: FUSE made
+//! Magician's Dead's boot over 2 minutes instead of 35 s, its 32,000 loose files looked up
+//! through two user-space daemons), unless `WAL_KERNEL_MOUNT=0` (the launcher's environment). When sudo refuses, the
+//! helper is missing or the image has files of another owner: FUSE, squashfuse (`squashfuse_ll`
+//! when installed) and fuse-overlayfs, the image's files shown as the user's
+//! (`squash_to_uid`/`gid`: files of another owner could not be copied up).
 
 use std::fs::File;
 use std::io::{BufReader, Read};
@@ -77,6 +81,8 @@ pub struct Mount {
     lower: PathBuf,
     merged: PathBuf,
     fuse: bool,
+    /// Mounted by the sudo helper (`squashfs-mount`), unmounted by it.
+    helper: Option<PathBuf>,
 }
 
 #[cfg(unix)]
@@ -124,6 +130,43 @@ fn overlay_options(lower: &Path, upper: &Path, work: &Path) -> String {
     format!("lowerdir={},upperdir={},workdir={}", esc(lower), esc(upper), esc(work))
 }
 
+/// `squashfuse_ll` (the low-level, multithreaded FUSE API: faster lookups) when installed, else
+/// `squashfuse`.
+#[cfg(unix)]
+fn squashfuse() -> &'static str {
+    let on_path = |bin: &str| {
+        std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(bin).is_file()))
+    };
+    if on_path("squashfuse_ll") { "squashfuse_ll" } else { "squashfuse" }
+}
+
+/// The kernel mount helper next to the launcher, unless `WAL_KERNEL_MOUNT=0`.
+#[cfg(unix)]
+fn kernel_helper() -> Option<PathBuf> {
+    if std::env::var("WAL_KERNEL_MOUNT").is_ok_and(|v| v.trim() == "0") {
+        return None;
+    }
+    let helper = std::env::current_exe().ok()?.parent()?.join("squashfs-mount");
+    helper.is_file().then_some(helper)
+}
+
+/// `sudo -n <helper> <args>`: whether it succeeded (its error on stderr when it ran).
+#[cfg(unix)]
+fn helper_run(helper: &Path, args: &[&std::ffi::OsStr]) -> std::result::Result<(), String> {
+    let out = Command::new("sudo")
+        .arg("-n")
+        .arg(helper)
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("sudo: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
 fn run(cmd: &mut Command) -> Result<()> {
     let out = cmd.stdin(Stdio::null()).output().with_context(|| format!("running {:?}", cmd.get_program()))?;
     if !out.status.success() {
@@ -161,16 +204,34 @@ impl Mount {
         let save = save_dir(&image, saves, suffix);
         let (upper, work) = (save.join("upper"), save.join("work"));
         let fuse = !is_root();
-        // left mounted by a launcher that was killed
+        let helper = if fuse { kernel_helper() } else { None };
+        // left mounted by a launcher that was killed (the helper's kernel mounts too)
+        if let Some(h) = &helper {
+            let _ = helper_run(h, &["umount".as_ref(), merged.as_os_str(), lower.as_os_str()]);
+        }
         unmount(&merged, fuse);
         unmount(&lower, fuse);
+        // the kernel overlay's own work folder: it leaves root-owned entries in it, which
+        // fuse-overlayfs could not use
+        let kwork = save.join("kwork");
         for d in [&lower, &merged, &upper, &work] {
             std::fs::create_dir_all(d).with_context(|| format!("creating {}", d.display()))?;
         }
-        let mount = Mount { lower, merged, fuse };
+        if let Some(h) = &helper {
+            std::fs::create_dir_all(&kwork).with_context(|| format!("creating {}", kwork.display()))?;
+            let args = ["mount".as_ref(), image.as_os_str(), lower.as_os_str(), merged.as_os_str(), upper.as_os_str(), kwork.as_os_str()];
+            match helper_run(h, &args) {
+                Ok(()) => {
+                    eprintln!("launcher: {} mounted on {} (kernel, writes in {})", image.display(), merged.display(), save.display());
+                    return Ok(Mount { lower, merged, fuse: false, helper: helper.clone() });
+                }
+                Err(e) => eprintln!("launcher: no kernel mount ({}), FUSE", if e.is_empty() { "squashfs-mount failed" } else { &e }),
+            }
+        }
+        let mount = Mount { lower, merged, fuse, helper: None };
         let options = overlay_options(&mount.lower, &upper, &work);
         if fuse {
-            run(Command::new("squashfuse").arg(&image).arg(&mount.lower))
+            run(Command::new(squashfuse()).arg(&image).arg(&mount.lower))
                 .context("mounting the image (install squashfuse, or run as root)")?;
             // the image's files as the user's: a non-root overlay cannot copy up a file of
             // another owner (an image packed on a NAS, uid 1026: Dream Raiders' EEPROM)
@@ -212,7 +273,7 @@ impl Mount {
         }
         eprintln!("launcher: {} with an overlay on {} (writes in {})", dir.display(), merged.display(), save.display());
         // (no lower mount of its own: an empty directory, removed with the others)
-        Ok(Mount { lower: base.join("lower"), merged, fuse })
+        Ok(Mount { lower: base.join("lower"), merged, fuse, helper: None })
     }
 
     /// The game dump (writable).
@@ -224,8 +285,14 @@ impl Mount {
 #[cfg(unix)]
 impl Drop for Mount {
     fn drop(&mut self) {
-        unmount(&self.merged, self.fuse);
-        unmount(&self.lower, self.fuse);
+        if let Some(h) = &self.helper {
+            if let Err(e) = helper_run(h, &["umount".as_ref(), self.merged.as_os_str(), self.lower.as_os_str()]) {
+                eprintln!("launcher: unmounting {}: {e}", self.merged.display());
+            }
+        } else {
+            unmount(&self.merged, self.fuse);
+            unmount(&self.lower, self.fuse);
+        }
         let _ = std::fs::remove_dir(&self.merged);
         let _ = std::fs::remove_dir(&self.lower);
         // <image name>, then wal-squashfs when no other image is mounted

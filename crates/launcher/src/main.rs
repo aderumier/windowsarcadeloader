@@ -83,8 +83,10 @@ usage:
       Launch a game. <dump> is a game dump directory holding a <gameid>.windowsloader
       file (the executable path relative to the dump root), that file, or the dump packed
       as a SquashFS image (<name>.squashfs, mounted with an overlay for its writes in
-      squashfs_saves/<image folder>/<name>: squashfuse and fuse-overlayfs, or root). The game id
-      selects systemprofiles/<system>/<gameid>.yaml, merged with userprofiles/.
+      squashfs_saves/<image folder>/<name>: the kernel's squashfs and overlayfs through
+      sudo -n squashfs-mount next to the launcher, else squashfuse and fuse-overlayfs, or
+      root). The game id selects systemprofiles/<system>/<gameid>.yaml, merged with
+      userprofiles/.
       --root: where systemprofiles/ is (default: the current directory, else next to
       the launcher). --profile merges a YAML layer last (frontend options, e.g. reshade:
       false), repeatable. --input-script replays timed virtual stick inputs

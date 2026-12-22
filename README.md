@@ -29,6 +29,13 @@ launcher ([docs/LINUXLOADER-INTEGRATION.md](docs/LINUXLOADER-INTEGRATION.md), in
   mounted by `mount.exe` (WinFsp), a dump's own DLLs are used first (no DXVK or d7vk), the
   loader's runtimes and codecs stay in its folder (nothing installed in Windows). See
   [docs/IMPLEMENTATION.md §5.6](docs/IMPLEMENTATION.md).
+* SquashFS game images on Linux: the kernel's squashfs and overlayfs (fast: Magician's Dead
+  boots in 30 s, 2+ min through FUSE) through `squashfs-mount`, installed next to the launcher
+  and run with `sudo -n`. It needs a sudoers rule for that file, kept root-owned (a rule naming
+  a file the user can write is root for that user), e.g. `/etc/sudoers.d/openarcadeloader`:
+  `<user> ALL=(root) NOPASSWD: /opt/openarcadeloader/squashfs-mount`. Without one (or
+  `WAL_KERNEL_MOUNT=0`, or an image whose files belong to another user), FUSE: squashfuse
+  (squashfuse_ll when installed) and fuse-overlayfs.
 * Regression test: `tools/regression.py` (see its header), then `tools/gamelist.py` to refresh
   the list below
 * Documentation: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) (implementation),

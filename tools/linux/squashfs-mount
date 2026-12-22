@@ -1,0 +1,65 @@
+#!/bin/sh
+# squashfs-mount: a game image mounted with the kernel's squashfs and overlayfs for a user launcher
+# (sudo), instead of FUSE (squashfuse + fuse-overlayfs: every lookup through two user-space
+# daemons; Magician's Dead's 32,000 loose files took its boot from 35 s to over 2 minutes).
+# arcade-loader runs `sudo -n <its folder>/squashfs-mount ...` and mounts with FUSE when that fails.
+#
+#   squashfs-mount mount <image.squashfs> <lower> <merged> <upper> <work>
+#   squashfs-mount umount <dir>...
+#
+# The folders are the launcher's (created by it, owned by the calling user, no symbolic link
+# on the way). The image's files must all belong to the user: kernel squashfs cannot show
+# them as the user's (fuse-overlayfs' squash_to_uid), and a file of another owner copied up
+# by the overlay could not be written by the game (an image packed on a NAS, uid 1026): exit
+# 3, unmounted, the launcher uses FUSE.
+#
+# sudo: a rule for this file (or the user's NOPASSWD: ALL). A rule naming it where the user can
+# write is a root rule for that user: install the rule's copy root-owned elsewhere if it
+# matters.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+uid=${SUDO_UID:?run through sudo}
+user=$(getent passwd "$uid" | cut -d: -f1)
+
+fail() { echo "squashfs-mount: $*" >&2; exit 2; }
+
+# a folder of the user, given by its real path (no symbolic link to follow)
+own_dir() {
+    [ -d "$1" ] && [ ! -L "$1" ] || fail "$1: not a folder"
+    [ "$(realpath -e -- "$1")" = "$1" ] || fail "$1: not a real path"
+    [ "$(stat -c %u -- "$1")" = "$uid" ] || fail "$1: not owned by $user"
+}
+
+case ${1:-} in
+mount)
+    [ $# -eq 6 ] || fail "usage: mount <image> <lower> <merged> <upper> <work>"
+    img=$(realpath -e -- "$2")
+    lower=$3 merged=$4 upper=$5 work=$6
+    case $img in *.squashfs) ;; *) fail "$img: not a .squashfs";; esac
+    [ -f "$img" ] || fail "$img: not a file"
+    runuser -u "$user" -- test -r "$img" || fail "$img: not readable by $user"
+    for d in "$lower" "$merged" "$upper" "$work"; do own_dir "$d"; done
+    mount -t squashfs -o ro,nosuid,nodev,loop -- "$img" "$lower"
+    if [ -n "$(find "$lower" ! -uid "$uid" -print -quit)" ]; then
+        umount "$lower"
+        echo "squashfs-mount: $img has files of another owner" >&2
+        exit 3
+    fi
+    esc() { printf '%s' "$1" | sed 's/,/\\,/g'; }
+    if ! mount -t overlay overlay -o "nosuid,nodev,lowerdir=$(esc "$lower"),upperdir=$(esc "$upper"),workdir=$(esc "$work")" "$merged"; then
+        umount "$lower"
+        exit 2
+    fi
+    ;;
+umount)
+    shift
+    for d in "$@"; do
+        own_dir "$d"
+        if mountpoint -q -- "$d"; then
+            # a process the game left can keep it busy for a moment: detach it lazily then
+            umount -- "$d" 2>/dev/null || umount -l -- "$d"
+        fi
+    done
+    ;;
+*) fail "usage: squashfs-mount mount <image> <lower> <merged> <upper> <work> | umount <dir>...";;
+esac

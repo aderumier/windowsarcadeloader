@@ -97,7 +97,7 @@ jobs:
           # Linux / Batocera (Windows and Linux loader games)
           dir=staging-linux/openarcadeloader
           mkdir -p "$dir/linuxloader"
-          cp dist/arcade-loader tools/batocera/arcade-loader-gui tools/batocera/icon.png "$dir/"
+          cp dist/arcade-loader dist/squashfs-mount tools/batocera/arcade-loader-gui tools/batocera/icon.png "$dir/"
           cp -r dist/payloads "$dir/payloads"
           cp -r systemprofiles "$dir/systemprofiles"
           cp tools/batocera/launcher-openarcadeloader.yaml "$dir/launcher.yaml"
