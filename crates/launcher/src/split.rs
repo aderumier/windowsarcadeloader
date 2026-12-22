@@ -203,7 +203,7 @@ pub fn player_frame(profile: &Profile, mut frame: InputFrame, n: Option<u8>) -> 
 }
 
 /// The buttons the mouse brings to the screen it points at (`overlay`): the touch (Mario Party's
-/// satellites: `b8`) and the coin.
+/// satellites: `b8`); its coin goes to every seat.
 const MOUSE_BUTTONS: u32 = wal_protocol::button::B8 | wal_protocol::button::COIN;
 
 /// `overlay` with `splitscreen_seats`: player 1's mouse (its pointer, the whole screen) on the
@@ -245,6 +245,8 @@ fn overlay_mouse(profile: &Profile, n: u8, frame: &mut InputFrame, mouse: &wal_p
         if first + s == 0 {
             p.buttons &= !MOUSE_BUTTONS;
         }
+        // the coin (the right click) to every seat
+        p.buttons |= mouse.buttons & wal_protocol::button::COIN;
         if in_row && s == seat {
             p.buttons |= mouse.buttons & MOUSE_BUTTONS;
             p.axes[Axis::LeftX as usize] = to(local_x);
@@ -943,6 +945,13 @@ mod tests {
         assert_eq!(three.players[1].buttons & button::B8, button::B8);
         assert_eq!(three.players[0].buttons & button::B8, 0);
         assert!(three.players[1].axes[Axis::LeftX as usize].abs() < 3 && three.players[1].axes[Axis::LeftY as usize].abs() < 3);
+        // the right click's coin: every seat of every satellite
+        let mut c = InputFrame::default();
+        c.players[0].buttons = button::COIN;
+        for n in [2, 3] {
+            let f = player_frame(&p, c, Some(n));
+            assert!(f.players[0].pressed(button::COIN) && f.players[1].pressed(button::COIN), "instance {n}");
+        }
     }
 
     #[test]
