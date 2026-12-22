@@ -283,7 +283,8 @@ fn real_main() -> Result<()> {
             };
             let suffix = split::suffix(args.split_instance);
             if !squashfs::is_image(image) {
-                if suffix.is_empty() {
+                // (Windows: each instance's run directory is its own, `split::apply`'s prefix)
+                if suffix.is_empty() || cfg!(windows) {
                     return run(&instance(load()?), &opts, script);
                 }
                 // a later split screen instance: the dump folder's writes of its own
