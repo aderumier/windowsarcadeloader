@@ -1,4 +1,4 @@
-//! Mario Party Fushigi no Challenge World (Capcom MT Framework, D3D11): the shader package and
+//! Mario Party Challenge World (Capcom MT Framework, D3D11): the shader package and
 //! shaders its dump lacks (zero-filled files), rebuilt by the payload
 //! (docs/MARIO-PARTY-SHADER-REBUILD.md).
 //!

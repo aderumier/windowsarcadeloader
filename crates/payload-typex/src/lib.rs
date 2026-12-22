@@ -11,8 +11,8 @@
 //! * Block King Ball Shooter's touch sensor driver (`WAL_TYPEX_LSDRV`, `touch.rs`).
 //! * The medal games' TXE001 backup SRAM board (`TxedLap.dll` imports, `sram.rs`).
 //! * Medal I/O board on a serial port (`WAL_TYPEX_MEDAL_PORT`, `medal.rs`).
-//! * Mario Party Fushigi no Challenge World's satellite I/O board (`WAL_TYPEX_MPR_IO_PORT`, `mprio.rs`)
-//! * Mario Party Fushigi no Challenge World's roulette balls drawn over the center (`mprball.rs`)
+//! * Mario Party Challenge World's satellite I/O board (`WAL_TYPEX_MPR_IO_PORT`, `mprio.rs`)
+//! * Mario Party Challenge World's roulette balls drawn over the center (`mprball.rs`)
 //!   and its center PC's backup board (`WAL_TYPEX_ZEND_BACKUP`, `zendbackup.rs`).
 //! * Steering (wheel motor) board of driving games on a serial port (`WAL_TYPEX_WHEEL_PORT`,
 //!   `wheel.rs`).
@@ -33,7 +33,7 @@
 //! * Taito's Half-Life 2 arcade framework's settings, free play, controls (`WAL_TYPEX_HL2AC`,
 //!   `hl2ac.rs`), NESYS card play with the launcher's NESiCA card (`hl2nesys.rs`).
 //! * Capcom MT Framework games whose dump lost the shader package and shader caches
-//!   (`WAL_TYPEX_MTSHADER`, `mtshader`): rebuilt (Mario Party Fushigi no Challenge World).
+//!   (`WAL_TYPEX_MTSHADER`, `mtshader`): rebuilt (Mario Party Challenge World).
 //! * The cabinet's program switcher (`WAL_TYPEX_SWITCHER`, `switcher.rs`): game <-> test menu
 //!   through the launcher.
 

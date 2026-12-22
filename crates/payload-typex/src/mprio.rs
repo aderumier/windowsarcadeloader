@@ -1,4 +1,4 @@
-//! Satellite I/O board of Mario Party Fushigi no Challenge World (`WAL_TYPEX_MPR_IO_PORT`, COM1).
+//! Satellite I/O board of Mario Party Challenge World (`WAL_TYPEX_MPR_IO_PORT`, COM1).
 //!
 //! Text protocol, lines ending with LF, one frame each way per poll. The game
 //! (`cMprSatelliteMechaSerial`) sends `/S`, then once set up `LP:<a>,<b>` (lamps),

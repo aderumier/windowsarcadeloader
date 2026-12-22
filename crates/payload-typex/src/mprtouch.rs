@@ -1,4 +1,4 @@
-//! Mario Party Fushigi no Challenge World's satellite touch screen (`MPRSatellite.exe`): Windows
+//! Mario Party Challenge World's satellite touch screen (`MPRSatellite.exe`): Windows
 //! touches (`RegisterTouchWindow`, `WM_TOUCH`, `GetTouchInputInfo`), none under Wine. The game's
 //! touch functions are `wm_touch_screen`'s: each seat's
 //! mouse or gun touches while its `b8` is held (`b1` is the seat's jump button), the touchpad's
