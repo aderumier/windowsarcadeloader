@@ -1,0 +1,43 @@
+# Monopoly Arcade (PlayMechanix / Raw Thrills, 2015) - template, override values in
+# userprofiles/linuxloader/monopoly-arcade.yaml.
+# Run by the Linux loader (1920x1080), its input through the launcher
+# (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: Monopoly Arcade
+
+env:
+  # a wide picture stretched over a 4:3 screen (1: letterboxed; Batocera's KEEP ASPECT RATIO)
+  WAL_KEEP_ASPECT_RATIO: "0"
+
+linuxloader:
+  ini:
+    Display:
+      # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on
+      KEEP_ASPECT_RATIO: "{WAL_KEEP_ASPECT_RATIO}"
+
+# The spinner (rtMono.c): left / right (arrows, d-pad) push it a notch, held it spins, let go it
+# coasts down and the dice roll; the pads' left stick (lx) spins it as hard as it is pushed.
+# b1 or Start is the START button; Page Up / Down the volume.
+input:
+  stick_as_dpad: false
+  keyboard:
+    p1:
+      KEY_PAGEUP: up
+      KEY_PAGEDOWN: down
+
+# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names); the left
+# stick is read by the spinner itself
+native_map:
+  b1: Button1
+  up: Up
+  down: Down
+  left: Left
+  right: Right
+
+controls:
+  left: Spinner (left)
+  right: Spinner (right)
+  lx: Spinner (spin)
+  b1: Start
+  up: Volume up
+  down: Volume down
