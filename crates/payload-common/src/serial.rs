@@ -840,7 +840,7 @@ accept_on_port! {
 }
 
 /// `GetCommProperties` on an emulated port: an RS-232 port with 64 KB queues (Mario Party
-/// Fushigi no Challenge World's center closes a port whose current receive queue is smaller than
+/// Challenge World's center closes a port whose current receive queue is smaller than
 /// the one it asked `SetupComm` for).
 unsafe extern "system" fn get_comm_properties(h: P, prop: *mut u32) -> i32 {
     if !is_fake(h) {

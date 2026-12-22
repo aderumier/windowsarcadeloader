@@ -1,4 +1,4 @@
-//! Mario Party Fushigi no Challenge World's roulette balls, drawn over the center's picture.
+//! Mario Party Challenge World's roulette balls, drawn over the center's picture.
 //!
 //! The cabinet's roulette is a physical wheel under the center screen: the game draws only the
 //! turning ring of character tiles; the wheel has a hole inside each tile and the real ball

@@ -1,5 +1,5 @@
 # Work in progress: generator of a replacement MT Framework shader package (rShader2,
-# ShaderPackage.mfx) for Mario Party Fushigi no Challenge World, whose dump has it zero-filled.
+# ShaderPackage.mfx) for Mario Party Challenge World, whose dump has it zero-filled.
 # Not a workspace member: cargo run --manifest-path tools/mfxgen/Cargo.toml -- <out.mfx>
 [package]
 name = "mfxgen"

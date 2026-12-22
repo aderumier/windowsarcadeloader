@@ -1,4 +1,4 @@
-//! The objects of Mario Party Fushigi no Challenge World's shader package: slot (index) and name
+//! The objects of Mario Party Challenge World's shader package: slot (index) and name
 //! of every object the game's code or its materials (`.mrl`) refer to by handle
 //! (`crc20(name) << 12 | index`). Names come from the handles: the names of the engine's shader
 //! library whose crc matched (strings of the game's executables). Other slots get placeholders.

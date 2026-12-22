@@ -1,4 +1,4 @@
-//! Mario Party Fushigi no Challenge World's second screen. With `/multidisplay` (or
+//! Mario Party Challenge World's second screen. With `/multidisplay` (or
 //! `-multidisplay`) on its command line the game opens a second window, "SubDisplay" (the
 //! center's roulette screen, owned by the main window), and gives it a Direct3D 11 swap chain of
 //! its own when the adapter has a second output (`IDXGIAdapter::EnumOutputs(1)`, the swap chain

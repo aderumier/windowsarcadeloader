@@ -1,4 +1,4 @@
-# Mario Party Fushigi no Challenge World: rebuilding the shader package
+# Mario Party Challenge World: rebuilding the shader package
 
 Work in progress. The dump (`games/typex/Mario Party`) has `MPR/nativeDX11/system/shader/ShaderPackage.mfx`
 zero-filled, as well as the shader caches (`sc/DX11/*.spkg`, `*.sch`) and `sa/DX11/*.arc`. Without the

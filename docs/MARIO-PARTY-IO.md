@@ -1,4 +1,4 @@
-# Mario Party Fushigi no Challenge World: cabinet I/O
+# Mario Party Challenge World: cabinet I/O
 
 The cabinet is a center PC (`MPRCenter.exe`, the medal field's screen and mechanics) and
 satellite PCs (`MPRSatellite.exe`, two seats each), linked by the MT network (UDP 10001,

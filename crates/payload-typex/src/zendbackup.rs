@@ -1,5 +1,5 @@
-//! Capcom's backup board library (`backupca.dll`, `WAL_TYPEX_ZEND_BACKUP`): Mario Party Fushigi
-//! no Challenge World's center PC.
+//! Capcom's backup board library (`backupca.dll`, `WAL_TYPEX_ZEND_BACKUP`): Mario Party
+//! Challenge World's center PC.
 //!
 //! `backupca.dll` drives the board (`zendctl.dll`, `\\.\BACKUP-CA2x`): its SRAM in 32-bit words
 //! (`BKUP_ZEN::zenMemRead32 / zenMemWrite32(value, index)`), a watchdog (`BKUP_WDT`), the DIP

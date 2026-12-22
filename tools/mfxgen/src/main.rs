@@ -1,4 +1,4 @@
-//! Writes the shader package the Mario Party Fushigi no Challenge World payload generates
+//! Writes the shader package the Mario Party Challenge World payload generates
 //! (`crates/payload-typex/src/mtshader`), for tests on Linux: `mfxgen <out.mfx>`.
 
 #[path = "../../../crates/payload-typex/src/mtshader/mfx.rs"]
