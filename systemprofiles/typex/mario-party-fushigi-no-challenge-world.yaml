@@ -20,8 +20,13 @@ env:
   # the center (no input of its own) stalled while another window had the focus: the network
   # never started, the satellite stopped at error 4010 NETWORK TIMEOUT
   WAL_DESKTOP_ACTIVE: "1"
-  # split screen: the center (instance 1, both its screens) and 1 to 3 satellites on this PC
-  WAL_SPLITSCREEN: "off"
+  # split screen: the center (instance 1) and the players' satellite screens on this PC (each
+  # satellite PC has two: its left and right seats); overlay: the satellites' screens in rows,
+  # the roulette over them while a ball rolls (a gamepad's A or the middle mouse button shows or
+  # hides it); with one player: the roulette beside the satellite's screen while a ball rolls
+  WAL_SPLITSCREEN: "overlay"
+  # players: 1, 2 (a satellite PC with both its screens) or 4 (two)
+  WAL_SPLITSCREEN_PLAYERS: "4"
   # the satellites' wide screens (1280x720)
   WAL_SPLITSCREEN_ASPECT: "16:9"
   # the satellite's touch screen: a red dot where the mouse touches (its size in percent of
@@ -37,6 +42,12 @@ env:
 # satellites played by players 1, 2, 3
 splitscreen: true
 splitscreen_playerless: [1]
+# a satellite PC hosts two players: both its screens (`/multidisplay`, side by side: 32:9)
+splitscreen_seats: 2
+splitscreen_seats_args: [/multidisplay]
+splitscreen_seats_env:
+  WAL_SPLITSCREEN_ASPECT: "32:9"
+splitscreen_players: [1, 2, 4]
 splitscreen_exe:
   "1": MPR\MPRCenter.exe
 splitscreen_env:
@@ -58,3 +69,7 @@ input:
   touch: true
   gun:
     BTN_LEFT: b8
+    # the right button inserts a coin (WAL_TYPEX_MPR_MEDALS_PER_COIN medals); the middle one is
+    # the split screen's (`overlay`: shows or hides the roulette, as a gamepad's A)
+    BTN_RIGHT: coin
+    BTN_MIDDLE: none

@@ -187,6 +187,14 @@ pub fn set_touch_window(pick: fn() -> Option<usize>) {
     let _ = PICK.set(pick);
 }
 
+/// A player's touches to a window of their own (Mario Party's satellite with both its screens:
+/// player 2's, the right seat's, to its second window), `None`: the touch window's.
+static PLAYER_WINDOW: std::sync::OnceLock<fn(usize) -> Option<usize>> = std::sync::OnceLock::new();
+
+pub fn set_player_window(pick: fn(usize) -> Option<usize>) {
+    let _ = PLAYER_WINDOW.set(pick);
+}
+
 /// The window the touches go to (see [`TOUCH_PROCS`]), null before the game registered one.
 fn touch_hwnd() -> HWND {
     let picked = PICK.get().and_then(|p| p());
@@ -354,8 +362,8 @@ fn fingers() -> Vec<(u32, (f32, f32))> {
 /// Every 8 ms: the fingers' presses, moves and releases posted as one `WM_TOUCH`.
 fn touch_loop() {
     let name = CONFIG.get().map_or("wmtouch", |c| c.name);
-    // the fingers down at the last message: id, screen point
-    let mut last: Vec<(u32, (i32, i32))> = Vec::new();
+    // the fingers down at the last message of each window: id, screen point
+    let mut last: Vec<(usize, Vec<(u32, (i32, i32))>)> = Vec::new();
     // the fingers the payload took ([`set_intercept`]), until they are lifted
     let mut taken: Vec<u32> = Vec::new();
     loop {
@@ -406,56 +414,85 @@ fn touch_loop() {
         *DOWN.lock().unwrap() = down.clone();
         if INTERCEPT.get().is_some() || INTERCEPT_AT.get().is_some() {
             for &(id, at) in &down {
-                let new = !last.iter().any(|(l, _)| *l == id) && !taken.contains(&id);
+                let new = !last.iter().any(|(_, l)| l.iter().any(|(l, _)| *l == id)) && !taken.contains(&id);
                 if new && (INTERCEPT.get().is_some_and(|f| f()) || INTERCEPT_AT.get().is_some_and(|f| f(id, at))) {
                     log!("{name}: finger {id} taken by the payload");
                     taken.push(id);
                 }
             }
         }
-        let now: Vec<(u32, (i32, i32))> = down
-            .into_iter()
-            .filter(|(id, _)| !taken.contains(id))
-            .map(|(id, (x, y))| {
-                let mut p = POINT { x: (x * cw as f32) as i32, y: (y * ch as f32) as i32 };
-                unsafe { ClientToScreen(hwnd, &mut p) };
-                (id, (p.x, p.y))
-            })
-            .collect();
-        let mut events: Vec<Event> = Vec::new();
-        for &(id, at) in &now {
-            match last.iter().find(|(l, _)| *l == id) {
-                None => events.push((id, TOUCH_DOWN, at.0, at.1)),
-                Some((_, was)) if *was != at => events.push((id, TOUCH_MOVE, at.0, at.1)),
-                Some(_) => {}
+        // each finger's window: a player's own ([`set_player_window`]) or the touch window
+        let window_of = |id: u32| -> HWND {
+            (1..=2)
+                .contains(&id)
+                .then(|| PLAYER_WINDOW.get().and_then(|f| f(id as usize - 1)))
+                .flatten()
+                .filter(|&w| w != 0)
+                .map_or(hwnd, |w| w as HWND)
+        };
+        let mut windows: Vec<usize> = vec![hwnd as usize];
+        for &(id, _) in &down {
+            let w = window_of(id) as usize;
+            if !windows.contains(&w) {
+                windows.push(w);
             }
         }
-        for &(id, at) in &last {
-            if !now.iter().any(|(n, _)| *n == id) {
-                events.push((id, TOUCH_UP, at.0, at.1));
+        for (w, _) in &last {
+            if !windows.contains(w) {
+                windows.push(*w);
             }
         }
-        if events.iter().any(|e| e.1 == TOUCH_DOWN) {
-            *LAST_DOWN.lock().unwrap() = Some(Instant::now());
-        }
-        for e in events.iter().filter(|e| e.1 != TOUCH_MOVE) {
-            log!("{name}: finger {} {} at {:?}", e.0, if e.1 == TOUCH_DOWN { "down" } else { "up" }, (e.2, e.3));
-        }
-        last = now;
-        if events.is_empty() {
-            continue;
-        }
-        events[0].1 |= TOUCH_PRIMARY;
-        let count = events.len();
-        let seq = TOUCH_SEQ.fetch_add(1, Ordering::Relaxed) % TOUCH_SLOTS;
-        {
-            let mut slots = TOUCH_EVENTS.lock().unwrap();
-            if slots.len() < TOUCH_SLOTS {
-                slots.resize(TOUCH_SLOTS, (0, Vec::new()));
+        for w in windows {
+            let whwnd = w as HWND;
+            let (ww, wh) = if whwnd == hwnd { (cw, ch) } else { client_size(whwnd) };
+            let now: Vec<(u32, (i32, i32))> = down
+                .iter()
+                .filter(|(id, _)| !taken.contains(id) && window_of(*id) == whwnd)
+                .map(|&(id, (x, y))| {
+                    let mut p = POINT { x: (x * ww as f32) as i32, y: (y * wh as f32) as i32 };
+                    unsafe { ClientToScreen(whwnd, &mut p) };
+                    (id, (p.x, p.y))
+                })
+                .collect();
+            let before = last.iter().find(|(lw, _)| *lw == w).map(|(_, l)| l.clone()).unwrap_or_default();
+            let mut events: Vec<Event> = Vec::new();
+            for &(id, at) in &now {
+                match before.iter().find(|(l, _)| *l == id) {
+                    None => events.push((id, TOUCH_DOWN, at.0, at.1)),
+                    Some((_, was)) if *was != at => events.push((id, TOUCH_MOVE, at.0, at.1)),
+                    Some(_) => {}
+                }
             }
-            slots[seq] = (unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount() }, events);
+            for &(id, at) in &before {
+                if !now.iter().any(|(n, _)| *n == id) {
+                    events.push((id, TOUCH_UP, at.0, at.1));
+                }
+            }
+            if events.iter().any(|e| e.1 == TOUCH_DOWN) {
+                *LAST_DOWN.lock().unwrap() = Some(Instant::now());
+            }
+            for e in events.iter().filter(|e| e.1 != TOUCH_MOVE) {
+                log!("{name}: finger {} {} at {:?} (window {w:#x})", e.0, if e.1 == TOUCH_DOWN { "down" } else { "up" }, (e.2, e.3));
+            }
+            last.retain(|(lw, _)| *lw != w);
+            if !now.is_empty() {
+                last.push((w, now));
+            }
+            if events.is_empty() {
+                continue;
+            }
+            events[0].1 |= TOUCH_PRIMARY;
+            let count = events.len();
+            let seq = TOUCH_SEQ.fetch_add(1, Ordering::Relaxed) % TOUCH_SLOTS;
+            {
+                let mut slots = TOUCH_EVENTS.lock().unwrap();
+                if slots.len() < TOUCH_SLOTS {
+                    slots.resize(TOUCH_SLOTS, (0, Vec::new()));
+                }
+                slots[seq] = (unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount() }, events);
+            }
+            unsafe { PostMessageW(whwnd, touch_message_for(whwnd), count, (TOUCH_MARK | seq) as isize) };
         }
-        unsafe { PostMessageW(hwnd, touch_message_for(hwnd), count, (TOUCH_MARK | seq) as isize) };
     }
 }
 

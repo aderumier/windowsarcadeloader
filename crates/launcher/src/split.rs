@@ -37,15 +37,40 @@ pub const ENV: &str = "WAL_SPLITSCREEN";
 pub const INSTANCE_ENV: &str = "WAL_SPLIT_INSTANCE";
 /// The pictures' shared files (`<base>-<n>`), from the split screen's launcher to its instances.
 const SHM_ENV: &str = "WAL_SPLIT_SHM_BASE";
-pub const MODES: &[&str] = &["off", "vertical", "horizontal", "monitors", "corners"];
+pub const MODES: &[&str] = &["off", "vertical", "horizontal", "monitors", "overlay"];
 /// The players' count (`WAL_SPLITSCREEN_PLAYERS`: 2 to [`MAX`], 2 by default).
 pub const PLAYERS_ENV: &str = "WAL_SPLITSCREEN_PLAYERS";
 /// The most instances (the cabinets the link games know: Mario Kart Arcade GP DX's 4 PCB-IDs).
 pub const MAX: u8 = 4;
 
-/// The profile's players' count (instances).
+/// The profile's instances' count: its players' (`WAL_SPLITSCREEN_PLAYERS`), or with
+/// `splitscreen_seats` the playerless instances and those hosting the players.
 pub fn players(profile: &Profile) -> u8 {
-    profile.env.get(PLAYERS_ENV).and_then(|v| v.trim().parse().ok()).unwrap_or(2).clamp(2, MAX)
+    let asked: u8 = profile.env.get(PLAYERS_ENV).and_then(|v| v.trim().parse().ok()).unwrap_or(2);
+    let seats = profile.splitscreen_seats;
+    if seats <= 1 {
+        return asked.clamp(2, MAX);
+    }
+    let playerless = profile.splitscreen_playerless.len() as u8;
+    (playerless + seated(profile).div_ceil(seats)).clamp(2, MAX)
+}
+
+/// With `splitscreen_seats`: the players (1 up to what the instances can host).
+fn seated(profile: &Profile) -> u8 {
+    let asked: u8 = profile.env.get(PLAYERS_ENV).and_then(|v| v.trim().parse().ok()).unwrap_or(2);
+    let seats = profile.splitscreen_seats.max(1);
+    asked.clamp(1, (MAX - profile.splitscreen_playerless.len() as u8) * seats)
+}
+
+/// Instance `n`'s first player (0-based, `None`: no player) and how many it hosts.
+pub fn seats_of(profile: &Profile, n: u8) -> Option<(usize, usize)> {
+    let p = player_of(profile, n)?;
+    let seats = profile.splitscreen_seats.max(1) as usize;
+    if seats == 1 {
+        return Some((p, 1));
+    }
+    let first = p * seats;
+    Some((first, seats.min((seated(profile) as usize).saturating_sub(first)).max(1)))
 }
 
 /// The profile's split screen mode, `None` when off.
@@ -95,6 +120,19 @@ pub fn apply(profile: &mut Profile, n: u8) {
         let mut prefix = profile.prefix.clone().into_os_string();
         prefix.push(format!("-split{n}"));
         profile.prefix = prefix.into();
+    }
+    // `overlay`: the launcher draws the one pointer (the games' own crosshairs off)
+    if mode(profile) == Some("overlay") && profile.splitscreen_seats > 1 {
+        profile.env.insert("WAL_CROSSHAIR".into(), "0".into());
+    }
+    // an instance hosting two players (Mario Party's satellite with both its screens)
+    if seats_of(profile, n).is_some_and(|(_, s)| s >= 2) {
+        for (k, v) in profile.splitscreen_seats_env.clone() {
+            profile.env.insert(k, v);
+        }
+        if !profile.splitscreen_seats_args.is_empty() {
+            profile.args = profile.splitscreen_seats_args.clone();
+        }
     }
     for key in ["all".to_string(), n.to_string()] {
         if let Some(env) = profile.splitscreen_env.get(&key) {
@@ -147,7 +185,8 @@ pub fn suffix(n: Option<u8>) -> String {
 /// pressed for an instance no player plays.
 pub fn player_frame(profile: &Profile, mut frame: InputFrame, n: Option<u8>) -> InputFrame {
     let Some(n) = n else { return frame };
-    match player_of(profile, n) {
+    let mouse = frame.players[0];
+    match seats_of(profile, n).map(|(first, _)| first) {
         None => frame = InputFrame::default(),
         Some(p) if p > 0 => {
             let k = p % frame.players.len();
@@ -155,12 +194,66 @@ pub fn player_frame(profile: &Profile, mut frame: InputFrame, n: Option<u8>) -> 
         }
         _ => {}
     }
+    if mode(profile) == Some("overlay") && profile.splitscreen_seats > 1 {
+        overlay_mouse(profile, n, &mut frame, &mouse);
+    }
     frame
+}
+
+/// The buttons the mouse brings to the screen it points at (`overlay`): the touch (Mario Party's
+/// satellites: `b8`) and the coin.
+const MOUSE_BUTTONS: u32 = wal_protocol::button::B8 | wal_protocol::button::COIN;
+
+/// `overlay` with `splitscreen_seats`: player 1's mouse (its pointer, the whole screen) on the
+/// screen it points at. The playing instances' pictures are rows of the screen, top to bottom,
+/// each its seats' screens side by side: the instance under the pointer gets it on the seat
+/// under it (its position in that screen, its touch and coin buttons), the others none of it.
+fn overlay_mouse(profile: &Profile, n: u8, frame: &mut InputFrame, mouse: &wal_protocol::StickState) {
+    use wal_protocol::Axis;
+    let Some((first, seats)) = seats_of(profile, n) else { return };
+    let per = profile.splitscreen_seats.max(1) as usize;
+    let rows = (players(profile) as usize).saturating_sub(profile.splitscreen_playerless.len()).max(1);
+    let row = first / per;
+    let unit = |v: i16| (v as f32 + 32768.0) / 65535.0;
+    // the launcher's pointer (the system mouse on this instance's picture, the dot it draws),
+    // else the mouse's own over the rows (tests, headless)
+    let (x, local_y, in_row) = match shared_pointer(n) {
+        Some(Some((x, y))) => (x, y, true),
+        Some(None) => (0.0, 0.0, false),
+        None => {
+            let (x, y) = (unit(mouse.axes[Axis::LeftX as usize]), unit(mouse.axes[Axis::LeftY as usize]));
+            (x, y * rows as f32 - row as f32, (y * rows as f32) as usize == row.min(rows - 1) || (row == rows - 1 && y >= 1.0))
+        }
+    };
+    let y = local_y;
+    let seat = if seats >= 2 { ((x * 2.0) as usize).min(1) } else { 0 };
+    let local_x = if seats >= 2 { x * 2.0 - seat as f32 } else { x };
+    let to = |v: f32| (v.clamp(0.0, 1.0) * 65535.0 - 32768.0).round() as i16;
+    // the screen the pointer is on, logged when it changes
+    static ON: std::sync::Mutex<Option<(bool, usize)>> = std::sync::Mutex::new(None);
+    let mut on = ON.lock().unwrap();
+    if *on != Some((in_row, seat)) {
+        *on = Some((in_row, seat));
+        eprintln!("split screen: instance {n}: the mouse {} (at {x:.2}, {y:.2} of its picture)", if in_row { format!("on seat {}", seat + 1) } else { "elsewhere".into() });
+    }
+    drop(on);
+    for s in 0..seats.min(frame.players.len()) {
+        let p = &mut frame.players[s];
+        // player 1's mouse buttons only where it points (instance 1's seat 1 had them)
+        if first + s == 0 {
+            p.buttons &= !MOUSE_BUTTONS;
+        }
+        if in_row && s == seat {
+            p.buttons |= mouse.buttons & MOUSE_BUTTONS;
+            p.axes[Axis::LeftX as usize] = to(local_x);
+            p.axes[Axis::LeftY as usize] = to(local_y);
+        }
+    }
 }
 
 /// Instance `n`'s output to the hub: its player 1's is its player's.
 pub fn player_output(profile: &Profile, mut o: Output, n: Option<u8>) -> Output {
-    if let Some(p) = n.and_then(|n| player_of(profile, n)) {
+    if let Some(p) = n.and_then(|n| seats_of(profile, n)).map(|(first, _)| first) {
         o.player = (o.player as usize + p).min(wal_protocol::MAX_PLAYERS - 1) as u8;
     }
     o
@@ -214,8 +307,29 @@ impl SharedFile {
         unsafe { std::ptr::read_volatile((self.data as *const u32).add(i)) }
     }
 
+    fn set_word(&self, i: usize, v: u32) {
+        unsafe { std::ptr::write_volatile((self.data as *mut u32).add(i), v) }
+    }
+
+    /// The split screen's pointer (`overlay`: the system mouse in the launcher's window), written
+    /// by the launcher for its instance: `[4]` 1 on its picture (`[5]` x and `[6]` y, fractions
+    /// of the picture, 0..65535), 2 off it.
+    fn set_pointer(&self, at: Option<(f32, f32)>) {
+        let unit = |v: f32| (v.clamp(0.0, 1.0) * 65535.0) as u32;
+        if let Some((x, y)) = at {
+            self.set_word(5, unit(x));
+            self.set_word(6, unit(y));
+        }
+        self.set_word(4, if at.is_some() { 1 } else { 2 });
+    }
+
     /// The display aspect the payload asked for its pictures (words 5 and 6 of the last buffer;
     /// `None`: their own).
+    /// The game asks to be shown (`[3]`: Mario Party's roulette while a ball rolls).
+    fn attention(&self) -> bool {
+        self.word(3) == 1
+    }
+
     fn aspect(&self) -> Option<(u32, u32)> {
         let b = self.word(1).checked_sub(1)? as usize;
         let (w, h) = (self.word(8 + 8 * b + 5), self.word(8 + 8 * b + 6));
@@ -248,6 +362,37 @@ impl Drop for SharedFile {
         #[cfg(unix)]
         unsafe { libc::munmap(self.data as *mut libc::c_void, SIZE) };
         let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// Instance `n`'s view of the split screen's pointer (its shared file, made by the launcher of
+/// the split screen, see `set_pointer`): once set, `Some` with where it is in the instance's
+/// picture (fractions), `None` in it when off the picture.
+fn shared_pointer(n: u8) -> Option<Option<(f32, f32)>> {
+    static VIEW: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let view = *VIEW.get_or_init(|| {
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsRawFd;
+            let Ok(base) = std::env::var(SHM_ENV) else { return 0 };
+            let Ok(file) = std::fs::File::open(shm_path(&base, n)) else { return 0 };
+            let data = unsafe { libc::mmap(std::ptr::null_mut(), HEADER, libc::PROT_READ, libc::MAP_SHARED, file.as_raw_fd(), 0) };
+            if data == libc::MAP_FAILED { 0 } else { data as usize }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = n;
+            0
+        }
+    });
+    if view == 0 {
+        return None;
+    }
+    let word = |i: usize| unsafe { std::ptr::read_volatile((view as *const u32).add(i)) };
+    match word(4) {
+        1 => Some(Some((word(5) as f32 / 65535.0, word(6) as f32 / 65535.0))),
+        2 => Some(None),
+        _ => None,
     }
 }
 
@@ -327,57 +472,53 @@ fn packed(mode: &str, pics: &[(f32, f32)], size: (f32, f32)) -> Vec<(f32, f32, f
     out
 }
 
-/// The roulette's circle in the center's picture (radius, of the picture's height).
-const CORNERS_CIRCLE: f32 = 0.4;
-/// The center's height in the window (of the window's height).
-const CORNERS_CENTER: f32 = 0.9;
+/// The roulette's circle in the center's picture: its middle and radius (of the picture's width,
+/// height and height).
+const OVERLAY_CIRCLE: (f32, f32, f32) = (0.5, 0.5, 0.5);
+/// The roulette's circle on the screen: its radius (of the window's height).
+const OVERLAY_RADIUS: f32 = 0.375;
 
-/// `corners` (Mario Party): the first instance in the middle of a `size` window, the others'
-/// screens in the corners (top left, top right, bottom left, bottom right), as big as they can be
-/// without covering the center's circle; a picture of two screens side by side (at least 3:1,
-/// a satellite with `/multidisplay`) gives two corners, its left half and its right half.
-/// `pics`: each instance's display size; the parts: (instance, source part (x, w of the picture,
-/// 0..1), destination rectangle).
-fn corners(pics: &[(f32, f32)], size: (f32, f32)) -> Vec<(usize, (f32, f32), (f32, f32, f32, f32))> {
-    let (sw, sh) = size;
-    let mut out = Vec::new();
-    let Some(&(cw, ch)) = pics.first() else { return out };
-    let h = sh * CORNERS_CENTER;
-    let w = if ch > 0.0 { h * cw / ch } else { h * 4.0 / 3.0 };
-    let (cx, cy) = (sw / 2.0, sh / 2.0);
-    out.push((0, (0.0, 1.0), (cx - w / 2.0, cy - h / 2.0, w, h)));
-    let radius = h * CORNERS_CIRCLE;
-    // the corners' screens: (instance, source part, aspect)
-    let mut screens = Vec::new();
-    for (n, &(pw, ph)) in pics.iter().enumerate().skip(1) {
-        if ph <= 0.0 {
-            continue;
-        }
-        if pw / ph >= 3.0 {
-            screens.push((n, (0.0, 0.5), pw / 2.0 / ph));
-            screens.push((n, (0.5, 0.5), pw / 2.0 / ph));
-        } else {
-            screens.push((n, (0.0, 1.0), pw / ph));
-        }
-    }
-    for (k, &(n, src, aspect)) in screens.iter().take(4).enumerate() {
-        // the widest screen in a quarter clear of the circle (its inner corner outside it)
-        let clear = |tw: f32| {
-            let th = tw / aspect;
-            let (dx, dy) = ((cx - tw).max(0.0), (cy - th).max(0.0));
-            tw <= cx && th <= cy && dx * dx + dy * dy >= radius * radius
-        };
-        let (mut lo, mut hi) = (0.0f32, cx);
-        for _ in 0..30 {
-            let mid = (lo + hi) / 2.0;
-            if clear(mid) { lo = mid } else { hi = mid }
-        }
-        let (tw, th) = (lo, lo / aspect);
-        let x = if k % 2 == 0 { 0.0 } else { sw - tw };
-        let y = if k < 2 { 0.0 } else { sh - th };
-        out.push((n, src, (x, y, tw, th)));
-    }
-    out
+/// The pointer's dot: its radius (of the window's height).
+const POINTER_DOT: f32 = 0.008;
+
+/// The pointer's red dot at `at` (pixels), `radius` pixels.
+fn pointer_dot(at: (f32, f32), radius: f32) -> Vec<sdl3::render::Vertex> {
+    use sdl3::render::{FPoint, Vertex};
+    const SEGMENTS: usize = 24;
+    let color = sdl3::pixels::FColor { r: 1.0, g: 0.125, b: 0.125, a: 1.0 };
+    let point = |k: usize| {
+        let a = k as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
+        Vertex { position: FPoint::new(at.0 + radius * a.cos(), at.1 + radius * a.sin()), color, tex_coord: FPoint::new(0.0, 0.0) }
+    };
+    let middle = Vertex { position: FPoint::new(at.0, at.1), color, tex_coord: FPoint::new(0.0, 0.0) };
+    (0..SEGMENTS).flat_map(|k| [middle, point(k), point(k + 1)]).collect()
+}
+
+/// `overlay` (Mario Party), two satellites or more: the other instances' pictures in rows, top to bottom, each the
+/// window's width (a satellite with `/multidisplay`: its left and right screens side by side), the
+/// first instance's circle over the middle ([`overlay_circle`]). `pics`: each instance's display
+/// size; the parts: (instance, destination rectangle).
+fn overlay(pics: &[(f32, f32)], size: (f32, f32)) -> Vec<(usize, (f32, f32, f32, f32))> {
+    let rows = pics.len().saturating_sub(1).max(1) as f32;
+    let (w, h) = (size.0, size.1 / rows);
+    pics.iter().enumerate().skip(1).map(|(n, &pic)| (n, fit((0.0, (n - 1) as f32 * h, w, h), pic, false))).collect()
+}
+
+/// The roulette's circle over the middle of a `size` window: a fan of triangles, their
+/// positions and their coordinates in the center's picture.
+fn overlay_circle(size: (f32, f32), pic: (f32, f32)) -> Vec<sdl3::render::Vertex> {
+    use sdl3::render::{FPoint, Vertex};
+    const SEGMENTS: usize = 96;
+    let (cx, cy, r) = (size.0 / 2.0, size.1 / 2.0, size.1 * OVERLAY_RADIUS);
+    let (u, v, tr) = OVERLAY_CIRCLE;
+    let (tu, tv) = (tr * pic.1 / pic.0, tr);
+    let color = sdl3::pixels::FColor { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
+    let point = |k: usize| {
+        let a = k as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
+        Vertex { position: FPoint::new(cx + r * a.cos(), cy + r * a.sin()), color, tex_coord: FPoint::new(u + tu * a.cos(), v + tv * a.sin()) }
+    };
+    let middle = Vertex { position: FPoint::new(cx, cy), color, tex_coord: FPoint::new(u, v) };
+    (0..SEGMENTS).flat_map(|k| [middle, point(k), point(k + 1)]).collect()
 }
 
 /// Runs the instances: this launcher's own command line, each with `--split-instance <n>`; their
@@ -469,6 +610,16 @@ struct Compositor {
     mode: String,
     canvases: Vec<sdl3::render::WindowCanvas>,
     events: sdl3::EventPump,
+    /// `overlay`: the gamepads; the roulette shown while the center asks (a ball rolling, a few
+    /// seconds after it falls), or as their A or the middle mouse button forced it (shown or
+    /// hidden) until the center's ask changes; the center's last ask; the roulette shown.
+    pads: Vec<sdl3::gamepad::Gamepad>,
+    gamepad: Option<sdl3::GamepadSubsystem>,
+    forced: Option<bool>,
+    asked: bool,
+    /// `overlay`: the system mouse in the window (pixels), the pointer the instances share.
+    pointer: Option<(f32, f32)>,
+    roulette: bool,
     _sdl: sdl3::Sdl,
     logged: Vec<bool>,
 }
@@ -519,15 +670,32 @@ impl Compositor {
         sdl.mouse().show_cursor(false);
         let events = sdl.event_pump().context("SDL events")?;
         eprintln!("split screen: {} window(s) showing the instances ({})", canvases.len(), video.current_video_driver());
-        Ok(Compositor { mode: mode.into(), _sdl: sdl, events, canvases, textures: (0..players).map(|_| None).collect(), aspects: vec![None; players], logged: vec![false; players] })
+        let gamepad = if mode == "overlay" { sdl.gamepad().ok() } else { None };
+        Ok(Compositor { mode: mode.into(), pads: Vec::new(), gamepad, forced: None, asked: false, pointer: None, roulette: false, _sdl: sdl, events, canvases, textures: (0..players).map(|_| None).collect(), aspects: vec![None; players], logged: vec![false; players] })
     }
 
     /// One frame of every window; `true`: the window was closed.
     fn frame(&mut self, shared: &[SharedFile], stretch: bool) -> bool {
         let mut closed = false;
         for ev in self.events.poll_iter() {
-            if matches!(ev, sdl3::event::Event::Quit { .. }) {
-                closed = true;
+            match ev {
+                sdl3::event::Event::Quit { .. } => closed = true,
+                // `overlay`: the gamepads' A and the middle mouse button show or hide the roulette
+                sdl3::event::Event::GamepadAdded { which, .. } => {
+                    if let Some(Ok(pad)) = self.gamepad.as_ref().map(|g| g.open(which)) {
+                        self.pads.push(pad);
+                    }
+                }
+                sdl3::event::Event::MouseMotion { x, y, .. } if self.mode == "overlay" => {
+                    self.pointer = Some((x, y));
+                }
+                sdl3::event::Event::GamepadButtonDown { button: sdl3::gamepad::Button::South, .. }
+                | sdl3::event::Event::MouseButtonDown { mouse_btn: sdl3::mouse::MouseButton::Middle, .. }
+                    if self.mode == "overlay" =>
+                {
+                    self.forced = Some(!self.roulette);
+                }
+                _ => {}
             }
         }
         // new pictures into the textures (the first window's renderer: one window per texture's)
@@ -568,6 +736,12 @@ impl Compositor {
         }
         let windows = self.canvases.len();
         let players = self.textures.len();
+        let asked = shared.first().is_some_and(SharedFile::attention);
+        if asked != self.asked {
+            self.asked = asked;
+            self.forced = None;
+        }
+        self.roulette = self.forced.unwrap_or(asked);
         // pictures of different shapes (an instance asking for its aspect) in one window: packed
         let pics: Vec<Option<(f32, f32)>> = self
             .textures
@@ -589,12 +763,45 @@ impl Compositor {
             canvas.set_draw_color(sdl3::pixels::Color::RGB(0, 0, 0));
             canvas.clear();
             let size = canvas.output_size().map(|(w, h)| (w as f32, h as f32)).unwrap_or((1920.0, 1080.0));
-            if self.mode == "corners" && windows == 1 {
-                // the center first: the screens over the black around its circle
-                for (n, (sx, sw), (x, y, fw, fh)) in corners(&pics, size) {
-                    let Some((t, (w, h, _), _)) = &self.textures[n] else { continue };
-                    let src = sdl3::render::FRect::new(sx * *w as f32, 0.0, sw * *w as f32, *h as f32);
-                    let _ = canvas.copy(t, Some(src), Some(sdl3::render::FRect::new(x, y, fw, fh)));
+            // `overlay` with one satellite showing one screen: the roulette shown beside it
+            // (packed), else it alone (the whole window)
+            if self.mode == "overlay" && windows == 1 && players == 2 && pics[1].0 < pics[1].1 * 3.0 {
+                let parts = if self.roulette { packed("vertical", &pics, size) } else { vec![(0.0, 0.0, 0.0, 0.0), fit((0.0, 0.0, size.0, size.1), pics[1], false)] };
+                for (n, &(x, y, fw, fh)) in parts.iter().enumerate() {
+                    if fw > 0.0
+                        && let Some((t, _, _)) = &self.textures[n]
+                    {
+                        let _ = canvas.copy(t, None, Some(sdl3::render::FRect::new(x, y, fw, fh)));
+                    }
+                }
+                canvas.present();
+                continue;
+            }
+            if self.mode == "overlay" && windows == 1 {
+                // the pointer in window pixels (the mouse's place is in the window's units)
+                let pointer = self.pointer.map(|(px, py)| {
+                    let (ww, wh) = canvas.window().size();
+                    (px * size.0 / ww.max(1) as f32, py * size.1 / wh.max(1) as f32)
+                });
+                for (n, (x, y, fw, fh)) in overlay(&pics, size) {
+                    if let Some((t, _, _)) = &self.textures[n] {
+                        let _ = canvas.copy(t, None, Some(sdl3::render::FRect::new(x, y, fw, fh)));
+                    }
+                    // the pointer to the instance it is on, where in its picture
+                    if let (Some((px, py)), Some(file)) = (pointer, shared.get(n)) {
+                        let (u, v) = ((px - x) / fw, (py - y) / fh);
+                        file.set_pointer(((0.0..1.0).contains(&u) && (0.0..1.0).contains(&v)).then_some((u, v)));
+                    }
+                }
+                // the roulette over them, shown or hidden by a gamepad's A
+                if self.roulette
+                    && let Some((t, _, _)) = &self.textures[0]
+                {
+                    let _ = canvas.render_geometry(&overlay_circle(size, pics[0]), Some(t), sdl3::render::VertexIndices::Sequential);
+                }
+                // the pointer: its place to the instances, its dot over everything
+                if let Some((px, py)) = pointer {
+                    let _ = canvas.render_geometry(&pointer_dot((px, py), size.1 * POINTER_DOT), None, sdl3::render::VertexIndices::Sequential);
                 }
                 canvas.present();
                 continue;
@@ -653,22 +860,33 @@ mod tests {
     }
 
     #[test]
-    fn corners_layout() {
+    fn overlay_layout() {
         let s = (1920.0, 1080.0);
-        let parts = corners(&[(4.0, 3.0), (32.0, 9.0), (32.0, 9.0)], s);
-        assert_eq!(parts.len(), 5);
-        assert_eq!(parts[0], (0, (0.0, 1.0), (312.0, 54.0, 1296.0, 972.0)));
-        // instance 2's left and right screens on top, instance 3's at the bottom
-        assert_eq!((parts[1].0, parts[1].1, parts[2].0, parts[2].1), (1, (0.0, 0.5), 1, (0.5, 0.5)));
-        assert_eq!((parts[3].0, parts[4].0), (2, 2));
-        let r = 972.0 * CORNERS_CIRCLE;
-        for &(_, _, (x, y, w, h)) in &parts[1..] {
-            // a 16:9 screen, inside the window, clear of the circle
-            assert!((w / h - 16.0 / 9.0).abs() < 1e-3 && x >= 0.0 && y >= 0.0 && x + w <= 1920.01 && y + h <= 1080.01);
-            let (dx, dy) = ((960.0 - x.max(960.0f32.min(x + w))).abs(), (540.0 - y.max(540.0f32.min(y + h))).abs());
-            assert!(dx * dx + dy * dy >= r * r - 1.0, "{x} {y} {w} {h}");
-            assert!(w > 500.0);
-        }
+        // two satellites with both their screens (32:9): one above the other, the whole width
+        assert_eq!(overlay(&[(4.0, 3.0), (32.0, 9.0), (32.0, 9.0)], s), vec![(1, (0.0, 0.0, 1920.0, 540.0)), (2, (0.0, 540.0, 1920.0, 540.0))]);
+        let circle = overlay_circle(s, (1024.0, 768.0));
+        assert_eq!(circle.len(), 96 * 3);
+        assert_eq!((circle[0].position.x, circle[0].position.y), (960.0, 540.0));
+        assert_eq!((circle[1].position.x, circle[1].position.y), (960.0 + 405.0, 540.0));
+    }
+
+    #[test]
+    fn overlay_mouse_routing() {
+        use wal_protocol::{Axis, button};
+        let yaml = "system: typex\nsplitscreen: true\nenv: {WAL_SPLITSCREEN: overlay, WAL_SPLITSCREEN_PLAYERS: \"4\"}\nsplitscreen_playerless: [1]\nsplitscreen_seats: 2\n";
+        let p = crate::config::Profile::test_load(yaml);
+        // the pointer at 3/4 of the width, 3/4 of the height: satellite 2 (instance 3), its right
+        // seat, the middle of its screen
+        let mut f = InputFrame::default();
+        f.players[0].buttons = button::B8 | button::B1;
+        f.players[0].axes[Axis::LeftX as usize] = 16384;
+        f.players[0].axes[Axis::LeftY as usize] = 16384;
+        let two = player_frame(&p, f, Some(2));
+        assert_eq!(two.players[0].buttons, button::B1);
+        let three = player_frame(&p, f, Some(3));
+        assert_eq!(three.players[1].buttons & button::B8, button::B8);
+        assert_eq!(three.players[0].buttons & button::B8, 0);
+        assert!(three.players[1].axes[Axis::LeftX as usize].abs() < 3 && three.players[1].axes[Axis::LeftY as usize].abs() < 3);
     }
 
     #[test]

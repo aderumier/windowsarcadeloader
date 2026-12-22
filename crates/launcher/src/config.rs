@@ -117,6 +117,18 @@ pub struct Profile {
     /// others, in order.
     #[serde(default)]
     pub splitscreen_playerless: Vec<u8>,
+    /// Split screen: the players an instance can host (Mario Party's satellite PC: 2, its left
+    /// and right screens). Above 1, `WAL_SPLITSCREEN_PLAYERS` counts the players: an instance
+    /// hosting two gets `splitscreen_seats_args` and `splitscreen_seats_env`.
+    #[serde(default)]
+    pub splitscreen_seats: u8,
+    #[serde(default)]
+    pub splitscreen_seats_args: Vec<String>,
+    #[serde(default)]
+    pub splitscreen_seats_env: BTreeMap<String, String>,
+    /// Split screen: the players' counts the GUI offers (empty: 2 to 4 instances).
+    #[serde(default)]
+    pub splitscreen_players: Vec<u8>,
     /// The game's own options for the GUI's Options tab (its environment variables).
     #[serde(default)]
     pub options: Vec<OptionGroup>,
@@ -631,12 +643,15 @@ impl Profile {
                     "Two players on this PC, each in an instance of the game of their own, linked as two \
                      cabinets: player 1's controls play the first, player 2's the second. vertical: side by \
                      side; horizontal: one above the other; monitors: each on a monitor of its own (the \
-                     primary monitor player 1's). Off: one game.",
+                     primary monitor player 1's); overlay (Mario Party): the satellites' screens in rows, \
+                     the roulette over them while a ball rolls. Off: one game.",
                 )
             });
+            let choices: Vec<u8> =
+                if self.splitscreen_players.is_empty() { (2..=crate::split::MAX).collect() } else { self.splitscreen_players.clone() };
             common.push(GameOption {
                 kind: OptionKind::Choice,
-                choices: (2..=crate::split::MAX).map(|n| n.to_string()).collect(),
+                choices: choices.iter().map(|n| n.to_string()).collect(),
                 ..option(
                     crate::split::PLAYERS_ENV,
                     "Split screen players",
@@ -840,6 +855,16 @@ pub fn expand_env(arg: &str, env: &BTreeMap<String, String>) -> String {
     }
     out.push_str(rest);
     out
+}
+
+#[cfg(test)]
+impl Profile {
+    /// A profile of the defaults and `yaml` (tests).
+    pub fn test_load(yaml: &str) -> Profile {
+        let mut v: Value = serde_yaml_ng::from_str(DEFAULTS).expect("valid defaults.yaml");
+        merge(&mut v, serde_yaml_ng::from_str(yaml).unwrap());
+        Profile::from_value(v, Path::new("/x"), "test/game", vec![]).unwrap()
+    }
 }
 
 #[cfg(test)]
@@ -1084,6 +1109,26 @@ options:
         // a game reading the cabinets' count at its start: shown too
         let p = load("system: ringedge\nenv: {WAL_LINK: \"0\", WAL_LINK_CABINETS: \"2\"}\n");
         assert_eq!(common_keys(&p), [LINK_ENV, CABINET_ENV, LINK_CABINETS_ENV, LINK_MASTER_ENV, VOLUME_ENV, OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+    }
+
+    #[test]
+    fn splitscreen_seats() {
+        let yaml = |players: u8| format!("system: typex\nsplitscreen: true\nenv: {{WAL_SPLITSCREEN: overlay, WAL_SPLITSCREEN_PLAYERS: \"{players}\"}}\nsplitscreen_playerless: [1]\nsplitscreen_seats: 2\nsplitscreen_seats_args: [/multidisplay]\nsplitscreen_seats_env: {{A: b}}\n");
+        let p = |n: u8| {
+            let mut v: Value = serde_yaml_ng::from_str(DEFAULTS).expect("valid defaults.yaml");
+            merge(&mut v, serde_yaml_ng::from_str(&yaml(n)).unwrap());
+            Profile::from_value(v, Path::new("/x"), "test/game", vec![]).unwrap()
+        };
+        // 1 player: the center and a satellite with one screen; 2: one with both; 4: two
+        assert_eq!([1, 2, 4].map(|n| crate::split::players(&p(n))), [2, 2, 3]);
+        assert_eq!(crate::split::seats_of(&p(1), 2), Some((0, 1)));
+        assert_eq!([2, 3].map(|n| crate::split::seats_of(&p(4), n)), [Some((0, 2)), Some((2, 2))]);
+        let mut s = p(4);
+        crate::split::apply(&mut s, 3);
+        assert_eq!((s.args.clone(), s.env.get("A").cloned()), (vec!["/multidisplay".to_string()], Some("b".into())));
+        let mut s = p(1);
+        crate::split::apply(&mut s, 2);
+        assert!(s.args.is_empty() && !s.env.contains_key("A"));
     }
 
     #[test]
