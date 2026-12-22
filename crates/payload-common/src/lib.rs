@@ -227,6 +227,7 @@ pub mod serial;
 // split screen: the game's pictures to the launcher's window
 #[cfg(windows)]
 pub mod split_capture;
+pub mod split_names;
 // Sega's Aime NFC card reader on a serial port
 #[cfg(windows)]
 pub mod sgreader;
@@ -361,6 +362,7 @@ pub fn start(name: &'static str) {
             // OpenGL pictures of the game's own size scaled to the window (`WAL_GL_SCALE`)
             glscale::init_generic();
             split_capture::init();
+            split_names::init();
             workarea::init();
             glview::init();
             desktop::init();
