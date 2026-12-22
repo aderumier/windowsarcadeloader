@@ -112,7 +112,10 @@ jobs:
           cp dist/arcade-loader.exe squashoverlay/mount.exe tools/windows/launcher.yaml tools/windows/README.txt "$win/"
           cp -r dist/payloads "$win/payloads"
           cp -r systemprofiles "$win/systemprofiles"
-          unzip -q linuxloader-release/linuxloader-win32.zip -d "$win/linuxloader"
+          # without the games' own Windows files (Super Bikes 3's, Nerf Arcade's, Marvel Contest of
+          # Champions' launcher and DLL): they are in those games' images
+          unzip -q linuxloader-release/linuxloader-win32.zip -d "$win/linuxloader" -x 'sb3/*' 'nerf/*' 'mcoc/*'
+          rmdir "$win/linuxloader/sb3" "$win/linuxloader/nerf" "$win/linuxloader/mcoc" 2>/dev/null || true
           echo "$LINUXLOADER_VERSION" > "$win/linuxloader/VERSION"
           echo "$version" > "$win/VERSION"
           (cd staging-windows && zip -qr ../open-arcade-loader-win64.zip openarcadeloader)
