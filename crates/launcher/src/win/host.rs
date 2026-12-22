@@ -579,7 +579,8 @@ impl Wine {
                     }
                     eprintln!("host: DXVK from {}", dir.display());
                 }
-                None => eprintln!("host: no DXVK in {} ({arch}): Windows' Direct3D", self.runner.display()),
+                // none in the runner: Windows' own Direct3D, the usual case (no log)
+                None => {}
             }
         }
         let mut windows_ddraw = matches!(self.graphics, Graphics::Wine);
