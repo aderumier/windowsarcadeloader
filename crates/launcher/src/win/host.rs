@@ -138,15 +138,19 @@ impl Wine {
         // Direct3D scaling the picture (aspect kept unless WAL_KEEP_ASPECT_RATIO=0 for a wide
         // game); mode changes not done; no cursor over the game. A profile's own values win
         // (`WAL_WINDOW_SIZE: none` turns the window sizing off).
-        host.set_env("WAL_D3D_BORDERLESS", "1");
-        host.set_env("WAL_NO_MODE_CHANGE", "1");
-        host.set_env("WAL_WINDOW_POPUP", "1");
-        host.set_env("WAL_HIDE_CURSOR", "1");
-        // OpenGL games drawing at their mode's size in the screen-sized window: scaled up
-        host.set_env("WAL_GL_SCALE", "auto");
-        // a game desktop of its own (portrait games) sizes the windows itself
-        if !config.env.contains_key("WAL_DESKTOP_SIZE") {
-            host.set_env("WAL_WINDOW_SIZE", "screen");
+        // A split screen instance (`WAL_SPLIT_SHM`): its pictures composed by the launcher, its
+        // windows off the screen, as on Linux (none of this).
+        if !config.env.contains_key("WAL_SPLIT_SHM") {
+            host.set_env("WAL_D3D_BORDERLESS", "1");
+            host.set_env("WAL_NO_MODE_CHANGE", "1");
+            host.set_env("WAL_WINDOW_POPUP", "1");
+            host.set_env("WAL_HIDE_CURSOR", "1");
+            // OpenGL games drawing at their mode's size in the screen-sized window: scaled up
+            host.set_env("WAL_GL_SCALE", "auto");
+            // a game desktop of its own (portrait games) sizes the windows itself
+            if !config.env.contains_key("WAL_DESKTOP_SIZE") {
+                host.set_env("WAL_WINDOW_SIZE", "screen");
+            }
         }
         for (k, v) in &config.env {
             host.set_env(k, v);

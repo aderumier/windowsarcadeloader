@@ -107,7 +107,9 @@ pub fn apply(profile: &mut Profile, n: u8) {
     // composed by the split screen's launcher: the picture to its file, the window off the
     // screen (unmanaged: its place kept)
     if let Ok(base) = std::env::var(SHM_ENV) {
-        env.insert("WAL_SPLIT_SHM".into(), format!("Z:{}", shm_path(&base, n)).replace('/', "\\"));
+        // the game's path of the file: Wine's Z: drive is the Linux root
+        let path = if cfg!(windows) { shm_path(&base, n) } else { format!("Z:{}", shm_path(&base, n)).replace('/', "\\") };
+        env.insert("WAL_SPLIT_SHM".into(), path);
         env.insert("WAL_DESKTOP_UNMANAGED".into(), "1".into());
     }
     if n > 1 {
@@ -259,7 +261,14 @@ pub fn player_output(profile: &Profile, mut o: Output, n: Option<u8>) -> Output 
     o
 }
 
+/// TCP `port` listening on this PC (Windows: 127.0.0.1's, the input server's, taken).
+#[cfg(windows)]
+fn listening(port: u16) -> bool {
+    std::net::TcpListener::bind(("127.0.0.1", port)).is_err()
+}
+
 /// TCP `port` listening on this PC (`/proc/net/tcp`).
+#[cfg(unix)]
 fn listening(port: u16) -> bool {
     let wanted = format!(":{port:04X}");
     ["/proc/net/tcp", "/proc/net/tcp6"].iter().filter_map(|f| std::fs::read_to_string(f).ok()).any(|t| {
@@ -271,10 +280,20 @@ fn listening(port: u16) -> bool {
 }
 
 fn terminate(child: &Child) {
+    #[cfg(unix)]
     let _ = Command::new("kill").args(["-TERM", &child.id().to_string()]).status();
+    // Windows: its stop event (the GUI's stop)
+    #[cfg(windows)]
+    crate::process::request_stop(child.id());
 }
 
-/// The shared picture file of instance `n` (`/dev/shm`), from `base`.
+/// The shared picture files' base: `/dev/shm` (Linux), the temporary folder (Windows).
+fn shm_base() -> String {
+    let name = format!("wal-split-{}", std::process::id());
+    if cfg!(windows) { std::env::temp_dir().join(name).to_string_lossy().into_owned() } else { format!("/dev/shm/{name}") }
+}
+
+/// The shared picture file of instance `n`, from `base`.
 fn shm_path(base: &str, n: u8) -> String {
     format!("{base}-{n}")
 }
@@ -283,12 +302,28 @@ fn shm_path(base: &str, n: u8) -> String {
 struct SharedFile {
     path: std::path::PathBuf,
     data: *mut u8,
+    /// Windows: the file and its mapping, closed on drop
+    #[cfg(windows)]
+    handles: (std::fs::File, usize),
 }
 
 impl SharedFile {
     #[cfg(windows)]
     fn create(path: &str) -> Result<SharedFile> {
-        anyhow::bail!("split screen is not supported on Windows yet ({path})")
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::System::Memory::{CreateFileMappingW, FILE_MAP_WRITE, MapViewOfFile, PAGE_READWRITE};
+        let file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(path).with_context(|| format!("creating {path}"))?;
+        file.set_len(SIZE as u64)?;
+        let mapping = unsafe { CreateFileMappingW(file.as_raw_handle(), std::ptr::null(), PAGE_READWRITE, 0, SIZE as u32, std::ptr::null()) };
+        if mapping.is_null() {
+            anyhow::bail!("mapping {path}: {}", std::io::Error::last_os_error());
+        }
+        let view = unsafe { MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, SIZE) };
+        if view.Value.is_null() {
+            unsafe { windows_sys::Win32::Foundation::CloseHandle(mapping) };
+            anyhow::bail!("mapping {path}: {}", std::io::Error::last_os_error());
+        }
+        Ok(SharedFile { path: path.into(), data: view.Value as *mut u8, handles: (file, mapping as usize) })
     }
 
     #[cfg(unix)]
@@ -361,6 +396,12 @@ impl Drop for SharedFile {
     fn drop(&mut self) {
         #[cfg(unix)]
         unsafe { libc::munmap(self.data as *mut libc::c_void, SIZE) };
+        #[cfg(windows)]
+        unsafe {
+            use windows_sys::Win32::System::Memory::{MEMORY_MAPPED_VIEW_ADDRESS, UnmapViewOfFile};
+            UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS { Value: self.data as *mut core::ffi::c_void });
+            windows_sys::Win32::Foundation::CloseHandle(self.handles.1 as windows_sys::Win32::Foundation::HANDLE);
+        }
         let _ = std::fs::remove_file(&self.path);
     }
 }
@@ -379,10 +420,19 @@ fn shared_pointer(n: u8) -> Option<Option<(f32, f32)>> {
             let data = unsafe { libc::mmap(std::ptr::null_mut(), HEADER, libc::PROT_READ, libc::MAP_SHARED, file.as_raw_fd(), 0) };
             if data == libc::MAP_FAILED { 0 } else { data as usize }
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
         {
-            let _ = n;
-            0
+            use std::os::windows::io::AsRawHandle;
+            use windows_sys::Win32::System::Memory::{CreateFileMappingW, FILE_MAP_READ, MapViewOfFile, PAGE_READONLY};
+            let Ok(base) = std::env::var(SHM_ENV) else { return 0 };
+            let Ok(file) = std::fs::File::open(shm_path(&base, n)) else { return 0 };
+            // kept mapped for the instance's life (the handles with it)
+            let mapping = unsafe { CreateFileMappingW(file.as_raw_handle(), std::ptr::null(), PAGE_READONLY, 0, 0, std::ptr::null()) };
+            if mapping.is_null() {
+                return 0;
+            }
+            std::mem::forget(file);
+            unsafe { MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, HEADER) }.Value as usize
         }
     });
     if view == 0 {
@@ -531,7 +581,7 @@ pub fn run(profile: &Profile, mode: &str) -> Result<()> {
     let count = players(profile);
     eprintln!("split screen: {mode}, {count} instances of {}", profile.id);
     // the pictures' files, shown by this launcher
-    let base = format!("/dev/shm/wal-split-{}", std::process::id());
+    let base = shm_base();
     let shared: Vec<SharedFile> = if headless {
         Vec::new()
     } else {
@@ -628,9 +678,15 @@ impl Compositor {
     fn new(mode: &str, players: usize) -> Result<Compositor> {
         // X11 first (XWayland on a Wayland desktop): GNOME showed the Wayland window black in
         // full screen (its overview thumbnail had the pictures); Batocera is X11
-        sdl3::hint::set("SDL_VIDEO_DRIVER", &std::env::var("WAL_SPLIT_VIDEO").unwrap_or_else(|_| "x11,wayland".into()));
+        // (Windows: SDL's defaults, its own video driver and Direct3D renderer)
+        let (video, render) = if cfg!(windows) { ("", "") } else { ("x11,wayland", "opengl") };
+        if let Some(v) = std::env::var("WAL_SPLIT_VIDEO").ok().or_else(|| (!video.is_empty()).then(|| video.into())) {
+            sdl3::hint::set("SDL_VIDEO_DRIVER", &v);
+        }
         // OpenGL: GNOME showed the default (GPU) renderer's full screen window black on AMD
-        sdl3::hint::set("SDL_RENDER_DRIVER", &std::env::var("WAL_SPLIT_RENDER").unwrap_or_else(|_| "opengl".into()));
+        if let Some(r) = std::env::var("WAL_SPLIT_RENDER").ok().or_else(|| (!render.is_empty()).then(|| render.into())) {
+            sdl3::hint::set("SDL_RENDER_DRIVER", &r);
+        }
         let sdl = sdl3::init().context("SDL")?;
         let video = sdl.video().context("SDL video")?;
         let primary = video.get_primary_display().ok();

@@ -337,7 +337,9 @@ mod win {
             Ok(Mount { root, save, child, _job: job })
         }
 
-        /// Split screen instances: not on Windows yet.
+        /// Split screen instances' dump folders: not mounted on Windows (each instance's run
+        /// directory is its own).
+        #[allow(dead_code)]
         pub fn folder(dir: &Path, _saves: &Path, _suffix: &str) -> Result<Mount> {
             bail!("{}: split screen instances are not supported on Windows yet", dir.display())
         }
