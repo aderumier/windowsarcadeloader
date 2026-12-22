@@ -114,6 +114,13 @@ cbuffers/textures/samplers *by name* (the HLSL resource name is the package obje
 bind points; `SV_TARGET`/`SV_DEPTH` outputs and `discard` set the shader desc.
 key1 points to the draw: `[0]` input layout handle of the draw, `[4]` technique.
 
+A complete dump (real `ShaderPackage.mfx`, `sc\DX11\*.spkg`/`*.sch`, `sa\DX11\*.arc`) renders
+with the game's own shaders. Its package keeps every object name (string pool), its caches only the
+shaders the dump's machine compiled: the payload then wraps the getter only to fill a shader the
+caches lack (satellite: `TMaterialStd` pass 0 `IASkinTB1wt`) from its HLSL, its `CBWal…`/`tWal…`
+placeholder names renamed to the package's names of the same slots (`CBViewProjection` 349,
+`CBScreen` 350, `CBWorld` 353, `CBShadowReceive` 591, `CBGUIMatrix` 706).
+
 Payload (`mtshader/mod.rs`, `WAL_TYPEX_MTSHADER=1`): writes the package beside the exe and redirects
 the game's path to it, wraps the getter (detour found by its code bytes). First requests at boot:
 TSystem passes 0 2 4 5 23 (IASystemCopy) and 1 (IASystemClear), TGUI passes 0 1 (IAGUI).
