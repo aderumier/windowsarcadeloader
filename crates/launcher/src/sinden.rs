@@ -1,9 +1,40 @@
-//! Native Sinden border selection. Detection reads sysfs, so input-device permissions do
-//! not prevent activation. The Sinden driver still supplies the gun's coordinates.
+//! Native Sinden border selection. Detection reads sysfs (Windows: the Raw Input devices), so
+//! input-device permissions do not prevent activation. The Sinden driver still supplies the gun's coordinates.
 use crate::config::Profile;
 use anyhow::{Result, bail};
 use wal_protocol::border::Border;
 
+/// A Sinden light gun plugged in (its mouse: USB VID 16C0, PID 0F01/0F02 or 0F38/0F39), from
+/// Windows' Raw Input devices.
+#[cfg(windows)]
+pub fn detected() -> bool {
+    use windows_sys::Win32::UI::Input::{GetRawInputDeviceInfoW, GetRawInputDeviceList, RAWINPUTDEVICELIST, RIDI_DEVICENAME};
+    const IDS: [&str; 4] = ["VID_16C0&PID_0F01", "VID_16C0&PID_0F02", "VID_16C0&PID_0F38", "VID_16C0&PID_0F39"];
+    let size = std::mem::size_of::<RAWINPUTDEVICELIST>() as u32;
+    let mut count = 0u32;
+    if unsafe { GetRawInputDeviceList(std::ptr::null_mut(), &mut count, size) } != 0 || count == 0 {
+        return false;
+    }
+    let mut list: Vec<RAWINPUTDEVICELIST> = Vec::with_capacity(count as usize);
+    let got = unsafe { GetRawInputDeviceList(list.as_mut_ptr(), &mut count, size) };
+    if got == u32::MAX {
+        return false;
+    }
+    unsafe { list.set_len(got as usize) };
+    list.iter().any(|d| {
+        let mut len = 0u32;
+        unsafe { GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICENAME, std::ptr::null_mut(), &mut len) };
+        let mut name = vec![0u16; len as usize + 1];
+        if unsafe { GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICENAME, name.as_mut_ptr().cast(), &mut len) } == u32::MAX {
+            return false;
+        }
+        let name = String::from_utf16_lossy(&name).to_ascii_uppercase();
+        IDS.iter().any(|id| name.contains(id))
+    })
+}
+
+/// A Sinden light gun plugged in, from sysfs.
+#[cfg(not(windows))]
 pub fn detected() -> bool {
     ["/sys/class/input", "/sys/bus/usb/devices"]
         .iter()

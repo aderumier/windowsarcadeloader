@@ -177,6 +177,20 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
     let run_dir = profile.path(&profile.linuxloader.run_dir).join(profile.slug() + &split::suffix(opts.instance));
     let ini_file = run_dir.join(INI);
     let mut sections = platform_ini(&profile.linuxloader, cfg!(windows));
+    // the Sinden border (WAL_SINDEN_BORDER, its size): the Linux loader's white frame, unless the
+    // profile sets it (its own BORDER_ENABLED = AUTO finds no gun with the launcher's TCP input)
+    {
+        let display = sections.entry("Display".into()).or_default();
+        if !display.contains_key("BORDER_ENABLED") {
+            let border = crate::sinden::select(profile)?;
+            display.insert("BORDER_ENABLED".into(), Value::from(i64::from(border.is_some())));
+            if let Some(border) = border {
+                display.entry("WHITE_BORDER_PERCENTAGE".into()).or_insert_with(|| Value::from(border.percent));
+                display.entry("BLACK_BORDER_PERCENTAGE".into()).or_insert_with(|| Value::from(border.black_percent));
+                eprintln!("sinden: border {}% (Linux loader)", border.percent);
+            }
+        }
+    }
     // --debug: the Linux loader's debug messages
     if opts.debug {
         sections.entry("System".into()).or_default().insert("DEBUG_MSGS".into(), Value::from(1));

@@ -277,7 +277,6 @@ linuxloader:
       # full screen without a size: the loader takes the screen's (Linux: a borderless window
       # of the X screen's size, Windows: its resolution), the game scaled to it
       FULLSCREEN: 1
-      BORDER_ENABLED: "false"
       HIDE_CURSOR: 1
     Emulation:
       # the common free play option
