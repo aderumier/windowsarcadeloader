@@ -1,5 +1,6 @@
 //! Groove Coaster (Taito, NESiCAxLive, 32-bit `game.exe`, Direct3D 9, portrait 720x1280).
-//! `WAL_NESICA_GAME=groovecoaster` is GC2; `groovecoaster474` is Groove Coaster 4 MAX 4.74.
+//! `WAL_NESICA_GAME=groovecoaster` is GC2; `groovecoasterex` is Groove Coaster EX;
+//! `groovecoaster474` is Groove Coaster 4 MAX 4.74.
 //!
 //! * The cabinets' LAN link (UDP 60100) names each cabinet by the last two bytes of the first
 //!   adapter's address (`GetAdaptersInfo`, the address as hex text): the boot waits until that
@@ -35,14 +36,12 @@ const ERROR_BUFFER_OVERFLOW: u32 = 111;
 
 pub(crate) fn detected() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("WAL_NESICA_GAME").is_ok_and(|v| {
-        let v = v.trim();
-        v.eq_ignore_ascii_case("groovecoaster") || v.eq_ignore_ascii_case("groovecoaster474")
-    }))
+    *ON.get_or_init(|| game_version().is_some())
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum GameVersion {
+    GcEx,
     Gc2,
     Gc4Max474,
 }
@@ -51,6 +50,7 @@ fn game_version() -> Option<GameVersion> {
     let value = std::env::var("WAL_NESICA_GAME").ok()?;
     match value.trim().to_ascii_lowercase().as_str() {
         "groovecoaster" => Some(GameVersion::Gc2),
+        "groovecoasterex" => Some(GameVersion::GcEx),
         "groovecoaster474" => Some(GameVersion::Gc4Max474),
         _ => None,
     }
@@ -178,6 +178,9 @@ fn free_play() {
         Some(GameVersion::Gc4Max474) => {
             // GC4 MAX has a different executable layout. Never apply the GC2 RVA here.
             log!("groovecoaster: GC4 MAX 4.74 free-play patch is not implemented; executable unchanged");
+        }
+        Some(GameVersion::GcEx) => {
+            log!("groovecoaster: Groove Coaster EX free-play patch is not implemented; executable unchanged");
         }
         None => {}
     }

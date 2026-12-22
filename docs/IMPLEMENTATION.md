@@ -1080,6 +1080,25 @@ dump's `game.exe` is the decrypted build, `game.exe.original` the encrypted one,
 `dinput8.dll` hidden). Profile `nesica/groove-coaster-2`, `WAL_NESICA_GAME=groovecoaster`
 (`groovecoaster.rs`, `groovecoaster_server.rs`):
 
+Groove Coaster EX has a separate `nesica/groove-coaster-ex` profile and `WAL_NESICA_GAME=groovecoasterex`
+dispatch. Its indexed `game.exe` is 3,331,584 bytes, MD5
+`23cc07168a920e0f8e0dd1f7d63fd407`, SHA-256
+`4c644c50681946756014e2b078a2940a0d0ab9242c4a3775fb69bde380923e6f`.
+It uses the shared booster, NESYS card-server, adapter and update-downloader integration,
+with the portrait display settings. Groove Coaster EX never receives GC2's free-play or GC4's compatibility
+patches. The native Windows launch log shows Groove Coaster EX opening COM1, so its profile places the
+reader there. The reader check's LCG is
+`WAL_NESICA_RFID_LCG=<multiplier>:<increment>` (hex; the default is GC2's `2253:11D7`, the
+Groove Coaster EX profile sets `22AD:198F`); the first challenges' constants and replies are logged
+(`rfid: security ...`). game.exe's `SecInterval` (0x4F9D20) verifies the reply with its own
+LCG: `srand(reply seed)` (0x4FA250, one step), then the second output of 0x4FA220
+(`state * 0x22AD + 0x198F`, `>> 11`) XORed into the reply word must have `key[index & 15]` as
+its low byte. Native Windows boots: with `22AD:198F` the check passes (no "SecInterval failed";
+the game repeats the challenge every millisecond while its reader thread waits for its state
+to become 2, 0x4F8290); with GC2's `2253:11D7` the game logs "SecInterval failed" and reopens
+COM1 every 3 s. With `22AD:198F` the game reaches the card registration screen and songs play
+(native Windows, 2026-12-22); saves across cards are not tested.
+
 * **Screen.** A 720x1280 window, then a 720x1280 full screen `Reset` that no monitor mode
   matches (`GW_ERR_DX_DEVICE`, `PCMain.cpp` 403): the Sonic Dash Extreme set
   (`WAL_D3D9_WINDOWED_SIZE`, `WAL_D3D9_KEEP_WINDOW`, `WAL_D3D9_ASPECT=9:16`, a popup window),
