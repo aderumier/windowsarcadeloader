@@ -1,11 +1,12 @@
 //! Mario Party Fushigi no Challenge World's roulette balls, drawn over the center's picture.
 //!
 //! The cabinet's roulette is a physical wheel under the center screen: the game draws only the
-//! turning ring of pockets, the real ball rolls over it. The emulated board ([`crate::mprio`])
-//! launches the balls and picks their pockets; here they are drawn: each ball rolls on the
-//! ring's track against the ring, slows down and drops into its pocket's tile at the moment the
-//! board reports it, then turns with the ring until the next ball is launched or the round ends
-//! (`KR:9,0`): one ball on the picture at a time.
+//! turning ring of character tiles; the wheel has a hole inside each tile and the real ball
+//! rolls over the holes. The emulated board ([`crate::mprio`]) launches the balls and picks
+//! their pockets; here the holes and the balls are drawn: the holes turn with the ring, each
+//! ball rolls around them against the ring, slows down and drops into its pocket's hole at the
+//! moment the board reports it, then turns with the ring until the next ball is launched or the
+//! round ends (`KR:9,0`): one ball on the picture at a time.
 //!
 //! The ring: the 18 `uMprRoulettePocket` objects (vtable 0xac30d0, the pocket's number in the
 //! z of their world matrix: -1500 - n) turn about z; pocket n's tile is on the screen at the
@@ -20,12 +21,15 @@ use wal_payload_common::log;
 
 /// Pocket 0's vtable, relative to the center executable's base.
 const POCKET_VTABLE: usize = 0x6c30d0;
-/// The ring's center, the tiles' and the track's radii, the ball's size (pixels of the center's
-/// 1024x768 picture).
+/// The ring's center, the holes' (inside the tiles, 165..225) and the rolling ball's radii, the
+/// hole's and the ball's sizes (pixels of the center's 1024x768 picture).
 const CENTER: (f32, f32) = (512.0, 382.0);
-const TILE_RADIUS: f32 = 202.0;
-const TRACK_RADIUS: f32 = 243.0;
-const BALL: f32 = 24.0;
+const HOLE_RADIUS: f32 = 146.0;
+const TRACK_RADIUS: f32 = 158.0;
+const HOLE: f32 = 36.0;
+const BALL: f32 = 26.0;
+/// The ball in its hole: sunk, seen smaller.
+const SUNK: f32 = 0.8;
 /// Pocket 0's tile on the screen, relative to its matrix's angle (degrees).
 const POCKET0: f32 = -92.0;
 /// How far the ball rolls against the ring before it falls (degrees, relative to the ring).
@@ -40,11 +44,11 @@ pub(crate) fn init() {
     if std::env::var("WAL_TYPEX_MPR_CENTER_IO").is_err() {
         return;
     }
-    images_d3d11::init(vec![ball_image()], quads);
+    images_d3d11::init(vec![ball_image(), hole_image()], quads);
     log!("mprball: roulette balls drawn");
 }
 
-/// A shiny steel ball, lit from the top left.
+/// A shiny yellow ball (the cabinet's), lit from the top left.
 fn ball_image() -> Image {
     const N: usize = 32;
     let mut bgra = vec![0u8; N * N * 4];
@@ -70,39 +74,66 @@ fn ball_image() -> Image {
             let spec = r.max(0.0).powi(24);
             let v = (60.0 + 150.0 * lambert + 255.0 * spec).min(255.0);
             let i = (y * N + x) * 4;
-            bgra[i..i + 4].copy_from_slice(&[(v + 8.0).min(255.0) as u8, v as u8, (v - 4.0).max(0.0) as u8, (alpha * 255.0) as u8]);
+            // yellow, the highlight white
+            let (r, g, b) = (v + 40.0, v * 0.82 + 20.0, v * 0.2 + 200.0 * spec);
+            bgra[i..i + 4].copy_from_slice(&[b.min(255.0) as u8, g.min(255.0) as u8, r.min(255.0) as u8, (alpha * 255.0) as u8]);
+        }
+    }
+    Image { w: N as u32, h: N as u32, bgra }
+}
+
+/// A hole of the wheel: dark inside, its lit rim.
+fn hole_image() -> Image {
+    const N: usize = 48;
+    let mut bgra = vec![0u8; N * N * 4];
+    for y in 0..N {
+        for x in 0..N {
+            let nx = (x as f32 + 0.5) / N as f32 * 2.0 - 1.0;
+            let ny = (y as f32 + 0.5) / N as f32 * 2.0 - 1.0;
+            let d = (nx * nx + ny * ny).sqrt();
+            let alpha = ((1.0 - d) * N as f32 / 2.0).clamp(0.0, 1.0);
+            if alpha <= 0.0 {
+                continue;
+            }
+            // the rim, lit on the far (bottom) side as the light falls into the hole
+            let rim = ((d - 0.82) / 0.18).clamp(0.0, 1.0);
+            let lit = 0.5 + 0.5 * ny;
+            let inside = 6.0 + 30.0 * d * d;
+            let v = inside + rim * (40.0 + 80.0 * lit);
+            let i = (y * N + x) * 4;
+            bgra[i..i + 4].copy_from_slice(&[(v * 0.8) as u8, v.min(255.0) as u8, (v * 0.85) as u8, (alpha * 255.0) as u8]);
         }
     }
     Image { w: N as u32, h: N as u32, bgra }
 }
 
 fn quads() -> Vec<Quad> {
-    let (rolling, fallen) = crate::mprio::ball_state();
-    if rolling.is_none() && fallen.is_empty() {
-        return Vec::new();
-    }
     let Some(ring) = ring_angle() else { return Vec::new() };
     let mut quads = Vec::new();
-    let mut place = |angle: f32, radius: f32| {
+    let mut place = |image: usize, angle: f32, radius: f32, size: f32| {
         let a = angle * PI / 180.0;
         let (x, y) = (CENTER.0 + radius * a.cos(), CENTER.1 - radius * a.sin());
-        quads.push(Quad { image: 0, rect: [(x - BALL / 2.0) / SIZE.0, (y - BALL / 2.0) / SIZE.1, BALL / SIZE.0, BALL / SIZE.1] });
+        quads.push(Quad { image, rect: [(x - size / 2.0) / SIZE.0, (y - size / 2.0) / SIZE.1, size / SIZE.0, size / SIZE.1] });
     };
-    // the fallen balls in their tiles (a second one in a pocket beside the first)
-    for (i, &p) in fallen.iter().enumerate() {
-        let before = fallen[..i].iter().filter(|&&q| q == p).count();
-        let radius = TILE_RADIUS + [0.0, -12.0, 12.0, -20.0, 20.0][before.min(4)];
-        place(ring + POCKET0 + 20.0 * p as f32, radius);
+    // the holes, one inside each tile
+    for p in 0..18 {
+        place(1, ring + POCKET0 + 20.0 * p as f32, HOLE_RADIUS, HOLE);
     }
-    // the rolling ball: against the ring, slowing down to the ring's pace as it reaches its
-    // pocket, dropping from the track into the tile over the last quarter
+    let (rolling, fallen) = crate::mprio::ball_state();
+    // the fallen ball in its hole
+    if let Some(&p) = fallen.last() {
+        place(0, ring + POCKET0 + 20.0 * p as f32, HOLE_RADIUS, BALL * SUNK);
+    }
+    // the rolling ball: around the holes against the ring, slowing down to the ring's pace as
+    // it reaches its pocket, sliding into the hole over the last quarter
     if let Some((due, p)) = rolling {
         let left = due.saturating_duration_since(Instant::now()).as_secs_f32();
         let u = 1.0 - (left / crate::mprio::ROLL.as_secs_f32()).clamp(0.0, 1.0);
         let behind = ROLLED * (1.0 - u) * (1.0 - u);
         let drop = ((u - 0.75) / 0.25).clamp(0.0, 1.0);
         let drop = drop * drop * (3.0 - 2.0 * drop);
-        place(ring + POCKET0 + 20.0 * p as f32 + behind, TRACK_RADIUS + (TILE_RADIUS - TRACK_RADIUS) * drop);
+        let radius = TRACK_RADIUS + (HOLE_RADIUS - TRACK_RADIUS) * drop;
+        place(0, ring + POCKET0 + 20.0 * p as f32 + behind, radius, BALL * (1.0 + (SUNK - 1.0) * drop));
     }
     quads
 }
@@ -117,10 +148,16 @@ fn ring_angle() -> Option<f32> {
     if !SCANNING.swap(true, Ordering::AcqRel) {
         std::thread::spawn(|| {
             let found = find_pocket0();
-            log!("mprball: roulette pocket 0 {}", found.map_or("not found".into(), |o| format!("at {o:#x}")));
+            // the miss once (the roulette appears after the intro, looked for every 5 s)
+            static MISSED: AtomicBool = AtomicBool::new(false);
+            match found {
+                Some(o) => log!("mprball: roulette pocket 0 at {o:#x}"),
+                None if !MISSED.swap(true, Ordering::Relaxed) => log!("mprball: roulette pocket 0 not found yet"),
+                None => {}
+            }
             POCKET0_OBJECT.store(found.unwrap_or(0), Ordering::Relaxed);
             if found.is_none() {
-                std::thread::sleep(std::time::Duration::from_secs(2));
+                std::thread::sleep(std::time::Duration::from_secs(5));
             }
             SCANNING.store(false, Ordering::Release);
         });
