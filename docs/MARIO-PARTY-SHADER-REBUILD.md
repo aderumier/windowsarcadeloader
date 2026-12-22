@@ -152,8 +152,12 @@ constructor (0x73d080), which reflects them.
   samples tDepthMap.
 * **TGUI** (IAGUI 24 bytes: position F32x3, color RGBA8, uv F32x2 in texels): cbuffer slot 705
   = (2 / width, -2 / height, -1, 1) (0x894c60), slot 706 = the sprite's row-major world matrix
-  (0x600710). Pass 0 untextured screen-space shapes, pass 1 sprites with tGUIBaseMap. "_ID"
-  GUI textures (BC3) hold luminance in alpha, Cr in red, Cb in blue (BT.601), opacity in green.
+  (0x600710). Pass 0 untextured screen-space shapes, pass 1 sprites with tGUIBaseMap.
+* **YCbCr textures.** Formats 0x2a and 0x2b (every "_HQ" texture: GUI, effects, models; BC3,
+  DXGI BC3_UNORM where the plain albedo formats 0x14/0x18 are sRGB) hold luminance in alpha,
+  Cr in red, Cb in blue (BT.601), opacity in green. The original shaders decoded them; the
+  payload rewrites their blocks as plain BC3 in the 2D texture constructor (0x7f0cd0 center,
+  0x89a950 satellite: width, height, mips, faces, format, ..., data), `ycbcr.rs`.
   The TGUI passes name no blend state: a pass's blend slot, when not 0, replaces the draw's
   (0x7ded40 center), and each sprite picks its own from the 2D blend-mode table (0x551470 center,
   0x5ffc80 satellite, slots 371..402 BSDefault, BSBlendAlpha, BSAdd, ...): the effect glows are

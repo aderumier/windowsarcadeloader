@@ -12,6 +12,7 @@
 pub mod hlsl;
 pub mod mfx;
 pub mod objects;
+mod ycbcr;
 
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -155,6 +156,7 @@ fn hook_getter() {
     let at = img.as_ptr() as usize + f;
     null_texture_guard(img);
     instance_copy_guard(img);
+    ycbcr::install(img);
     match img.windows(CREATE_SHADER_CODE.len()).position(|w| w == CREATE_SHADER_CODE) {
         Some(c) => CREATE_SHADER.store(img.as_ptr() as usize + c, Ordering::Relaxed),
         None => log!("mtshader: shader constructor not found"),
