@@ -26,6 +26,58 @@ static OBJECTS: OnceLock<Vec<mfx::Object>> = OnceLock::new();
 /// The engine's shader getter (`sShader2`, thiscall: technique handle, pass, three key words,
 /// fallback technique): its trampoline.
 static GET_SHADER: AtomicUsize = AtomicUsize::new(0);
+/// The game's own package and shaders: the payload's only for the shaders its caches lack.
+static FILL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The game's package's object names, by slot.
+static REAL_NAMES: OnceLock<Vec<String>> = OnceLock::new();
+
+/// The object names of a package (`MFX\0`, object count +12, string pool +16, the objects'
+/// offsets from +20, each object's name first: an offset in the pool), by slot.
+fn package_names(d: &[u8]) -> Option<Vec<String>> {
+    let u32_at = |o: usize| d.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
+    if d.get(..4)? != b"MFX\0" {
+        return None;
+    }
+    let (count, pool) = (u32_at(12)?, u32_at(16)?);
+    (0..count)
+        .map(|i| {
+            let at = u32_at(20 + i * 4)?;
+            if at == 0 {
+                return Some(String::new());
+            }
+            let start = pool + u32_at(at)?;
+            let end = start + d.get(start..)?.iter().position(|&b| b == 0)?;
+            Some(String::from_utf8_lossy(&d[start..end]).into_owned())
+        })
+        .collect()
+}
+
+/// The payload's own object names (`CBWal…`, `tWal…`) in `src` renamed to the game's package's
+/// names of their slots.
+fn real_names(src: &str, objects: &[mfx::Object]) -> String {
+    let Some(real) = REAL_NAMES.get() else { return src.to_string() };
+    let mut out = String::with_capacity(src.len());
+    let mut word = String::new();
+    let flush = |word: &mut String, out: &mut String| {
+        let renamed = (word.starts_with("CBWal") || word.starts_with("tWal"))
+            .then(|| objects.iter().position(|o| o.name == *word))
+            .flatten()
+            .and_then(|slot| real.get(slot))
+            .filter(|n| !n.is_empty());
+        out.push_str(renamed.map_or(word.as_str(), |n| n.as_str()));
+        word.clear();
+    };
+    for c in src.chars() {
+        if c.is_ascii_alphanumeric() || c == '_' {
+            word.push(c);
+        } else {
+            flush(&mut word, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut word, &mut out);
+    out
+}
 
 /// `sShader2::getShader` start: `sub esp,0x90; mov edx,[esp+0x94]; push ebx; mov ebx,ecx;
 /// and edx,0xfff`.
@@ -64,6 +116,17 @@ pub fn init() {
     let package = package.to_string_lossy().to_string();
     if !package_missing(&package) {
         log!("mtshader: {package} present: kept");
+        // the game's own package and shaders; a shader its caches lack (a dump's caches hold
+        // the shaders its machine compiled) is the payload's, under the package's names
+        match std::fs::read(&package).ok().and_then(|d| package_names(&d)) {
+            Some(names) => {
+                let _ = REAL_NAMES.set(names);
+                OBJECTS.get_or_init(objects::objects);
+                FILL.store(true, Ordering::Relaxed);
+                hook_getter();
+            }
+            None => log!("mtshader: {package} unreadable: shaders not filled"),
+        }
         return;
     }
     let objects = OBJECTS.get_or_init(objects::objects);
@@ -156,7 +219,10 @@ fn hook_getter() {
     let at = img.as_ptr() as usize + f;
     null_texture_guard(img);
     instance_copy_guard(img);
-    ycbcr::install(img);
+    // the original shaders decode the YCbCr textures themselves
+    if !FILL.load(Ordering::Relaxed) {
+        ycbcr::install(img);
+    }
     match img.windows(CREATE_SHADER_CODE.len()).position(|w| w == CREATE_SHADER_CODE) {
         Some(c) => CREATE_SHADER.store(img.as_ptr() as usize + c, Ordering::Relaxed),
         None => log!("mtshader: shader constructor not found"),
@@ -415,11 +481,8 @@ unsafe fn make_shader(this: *mut c_void, technique: u32, pass: u32, layouts: [u3
     if create == 0 {
         return none;
     }
-    let (Some(vs), Some(ps)) = (compile(&src, "VS", "vs_5_0"), compile(&src, "PS", "ps_5_0")) else {
-        return none;
-    };
     // `Texture2D <name>;` declarations: their package slots
-    let textures = src
+    let textures: Vec<usize> = src
         .lines()
         .filter_map(|l| l.trim().strip_prefix("Texture2D "))
         .filter_map(|l| {
@@ -427,6 +490,10 @@ unsafe fn make_shader(this: *mut c_void, technique: u32, pass: u32, layouts: [u3
             objects.iter().position(|o| o.name == n)
         })
         .collect();
+    let src = real_names(&src, objects);
+    let (Some(vs), Some(ps)) = (compile(&src, "VS", "vs_5_0"), compile(&src, "PS", "ps_5_0")) else {
+        return none;
+    };
     // the code stays alive: the engine keeps pointers to it
     let code = |c: Vec<u8>| {
         let c = c.leak();

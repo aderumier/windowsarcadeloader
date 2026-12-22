@@ -3,7 +3,8 @@
 system: typex
 name: Mario Party Fushigi no Challenge World
 env:
-  # the dump's shader package and shader caches are zero-filled: rebuilt by the payload
+  # shaders: a dump whose shader package and caches are zero-filled gets them rebuilt by the
+  # payload; with the game's own, only the shaders its caches lack are the payload's
   WAL_TYPEX_MTSHADER: "1"
   # satellite I/O board (switches, medal selector, hopper)
   WAL_TYPEX_MPR_IO_PORT: COM1
