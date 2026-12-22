@@ -224,6 +224,25 @@ fn open_second_window() {
     }
 }
 
+/// Mario Party (center or satellite) as a split screen instance on native Windows: its config's
+/// `FullScreen=ON` answered `OFF` (`WAL_INI_KEYS`). Its device reset goes full screen
+/// (`ResizeTarget`, `SetFullscreenState` on its window kept hidden): native DXGI refuses it
+/// ("resresetDevice() fullscreen SetFullscreenState", ignored: "ERR09 : Unsupported function"),
+/// Wine accepts it. Windowed, the same pictures (its back buffers) go to the launcher.
+pub(crate) fn windowed_split_on_windows() {
+    let mpr = ["WAL_TYPEX_MPR_IO_PORT", "WAL_TYPEX_MPR_CENTER_IO", "WAL_TYPEX_MPR_SATELLITE"].iter().any(|k| std::env::var(k).is_ok_and(|v| !v.trim().is_empty()));
+    if !mpr || std::env::var("WAL_SPLIT_SHM").is_err() || wal_payload_common::registry::under_wine() {
+        return;
+    }
+    let keys = std::env::var("WAL_INI_KEYS").unwrap_or_default();
+    if keys.to_ascii_lowercase().contains("fullscreen=") {
+        return;
+    }
+    let keys = if keys.trim().is_empty() { "FullScreen=OFF".to_string() } else { format!("{keys};FullScreen=OFF") };
+    // SAFETY: the process' first thread at its payload's load, no other reader yet
+    unsafe { std::env::set_var("WAL_INI_KEYS", keys) };
+}
+
 /// The game started with its second screen (`/multidisplay`).
 pub(crate) fn init() {
     let multi = std::env::args().skip(1).any(|a| a.eq_ignore_ascii_case("/multidisplay") || a.eq_ignore_ascii_case("-multidisplay"));

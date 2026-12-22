@@ -230,7 +230,9 @@ pub fn own_process_input() {
         ("NtUserGetMessage", nt_get_message as *const () as usize, Some(&NT_GET_MESSAGE)),
         ("NtUserGetCursorPos", get_cursor_pos as *const () as usize, None),
     ];
-    MOVE_REAL_CURSOR.store(native, Ordering::Relaxed);
+    // (not a split screen instance's: the launcher's window owns the cursor, its pointer the
+    // instances')
+    MOVE_REAL_CURSOR.store(native && !crate::split_capture::active(), Ordering::Relaxed);
     for (name, hook, orig) in hooks.into_iter().filter(|(name, _, _)| !skipped_on_native(name, native)) {
         match unsafe { iat::hook_module(user32, "win32u.dll", name, hook) } {
             Some(o) => {

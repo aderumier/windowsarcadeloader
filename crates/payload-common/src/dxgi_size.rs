@@ -41,9 +41,88 @@ static FIXED: AtomicBool = AtomicBool::new(false);
 static FIXED_SIZE: AtomicU64 = AtomicU64::new(0);
 
 pub fn init() {
-    if (desktop_override().is_some() || crate::screenshot::borderless() || frame_period().is_some() || trace()) && !HOOKED.swap(true, Ordering::AcqRel) {
+    // a split screen instance on native Windows: its swap chains windowed (its window hidden
+    // off the screen: native DXGI fails their full screen state, Mario Party Challenge World's
+    // satellite stopped at "resresetDevice() fullscreen SetFullscreenState"; Wine accepts it)
+    let split = native_split();
+    if (desktop_override().is_some() || crate::screenshot::borderless() || frame_period().is_some() || trace() || split) && !HOOKED.swap(true, Ordering::AcqRel) {
         std::thread::spawn(hook_factory);
     }
+}
+
+/// A split screen instance on native Windows: the outputs' gamma calls answered (their
+/// `IDXGIOutput` vtable, through the first adapter's first output). Native DXGI refuses them to
+/// a windowed swap chain's output (DXGI_ERROR_INVALID_CALL: Mario Party Challenge World's
+/// satellite stopped at "applyGammaCurve() GetGammaControlCapabilities", ERR09), Wine answers
+/// them; a gamma ramp would not reach the pictures the launcher shows either.
+fn hook_gamma(factory: P) {
+    let vt = |o: P, i: usize| unsafe { *(*(o as *const *const usize)).add(i) };
+    let mut adapter: P = std::ptr::null_mut();
+    let enum_adapters: unsafe extern "system" fn(P, u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(vt(factory, 7)) };
+    if unsafe { enum_adapters(factory, 0, &mut adapter) } < 0 || adapter.is_null() {
+        log!("dxgi size: no adapter for the gamma calls");
+        return;
+    }
+    let mut output: P = std::ptr::null_mut();
+    let enum_outputs: unsafe extern "system" fn(P, u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(vt(adapter, 7)) };
+    if unsafe { enum_outputs(adapter, 0, &mut output) } >= 0 && !output.is_null() {
+        // IDXGIOutput: GetGammaControlCapabilities 13, SetGammaControl 14, GetGammaControl 15
+        hook_slot(output, 13, gamma_capabilities as *const () as usize, &UNUSED_GAMMA);
+        hook_slot(output, 14, set_gamma as *const () as usize, &UNUSED_GAMMA);
+        hook_slot(output, 15, get_gamma as *const () as usize, &UNUSED_GAMMA);
+        log!("dxgi size: the outputs' gamma calls answered (split screen)");
+        let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(vt(output, 2)) };
+        unsafe { release(output) };
+    }
+    let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(vt(adapter, 2)) };
+    unsafe { release(adapter) };
+}
+
+static UNUSED_GAMMA: AtomicUsize = AtomicUsize::new(0);
+
+/// `DXGI_GAMMA_CONTROL_CAPABILITIES`: no scale and offset, 0..1, 1025 points evenly spread.
+unsafe extern "system" fn gamma_capabilities(_output: P, caps: *mut u32) -> HRESULT {
+    if caps.is_null() {
+        return windows_sys::Win32::Foundation::E_INVALIDARG;
+    }
+    unsafe {
+        *caps = 0;
+        *(caps.add(1) as *mut f32) = 1.0;
+        *(caps.add(2) as *mut f32) = 0.0;
+        *caps.add(3) = 1025;
+        for i in 0..1025 {
+            *(caps.add(4 + i) as *mut f32) = i as f32 / 1024.0;
+        }
+    }
+    0
+}
+
+unsafe extern "system" fn set_gamma(_output: P, _gamma: *const u8) -> HRESULT {
+    0
+}
+
+/// `DXGI_GAMMA_CONTROL`: scale 1, offset 0, an identity curve (1025 RGB points).
+unsafe extern "system" fn get_gamma(_output: P, gamma: *mut f32) -> HRESULT {
+    if gamma.is_null() {
+        return windows_sys::Win32::Foundation::E_INVALIDARG;
+    }
+    unsafe {
+        for c in 0..3 {
+            *gamma.add(c) = 1.0;
+            *gamma.add(3 + c) = 0.0;
+        }
+        for i in 0..1025 {
+            for c in 0..3 {
+                *gamma.add(6 + i * 3 + c) = i as f32 / 1024.0;
+            }
+        }
+    }
+    0
+}
+
+/// A split screen instance on native Windows.
+fn native_split() -> bool {
+    crate::split_capture::active() && !crate::registry::under_wine()
 }
 
 /// The swap chains' back buffers kept at their creation size (see the module's doc).
@@ -134,6 +213,9 @@ fn hook_factory() {
     // CreateSwapChainForHwnd (the same vtable in DXVK's factory)
     hook_slot(factory, 10, create_swap_chain as *const () as usize, &CREATE_SWAP_CHAIN);
     hook_slot(factory, 15, create_swap_chain_hwnd as *const () as usize, &CREATE_SWAP_CHAIN_HWND);
+    if native_split() {
+        hook_gamma(factory);
+    }
     let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(*(*(factory as *const *const usize)).add(2)) };
     unsafe { release(factory) };
     match desktop_override() {
@@ -263,7 +345,10 @@ fn hook_swap_chain(swap: P) {
     hook_slot(swap, 10, set_fullscreen_state as *const () as usize, &SET_FULLSCREEN_STATE);
     hook_slot(swap, 11, get_fullscreen_state as *const () as usize, &GET_FULLSCREEN_STATE);
     hook_slot(swap, 13, resize_buffers as *const () as usize, &RESIZE_BUFFERS);
-    if crate::screenshot::borderless() {
+    // (a split screen instance on native Windows too: its windows are the payload's, hidden off
+    // the screen; Mario Party Challenge World's satellite resized its second screen's, a child
+    // window: "ERR09 : Unsupported function")
+    if crate::screenshot::borderless() || native_split() {
         hook_slot(swap, 14, resize_target as *const () as usize, &RESIZE_TARGET);
     }
     // native Windows' borderless window placed at the first present ([`PENDING_COVER`])
@@ -385,7 +470,7 @@ unsafe extern "system" fn resize_target(_swap: P, mode: *const u32) -> HRESULT {
     if !LOGGED.swap(true, Ordering::Relaxed) {
         // DXGI_MODE_DESC: Width, Height first
         let (w, h) = if mode.is_null() { (0, 0) } else { unsafe { (*mode, *mode.add(1)) } };
-        log!("dxgi size: window resize to {w}x{h} ignored (borderless)");
+        log!("dxgi size: window resize to {w}x{h} ignored");
     }
     0
 }

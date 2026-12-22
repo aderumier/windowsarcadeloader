@@ -84,6 +84,8 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         return 1;
     }
     if reason == DLL_PROCESS_ATTACH {
+        // before the common hooks (`WAL_INI_KEYS` read there)
+        mprscreens::windowed_split_on_windows();
         wal_payload_common::start("typex");
         // the program switches (switch.exe): the switcher itself does nothing else
         switcher::init(module);
