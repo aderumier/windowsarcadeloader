@@ -2,7 +2,9 @@
 # .linuxloader: its ELF) names (path in the dump, size, MD5), read from the game images by
 # `arcade-loader exe-index <folder>...`. The frontend's scan recognises a dump without
 # its dump file from it.
+- {game: 2spicy, exe: elf/apacheM.elf, size: 6517812, md5: e796e6672c00dde996eb3f1146d694fc}
 - {game: 3d-cosplay-mahjong, exe: game.exe, size: 1159168, md5: 2825835998530ea165e62b3a64019095}
+- {game: abc-sdx, exe: abc, size: 20733526, md5: b241fd6c29571f2d908249044bde11a1}
 - {game: action-deka, exe: deka.exe, size: 2375680, md5: 945046931f511da3039748a2449c2773}
 - {game: after-dark, exe: GamePlayer.exe, size: 4814336, md5: 714035288bf85593293648825fb2418e, marker: CommPort.dll, marker_size: 194048}
 - {game: after-dark-2-3, exe: GamePlayer.exe, size: 4814336, md5: 714035288bf85593293648825fb2418e, marker: 1.vmo, marker_size: 182869}
@@ -182,6 +184,7 @@
 - {game: grid, exe: Sega/Grid/GRID.exe, size: 14047744, md5: d0f1db41c83965e62ec912c871464a5d}
 - {game: groove-coaster-2, exe: game.exe, size: 3405312, md5: 64b3ea053931042074407020e9327ed6}
 - {game: groove-coaster-4, exe: game.exe, size: 3691008, md5: b13ca7bbfa6f4968555adc60a1b19839}
+- {game: gsevo, exe: vsg_l/vsg, size: 3116173, md5: 02ba374e95541ec5237aa109cb804730}
 - {game: gti-club-supermini-festa, exe: gti3.exe, size: 5120000, md5: 7a55d2ae7612d47bfb803f385a59ef70}
 - {game: guilty-gear-strive, exe: WindowsNoEditor/RED/Binaries/Win64/GGST-Win64-Shipping.exe, size: 77843456, md5: 3b091e4ab9dec0a060cb1cc1222aa470}
 - {game: guilty-gear-xrd-rev2, exe: Binaries/Win32/GuiltyGearXrd.exe, size: 24738304, md5: d1d2cf5140ee4fe3253d8a5b14c66756}
@@ -200,13 +203,18 @@
 - {game: halo-fireteam-raven, exe: game, size: 33554432, md5: 279f21163f0c3832d4d180b5e2671b58}
 - {game: happy-water-sprite-2, exe: WaterSprite2.exe, size: 8797696, md5: b661b7641759f37cba7513336b24dc95}
 - {game: harikiri-professional-baseball, exe: launcher.exe, size: 2925568, md5: a69ec8d5d00e261c273fade841496999}
+- {game: harley, exe: elf/chopperM.elf, size: 8874820, md5: 1dba89ea34fd78eafbf8cbba8988e2c6}
 - {game: haunted-museum, exe: game.exe, size: 3474944, md5: ea27e06f3f918697fe9f924e728f5e80}
 - {game: haunted-museum-2, exe: game.exe, size: 4138496, md5: 8372323ffceebfd064707064ac00c043}
 - {game: heavy-gear-ii, exe: orion/hgx/HG2Shell.exe, size: 200704, md5: ecfe6fa82ff818da85c4b8d92d5ac020}
 - {game: hello-popn-music, exe: PMU/popn.dll, size: 1974272, md5: 61b54fd0ab62b62be113897018116213}
 - {game: hero-of-robots, exe: game/exe/child_linux, size: 88956077, md5: c0251c26ef7036eda1772d51beffca62}
+- {game: hod-ex, exe: elf/hodexRI.elf, size: 9544868, md5: 69a85f6f2ba82e014cf7e3f65f7b3d2a}
+- {game: hod4-rev-a, exe: elf/hod4M.elf, size: 9777800, md5: 7db931d8238dbd02325c0e0f8869a06d}
+- {game: hod4-sp-rev-b, exe: elf/hod4M.elf, size: 6584844, md5: 74baffc7429973f3df8902a31c5164a0}
 - {game: hog-wild, exe: bin/Racing.CRK.exe, size: 393216, md5: 7254e59b2b73c6386d7285b3a614df0f}
 - {game: homura, exe: Game.exe, size: 2248704, md5: b58a03e554089bb81df842cb673443d9}
+- {game: horse-riders-2, exe: game.exe, size: 3260416, md5: 62cea5a2dd0adde4bf6f8f70b5bf90ec}
 - {game: hoshi-to-tsubasa-no-paradox, exe: WindowsNoEditor/AcrGame/Binaries/Win64/AcrGame-Win64-Shipping.exe, size: 163119104, md5: d0d726bcb273b70937acc4f3b81a6e68}
 - {game: hot-shots-fire-rescue, exe: FireHero.exe, size: 640000, md5: 01b47f7468a8c99d6a5f069e92d7d2d6}
 - {game: hot-wheels-kings-of-the-road, exe: Game.exe, size: 650752, md5: 566a80087807f8081b652076a8a47362, marker: fciv.exe, marker_size: 84784}
@@ -214,9 +222,14 @@
 - {game: house-of-the-dead-2-remake, exe: THE HOUSE OF THE DEAD 2 Remake.exe, size: 666624, md5: 2ea8d02ca0a1c1823e8bf0733054ff91}
 - {game: house-of-the-dead-overkill, exe: HOTD_NG.exe, size: 6342296, md5: da39156a426e3f3faca25d3c8cb2b401}
 - {game: house-of-the-dead-scarlet-dawn, exe: App/Hodzero/WindowsNoEditor/Hodzero/Binaries/Win64/Hodzero-Win64-Shipping.exe, size: 54128128, md5: cde48c217d04caa64ee24a72f73dcce4}
+- {game: hummer-ext, exe: hummer_Master.elf, size: 86148584, md5: 76031c63ba08b37427d3d5fe126c6e0b}
+- {game: hummer-sdlx, exe: a.elf, size: 80797790, md5: 7f69aec3d2f47e107a68eb739f0010f4}
 - {game: hydro-thunder, exe: VCThunder.exe, size: 18000, md5: b65ba5ad639d29e495479beeaeb60eab, marker: hydro/HYDRO.EXE, marker_size: 2239936}
 - {game: hyper-sports-2011-remake, exe: KC2/AMSports.exe, size: 1654784, md5: a3bd28012a520b760acb17300b88f0c2}
 - {game: hyper-street-fighter-2, exe: game.exe, size: 13081088, md5: c25a5d71a0fcabc6278fcfc45320d4f4}
+- {game: id4-exp-rev-d, exe: id4.elf, size: 12902049, md5: 35174c46b8ab3499571ae4a0de985bd8}
+- {game: id4-rev-b, exe: id4.elf, size: 12727859, md5: 3cc8adab3609d596a5d6910772a76621}
+- {game: id5-exp-20, exe: id5.elf, size: 17063263, md5: 7e1bd7bd45877e334036aa4a3b4f4635}
 - {game: ikaruga, exe: game.exe, size: 1588736, md5: 5c607931b6fcacfb51555128c3f4828d}
 - {game: in-the-groove-2, exe: Program/OpenITG.exe, size: 5490176, md5: 653f20b672da2361aad3e21c6a4398f7}
 - {game: infinity-blade-fx, exe: Binaries/Win32/SwordGame.exe, size: 49878016, md5: 613f3b4aced85a3758b396e5d1dd13e8}
@@ -259,6 +272,8 @@
 - {game: lets-go-island-3d, exe: LGI.exe, size: 6619648, md5: eddbb0cb3e1b7a3a16881d614a7399fd}
 - {game: lets-go-island-ringwide, exe: LGI_RingW_F_safe.exe, size: 6481920, md5: b782c82a8ccb87c97d77441505e17a26}
 - {game: lets-go-safari, exe: GameSampR_RingWide.exe, size: 2177536, md5: 9c30f6a87ce03b3cfed45af78e513b45}
+- {game: lgj, exe: lgj_final, size: 12652074, md5: a0ffca4746c42cc78838e63d43750e5f}
+- {game: lgj-sp, exe: lgjsp_app, size: 12927939, md5: b95a4cb3fe5a0d3d25484e52e16d2b7a}
 - {game: lost-land-adventure, exe: RSLauncher.exe, size: 3673088, md5: 3480fd1b2c5a7ee279080f43dd01cb11}
 - {game: love-live-school-idol-festival-after-school-activity-next-stage, exe: ll3.exe, size: 9151488, md5: 45b0c4b83473b10ddda57c1fbd205253}
 - {game: luigis-mansion-arcade, exe: exe/x64/VACUUM.exe, size: 3436544, md5: 8ddfab1cd2140670d9437738c9c331c8}
@@ -275,6 +290,7 @@
 - {game: mario-and-sonic-at-rio-2016-olympic-games, exe: package/app.exe, size: 7952896, md5: c9961a02afdf39b41a31a6e16c32edad}
 - {game: mario-and-sonic-at-tokyo-2020-olympic-games, exe: package/app.exe, size: 9977856, md5: 31bdd392c1048d999afe06718279ec79}
 - {game: mario-kart-arcade-gp-dx, exe: MK_AGP3_FINAL.exe, size: 7432704, md5: d37248b8711df6a92e04acef8f59a874}
+- {game: mario-party-challenge-world, exe: MPR/MPRSatellite.exe, size: 8627200, md5: 8616832b949d19b99424e6cf273144de}
 - {game: mars-sortie, exe: Shooter.exe, size: 21298176, md5: f3096d4d06894e1ade08ee6d36c51413}
 - {game: marvel-contest-of-champions, exe: mcoc2.x86_64, size: 14720, md5: 9cf4d9ccf123935e546bcebf2f81d6bd}
 - {game: master-sniper, exe: MasterSniper.exe, size: 640000, md5: 85f22e5e3d9104b7358475f2aef14f1e}
@@ -299,6 +315,7 @@
 - {game: mobile-suit-gundam-uc-card-builder, exe: GAC_MasterArcade.exe, size: 21494784, md5: b801151e40ac767334e0238ad4098e9c}
 - {game: mocap-sports, exe: ims.exe, size: 2080788, md5: 8eb03ccaa884128f6c0e7fabfee1c8b6}
 - {game: monopoly-arcade, exe: game, size: 9426976, md5: c5f00ba695d741f265fe067bdc50fbe6}
+- {game: monster-eye-5d, exe: MonsterEye.exe, size: 11630080, md5: a952328ce21ae1bdb515f65917e250e0}
 - {game: monsterous, exe: PX.exe, size: 194664, md5: 68e5dfd24171a6a62d86465cbf87d4ec}
 - {game: motogp, exe: game, size: 22093860, md5: a60c3796dcdecd0ebd52273b4142c9ef}
 - {game: mushiking-battle-gacchu-guts, exe: mk4expRingR.exe, size: 3212800, md5: 51d839fa60680b6191168f6ef6be43f8}
@@ -333,6 +350,7 @@
 - {game: operation-ghost, exe: gs2.exe.ori, size: 2658816, md5: 40f795933abc4f441c98acc778610aa2}
 - {game: otomedius, exe: otomedius.exe, size: 1945600, md5: 238c6538711bacd4f2daccac5d4d5c13}
 - {game: otoshu-dx, exe: otsdx.exe, size: 650752, md5: 42b0dec5db8c8e2f77f6b33560958804}
+- {game: outrun2-rev-a, exe: Jennifer/Jennifer, size: 2729110, md5: 06734dceddc81b82fef314b090f563df}
 - {game: pac-man-battle-royale-chompionship, exe: chomp.exe, size: 1877504, md5: 226fc24f227875d05588607945bc7cc3}
 - {game: pacman-chomp-mania, exe: game, size: 6852608, md5: 4e9ea575db384a42d38b5dc86c8904bd}
 - {game: panda-family, exe: PF, size: 2100388, md5: 8a3df4230c3f45a68c0e91e5dc521d6e}
@@ -345,12 +363,14 @@
 - {game: pga-tour-golf-championship-edition-ii, exe: Orion/UniverShell.exe, size: 2170948, md5: 4c7df9534460dd3b28f0ff2fff8becea, marker: _Setup/oscheck.exe, marker_size: 40960}
 - {game: pga-tour-golf-championship-edition-iii, exe: Orion/UniverShell.exe, size: 2170948, md5: 4c7df9534460dd3b28f0ff2fff8becea, marker: Orion/WTF3112.exe, marker_size: 49152}
 - {game: pga-tour-golf-team-challenge, exe: PGA_TOUR_GOLF_2006/Shell/Bin/AMPlayer.exe, size: 3760128, md5: cf9d3af596b2f1cbd4e33e2657feaa92}
+- {game: ph, exe: prog/main.exe, size: 1813228, md5: 3c5d59aa0c844bce731512d4b232870e}
 - {game: phantom-breaker-another-code, exe: pbac_ringedge2.exe, size: 5724160, md5: 772e8996d85f8f6643953f0e0043d337}
 - {game: photo-finish-racing, exe: run.exe, size: 1400832, md5: c3e5081ac284d3b1c2f9147293edf5ba}
 - {game: pigs-might-fly, exe: Sega/PigsMightFly/PigsMightFly.exe, size: 1658880, md5: 9f6da46e26d487ecabd9a3bf5ed69251}
 - {game: pink-panther, exe: game, size: 10264220, md5: c86a0f68a6a2446ab458ec734a90e48e}
 - {game: pirate-revenge, exe: sship, size: 2523471, md5: 0844cb9637fadb98bcbbbc40f3d028f2}
 - {game: plants-vs-zombies-the-last-stand, exe: shell/Shell.exe, size: 946688, md5: c875cf47549a70f2e94c4059b52be2eb}
+- {game: pleasant-goat-and-big-big-wolf-happy-happy-playground, exe: exe/XYY_RingWide.exe, size: 2768384, md5: 182611d4f23e2345a92a7124ec613579}
 - {game: pm-plus, exe: pm, size: 2033272, md5: 0e7d97621be996486638b59ff0c37951}
 - {game: pm2, exe: pm2, size: 4638176, md5: ccb509114494b2d070ed946fcc64cf00}
 - {game: pm2008, exe: game/PM2008v2, size: 4728536, md5: fea5b635d41c5592805a41078661bbad}
@@ -375,6 +395,7 @@
 - {game: puzzle-and-dragons-battle-tournament, exe: game.exe, size: 5577728, md5: 7e1f0eda24bb82552422b047e92c0795}
 - {game: puzzle-bobble, exe: game.exe, size: 27123712, md5: 0564b247d83e0ee3b24178054ecb9d61}
 - {game: quake-arcade-tournament-edition, exe: glquake_decrypted.exe, size: 560640, md5: 1ed81279f07f804fee05e601a7542c57}
+- {game: r-tuned, exe: dsr, size: 4445032, md5: 99c510559613e853089064ee5ffcafac}
 - {game: rabbids-hollywood, exe: Game.exe, size: 650752, md5: 03e0ee884fcfa5333cd8ce7e700040cc, marker: GameLauncher.exe, marker_size: 378368}
 - {game: raccoon-rampage, exe: RSGame/Binaries/Win64/RSGame-Win64-Shipping.exe, size: 66510336, md5: 0a23d3eff07e265408ef818349f3e08e}
 - {game: radikal-bikers, exe: radikalb.exe, size: 589824, md5: 6e6dc1b36f663636d6263e18d64db8d1}
@@ -383,6 +404,7 @@
 - {game: raiden-4, exe: game.exe, size: 1302528, md5: 06b9a6cf3f2037710c8eef45ac12a040}
 - {game: raiden-4-typex, exe: game.exe, size: 2023424, md5: d09953944d7778d1c4c2f6371f237e00}
 - {game: rainbow-bombergirl, exe: game.exe, size: 650752, md5: e77db2b68b03e9fe518557ca3739121d}
+- {game: rambo, exe: elf/ramboM.elf, size: 5117667, md5: 954c6dde6ca3aaa530f8c67277632216}
 - {game: rampage, exe: Game.exe, size: 650752, md5: 03e0ee884fcfa5333cd8ce7e700040cc, marker: fciv.exe, marker_size: 84784}
 - {game: rastan-saga, exe: game.exe, size: 1961984, md5: 0abfcb6fa2067e7e8eddb0dae6b09c66}
 - {game: red-gun, exe: RedGun.exe, size: 8744960, md5: 10e90391f9bf2f033d82ac7c7063d993}
@@ -447,6 +469,7 @@
 - {game: spica-adventure-nesica, exe: game.exe, size: 1617920, md5: 56e791e600a9b4c13dcc3ad0b4fc4ca2}
 - {game: spider-man-homecoming, exe: Game.exe, size: 18041856, md5: 7ce69c6cdaf1b51ecd4b96798fcb0a18}
 - {game: spongebob-bowling, exe: game, size: 608384, md5: 078216f1a72736f6a675df83208eb22c}
+- {game: srtv, exe: drive.elf, size: 21768228, md5: 7012a87975ea030c0ea54320370846f3}
 - {game: star-trek-voyager, exe: trek, size: 1553802, md5: aaadf8101b1c1364f16efc2559130c82}
 - {game: star-wars-battle-pod, exe: Launcher/RSLauncher.exe, size: 3675136, md5: 700b6394b038f54943c75dfa6fac28de}
 - {game: steel-chronicle-victroopers, exe: arkkgg.dll, size: 1134736, md5: ec08bd43651182b7d8431d5539d304b6}
@@ -518,10 +541,15 @@
 - {game: valve-limit-r, exe: launcher.exe, size: 1060864, md5: 89df2c94d4bedb645b15b4f9ed4d9912}
 - {game: vampire-savior, exe: game.exe, size: 12070912, md5: 5b8257ad23738fcc7860ed77d2cec67b}
 - {game: veggie-blast, exe: VeggieBlast.exe, size: 83456, md5: 3cfe52888c02b41b9491c322e1435ed4}
+- {game: vf5-exp, exe: vf5, size: 7130552, md5: cd0502e2c31f02ff6c038d1481a155cd}
+- {game: vf5-fs-rev-a, exe: vf5, size: 11867956, md5: 7fc3e7cf4de14a71ad96cc88a4db11f6}
+- {game: vf5-r, exe: vf5, size: 9879376, md5: d6687f8bdedd2794c081d018d4670372}
+- {game: vf5-rev-e, exe: vf5, size: 7949560, md5: 76289d14b126d23c5807d0837b446f0d}
 - {game: vibraphone, exe: Vibraphone, size: 1324512, md5: b68b63908609c8f5eddc42d77e60f8bf}
 - {game: virtua-fighter-3tb-online, exe: App/runtime/media/arashi.exe, size: 34841600, md5: 826de6815181f6cff0d23307dfa8369f}
 - {game: virtua-fighter-esports, exe: eve.exe, size: 33961984, md5: 1e92e222267342017acd75852f14deed}
 - {game: virtua-tennis-4, exe: VT4_RING_r.exe, size: 4109312, md5: 1d4f3bbc516b85ee383f09f90ad525ac}
+- {game: vt3-rev-c, exe: vt3_Lindbergh/vt3_Lindbergh, size: 6543267, md5: 914a4bb4423fb7a8361054a90752c564}
 - {game: wacky-races, exe: Launcher.exe, size: 1998848, md5: c031b69548d2f1270e4dfe8c6732cbae}
 - {game: walking-dead, exe: game, size: 19165184, md5: 5158b185b977b38749845be958caddb6}
 - {game: wangan-midnight-maximum-tune-5, exe: wmn5r.exe, size: 27366912, md5: 390590b518b73767042b1f0de3aa2f23}
