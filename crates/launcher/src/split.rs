@@ -905,7 +905,7 @@ mod tests {
     fn devices_for_players_only() {
         let profile = || {
             let mut v = crate::config::defaults_value();
-            crate::config::merge(&mut v, serde_yaml_ng::from_str("system: typex\nsplitscreen_playerless: [1]\ninput: {guns_enabled: true, touch: true}\n").unwrap());
+            crate::config::merge(&mut v, serde_yaml_ng::from_str("system: arcadepc\nsplitscreen_playerless: [1]\ninput: {guns_enabled: true, touch: true}\n").unwrap());
             Profile::from_value(v, std::path::Path::new("/x"), "test/game", vec![]).unwrap()
         };
         let (mut center, mut first, mut second) = (profile(), profile(), profile());
@@ -931,7 +931,7 @@ mod tests {
     #[test]
     fn overlay_mouse_routing() {
         use wal_protocol::{Axis, button};
-        let yaml = "system: typex\nsplitscreen: true\nenv: {WAL_SPLITSCREEN: overlay, WAL_SPLITSCREEN_PLAYERS: \"4\"}\nsplitscreen_playerless: [1]\nsplitscreen_seats: 2\n";
+        let yaml = "system: arcadepc\nsplitscreen: true\nenv: {WAL_SPLITSCREEN: overlay, WAL_SPLITSCREEN_PLAYERS: \"4\"}\nsplitscreen_playerless: [1]\nsplitscreen_seats: 2\n";
         let p = crate::config::Profile::test_load(yaml);
         // the pointer at 3/4 of the width, 3/4 of the height: satellite 2 (instance 3), its right
         // seat, the middle of its screen

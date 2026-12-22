@@ -1,20 +1,32 @@
-# Mario Party Challenge World (Capcom medal game) - template, override values in
-# userprofiles/typex/mario-party-challenge-world.yaml.
-system: typex
+# Mario Party Challenge World (Capcom medal game, MT Framework, Direct3D 11, 32-bit) - template,
+# override values in userprofiles/arcadepc/mario-party-challenge-world.yaml.
+# A PC game (no Type X): the payload (xinput1_3.dll, loaded at the entry point) is its center's
+# and satellites' boards, screens, touch panels and shaders (WAL_ARCADEPC_BOARD=mpr).
+system: arcadepc
 name: Mario Party Challenge World
+
+# loaded at the executable's entry point, before the game's first window
+payload_loader: true
+# the payload's file (xinput1_3.dll), not Wine's
+dll_overrides:
+  xinput1_3: "n,b"
+
 env:
+  WAL_ARCADEPC_BOARD: mpr
   # shaders: a dump whose shader package and caches are zero-filled gets them rebuilt by the
   # payload; with the game's own, only the shaders its caches lack are the payload's
-  WAL_TYPEX_MTSHADER: "1"
+  WAL_MTSHADER: "1"
+  # the game keeps 256 display modes, unbounded: a monitor listing more (one per refresh rate,
+  # Windows 11) crashed it at start
+  WAL_DXGI_MAX_MODES: "200"
   # satellite I/O board (switches, medal selector, hopper)
-  WAL_TYPEX_MPR_IO_PORT: COM1
+  WAL_MPR_IO_PORT: COM1
   # medals a press of the coin button inserts
-  WAL_TYPEX_MPR_MEDALS_PER_COIN: "10"
+  WAL_MPR_MEDALS_PER_COIN: "10"
   # the satellite's LED board (COM2), no JVS
-  WAL_TYPEX_MPR_LED_PORT: COM2
-  WAL_TYPEX_JVS_PORT: COM9
+  WAL_MPR_LED_PORT: COM2
   # the center PC's backup board (MPRCenter.exe)
-  WAL_TYPEX_ZEND_BACKUP: "1"
+  WAL_ZEND_BACKUP: "1"
   # the satellite needs its center (MPRCenter.exe, another cabinet or instance) on the network
   WAL_LINK: "0"
   # the center (no input of its own) stalled while another window had the focus: the network
@@ -37,7 +49,7 @@ env:
   WAL_CROSSHAIR_COLOR: FF2020
   # the touch surface's fingers: pad (the whole touchpad is the satellite's picture) or screen
   # (a touchscreen: the fingers where the picture shows)
-  WAL_TYPEX_MPR_TOUCH: pad
+  WAL_MPR_TOUCH: pad
 # instance 1 the center (one of its two screens: both show the same picture), the others
 # satellites played by players 1, 2, 3
 splitscreen: true
@@ -52,15 +64,15 @@ splitscreen_exe:
   "1": MPR\MPRCenter.exe
 splitscreen_env:
   "1":
-    WAL_TYPEX_MPR_IO_PORT: ""
-    WAL_TYPEX_MPR_LED_PORT: ""
-    WAL_TYPEX_MPR_CENTER_IO: "COM1,COM2"
+    WAL_MPR_IO_PORT: ""
+    WAL_MPR_LED_PORT: ""
+    WAL_MPR_CENTER_IO: "COM1,COM2"
     # its back buffer follows its window: two screens side by side in it, 4:3 keeps more lines
     WAL_SPLITSCREEN_ASPECT: "4:3"
   # the satellites' numbers (their seats 1-2, 3-4, 5-6)
-  "2": {WAL_TYPEX_MPR_SATELLITE: "1"}
-  "3": {WAL_TYPEX_MPR_SATELLITE: "2"}
-  "4": {WAL_TYPEX_MPR_SATELLITE: "3"}
+  "2": {WAL_MPR_SATELLITE: "1"}
+  "3": {WAL_MPR_SATELLITE: "2"}
+  "4": {WAL_MPR_SATELLITE: "3"}
 
 input:
   # the satellite's touch screen: the mouse (or a gun) points, its left button touches (b8: b1
@@ -69,7 +81,7 @@ input:
   touch: true
   gun:
     BTN_LEFT: b8
-    # the right button inserts a coin (WAL_TYPEX_MPR_MEDALS_PER_COIN medals); the middle one is
+    # the right button inserts a coin (WAL_MPR_MEDALS_PER_COIN medals); the middle one is
     # the split screen's (`overlay`: shows or hides the roulette, as a gamepad's A)
     BTN_RIGHT: coin
     BTN_MIDDLE: none

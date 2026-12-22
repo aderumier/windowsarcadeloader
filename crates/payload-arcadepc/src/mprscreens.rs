@@ -3,7 +3,7 @@
 //! center's roulette screen, owned by the main window), and gives it a Direct3D 11 swap chain of
 //! its own when the adapter has a second output (`IDXGIAdapter::EnumOutputs(1)`, the swap chain
 //! loop of the renderer's start). The payload answers a second output when there is none (the
-//! first one again) and shows the screens as `WAL_TYPEX_MPR_SCREENS` says:
+//! first one again) and shows the screens as `WAL_MPR_SCREENS` says:
 //!
 //! - `split` (default): both in the main window, the game screen on the left half, the second
 //!   screen on the right half, each 4:3 (black around); the second window kept off the screen
@@ -37,7 +37,7 @@ enum Mode {
 
 fn mode() -> Mode {
     static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
-    *MODE.get_or_init(|| match std::env::var("WAL_TYPEX_MPR_SCREENS").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+    *MODE.get_or_init(|| match std::env::var("WAL_MPR_SCREENS").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
         "swap" => Mode::Swap,
         "game" => Mode::Game,
         "monitors" => Mode::Monitors,
@@ -230,7 +230,7 @@ fn open_second_window() {
 /// ("resresetDevice() fullscreen SetFullscreenState", ignored: "ERR09 : Unsupported function"),
 /// Wine accepts it. Windowed, the same pictures (its back buffers) go to the launcher.
 pub(crate) fn windowed_split_on_windows() {
-    let mpr = ["WAL_TYPEX_MPR_IO_PORT", "WAL_TYPEX_MPR_CENTER_IO", "WAL_TYPEX_MPR_SATELLITE"].iter().any(|k| std::env::var(k).is_ok_and(|v| !v.trim().is_empty()));
+    let mpr = ["WAL_MPR_IO_PORT", "WAL_MPR_CENTER_IO", "WAL_MPR_SATELLITE"].iter().any(|k| std::env::var(k).is_ok_and(|v| !v.trim().is_empty()));
     if !mpr || std::env::var("WAL_SPLIT_SHM").is_err() || wal_payload_common::registry::under_wine() {
         return;
     }

@@ -1,9 +1,9 @@
 //! Writes the shader package the Mario Party Challenge World payload generates
-//! (`crates/payload-typex/src/mtshader`), for tests on Linux: `mfxgen <out.mfx>`.
+//! (`crates/payload-arcadepc/src/mtshader`), for tests on Linux: `mfxgen <out.mfx>`.
 
-#[path = "../../../crates/payload-typex/src/mtshader/mfx.rs"]
+#[path = "../../../crates/payload-arcadepc/src/mtshader/mfx.rs"]
 pub mod mfx;
-#[path = "../../../crates/payload-typex/src/mtshader/objects.rs"]
+#[path = "../../../crates/payload-arcadepc/src/mtshader/objects.rs"]
 mod objects;
 
 mod mtshader {

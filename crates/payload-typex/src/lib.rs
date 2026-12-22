@@ -11,9 +11,6 @@
 //! * Block King Ball Shooter's touch sensor driver (`WAL_TYPEX_LSDRV`, `touch.rs`).
 //! * The medal games' TXE001 backup SRAM board (`TxedLap.dll` imports, `sram.rs`).
 //! * Medal I/O board on a serial port (`WAL_TYPEX_MEDAL_PORT`, `medal.rs`).
-//! * Mario Party Challenge World's satellite I/O board (`WAL_TYPEX_MPR_IO_PORT`, `mprio.rs`)
-//! * Mario Party Challenge World's roulette balls drawn over the center (`mprball.rs`)
-//!   and its center PC's backup board (`WAL_TYPEX_ZEND_BACKUP`, `zendbackup.rs`).
 //! * Steering (wheel motor) board of driving games on a serial port (`WAL_TYPEX_WHEEL_PORT`,
 //!   `wheel.rs`).
 //! * Force feedback computed from the game's memory (`WAL_TYPEX_FFB`, `ffb.rs`).
@@ -32,8 +29,6 @@
 //! * Servers the cabinet starts beside the game (`WAL_TYPEX_SERVERS`, `servers.rs`).
 //! * Taito's Half-Life 2 arcade framework's settings, free play, controls (`WAL_TYPEX_HL2AC`,
 //!   `hl2ac.rs`), NESYS card play with the launcher's NESiCA card (`hl2nesys.rs`).
-//! * Capcom MT Framework games whose dump lost the shader package and shader caches
-//!   (`WAL_TYPEX_MTSHADER`, `mtshader`): rebuilt (Mario Party Challenge World).
 //! * The cabinet's program switcher (`WAL_TYPEX_SWITCHER`, `switcher.rs`): game <-> test menu
 //!   through the launcher.
 
@@ -52,11 +47,6 @@ mod immersion;
 mod kon_cards;
 mod mahjong;
 mod medal;
-mod mprball;
-mod mprio;
-mod mprscreens;
-mod mprtouch;
-mod mtshader;
 mod punch;
 mod servers;
 mod sram;
@@ -67,7 +57,6 @@ mod wackylink;
 mod wheel;
 mod wontertainment;
 mod wontertainment_cards;
-mod zendbackup;
 
 use std::ffi::c_void;
 
@@ -84,8 +73,6 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         return 1;
     }
     if reason == DLL_PROCESS_ATTACH {
-        // before the common hooks (`WAL_INI_KEYS` read there)
-        mprscreens::windowed_split_on_windows();
         wal_payload_common::start("typex");
         // the program switches (switch.exe): the switcher itself does nothing else
         switcher::init(module);
@@ -102,11 +89,6 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
             wal_payload_common::crosshair::init();
         }
         medal::init();
-        mprio::init();
-        mprball::init();
-        mprscreens::init();
-        mprtouch::init();
-        zendbackup::init();
         wheel::init();
         mahjong::init();
         guns::init();
@@ -137,7 +119,6 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         sram::init();
         hl2ac::init();
         servers::init();
-        mtshader::init();
         wal_payload_common::vfw::init();
         // Taito crypto service (KOF XIII Climax): only for a profile naming its key
         if wal_payload_common::crypto::key_configured() {

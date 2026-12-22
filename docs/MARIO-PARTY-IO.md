@@ -19,7 +19,7 @@ COM2 is the LED board (`cMprLedControl`): binary frames of 4-byte LED records (L
 then its colour bytes, all even) ended by 0xFF, sent when the LEDs change; the board answers
 ACK (0x06) within 200 ms, 15 missing ones are error 5101 (COM2). The satellite's number (seats
 1-2, 3-4, 5-6) is an operator setting of its backup, bits 1 (satellite 2) and 2 (satellite 3)
-of its first word, read by one getter (0x40f290 of this build): `WAL_TYPEX_MPR_SATELLITE=1..3`
+of its first word, read by one getter (0x40f290 of this build): `WAL_MPR_SATELLITE=1..3`
 makes it answer that number.
 
 ## Network
@@ -65,7 +65,7 @@ bCHECK0 = 0 and bCHECK1 = 1 or the board is reported miswired).
 The center's serial library closes a port whose `GetCommProperties` current receive queue is
 smaller than its `SetupComm` request.
 
-Its boot (state machine at 0x4af130 of this build, `WAL_TYPEX_MPR_STATE_TRACE=4af130` logs it):
+Its boot (state machine at 0x4af130 of this build, `WAL_MPR_STATE_TRACE=4af130` logs it):
 backup board (`zendbackup.rs`), CAPCOM logo, the boards' versions, the mechanics' check (counter
 to 0x1ff), title, roulette and cover set up (`KR:5`, `KX:2,100`), roulette at home (`KR:9`, the
 mechanics' state 4 from `KR` status 8, `SW` word 0 bit 7 position A, word 3 bits 3-6 = 12 and bit
@@ -76,5 +76,5 @@ a second window, "SubDisplay".
 The flag `/multidisplay` sets belongs to another object than the one the window set up tests
 (0x604676), so it is never seen. `mprscreens.rs` takes the test out when the argument is
 given, answers a second DXGI output (the first again), and composes the "SubDisplay" picture
-into the main window (`WAL_TYPEX_MPR_SCREENS`: `split` default, `swap`, `game`, `monitors`).
+into the main window (`WAL_MPR_SCREENS`: `split` default, `swap`, `game`, `monitors`).
 Center only: the satellite with `/multidisplay` stays on its logo.

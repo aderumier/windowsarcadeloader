@@ -105,9 +105,9 @@ fn package_missing(path: &str) -> bool {
     }
 }
 
-/// `WAL_TYPEX_MTSHADER=1`: the package and shaders of a game whose dump lost them.
+/// `WAL_MTSHADER=1`: the package and shaders of a game whose dump lost them.
 pub fn init() {
-    if std::env::var("WAL_TYPEX_MTSHADER").map_or(true, |v| v.trim() != "1") {
+    if std::env::var("WAL_MTSHADER").map_or(true, |v| v.trim() != "1") {
         return;
     }
     let Ok(exe) = std::env::current_exe() else { return };
@@ -139,7 +139,7 @@ pub fn init() {
     wal_payload_common::drive::redirect_file(&package, &out);
     log!("mtshader: package of {} objects ({} bytes) for {package}", objects.len(), data.len());
     hook_getter();
-    if std::env::var("WAL_TYPEX_MTSHADER_TRACE").is_ok() {
+    if std::env::var("WAL_MTSHADER_TRACE").is_ok() {
         trace_vertices();
     }
     shots();
@@ -149,7 +149,7 @@ static VB_ALLOC: AtomicUsize = AtomicUsize::new(0);
 static VB_SUBMIT: AtomicUsize = AtomicUsize::new(0);
 thread_local!(static PENDING: std::cell::Cell<(usize, u32, u32, u32)> = const { std::cell::Cell::new((0, 0, 0, 0)) });
 
-/// Research (`WAL_TYPEX_MTSHADER_TRACE`): the first vertex of each input layout and stride the
+/// Research (`WAL_MTSHADER_TRACE`): the first vertex of each input layout and stride the
 /// game's draws write (vertex allocation 0x7da420 (count, stride), draw submission 0x7db1d0).
 /// The allocation's start up to its `ret 8`: 0x7da190 begins the same, with five arguments.
 fn trace_vertices() {
@@ -265,7 +265,7 @@ unsafe extern "thiscall" fn get_shader(
     }
     // research: the parameter slots set in the draw context (slot value at k1 + 0x3c + 8 * slot,
     // its handle after it)
-    if std::env::var("WAL_TYPEX_MTSHADER_TRACE").is_ok() {
+    if std::env::var("WAL_MTSHADER_TRACE").is_ok() {
         static N: std::sync::Mutex<Vec<(u32, u32)>> = std::sync::Mutex::new(Vec::new());
         let mut seen = N.lock().unwrap();
         if seen.iter().filter(|k| **k == (technique, pass)).count() < 12 {
@@ -604,10 +604,10 @@ fn screen_size() -> (u32, u32) {
 }
 
 
-/// Research (`WAL_TYPEX_MTSHADER_SHOT=<seconds>`): the back buffer written as
+/// Research (`WAL_MTSHADER_SHOT=<seconds>`): the back buffer written as
 /// `wal-shot-N.bmp` beside the executable every `<seconds>`.
 fn shots() {
-    if std::env::var("WAL_TYPEX_MTSHADER_SHOT").is_ok() || std::env::var("WAL_TYPEX_MTSHADER_D3DLOG").is_ok() {
+    if std::env::var("WAL_MTSHADER_SHOT").is_ok() || std::env::var("WAL_MTSHADER_D3DLOG").is_ok() {
         wal_payload_common::border_d3d11::register(shot);
     }
 }
@@ -633,10 +633,10 @@ fn shot(swap: *mut c_void) {
             unsafe { r(device) };
         }
     }
-    if std::env::var("WAL_TYPEX_MTSHADER_SHOT").is_err() {
+    if std::env::var("WAL_MTSHADER_SHOT").is_err() {
         return;
     }
-    let every: f32 = std::env::var("WAL_TYPEX_MTSHADER_SHOT").ok().and_then(|v| v.parse().ok()).unwrap_or(5.0);
+    let every: f32 = std::env::var("WAL_MTSHADER_SHOT").ok().and_then(|v| v.parse().ok()).unwrap_or(5.0);
     {
         let mut last = LAST.lock().unwrap();
         if last.is_some_and(|t| t.elapsed().as_secs_f32() < every) {
@@ -704,7 +704,7 @@ fn shot(swap: *mut c_void) {
     com!(tex, 2, fn() -> u32);
 }
 
-/// Research (`WAL_TYPEX_MTSHADER_D3DLOG=<frame>`): the immediate context's state changes and
+/// Research (`WAL_MTSHADER_D3DLOG=<frame>`): the immediate context's state changes and
 /// draws of that frame logged, with their caller.
 mod d3dlog {
     use super::*;
@@ -928,7 +928,7 @@ mod d3dlog {
         });
     }
 
-    /// Called at each present: logs frame `WAL_TYPEX_MTSHADER_D3DLOG`.
+    /// Called at each present: logs frame `WAL_MTSHADER_D3DLOG`.
     /// `auto`: the frame 100 frames after the first model's shader request.
     pub static AUTO_AT: AtomicUsize = AtomicUsize::new(usize::MAX);
     pub fn models_seen() {
@@ -936,7 +936,7 @@ mod d3dlog {
     }
     pub fn frame(ctx: *mut c_void) {
         static AT: OnceLock<usize> = OnceLock::new();
-        let at = *AT.get_or_init(|| match std::env::var("WAL_TYPEX_MTSHADER_D3DLOG").ok().as_deref() {
+        let at = *AT.get_or_init(|| match std::env::var("WAL_MTSHADER_D3DLOG").ok().as_deref() {
             Some("auto") => usize::MAX,
             v => v.and_then(|v| v.parse().ok()).unwrap_or(0),
         });

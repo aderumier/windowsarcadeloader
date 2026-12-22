@@ -1113,7 +1113,7 @@ options:
 
     #[test]
     fn splitscreen_seats() {
-        let yaml = |players: u8| format!("system: typex\nsplitscreen: true\nenv: {{WAL_SPLITSCREEN: overlay, WAL_SPLITSCREEN_PLAYERS: \"{players}\"}}\nsplitscreen_playerless: [1]\nsplitscreen_seats: 2\nsplitscreen_seats_args: [/multidisplay]\nsplitscreen_seats_env: {{A: b}}\n");
+        let yaml = |players: u8| format!("system: arcadepc\nsplitscreen: true\nenv: {{WAL_SPLITSCREEN: overlay, WAL_SPLITSCREEN_PLAYERS: \"{players}\"}}\nsplitscreen_playerless: [1]\nsplitscreen_seats: 2\nsplitscreen_seats_args: [/multidisplay]\nsplitscreen_seats_env: {{A: b}}\n");
         let p = |n: u8| {
             let mut v: Value = serde_yaml_ng::from_str(DEFAULTS).expect("valid defaults.yaml");
             merge(&mut v, serde_yaml_ng::from_str(&yaml(n)).unwrap());
@@ -1159,7 +1159,7 @@ options:
         assert_eq!(p.prefix_archive, Path::new("wine-prefix/full"));
         // Mario Party: the center (instance 1, its own executable and command line, no player)
         // beside the satellites, played by players 1 and 2
-        let yaml = "system: typex\nsplitscreen: true\nenv: {WAL_SPLITSCREEN: \"vertical\"}\nsplitscreen_exe: {\"1\": 'MPR\\MPRCenter.exe'}\nsplitscreen_args: {\"1\": [/multidisplay]}\nsplitscreen_playerless: [1]\n";
+        let yaml = "system: arcadepc\nsplitscreen: true\nenv: {WAL_SPLITSCREEN: \"vertical\"}\nsplitscreen_exe: {\"1\": 'MPR\\MPRCenter.exe'}\nsplitscreen_args: {\"1\": [/multidisplay]}\nsplitscreen_playerless: [1]\n";
         let mut c = load(yaml);
         c.exe = r"Z:\g\mpr\MPR\MPRSatellite.exe".into();
         c.exe_depth = 1;

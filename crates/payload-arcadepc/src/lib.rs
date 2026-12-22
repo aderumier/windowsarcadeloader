@@ -246,6 +246,12 @@
 //!
 //! Tatsunoko vs. Capcom (`WAL_ARCADEPC_BOARD=dolphin`, x64 build, a Dolphin with the RVA arcade
 //! board): `dolphin.rs` is Dolphin's DirectInput keyboard, its GameCube pads' keys.
+//!
+//! Mario Party Challenge World (`WAL_ARCADEPC_BOARD=mpr`, x86 build, Capcom's MT Framework):
+//! the satellite's I/O and LED boards (`WAL_MPR_IO_PORT`, `WAL_MPR_LED_PORT`, `mprio.rs`) and
+//! the center's, its roulette balls drawn (`mprball.rs`), its backup board (`WAL_ZEND_BACKUP`,
+//! `zendbackup.rs`), the second screen (`/multidisplay`, `mprscreens.rs`), the touch panels
+//! (`mprtouch.rs`) and the shaders a dump lost (`WAL_MTSHADER`, `mtshader`).
 //! 32-bit games get the x86 build (`wal_arcadepc32.dll`). Both: the common crosshair option
 //! (`WAL_CROSSHAIR`) draws player 1's crosshair (`pointer_d3d11`;
 //! the JX boards' other players' too).
@@ -323,6 +329,16 @@ mod mastersniper_wide;
 #[cfg(target_arch = "x86")]
 mod monsterous;
 #[cfg(target_arch = "x86")]
+mod mprball;
+#[cfg(target_arch = "x86")]
+mod mprio;
+#[cfg(target_arch = "x86")]
+mod mprscreens;
+#[cfg(target_arch = "x86")]
+mod mprtouch;
+#[cfg(target_arch = "x86")]
+mod mtshader;
+#[cfg(target_arch = "x86")]
 mod monstereye;
 #[cfg(target_arch = "x86")]
 mod monstereye_hud;
@@ -382,6 +398,8 @@ mod vcthunder;
 #[cfg(target_arch = "x86")]
 mod vsioboard;
 #[cfg(target_arch = "x86")]
+mod zendbackup;
+#[cfg(target_arch = "x86")]
 mod wws;
 #[cfg(target_arch = "x86")]
 mod xio;
@@ -432,6 +450,11 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, reserved: *mut c
         #[cfg(target_arch = "x86")]
         if board.trim() == "bugbusters" {
             bugbusters::prepare();
+        }
+        // Mario Party: before the common hooks (`WAL_INI_KEYS` read there)
+        #[cfg(target_arch = "x86")]
+        if board.trim() == "mpr" {
+            mprscreens::windowed_split_on_windows();
         }
         wal_payload_common::start("arcadepc");
         gun_outputs::init(board.trim());
@@ -889,6 +912,18 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, reserved: *mut c
                 cuttherope::init();
                 // its OpenTK's glActiveTexture imported from opengl32.dll (native Windows)
                 wal_payload_common::gl_exports::init();
+            }
+            #[cfg(target_arch = "x86")]
+            _ if board.trim() == "mpr" => {
+                pads::disconnect();
+                // the data folder (the center's backup, the shaders' cache)
+                wal_payload_common::drive::init("WAL_ARCADEPC_DDRIVE", "WindowsLoader");
+                mprio::init();
+                mprball::init();
+                mprscreens::init();
+                mprtouch::init();
+                zendbackup::init();
+                mtshader::init();
             }
             #[cfg(target_arch = "x86")]
             _ if board.trim() == "dinoking" => {

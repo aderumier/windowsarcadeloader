@@ -1,11 +1,11 @@
-//! Capcom's backup board library (`backupca.dll`, `WAL_TYPEX_ZEND_BACKUP`): Mario Party
+//! Capcom's backup board library (`backupca.dll`, `WAL_ZEND_BACKUP`): Mario Party
 //! Challenge World's center PC.
 //!
 //! `backupca.dll` drives the board (`zendctl.dll`, `\\.\BACKUP-CA2x`): its SRAM in 32-bit words
 //! (`BKUP_ZEN::zenMemRead32 / zenMemWrite32(value, index)`), a watchdog (`BKUP_WDT`), the DIP
 //! switches. Without the driver the program never gets past its start. The executable's imports
 //! are answered here: the SRAM kept in `zend-sram.bin` of the game's data folder, written through
-//! on every write; the watchdog does nothing; the DIP switches are `WAL_TYPEX_ZEND_DIPSW` (hex,
+//! on every write; the watchdog does nothing; the DIP switches are `WAL_ZEND_DIPSW` (hex,
 //! default 0).
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -63,7 +63,7 @@ unsafe extern "thiscall" fn get_ver(_this: P) -> *const u8 {
     c"1.00".as_ptr() as *const u8
 }
 unsafe extern "thiscall" fn get_dipsw(_this: P) -> u32 {
-    std::env::var("WAL_TYPEX_ZEND_DIPSW").ok().and_then(|v| u32::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()).unwrap_or(0)
+    std::env::var("WAL_ZEND_DIPSW").ok().and_then(|v| u32::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()).unwrap_or(0)
 }
 unsafe extern "thiscall" fn set_mode(_this: P, _mode: i32) -> bool {
     true
@@ -105,7 +105,7 @@ unsafe extern "C" fn mem_write32(value: u32, index: i32) -> bool {
 }
 
 pub(crate) fn init() {
-    if std::env::var("WAL_TYPEX_ZEND_BACKUP").map_or(true, |v| v.trim() == "0") {
+    if std::env::var("WAL_ZEND_BACKUP").map_or(true, |v| v.trim() == "0") {
         return;
     }
     let hooks: [(&str, usize); 12] = [

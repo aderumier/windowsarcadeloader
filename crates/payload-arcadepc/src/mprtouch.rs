@@ -2,7 +2,7 @@
 //! touches (`RegisterTouchWindow`, `WM_TOUCH`, `GetTouchInputInfo`), none under Wine. The game's
 //! touch functions are `wm_touch_screen`'s: each seat's
 //! mouse or gun touches while its `b8` is held (`b1` is the seat's jump button), the touchpad's
-//! or touchscreen's fingers touch too (`input.touch`, `WAL_TYPEX_MPR_TOUCH`: `pad` the whole pad
+//! or touchscreen's fingers touch too (`input.touch`, `WAL_MPR_TOUCH`: `pad` the whole pad
 //! is the picture, `screen` the fingers where it shows). With `WAL_CROSSHAIR`, a dot where the
 //! mice point (Direct3D 11, over the picture).
 
@@ -61,7 +61,7 @@ pub(crate) fn init() {
         log!("mprtouch: the right seat's touches to the sub display");
     }
     touch::set_button(button::B8);
-    touch::start("mprtouch", "WAL_TYPEX_MPR_TOUCH");
+    touch::start("mprtouch", "WAL_MPR_TOUCH");
     // the pointers over the main screen's picture: the right seat's not drawn with both screens
     if wal_payload_common::crosshair::init_d3d11(|x, y| Some((x, y)), if multi { 1 } else { SEATS }) {
         log!("mprtouch: touch pointers drawn (Direct3D 11)");

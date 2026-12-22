@@ -1,4 +1,4 @@
-//! Satellite I/O board of Mario Party Challenge World (`WAL_TYPEX_MPR_IO_PORT`, COM1).
+//! Satellite I/O board of Mario Party Challenge World (`WAL_MPR_IO_PORT`, COM1).
 //!
 //! Text protocol, lines ending with LF, one frame each way per poll. The game
 //! (`cMprSatelliteMechaSerial`) sends `/S`, then once set up `LP:<a>,<b>` (lamps),
@@ -76,11 +76,11 @@ pub(crate) fn init() {
     // number * 2 + 1, then its colour, every byte even) ended by 0xFF, sent when the LEDs
     // change; the board acknowledges each frame with ACK (0x06), awaited 200 ms (15 missing:
     // error 5101, the COM2 port's)
-    if let Some(port) = std::env::var("WAL_TYPEX_MPR_LED_PORT").ok().filter(|p| !p.trim().is_empty()) {
+    if let Some(port) = std::env::var("WAL_MPR_LED_PORT").ok().filter(|p| !p.trim().is_empty()) {
         serial::install(port.trim(), led);
     }
-    let Some(port) = std::env::var("WAL_TYPEX_MPR_IO_PORT").ok().filter(|p| !p.trim().is_empty()) else { return };
-    let dip = std::env::var("WAL_TYPEX_MPR_DIPSW").ok().and_then(|v| u32::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()).unwrap_or(0);
+    let Some(port) = std::env::var("WAL_MPR_IO_PORT").ok().filter(|p| !p.trim().is_empty()) else { return };
+    let dip = std::env::var("WAL_MPR_DIPSW").ok().and_then(|v| u32::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()).unwrap_or(0);
     *BOARD.lock().unwrap() = Some(Board {
         map: ButtonMap::new(NATIVES, DEFAULT_MAP),
         rx: Vec::new(),
@@ -98,10 +98,10 @@ pub(crate) fn init() {
 /// The switches of seat `seat` (0-based): the satellite's screen and touch panel are seat 2's
 /// (player 1 inserting medals into seat 1 saw no credit, its PAY paid them back), so player 1
 /// plays seat 2, player 2 seat 1.
-/// Medals a press of the medal button inserts (`WAL_TYPEX_MPR_MEDALS_PER_COIN`, default 10).
+/// Medals a press of the medal button inserts (`WAL_MPR_MEDALS_PER_COIN`, default 10).
 fn medals_per_coin() -> u32 {
     static N: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *N.get_or_init(|| std::env::var("WAL_TYPEX_MPR_MEDALS_PER_COIN").ok().and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0).unwrap_or(10))
+    *N.get_or_init(|| std::env::var("WAL_MPR_MEDALS_PER_COIN").ok().and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0).unwrap_or(10))
 }
 
 fn pressed(map: &ButtonMap<u32>, seat: usize) -> u32 {
@@ -111,12 +111,12 @@ fn pressed(map: &ButtonMap<u32>, seat: usize) -> u32 {
     bits
 }
 
-/// `WAL_TYPEX_MPR_SATELLITE` (1-3): this satellite's number (seats 1-2, 3-4, 5-6), an operator
+/// `WAL_MPR_SATELLITE` (1-3): this satellite's number (seats 1-2, 3-4, 5-6), an operator
 /// setting of its backup (bits 1 and 2 of its first word), answered by its getter (the split
 /// screen's satellites on one PC, each its own).
 fn satellite_number() {
     use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
-    let Some(n) = std::env::var("WAL_TYPEX_MPR_SATELLITE").ok().and_then(|v| v.trim().parse::<u8>().ok()).filter(|n| (1..=3).contains(n)) else {
+    let Some(n) = std::env::var("WAL_MPR_SATELLITE").ok().and_then(|v| v.trim().parse::<u8>().ok()).filter(|n| (1..=3).contains(n)) else {
         return;
     };
     // mov eax,[ecx+4]; mov eax,[eax]; test al,4; je +6; mov eax,3; ret
@@ -195,7 +195,7 @@ fn process(data: &[u8]) -> Vec<u8> {
     out.into_bytes()
 }
 
-/// Research (`WAL_TYPEX_MPR_STATE_TRACE=<address>`, hex): the boot sequence's update method at
+/// Research (`WAL_MPR_STATE_TRACE=<address>`, hex): the boot sequence's update method at
 /// this address (`push ebp; mov ebp,esp; sub esp,imm8`, thiscall, no argument) logs its state
 /// (`this + 0x28`) when it changes.
 mod state_trace {
@@ -213,7 +213,7 @@ mod state_trace {
         unsafe { f(this) }
     }
     pub(super) fn init() {
-        let Some(at) = std::env::var("WAL_TYPEX_MPR_STATE_TRACE").ok().and_then(|v| usize::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()) else { return };
+        let Some(at) = std::env::var("WAL_MPR_STATE_TRACE").ok().and_then(|v| usize::from_str_radix(v.trim().trim_start_matches("0x"), 16).ok()) else { return };
         let prologue = unsafe { std::slice::from_raw_parts(at as *const u8, 6) }.to_vec();
         if prologue[..5] != [0x55, 0x8B, 0xEC, 0x83, 0xEC] {
             log!("mprio: no update method at {at:#x}");
@@ -226,7 +226,7 @@ mod state_trace {
     }
 }
 
-/// The center PC's two I/O boards (`WAL_TYPEX_MPR_CENTER_IO=COM1,COM2`): the medal field's
+/// The center PC's two I/O boards (`WAL_MPR_CENTER_IO=COM1,COM2`): the medal field's
 /// mechanics (roulette "kurun", lifter, mixer, pockets, the medal channels between stations).
 /// Text frames like the satellite's, lines ending with CR LF: the center sends `/V` (version)
 /// or `/S`, unit lines `<unit>:<hex>,...`, `/E`, then ETX; the board answers `/S`, its lines,
@@ -246,7 +246,7 @@ mod center {
     static TRACE: AtomicUsize = AtomicUsize::new(0);
 
     pub(super) fn init() {
-        let Ok(ports) = std::env::var("WAL_TYPEX_MPR_CENTER_IO") else { return };
+        let Ok(ports) = std::env::var("WAL_MPR_CENTER_IO") else { return };
         let mut ports = ports.split(',').map(str::trim);
         if let Some(p) = ports.next() {
             serial::install(p, board1);

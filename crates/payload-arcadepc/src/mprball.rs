@@ -43,7 +43,7 @@ static POCKET0_OBJECT: AtomicUsize = AtomicUsize::new(0);
 static SCANNING: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn init() {
-    if std::env::var("WAL_TYPEX_MPR_CENTER_IO").is_err() {
+    if std::env::var("WAL_MPR_CENTER_IO").is_err() {
         return;
     }
     images_d3d11::init(vec![ball_image(), hole_image()], quads);
