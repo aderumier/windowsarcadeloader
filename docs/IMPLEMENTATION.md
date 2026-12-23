@@ -8657,6 +8657,40 @@ is not on the image. The playable copy is rebuilt from what is readable:
     so `patches.tsv` mirrors Triangle1..3 (position y negated, rotation 180 - a) and swaps their
     `TweenPosition`s: they slide in to the inner end. The break and shatter sprite animations
     (sharedassets130:128) stay lost.
+  - *HUD drawn by the game* (rebuild: `lost-objects.tsv` kinds `atlas` (stand-in `hud`) and
+    `font`, `MonsterEyeHud.cs`): the HUD's widgets (level129's `UIBattleScore`, `UIHpEnergyLv`,
+    `UIContinue`, `UIInGameResult`; level130's `UICoinPage`, `UITotalResult`, `UIRank`;
+    resources.assets' credits line) are whole in the readable scenes; their NGUI atlases and
+    fonts are in encrypted files. The rebuild writes them into the sharedassets129/130/131
+    stand-ins again: atlases 129:58, 59, 62, 130:123..126, 138, 131:146, 147 (one prefab each,
+    one material and texture per file, shelf-packed, 2048 wide) and the `UIFont`s 129:54, 130:121,
+    122, 131:141, 142 (BMFont glyph tables: printable ASCII plus every character of the labels
+    using that font). Sprites are painted with System.Drawing (mono's libgdiplus), at the sizes
+    the widgets take (`MakePixelPerfect` through `NGUISpriteChange` and the sprite animations),
+    after both cabinet videos: score plate and its digits, P1 blue / P2 pink life gauges with
+    their damage trail and danger glow, the EP gauge and the S button, the boss's lavender gauge,
+    `CONTINUE?` and its 0..9 digits, the START!..NEXT road, `INSERT COIN(S)` / `PRESS (S) TO
+    START` / `CREDIT` / `FREE PLAY`, the stage results' titles (CHINATOWN, OCEAN PARK, FOREST
+    TRAIN, CENTRAL STATION, ADAM CITY), SCORE / EVENT RANK / TOTAL / RANK plates and S/A/B/C
+    ranks. Fonts: DejaVu Sans Bold (Latin, digits) and Noto Sans CJK TC (the Traditional Chinese
+    labels; subtitles keep their readable font), found through fontconfig: the build machine
+    needs both. A sprite not in the catalogue stays transparent (each atlas's first sprite,
+    `Lost`).
+    Slot 481 was `WeaknessHitframeWaitForHUDTracker` (a guess by GameObject names): its 42
+    field-less components are `TimeLineSetVisibleAllBehavior`, the targets of the UI timelines'
+    `SetAllVisible` / `SetAllUnVisible` messages (250 takes the other class). With the wrong
+    class the results' plates and the ranking's labels, once drawable, stayed on screen over
+    the attract and the battles; they now hide and show with their timelines.
+    Slots 1103 and 1324 were swapped (`TweenScaleTo` and `TweenPositionTo`, the same layout):
+    205 of 1103's 217 targets are their object's own position, 160 of 1324's 176 its scale.
+    Read as scales, the results' `SCORE` / `EVENT RANK` titles ended flipped and squashed
+    (scale (-192, -27)); every UI slide and zoom tween now does what it was made for.
+    The payload's stand-ins are then off: score plates (`WAL_MONSTEREYE_SCORES=1`), life and EP
+    gauges (`WAL_MONSTEREYE_BARS=1`), boss gauge (`WAL_MONSTEREYE_BOSS_BAR=1`), continue
+    banners (`WAL_MONSTEREYE_CONTINUE=1`) and stage results (`WAL_MONSTEREYE_RESULT=1`) draw
+    them again for a copy rebuilt before these atlases. The payload still draws the stage
+    select, the QTE panels, `GAME OVER` (`UIGameOver`'s atlas is still lost), the hurt flash and
+    the crosshairs.
   - *Script slots rechecked* (`monoscripts.tsv`): every used slot's components checked against
     its class's serialized layout (Unity 4.6, 32-bit: 4-byte aligned bools, `[Serializable]`
     nested classes inline, arrays of other classes not serialized, generic bases substituted,

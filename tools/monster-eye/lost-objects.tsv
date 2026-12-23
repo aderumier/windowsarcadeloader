@@ -1,6 +1,6 @@
 # Monster Eye 5D: objects of encrypted asset files that readable files reference, and their
 # stand-ins (MonsterEyeRebuild replaces each listed file with them; docs/IMPLEMENTATION.md).
-# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, smoke, sky:<face>, color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object> or scaled:<file>:<path id>*<bind pose scale>, for a material invisible, sky or lit:<texture path id>, for a cubemap <file>:<path id> of a readable one, for an NGUI atlas weakring or weakring-glow: the sprites WeakRingAtlas() draws)	shader or texture name	why
+# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, smoke, sky:<face>, color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object> or scaled:<file>:<path id>*<bind pose scale>, for a material invisible, sky or lit:<texture path id>, for a cubemap <file>:<path id> of a readable one, for an NGUI atlas hud: the sprites MonsterEyeHud.cs's HudCatalogue() draws, for an NGUI font <system font family>:<bold or regular>:<pixel size>:<files whose labels give its characters>)	shader or texture name	why
 sharedassets2.assets	2	material	invisible		lost material of 434 ParticleSystemRenderer
 sharedassets2.assets	3	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets2.assets	4	material	invisible		lost material of 30 ParticleSystemRenderer
@@ -257,11 +257,24 @@ sharedassets125.assets	2	material	invisible		lost material of 5 MeshRenderer
 sharedassets126.assets	2	material	invisible		lost material of 3 MeshRenderer
 sharedassets129.assets	25	shader	transparent	Lost/sharedassets129.assets 25	its materials are UI pictures (GameOver_Dead, Loading), _MainTex and alpha adjusts
 sharedassets129.assets	28	shader	transparent	Lost/sharedassets129.assets 28	its materials are UI pictures (GameOver, HardwareInfo), _MainTex only
-sharedassets129.assets	58	atlas	weakring	Lost atlas 58	NGUI atlas of the HUD (level128/129, resources.assets widgets): only the weak point ring's bars and triangles are drawn (WeakRingAtlas()), its other sprites stay undrawn
-sharedassets129.assets	59	atlas	weakring-glow	Lost atlas 59	NGUI atlas of the HUD's glows: only the weak point ring's glow (WeakRingNEW_Bottom) is drawn
+sharedassets129.assets	54	font	Noto Sans CJK TC:bold:48:level128,level129,level130,resources.assets	Lost font 54	the HUD's main NGUI font (level128's operator menus, the continue screen's labels, the subtitles' shadows): Latin and the Chinese its labels print
+sharedassets129.assets	58	atlas	hud	Lost atlas 58	NGUI atlas of the battle HUD (level129, resources.assets widgets): score plates and digits, life and energy gauges, the boss's life, the weak point ring's bars and triangles (WeakRingAtlas())
+sharedassets129.assets	59	atlas	hud	Lost atlas 59	NGUI atlas of the HUD's glows: the energy gauge's flashes, the weak point ring's glow, the results' rank glow
+sharedassets129.assets	62	atlas	hud	Lost atlas 62	NGUI atlas of the stage results' rank letters and the black backgrounds
 sharedassets130.assets	67	shader	transparent	Lost/sharedassets130.assets 67	its material is the Chinese subtitle shadow, _MainTex only
+sharedassets130.assets	121	font	DejaVu Sans:bold:80:level129,level130	Lost font 121	the results' score numbers
+sharedassets130.assets	122	font	Noto Sans CJK TC:bold:40:level129,level130,resources.assets	Lost font 122	the cut scenes' skip hint
+sharedassets130.assets	123	atlas	hud	Lost atlas 123	the continue screen: its countdown digits, CONTINUE?, its bands
+sharedassets130.assets	124	atlas	hud	Lost atlas 124	the continue screen's background band (both players dead)
+sharedassets130.assets	125	atlas	hud	Lost atlas 125	the continue screen's black band
+sharedassets130.assets	126	atlas	hud	Lost atlas 126	the continue screen's stage progress bar and black background
+sharedassets130.assets	138	atlas	hud	Lost atlas 138	the stage results: stage titles, label and value plates, event ranks
 sharedassets131.assets	2	material	invisible		lost material of 1 ParticleSystemRenderer
 sharedassets131.assets	3	material	invisible		lost material of 8 ParticleSystemRenderer
+sharedassets131.assets	141	font	DejaVu Sans:bold:64:level130	Lost font 141	the ranking's and staff roll's numbers
+sharedassets131.assets	142	font	Noto Sans CJK TC:regular:40:level130	Lost font 142	the staff roll's names
+sharedassets131.assets	146	atlas	hud	Lost atlas 146	the credits line (UICredit): INSERT COIN(S), PRESS S, CREDIT, FREE PLAY, its digits
+sharedassets131.assets	147	atlas	hud	Lost atlas 147	the credits line's bands and blue lines
 sharedassets2.assets	47	texture	dot	Default-Particle	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets2.assets	56	texture	dot	EF_Radiation_11_top	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets2.assets	62	texture	dot	Ef_Radiation_04	lost effect texture (its materials' name): null, its particles were white squares

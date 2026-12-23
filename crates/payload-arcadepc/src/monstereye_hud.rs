@@ -162,6 +162,16 @@ static CROSSHAIR: AtomicBool = AtomicBool::new(false);
 /// before the weak point ring's atlas (tools/monster-eye's `Atlases()`), which the game draws
 /// itself.
 static WEAK_RINGS: AtomicBool = AtomicBool::new(false);
+/// The payload's own score plates, life and energy gauges, boss life, continue banners and stage
+/// results (`WAL_MONSTEREYE_SCORES=1`, `WAL_MONSTEREYE_BARS=1`,
+/// `WAL_MONSTEREYE_BOSS_BAR=1`, `WAL_MONSTEREYE_CONTINUE=1`, `WAL_MONSTEREYE_RESULT=1`): for a
+/// game copy rebuilt before the HUD's atlases and fonts (tools/monster-eye's MonsterEyeHud.cs),
+/// which the game draws itself.
+static SCORES: AtomicBool = AtomicBool::new(false);
+static BARS: AtomicBool = AtomicBool::new(false);
+static BOSS_BAR: AtomicBool = AtomicBool::new(false);
+static CONTINUE: AtomicBool = AtomicBool::new(false);
+static RESULT: AtomicBool = AtomicBool::new(false);
 
 /// A stage's card on the select screen (1920x1080 design, centred on the picture).
 struct Card {
@@ -190,7 +200,13 @@ pub fn init() {
         return;
     }
     ON.store(true, Ordering::Relaxed);
-    WEAK_RINGS.store(std::env::var("WAL_MONSTEREYE_WEAK_RINGS").is_ok_and(|v| v.trim() == "1"), Ordering::Relaxed);
+    let on = |name: &str| std::env::var(name).is_ok_and(|v| v.trim() == "1");
+    WEAK_RINGS.store(on("WAL_MONSTEREYE_WEAK_RINGS"), Ordering::Relaxed);
+    SCORES.store(on("WAL_MONSTEREYE_SCORES"), Ordering::Relaxed);
+    BARS.store(on("WAL_MONSTEREYE_BARS"), Ordering::Relaxed);
+    BOSS_BAR.store(on("WAL_MONSTEREYE_BOSS_BAR"), Ordering::Relaxed);
+    CONTINUE.store(on("WAL_MONSTEREYE_CONTINUE"), Ordering::Relaxed);
+    RESULT.store(on("WAL_MONSTEREYE_RESULT"), Ordering::Relaxed);
     CROSSHAIR.store(crosshair::init_chained(), Ordering::Relaxed);
     screenshot::set_overlay(draw, reset);
     log!("monstereye: HUD and stage select drawn by the payload");
@@ -1384,7 +1400,7 @@ unsafe fn paint(dev: P, shown: &Shown) {
                         quad(dev, tex, (p.x * wf - r, p.y * hf - r, 2.0 * r, 2.0 * r));
                     }
                 }
-                if let Some(life) = shown.boss {
+                if let Some(life) = shown.boss.filter(|_| BOSS_BAR.load(Ordering::Relaxed)) {
                     // the trail falls to the life over a second
                     let now = life as f32;
                     let trail = {
@@ -1404,14 +1420,18 @@ unsafe fn paint(dev: P, shown: &Shown) {
                 } else {
                     *BOSS_TRAIL.lock().unwrap() = None;
                 }
-                let tex = refresh(dev, &mut res.scores, &(shown.players, w), || draw_scores(&shown.players, wf, s));
-                if !tex.is_null() {
-                    quad(dev, tex, (0.0, 0.0, res.scores.size.0 as f32, res.scores.size.1 as f32));
+                if SCORES.load(Ordering::Relaxed) {
+                    let tex = refresh(dev, &mut res.scores, &(shown.players, w), || draw_scores(&shown.players, wf, s));
+                    if !tex.is_null() {
+                        quad(dev, tex, (0.0, 0.0, res.scores.size.0 as f32, res.scores.size.1 as f32));
+                    }
                 }
-                let tex = refresh(dev, &mut res.bars, &(shown.players, w), || draw_bars(&shown.players, wf, s));
-                if !tex.is_null() {
-                    let bh = res.bars.size.1 as f32;
-                    quad(dev, tex, (0.0, hf - bh, res.bars.size.0 as f32, bh));
+                if BARS.load(Ordering::Relaxed) {
+                    let tex = refresh(dev, &mut res.bars, &(shown.players, w), || draw_bars(&shown.players, wf, s));
+                    if !tex.is_null() {
+                        let bh = res.bars.size.1 as f32;
+                        quad(dev, tex, (0.0, hf - bh, res.bars.size.0 as f32, bh));
+                    }
                 }
             }
             // the continue countdown: across the picture once every player is dead (the game
@@ -1420,16 +1440,19 @@ unsafe fn paint(dev: P, shown: &Shown) {
             let joined = shown.players.iter().filter(|p| p.joined).count();
             let dead = shown.cont.iter().filter(|c| c.is_some()).count();
             let mut banners: Vec<(BannerKey, f32, f32)> = Vec::new();
+            // the game over picture's atlas is still lost: the payload's banner stays
             if shown.game_over {
                 banners.push((("GAME OVER", None, "", (360.0 * s) as u32), wf, hf / 2.0));
-            } else if dead > 0 && dead == joined {
-                let n = shown.cont.iter().flatten().max().copied();
-                banners.push((("CONTINUE?", n, sub, (360.0 * s) as u32), wf, hf / 2.0));
-            } else {
-                for (i, c) in shown.cont.iter().enumerate() {
-                    if let Some(n) = c {
-                        let title = if i == 0 { "1P CONTINUE?" } else { "2P CONTINUE?" };
-                        banners.push(((title, Some(*n), sub, (230.0 * s) as u32), wf / 2.0, hf / 2.0));
+            } else if CONTINUE.load(Ordering::Relaxed) {
+                if dead > 0 && dead == joined {
+                    let n = shown.cont.iter().flatten().max().copied();
+                    banners.push((("CONTINUE?", n, sub, (360.0 * s) as u32), wf, hf / 2.0));
+                } else {
+                    for (i, c) in shown.cont.iter().enumerate() {
+                        if let Some(n) = c {
+                            let title = if i == 0 { "1P CONTINUE?" } else { "2P CONTINUE?" };
+                            banners.push(((title, Some(*n), sub, (230.0 * s) as u32), wf / 2.0, hf / 2.0));
+                        }
                     }
                 }
             }
@@ -1445,7 +1468,7 @@ unsafe fn paint(dev: P, shown: &Shown) {
                     quad(dev, tex, (cx - tw / 2.0, cy - th / 2.0, tw, th));
                 }
             }
-            if let Some(scores) = shown.result {
+            if let Some(scores) = shown.result.filter(|_| RESULT.load(Ordering::Relaxed)) {
                 let key = (scores, (360.0 * s) as u32, w);
                 let tex = refresh(dev, &mut res.result, &key, || draw_result(&key));
                 if !tex.is_null() {

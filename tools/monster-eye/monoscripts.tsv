@@ -170,7 +170,7 @@
 246	Assembly-CSharp.dll		NIFullScreenMapper	no readable component: a remaining class
 247	Assembly-UnityScript-firstpass.dll		Quads	no readable component: a remaining class
 249	Assembly-CSharp.dll		CombatObjectResetIdleTriggerAction	layout+references 6 candidates, GameObject names; 23 components
-250	Assembly-CSharp.dll		TimeLineSetVisibleAllBehavior	no readable component: a remaining class
+250	Assembly-CSharp.dll		WeaknessHitframeWaitForHUDTracker	no readable component: a remaining class (481 was taken for it before)
 251	Assembly-CSharp.dll		NIUsermapViewerUtility	layout+references 2 candidates, GameObject names; 1 components
 252	Assembly-CSharp.dll		CombatObjectHPTriggerCondition	layout+references 14 candidates, GameObject names; 32 components
 254	Assembly-CSharp.dll		TransformResetParentController	no readable component: a remaining class
@@ -340,7 +340,7 @@
 477	Assembly-CSharp.dll		HitframeDebugger	layout+references unique; 1 components
 478	Assembly-CSharp.dll		PlayerLastHitForcePushTriggerAction	layout+references 2 candidates, GameObject names; 38 components
 480	Assembly-CSharp.dll		NIInput	no readable component: a remaining class
-481	Assembly-CSharp.dll		WeaknessHitframeWaitForHUDTracker	layout+references 96 candidates, GameObject names; 42 components
+481	Assembly-CSharp.dll		TimeLineSetVisibleAllBehavior	HUD recheck: its 42 field-less components sit on UI objects (result plates, staff roll, select stage, QTE bars), each a target of the UI timelines' SetAllVisible / SetAllUnVisible messages (was WeaknessHitframeWaitForHUDTracker, a guess by GameObject names): the results' and staff roll's widgets now hide
 482	Assembly-CSharp.dll		PlayerSpecialAttackSwitchTriggerAction	layout recheck: T03_goSgoF and T07_ChargeGunPower: players, alive only, real time, duration (infinite); 2 components
 485	Assembly-CSharp.dll		MegaCurveSculpt	no readable component: a remaining class
 486	Assembly-CSharp.dll		CertainCrystalHitframeBreakTriggerCondition	no readable component: a remaining class
@@ -762,7 +762,7 @@
 1097	Assembly-CSharp.dll		VirtualAttack	layout+references 29 candidates, GameObject names; 527 components
 1101	Assembly-CSharp.dll		UICreditLogic	layout+references 2 candidates, GameObject names; 1 components
 1102	Assembly-CSharp-firstpass.dll		MotionBlur	no readable component: a remaining class
-1103	Assembly-CSharp.dll		TweenScaleTo	layout+references 3 candidates, GameObject names; 217 components
+1103	Assembly-CSharp.dll		TweenPositionTo	HUD recheck: 205 of its 217 targets are the object's own position (was TweenScaleTo, the same layout: the results' titles flipped and squashed)
 1105	Assembly-CSharp.dll		FunctionalLightController	layout+references 2 candidates, GameObject names; 2 components
 1106	Assembly-CSharp.dll		LookAtTarget	layout+references 25 candidates, GameObject names; 1 components
 1107	UnityEngine.UI.dll	UnityEngine.UI	Button	no readable component: a remaining class
@@ -925,7 +925,7 @@
 1321	Assembly-CSharp.dll		CameraFocus	no readable component: a remaining class
 1322	Assembly-CSharp.dll		OnHitFlickerRimEffect	layout+references 4 candidates, GameObject names; 9 components
 1323	Assembly-CSharp.dll		Eng_SubtitleData	pinned: mainData's Resources binding Data/general/Subtitle/Eng_SubtitleData names this MonoScript (plain data class, built in code)
-1324	Assembly-CSharp.dll		TweenPositionTo	layout+references 3 candidates, GameObject names; 176 components
+1324	Assembly-CSharp.dll		TweenScaleTo	HUD recheck: 160 of its 176 targets are the object's own scale (was TweenPositionTo, the same layout)
 1326	Assembly-CSharp.dll		PlayerAddEPTriggerAction	layout recheck: onDie triggers and T07_ChargeGunPower: players, alive only, value type, value (kills charge the energy gauge); 35 components
 1327	Assembly-CSharp.dll		UIQteLogic	layout+references 8 candidates, GameObject names; 1 components
 1328	Assembly-CSharp.dll		UnderWaterEffectTriggerAction	layout recheck: cut enter triggers (Cut13-0, Cut Enter): enable + fog values + texture; 2 components

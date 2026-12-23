@@ -194,7 +194,7 @@ sealed class Writer
     public byte[] Bytes() { w.Flush(); return s.ToArray(); }
 }
 
-public static class MonsterEyeRebuild
+public static partial class MonsterEyeRebuild
 {
     const short GameObjectClass = 1, TransformClass = 4, MaterialClass = 21, TextureClass = 28, CubemapClass = 89, MeshClass = 43, ShaderClass = 48, ScriptMapperClass = 94, MonoScriptClass = 115;
 
@@ -454,6 +454,7 @@ public static class MonsterEyeRebuild
             string[] faces = { "back", "down", "front", "left", "right", "up" };
             int shaders = 0, materials = 0, textures = 0, meshes = 0;
             var atlases = new List<string[]>();
+            var fonts = new List<string[]>();
             foreach (var c in group)
             {
                 long id = long.Parse(c[1]);
@@ -530,14 +531,23 @@ public static class MonsterEyeRebuild
                 }
                 else if (c[2] == "atlas")
                     atlases.Add(c);
+                else if (c[2] == "font")
+                    fonts.Add(c);
                 else
                     throw new InvalidDataException(table + ": unknown row " + string.Join(" ", c));
             }
+            string scripts = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(table)), "monoscripts.tsv");
             if (atlases.Count > 0)
             {
-                Atlases(file, atlases, Script(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(table)), "monoscripts.tsv"), "UIAtlas"));
+                Atlases(file, group.Key, atlases, Script(scripts, "UIAtlas"));
                 materials++;
                 textures++;
+            }
+            if (fonts.Count > 0)
+            {
+                Fonts(file, folder, group.Key, fonts, Script(scripts, "UIFont"), Script(scripts, "UILabel"));
+                materials += fonts.Count;
+                textures += fonts.Count;
             }
             if (skyMaterials > 0)
             {
@@ -567,69 +577,7 @@ public static class MonsterEyeRebuild
         }
     }
 
-    // ---- lost NGUI atlases: the weak point ring's pictures ----
-
-    /// lost-objects.tsv's atlas rows: NGUI UIAtlas components lost with their encrypted file,
-    /// written into its stand-in so the readable widgets that name them draw again. The weak
-    /// point ring (level129's `Weakness`, a HunterUIHitFrame: three bars, three triangles, a glow,
-    /// every widget tinted by TweenColorAllTo) only lacked its pictures: its own scripts then
-    /// colour it (green, yellow under 3 s left, red under 1 s, a 0.2 s blend), zoom it in, break a
-    /// bar for each third of HP lost and shake it on a hit. Each atlas is a prefab (GameObject,
-    /// Transform, UIAtlas at the row's path ID), all of a file sharing one material (NGUI's
-    /// Unlit/Transparent Colored stand-in, sharedassets0) and one texture (WeakRingAtlas()).
-    /// Every sprite name the readable widgets give that atlas and the atlas lacks stays
-    /// undrawn (UIAtlas.GetSprite: null); its first sprite, which a widget with no sprite name
-    /// takes, is transparent.
-    static void Atlases(SerializedFile file, List<string[]> rows, int script)
-    {
-        const short MonoBehaviourClass = 114;
-        const long texture = int.MaxValue - 16, material = int.MaxValue - 17;
-        if (file.Externals.Count != 0)
-            throw new InvalidDataException("atlas stand-ins: the file already has externals");
-        file.Externals.Add(new SerializedFile.External { Path = "sharedassets0.assets" });
-        const int shared0 = 1, transparentColored = 100002;
-        var sprites = new Dictionary<string, int[]>();
-        file.Objects.Add(new SerializedFile.Obj { PathId = texture, TypeId = TextureClass, ClassId = TextureClass, Data = WeakRingAtlas(sprites) });
-        // Material: name, shader, keywords, render queue, _MainTex, no float, no colour
-        file.Objects.Add(new SerializedFile.Obj { PathId = material, TypeId = MaterialClass, ClassId = MaterialClass, Data = new Writer()
-            .Str("WeakRing").Int(shared0).Int(transparentColored).Int(0).Int(-1)
-            .Int(1).Str("_MainTex").Int(0).Int((int)texture).Float(1).Float(1).Float(0).Float(0).Int(0).Int(0).Bytes() });
-        for (int k = 0; k < rows.Count; k++)
-        {
-            string[] c = rows[k];
-            long id = long.Parse(c[1]), go = int.MaxValue - 18 - 2 * k, transform = go - 1;
-            string[] names;
-            if (c[3] == "weakring")
-                names = new[] { "WeakRingNEW_Bar1", "WeakRingNEW_Bar2", "WeakRingNEW_Bar3", "WeakRingNEW_TargetDeco", "WeakRingNEW_TargetDeco2" };
-            else if (c[3] == "weakring-glow")
-                names = new[] { "WeakRingNEW_Bottom", "WeakRingNEW_Bottom2" };
-            else
-                throw new InvalidDataException("unknown atlas stand-in " + c[3]);
-            // GameObject: components (class ID, PPtr), layer, name, tag, active
-            file.Objects.Add(new SerializedFile.Obj { PathId = go, TypeId = GameObjectClass, ClassId = GameObjectClass, Data = new Writer()
-                .Int(2).Int(TransformClass).Int(0).Int((int)transform).Int(MonoBehaviourClass).Int(0).Int((int)id)
-                .Int(0).Str(c[4]).Raw(new byte[] { 0, 0, 1 }).Align().Bytes() });
-            // Transform: game object, rotation, position, scale, no child, no father
-            file.Objects.Add(new SerializedFile.Obj { PathId = transform, TypeId = TransformClass, ClassId = TransformClass, Data = new Writer()
-                .Int(0).Int((int)go).Float(0).Float(0).Float(0).Float(1).Float(0).Float(0).Float(0).Float(1).Float(1).Float(1)
-                .Int(0).Int(0).Int(0).Bytes() });
-            // UIAtlas: MonoBehaviour (game object, enabled, script, name), material, sprites
-            // (name, outer and inner rects in pixels from the top left, rotated, paddings),
-            // coordinates (pixels), pixel size, no replacement
-            var w = new Writer().Int(0).Int((int)go).Bool(true).Align().Int(shared0).Int(script).Str("")
-                .Int(0).Int((int)material).Int(names.Length + 1);
-            foreach (string name in new[] { "Lost" }.Concat(names))
-            {
-                int[] r = sprites[name];
-                w.Str(name);
-                for (int twice = 0; twice < 2; twice++)
-                    w.Float(r[0]).Float(r[1]).Float(r[2]).Float(r[3]);
-                w.Bool(false).Align().Float(0).Float(0).Float(0).Float(0);
-            }
-            w.Int(0).Float(1).Int(0).Int(0);
-            file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = -1, ClassId = MonoBehaviourClass, Data = w.Bytes() });
-        }
-    }
+    // ---- lost NGUI atlases: the weak point ring's pictures (MonsterEyeHud.cs packs them) ----
 
     /// The weak point ring's pictures (reconstructed after the cabinet's videos and the ring in
     /// resources.assets' Loading tips picture): white and grey, the widgets' tint colours them.
