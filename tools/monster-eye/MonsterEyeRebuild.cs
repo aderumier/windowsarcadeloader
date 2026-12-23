@@ -523,10 +523,15 @@ public static partial class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = BodyMesh(folder, at[1], at[2], id, c[4], at.Skip(3).ToArray()) });
                     meshes++;
                 }
+                else if (c[2] == "mesh" && c[3].StartsWith("face:"))
+                {
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = FaceMesh(folder, c[3].Substring(5), id, c[4]) });
+                    meshes++;
+                }
                 else if (c[2] == "mesh" && c[3].StartsWith("hair:"))
                 {
                     string[] at = c[3].Split(':');
-                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = HairMesh(folder, at[1], at[2], at[3], id, c[4]) });
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = HairMesh(folder, at[1], at[2], at[3], id, c[4], at.Length > 4 && at[4].StartsWith("face=") ? at[4].Substring(5) : null) });
                     meshes++;
                 }
                 else if (c[2] == "atlas")
@@ -1364,7 +1369,7 @@ public static partial class MonsterEyeRebuild
     /// boots, the half face (mirrored); `sheet`: the generated textures of `SheetTexture` (a 4x4
     /// grid of cells, one per part). u runs round the part from its front (|angle| 0) to its back
     /// (pi), v along it (0 at the part's start: the hip for a leg, the pelvis for the torso).
-    static readonly string[] SheetCells = { "skin", "hair", "top", "sleeve", "hips", "thigh", "calf", "shoe", "hat", "shoulder", "forearm", "hand", "face" };
+    static readonly string[] SheetCells = { "skin", "hair", "top", "sleeve", "hips", "thigh", "calf", "shoe", "hat", "shoulder", "forearm", "hand", "face", "glasses", "band" };
 
     static float[] PartUv(string layout, string part, double angle, double t)
     {
@@ -1411,22 +1416,37 @@ public static partial class MonsterEyeRebuild
     /// (shorts over a bare thigh).
     static byte[] SheetTexture(string name, string spec)
     {
-        const int size = 256;
-        var pixels = new byte[size * size * 4];
         var parts = spec.Split(',').Select(p => p.Split('=')).ToDictionary(p => p[0], p => string.Join("=", p.Skip(1)));
         Func<string, int[]> rgb = h => { int c = Convert.ToInt32(h, 16); return new[] { c >> 16 & 255, c >> 8 & 255, c & 255 }; };
         string skin = parts.ContainsKey("skin") ? parts["skin"] : "C8987C";
+        // `face=RRGGBB/photo=<hero>`: the face cell painted from the cabinet video (FacePhoto), the
+        // sheet 1024 wide then
+        byte[] photo = null;
+        if (parts.ContainsKey("face") && parts["face"].Contains("/photo="))
+        {
+            var f = parts["face"].Split('/');
+            photo = FacePhoto(f.First(x => x.StartsWith("photo=")).Substring(6), 256, rgb(f[0]));
+        }
+        int size = photo != null ? 1024 : 256, cs = size / 4;
+        var pixels = new byte[size * size * 4];
         for (int cell = 0; cell < 16; cell++)
         {
             string part = cell < SheetCells.Length ? SheetCells[cell] : "skin";
             string desc = parts.ContainsKey(part) ? parts[part] : skin;
             var fields = desc.Split('/');
             var baseColor = rgb(fields[0]);
-            int x0 = cell % 4 * 64, y0 = cell / 4 * 64;
-            for (int y = 0; y < 64; y++)
-                for (int x = 0; x < 64; x++)
+            int x0 = cell % 4 * cs, y0 = cell / 4 * cs;
+            for (int y = 0; y < cs; y++)
+                for (int x = 0; x < cs; x++)
                 {
-                    double fx = x / 63.0, fy = y / 63.0;
+                    double fx = x / (cs - 1.0), fy = y / (cs - 1.0);
+                    if (part == "face" && photo != null)
+                    {
+                        // the photo's rows from the bottom, as the sheet's
+                        int pp = ((size - 1 - (y0 + y)) * size + x0 + x) * 4, po = ((cs - 1 - y) * cs + x) * 4;
+                        for (int k = 0; k < 4; k++) pixels[pp + k] = photo[po + k];
+                        continue;
+                    }
                     var c = baseColor.Select(v => (double)v).ToArray();
                     foreach (var f in fields.Skip(1))
                     {
@@ -1601,12 +1621,18 @@ public static partial class MonsterEyeRebuild
         var headUp = neck >= 0 ? Sub(pos[head], pos[neck]) : up;
         headUp = Scale(headUp, 1 / Len(headUp));
         var headCentre = rig.HeadCentre(bones[head], headUp, height);
+        if (!opt.ContainsKey("face"))
         {
             // the head: a ball above the head bone, away from the neck, the face toward the head's front
             var a = Sub(headCentre, Scale(headUp, 0.03 * height)); var b = Add(headCentre, Scale(headUp, 0.03 * height));
             ellipsoid(a, b, 0.065 * height, 0.045 * height, head, "face", headFront, v => (Dot(Sub(v, headCentre), headUp) / (0.075 * height) + 1) / 2);
         }
-        if (opt.ContainsKey("hat"))
+        if (opt.ContainsKey("hat") && opt.ContainsKey("face"))
+        {
+            // the hat over the face rig's head (`face=<hero>`: hero-faces.tsv)
+            FaceHat(Face.Get(folder, opt["face"]), head, PartUv(layout, "hat", 0, 0.5), PartUv(layout, "band", 0, 0.5), verts, normals, uvs, tris, skinIndex, skinWeight);
+        }
+        else if (opt.ContainsKey("hat"))
         {
             // a straw hat: a brim and a crown
             var brim = Add(headCentre, Scale(headUp, 0.05 * height));
@@ -1699,7 +1725,7 @@ public static partial class MonsterEyeRebuild
     /// object>:<body object>`): a cap over the body's head ball (down to the brow at the front,
     /// the nape at the back) and, for the hair's own bones (Betty's ponytail and locks), a
     /// tapering segment from each to its child, each held by its bone.
-    static byte[] HairMesh(string folder, string scene, string objectName, string bodyObject, long meshId, string name)
+    static byte[] HairMesh(string folder, string scene, string objectName, string bodyObject, long meshId, string name, string faceHero = null)
     {
         var rig = Rig.Read(folder, scene, objectName, meshId);
         var bones = rig.Bones; var names = rig.Names;
@@ -1724,6 +1750,9 @@ public static partial class MonsterEyeRebuild
         if (headBone < 0) headBone = 0;
         var verts = new List<double[]>(); var normals = new List<double[]>(); var uvs = new List<float[]>(); var tris = new List<int>();
         var skinIndex = new List<int[]>(); var skinWeight = new List<float[]>();
+        if (faceHero != null)
+            FaceCap(Face.Get(folder, faceHero), headBone, verts, normals, uvs, tris, skinIndex, skinWeight);
+        else
         {
             // the cap: a ball a little larger than the head's, cut below a line from the brow to the nape
             const int rings = 14, sides = 20;
@@ -2441,12 +2470,15 @@ public static partial class MonsterEyeRebuild
             Console.WriteLine("{0}: {1}", args[1], same ? "identical" : "DIFFERENT");
             return same ? 0 : 1;
         }
+        if (args.Length == 4 && args[0] == "--faces")
+            return FacePreviews(args[1], args[2], args[3]);
         if (args.Length != 6 && args.Length != 8)
         {
             Console.Error.WriteLine("usage: MonsterEyeRebuild <game folder> <monoscripts.tsv> <shaders folder> <lost-objects.tsv> <standins folder> <damaged-objects.tsv> [<recovered-objects.tsv> <partials folder>]");
             return 2;
         }
         string data = Path.Combine(args[0], "MonsterEye_Data");
+        ToolDir = Path.GetDirectoryName(Path.GetFullPath(args[3])); DataDir = data;
         var shaders = Shaders(args[2]);
         Replace(Path.Combine(data, "sharedassets0.assets"), p => Scripts(args[1], shaders, data, p));
         Replace(Path.Combine(data, "mainData"), p => Mapper(Path.Combine(data, "mainData"), p, shaders, args[1]));

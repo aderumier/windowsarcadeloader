@@ -13,5 +13,5 @@ OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 # the HUD's fonts (DejaVu Sans, Noto Sans CJK): the game folder's fonts/ first, else the system's
 export MONSTEREYE_FONTS="${MONSTEREYE_FONTS:-$1/fonts}"
-mcs -nologo -r:System.Drawing.dll -out:"$OUT/MonsterEyeRebuild.exe" "$HERE/MonsterEyeRebuild.cs" "$HERE/MonsterEyeHud.cs"
+mcs -nologo -r:System.Drawing.dll -out:"$OUT/MonsterEyeRebuild.exe" "$HERE/MonsterEyeRebuild.cs" "$HERE/MonsterEyeHud.cs" "$HERE/MonsterEyeFaces.cs"
 mono "$OUT/MonsterEyeRebuild.exe" "$1" "$HERE/monoscripts.tsv" "$HERE/shaders" "$HERE/lost-objects.tsv" "$HERE/standins" "$HERE/damaged-objects.tsv" ${2:+"$HERE/recovered-objects.tsv" "$2"}

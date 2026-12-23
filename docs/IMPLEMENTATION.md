@@ -8580,8 +8580,23 @@ is not on the image. The playable copy is rebuilt from what is readable:
     `armuv=keep` keeps Jack's real UVs, Betty's take her skin. The hair meshes become a cap
     over the head ball and Betty's ponytail and locks over their bones (`hair:`). The lost
     character materials are `lit:<texture>@0.55` (the readable ones' tint; untinted drew twice
-    too bright). Not rebuilt: the real body shapes, faces (expressions), Jack's backpack,
-    Bruce's sunglasses, the Doctor.
+    too bright). The faces (`face:<hero>` rows, `MonsterEyeFaces.cs`, data in
+    `hero-faces.tsv`) are head meshes made from each face rig: a cranium bent through the
+    rig's 51 markers, nose, eyes and jaw at rest (radial basis on directions), skinned to the
+    markers and the jaw, so the game's own face clips move the mouth, the brows and the
+    blinks; eyeballs under the eye joints, ears, Betty's sunglasses up on her head
+    (`glasses=up`) and Bruce's on his eyes (on `jntSunGlassRoot`), the hair caps cut at a
+    hairline round the face (`hairline=front,side,back`), Bruce's hat and short hair on the
+    head mesh. Jack's face is his readable atlas (a thin plate spline from the landmarks in
+    `hero-faces.tsv`). Betty's and Bruce's faces are painted at build time from frames of a
+    cabinet video (`photo` rows: time, landmarks, levels, masks), never stored in the repo:
+    `MONSTEREYE_VIDEO=/path/me2.mp4 tools/monster-eye/build.sh <game> <partials>` (ffmpeg and
+    ffprobe; the video's duration must match the `video duration` row). Each frame's affine
+    camera is fitted on its landmarks (plus a spline residual), each face texel takes the
+    frames' colours by how squarely they saw it, and the mirror side for what they did not.
+    Without the variable, their face cells are plain skin. `mono MonsterEyeRebuild.exe --faces
+    <game> <tools folder> <out>` writes the head meshes as OBJ and the painted cells as PPM.
+    Not rebuilt: the real body shapes, Jack's backpack, the Doctor.
   - *Recovered objects* (rebuild, `recovered-objects.tsv`, `build.sh`'s partials folder): a
     separate analysis of the disk image (no key: a dictionary of observed 16-byte blocks)
     made partial decodes of 25 encrypted asset files, each with a mask of its known blocks.

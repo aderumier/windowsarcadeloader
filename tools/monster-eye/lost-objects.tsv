@@ -310,10 +310,10 @@ sharedassets16.assets	29	texture	color:2F1A17	ScorpionBossLegs	lost scorpion bos
 sharedassets16.assets	35	texture	color:3C8CC8	ScorpionBossCrystals	lost scorpion boss texture: crystal blue
 sharedassets16.assets	38	texture	color:2F1A17	ScorpionBossBody	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
 sharedassets16.assets	55	texture	color:2F1A17	ScorpionBossHead	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
-sharedassets2.assets	49	texture	sheet:skin=C08A66,top=D8A838/fade=3E8A8C,sleeve=D8A838,shoulder=D8A838,hips=5E5A38,thigh=5E5A38,shoe=6A4A2A,hat=D6C68E,hair=3A2C22	Bruce_Diffuse	lost character texture (Bruce's skin and hair): a sheet of his colours after the cabinet video (tanned skin, a yellow shirt whose palm print turns teal at the bottom, olive shorts, sandals, a straw hat)
+sharedassets2.assets	49	texture	sheet:skin=C08A66,face=C08A66/photo=Bruce,glasses=141414,band=2A2420,top=D8A838/fade=3E8A8C,sleeve=D8A838,shoulder=D8A838,hips=5E5A38,thigh=5E5A38,shoe=6A4A2A,hat=D6C68E,hair=3A2C22	Bruce_Diffuse	lost character texture (Bruce's skin and hair): a sheet of his colours after the cabinet video (tanned skin, a yellow shirt whose palm print turns teal at the bottom, olive shorts, sandals, a straw hat); the face cell painted from the video's frames when it is given (MONSTEREYE_VIDEO, hero-faces.tsv), his sunglasses' black, the hat's dark band
 sharedassets2.assets	64	texture	sharedassets61.assets:14	Jack_Diffuse	lost character texture: Jack_Diffuse is readable in sharedassets61
 sharedassets2.assets	69	texture	color:8E6E4A	Betty_hair	lost hair texture: her dark blonde (cabinet video)
-sharedassets2.assets	101	texture	sheet:skin=D9A890,top=6E3A6E/stripes=4A2448,hips=34303A,thigh=D9A890/split=34303A@0.3,shoe=5A4434,hair=8E6E4A	Betty_diffuse	lost character texture: a sheet of her colours after the cabinet video (bare arms and shoulders, a striped purple camisole, dark shorts)
+sharedassets2.assets	101	texture	sheet:skin=D9A890,face=D9A890/photo=Betty,glasses=181616,top=6E3A6E/stripes=4A2448,hips=34303A,thigh=D9A890/split=34303A@0.3,shoe=5A4434,hair=8E6E4A	Betty_diffuse	lost character texture: a sheet of her colours after the cabinet video (bare arms and shoulders, a striped purple camisole, dark shorts); the face cell painted from the video's frames when it is given (MONSTEREYE_VIDEO, hero-faces.tsv), her sunglasses' black
 sharedassets2.assets	105	texture	color:5E4A3A	Jack_hair	lost hair texture: his brown (cabinet video)
 sharedassets2.assets	123	texture	color:37373C	GUN_03	lost gun texture: dark metal
 sharedassets26.assets	49	texture	color:6E6964	b_435_Diffuse	lost Chinatown building texture: a grey
@@ -321,11 +321,14 @@ sharedassets26.assets	53	texture	color:5A5550	g_debris	lost debris texture: a gr
 sharedassets27.assets	24	texture	color:6E6964	b_433_1	lost Chinatown building texture: a grey
 sharedassets27.assets	25	texture	color:6E6964	Modular_Building	lost building texture: a grey
 sharedassets27.assets	70	texture	color:6E6964	e401	lost building texture: a grey
-sharedassets2.assets	157	mesh	body:level20:Jack_body:layout=jack:arm=sharedassets61.assets/16/level60/Jack_body:armuv=keep	Jack_body	lost character mesh: a mannequin over its skeleton on Jack_Diffuse's atlas (vest, trousers, face), with Stage 3's readable left arm (sharedassets61) and its mirror
-sharedassets2.assets	137	mesh	body:level20:Betty_body:layout=sheet:arm=sharedassets61.assets/15/level60/Betty_body	Betty_body	lost character mesh: a mannequin over its skeleton (Betty_diffuse's sheet), with Stage 3's readable right arm (sharedassets61, its texture lost: skin) and its mirror
-sharedassets2.assets	129	mesh	body:level94:Bruce_Body:layout=sheet:hat=1	Bruce_Body	lost character mesh: a mannequin over its skeleton (Bruce_Diffuse's sheet) with his straw hat
-sharedassets2.assets	146	mesh	hair:level20:Jack_hair:Jack_body	Jack_hair	lost hair mesh: a cap over the head
-sharedassets2.assets	153	mesh	hair:level20:Betty_hair:Betty_body	Betty_hair	lost hair mesh: a cap over the head and her ponytail and locks over their bones
+sharedassets2.assets	157	mesh	body:level20:Jack_body:layout=jack:arm=sharedassets61.assets/16/level60/Jack_body:armuv=keep:face=Jack	Jack_body	lost character mesh: a mannequin over its skeleton on Jack_Diffuse's atlas (vest, trousers), its head the face mesh's (hero-faces.tsv), with Stage 3's readable left arm (sharedassets61) and its mirror
+sharedassets2.assets	137	mesh	body:level20:Betty_body:layout=sheet:arm=sharedassets61.assets/15/level60/Betty_body:face=Betty	Betty_body	lost character mesh: a mannequin over its skeleton (Betty_diffuse's sheet), with Stage 3's readable right arm (sharedassets61, its texture lost: skin) and its mirror; its head the face mesh's (hero-faces.tsv)
+sharedassets2.assets	129	mesh	body:level94:Bruce_Body:layout=sheet:hat=1:face=Bruce	Bruce_Body	lost character mesh: a mannequin over its skeleton (Bruce_Diffuse's sheet) with his straw hat over his face mesh's head (hero-faces.tsv)
+sharedassets2.assets	146	mesh	hair:level20:Jack_hair:Jack_body:face=Jack	Jack_hair	lost hair mesh: a cap over the face mesh's head
+sharedassets2.assets	153	mesh	hair:level20:Betty_hair:Betty_body:face=Betty	Betty_hair	lost hair mesh: a cap over the face mesh's head and her ponytail and locks over their bones
+sharedassets2.assets	156	mesh	face:Jack	JackFace	lost face mesh (JackFace:jntBipHeadPoint, his face rig's 63 bones): a head made over the rig (hero-faces.tsv), on Jack_Diffuse's half face, his eyeballs
+sharedassets2.assets	160	mesh	face:Betty	BettyFace	lost face mesh (BettyFace:jntBipHeadPoint): a head made over the rig (hero-faces.tsv), the face cell of Betty_diffuse's sheet, her sunglasses pushed up
+sharedassets2.assets	151	mesh	face:Bruce	BruceFace	lost face mesh (BruceFace:jntBipHeadPoint, 64 bones: his sunglasses' root): a head made over the rig (hero-faces.tsv), the face cell of Bruce_Diffuse's sheet, his sunglasses
 sharedassets27.assets	47	texture	color:7A3A30	s_4in1_004_diffuse	lost prop atlas (cafe chairs, tables, red-checkered umbrellas: 188 renderers of 4 stages, white): a muted red-brown between the cabinet's dark furniture and red umbrellas
 sharedassets27.assets	40	texture	sky:back	Sunny1_back	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
 sharedassets27.assets	41	texture	sky:down	Sunny1_down	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky

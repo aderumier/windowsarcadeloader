@@ -1,0 +1,22 @@
+# Monster Eye 5D: the heroes' faces (MonsterEyeFaces.cs; docs/IMPLEMENTATION.md, Monster Eye 5D, *The heroes*).
+# The face meshes and Betty's and Bruce's textures are lost (encrypted sharedassets2): the heads
+# are made over the face rigs, their textures from frames of a cabinet video (MONSTEREYE_VIDEO).
+# Local unit: the eyes' distance; x to the character's left, y up, z forward, 0 between the eyes.
+# hero	key	fields
+#   rig	<scene> <face renderer object> <its mesh path id> <body object> [centre=x,y,z]
+#	[radii=side,up,down,front,back] [ear=angle,height,out] [glasses=eyes|up] [glassesup=height]
+#	[eyeball=part of the eyelids' depth]
+#   uv	atlas size=<px> [hole=x,y,half width,half height] [ball=x,y,radius] [ear=x,y,px per unit]
+#	<marker>=px,py and @<angle>,<height>=px,py: the atlas' pixels of the head's places
+#   uv	cell [range=angle from,to,height from,to]: the sheet's face cell, painted by the photo rows
+#   photo	<time s> <marker>=x,y... (the frame's pixels) [weight=] [mirror=] [levels=lo,hi,gamma]
+#	[gain=r,g,b] [sat=] [mask=x0,y0,x1,y1;...] [area=|angle|,height from,to] [match=0..1: its skin to the sheet's]
+video	duration	3513.17	the cabinet video the photo rows are of (1920x1080, 60 fps)
+Jack	rig	level20	JackFace:jntBipHeadPoint	156	Jack_body	hairline=0.5,-0.3,-1.9
+Jack	uv	atlas	size=2048	mirror=12	hole=130,240,58,20	ball=352,70,80	ear=370,350,170	LfEye=130,240	FMarker6=12,215	FMarker7=60,200	FMarker8=105,192	FMarker9=175,205	FMarker2=140,125	FMarker16=12,262	NoseTop=12,325	FMarker22=28,345	FMarker23=48,335	FMarker17=50,272	FMarker18=190,300	FMarker24=115,335	FMarker31=150,405	FMarker28=12,362	FMarker30=95,385	FMarker29=60,372	FMarker35=12,380	FMarker38=72,396	FMarker41=12,410	FMarker45=12,445	FMarker48=12,490	FMarker49=60,485	FMarker51=265,475	@1.9,-0.45=370,350	@0,2.0=12,100	@1.2,1.9=150,110	@1.9,1.2=300,200	@2.6,0.5=440,260	@3.1,0=455,320	@0,-2.9=12,590	@1.2,-2.8=230,585	@2.2,-2.0=400,520
+Betty	rig	level20	BettyFace:jntBipHeadPoint	160	Betty_body	glasses=up	hairline=1.05,-0.9,-2.2
+Betty	uv	cell
+Betty	photo	268.5	LfEye=668,497	RtEye=467,503	FMarker6=565,468	FMarker3=437,472	FMarker9=708,462	NoseTop=575,605	FMarker21=550,620	FMarker22=602,618	FMarker35=577,664	FMarker41=578,688	FMarker32=522,678	FMarker38=638,675	FMarker48=578,755	levels=15,245,0.9	gain=1.05,0.96,0.97	sat=1.0	mask=380,370,500,405;535,280,575,320;520,478,548,508;385,590,415,720;425,525,478,720;672,520,720,720	area=0.72,-2.4,1.1	mirror=0.3
+Bruce	rig	level94	BruceFace:jntBipHeadPoint	151	Bruce_Body	glasses=eyes	cap=1	hairline=0.75,-0.7,-1.9	hairthickness=0.05	hairlocks=0.1	hat=0.85,2.9,1.65,0.6	hatcurl=0.7
+Bruce	uv	cell
+Bruce	photo	277	LfEye=925,410	RtEye=856,407	FMarker6=891,397	NoseTop=887,438	FMarker35=887,454	FMarker41=887,476	FMarker32=853,460	FMarker38=922,458	FMarker48=887,510	levels=10,245,1.15	sat=1.05	area=0.8,-2.6,0.55
