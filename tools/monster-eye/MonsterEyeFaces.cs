@@ -566,9 +566,50 @@ public static partial class MonsterEyeRebuild
         }
     }
 
+    /// A hero's face cell (RGBA, rows from the bottom): the game folder's `faces/<hero>.png` when
+    /// it is there (a size x size picture), else painted from the cabinet video (MONSTEREYE_VIDEO)
+    /// and kept there for the next builds; null with neither.
+    static byte[] FacePhoto(string hero, int size, int[] skin)
+    {
+        string dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DataDir)), "faces");
+        string png = Path.Combine(dir, hero + ".png");
+        if (File.Exists(png))
+            using (var b = new System.Drawing.Bitmap(png))
+                if (b.Width == size && b.Height == size)
+                {
+                    var px = new byte[size * size * 4];
+                    for (int y = 0; y < size; y++)
+                        for (int x = 0; x < size; x++)
+                        {
+                            var c = b.GetPixel(x, size - 1 - y); int o = (y * size + x) * 4;
+                            px[o] = c.R; px[o + 1] = c.G; px[o + 2] = c.B; px[o + 3] = 255;
+                        }
+                    Console.WriteLine("{0}'s face: {1}", hero, png);
+                    return px;
+                }
+                else Console.WriteLine("{0}'s face: {1} is {2}x{3}, not {4}x{4}: painted again", hero, png, b.Width, b.Height, size);
+        var painted = PaintFacePhoto(hero, size, skin);
+        if (painted != null)
+        {
+            Directory.CreateDirectory(dir);
+            using (var b = new System.Drawing.Bitmap(size, size))
+            {
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        int o = (y * size + x) * 4;
+                        b.SetPixel(x, size - 1 - y, System.Drawing.Color.FromArgb(255, painted[o], painted[o + 1], painted[o + 2]));
+                    }
+                b.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            Console.WriteLine("{0}'s face: kept in {1}", hero, png);
+        }
+        return painted;
+    }
+
     /// A hero's face painted from the cabinet video's frames (hero-faces.tsv `photo` rows) into
     /// a size x size cell (RGBA, rows from the bottom), over `skin`; null without the video.
-    static byte[] FacePhoto(string hero, int size, int[] skin)
+    static byte[] PaintFacePhoto(string hero, int size, int[] skin)
     {
         string video = Environment.GetEnvironmentVariable("MONSTEREYE_VIDEO");
         var photos = HeroRows(hero, "photo");

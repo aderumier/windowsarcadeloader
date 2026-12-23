@@ -8594,7 +8594,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
     ffprobe; the video's duration must match the `video duration` row). Each frame's affine
     camera is fitted on its landmarks (plus a spline residual), each face texel takes the
     frames' colours by how squarely they saw it, and the mirror side for what they did not.
-    Without the variable, their face cells are plain skin. `mono MonsterEyeRebuild.exe --faces
+    The painted cells are kept in the game folder as `faces/Betty.png` and `faces/Bruce.png`
+    (256x256), which later builds read without the video; without either, their face cells
+    are plain skin. `mono MonsterEyeRebuild.exe --faces
     <game> <tools folder> <out>` writes the head meshes as OBJ and the painted cells as PPM.
     Not rebuilt: the real body shapes, Jack's backpack, the Doctor.
   - *Recovered objects* (rebuild, `recovered-objects.tsv`, `build.sh`'s partials folder): a
