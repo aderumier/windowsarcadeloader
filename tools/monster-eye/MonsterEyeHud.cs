@@ -39,41 +39,21 @@ public static partial class MonsterEyeRebuild
 
     static readonly Dictionary<string, FontFamily> families = new Dictionary<string, FontFamily>();
 
-    static System.Drawing.Text.PrivateFontCollection loaderFonts;
-
-    /// A font family from the game folder's fonts (MONSTEREYE_FONTS, build.sh: `<game folder>/fonts`,
-    /// any .ttf/.otf/.ttc there), else a system font through fontconfig; the generic sans serif when
-    /// neither has it.
-    static FontFamily Family(string name)
+    /// A font family through fontconfig (build.sh adds the game folder's fonts/ to it, so the
+    /// HUD's fonts need not be installed); the generic sans serif when it has none.
+    static FontFamily Family(string name, FontStyle style = FontStyle.Bold)
     {
         FontFamily f;
-        if (families.TryGetValue(name, out f))
+        string key = name + "/" + style;
+        if (families.TryGetValue(key, out f))
             return f;
-        if (loaderFonts == null)
-        {
-            loaderFonts = new System.Drawing.Text.PrivateFontCollection();
-            string dir = Environment.GetEnvironmentVariable("MONSTEREYE_FONTS");
-            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-                foreach (string file in Directory.GetFiles(dir).OrderBy(x => x))
-                {
-                    string ext = Path.GetExtension(file).ToLowerInvariant();
-                    if (ext == ".ttf" || ext == ".otf" || ext == ".ttc")
-                        loaderFonts.AddFontFile(file);
-                }
-        }
-        f = loaderFonts.Families.FirstOrDefault(x => x.Name == name);
-        if (f != null)
-        {
-            families[name] = f;
-            return f;
-        }
         try { f = new FontFamily(name); }
         catch (ArgumentException)
         {
             Console.Error.WriteLine("warning: font {0} not installed, the HUD uses the generic sans serif", name);
             f = FontFamily.GenericSansSerif;
         }
-        families[name] = f;
+        families[key] = f;
         return f;
     }
 
@@ -88,7 +68,7 @@ public static partial class MonsterEyeRebuild
     {
         var p = new GraphicsPath();
         var fmt = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.MeasureTrailingSpaces };
-        p.AddString(s, Family(family), (int)style, 100, new PointF(0, 0), fmt);
+        p.AddString(s, Family(family, style), (int)style, 100, new PointF(0, 0), fmt);
         RectangleF b = p.GetBounds();
         if (b.Width <= 0 || b.Height <= 0)
             return p;
@@ -738,10 +718,13 @@ public static partial class MonsterEyeRebuild
         {
             string[] c = rows[k], spec = c[3].Split(':');
             long id = long.Parse(c[1]);
-            var family = Family(spec[0]);
             var style = spec[1] == "bold" ? FontStyle.Bold : FontStyle.Regular;
+            var family = Family(spec[0], style);
             int size = int.Parse(spec[2]);
             string chars = FontCharacters(folder, spec[3].Split(','), fileName, id, labelScript);
+            // an optional fifth field: the Latin glyphs' width (the cabinet's narrow HUD face; a
+            // wide one wraps "PRESS (S) TO START" onto the credits line's rule)
+            float narrow = spec.Length > 4 ? float.Parse(spec[4], System.Globalization.CultureInfo.InvariantCulture) : 1;
             float em = size, ascent = em * family.GetCellAscent(style) / family.GetEmHeight(style);
             int baseline = (int)Math.Round(size * 0.8);
             var fmt = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.MeasureTrailingSpaces };
@@ -754,11 +737,15 @@ public static partial class MonsterEyeRebuild
                 {
                     var p = new GraphicsPath();
                     p.AddString(ch.ToString(), family, (int)style, em, new PointF(0, 0), fmt);
+                    float sx = ch < 0x2E80 ? narrow : 1;
+                    if (sx != 1)
+                        using (var m = new Matrix(sx, 0, 0, 1, 0, 0))
+                            p.Transform(m);
                     RectangleF b = p.PointCount > 0 ? p.GetBounds() : RectangleF.Empty;
                     var box = b.Width > 0 ? Rectangle.FromLTRB((int)Math.Floor(b.Left) - 1, (int)Math.Floor(b.Top) - 1, (int)Math.Ceiling(b.Right) + 1, (int)Math.Ceiling(b.Bottom) + 1) : Rectangle.Empty;
-                    int advance = (int)Math.Round(pg.MeasureString(ch.ToString(), font, new PointF(0, 0), fmt).Width);
+                    int advance = (int)Math.Round(pg.MeasureString(ch.ToString(), font, new PointF(0, 0), fmt).Width * sx);
                     if (ch == ' ')
-                        advance = (int)Math.Round(em * 0.3);
+                        advance = (int)Math.Round(em * 0.3 * sx);
                     glyphs.Add(Tuple.Create(ch, p, box, advance));
                 }
             List<int[]> at;

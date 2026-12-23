@@ -8691,8 +8691,11 @@ is not on the image. The playable copy is rebuilt from what is readable:
     TRAIN, CENTRAL STATION, ADAM CITY), SCORE / EVENT RANK / TOTAL / RANK plates and S/A/B/C
     ranks. Fonts: DejaVu Sans Bold (Latin, digits) and Noto Sans CJK TC (the Traditional Chinese
     labels; subtitles keep their readable font), read from the game folder's `fonts/`
-    (build.sh's `MONSTEREYE_FONTS`: any .ttf/.otf/.ttc there, e.g. `DejaVuSans-Bold.ttf` and
-    `NotoSansCJK-Bold.ttc`; not in the repo), else through fontconfig. A sprite not in the catalogue stays transparent (each atlas's first sprite,
+    (`DejaVuSans-Bold.ttf`, `NotoSansCJK-Bold.ttc` and `-Regular.ttc`; not in the repo), which
+    build.sh adds to fontconfig (`MONSTEREYE_FONTS`: another folder; libgdiplus has no metrics
+    for a private font collection). Font 54's Latin glyphs are drawn at 0.8 of their width (its
+    row's fifth field), the cabinet's narrow face: wider, `PRESS (S) TO START` wrapped onto
+    the credits line's rule. A sprite not in the catalogue stays transparent (each atlas's first sprite,
     `Lost`).
     Slot 481 was `WeaknessHitframeWaitForHUDTracker` (a guess by GameObject names): its 42
     field-less components are `TimeLineSetVisibleAllBehavior`, the targets of the UI timelines'
@@ -8869,7 +8872,7 @@ is not on the image. The playable copy is rebuilt from what is readable:
     (the double boss flight, 32 s: the train on from s3_c06 at 25 m/s along the readable
     track, level71's `stage3_tast_rail_01` traced to its centre line (the spiral climbs 13 to
     51 m; a guessed circle had the train, so the beetles around it, in the cliffs and the steel
-    trestles), the beetles kept within 2 m below to 3 m over the car, the stag beetle's weak points `cut07_Atk01/02/04/06` and the rhino beetle's 03/05/07
+    trestles), the beetles 4 to 12 m over the rails (the camera at 4.2 m) and their keys' distances 1.6 times, the stag beetle's weak points `cut07_Atk01/02/04/06` and the rhino beetle's 03/05/07
     with their attacks, the camera on the car turning to the attacker); Cut08's first shot;
     Cut09's first clip (5.47 s, where `Trigger_Camera3_09_battle` sets the beetles' paths when
     `cam3_09_battle_1` starts). Headless auto-aim: the stage plays to the end.

@@ -257,7 +257,7 @@ sharedassets125.assets	2	material	invisible		lost material of 5 MeshRenderer
 sharedassets126.assets	2	material	invisible		lost material of 3 MeshRenderer
 sharedassets129.assets	25	shader	transparent	Lost/sharedassets129.assets 25	its materials are UI pictures (GameOver_Dead, Loading), _MainTex and alpha adjusts
 sharedassets129.assets	28	shader	transparent	Lost/sharedassets129.assets 28	its materials are UI pictures (GameOver, HardwareInfo), _MainTex only
-sharedassets129.assets	54	font	Noto Sans CJK TC:bold:48:level128,level129,level130,resources.assets	Lost font 54	the HUD's main NGUI font (level128's operator menus, the continue screen's labels, the subtitles' shadows): Latin and the Chinese its labels print
+sharedassets129.assets	54	font	Noto Sans CJK TC:bold:48:level128,level129,level130,resources.assets:0.8	Lost font 54	the HUD's main NGUI font (level128's operator menus, the continue screen's labels, the subtitles' shadows): Latin and the Chinese its labels print
 sharedassets129.assets	58	atlas	hud	Lost atlas 58	NGUI atlas of the battle HUD (level129, resources.assets widgets): score plates and digits, life and energy gauges, the boss's life, the weak point ring's bars and triangles (WeakRingAtlas())
 sharedassets129.assets	59	atlas	hud	Lost atlas 59	NGUI atlas of the HUD's glows: the energy gauge's flashes, the weak point ring's glow, the results' rank glow
 sharedassets129.assets	62	atlas	hud	Lost atlas 62	NGUI atlas of the stage results' rank letters and the black backgrounds

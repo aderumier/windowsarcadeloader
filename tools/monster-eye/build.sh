@@ -11,7 +11,12 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
-# the HUD's fonts (DejaVu Sans, Noto Sans CJK): the game folder's fonts/ first, else the system's
-export MONSTEREYE_FONTS="${MONSTEREYE_FONTS:-$1/fonts}"
+# the HUD's fonts (DejaVu Sans, Noto Sans CJK): fontconfig with the game folder's fonts/ added
+# to the system's (MONSTEREYE_FONTS: another folder)
+FONTS=$(cd "${MONSTEREYE_FONTS:-$1/fonts}" 2>/dev/null && pwd || true)
+if [ -n "$FONTS" ]; then
+  printf '<?xml version="1.0"?>\n<fontconfig>\n<dir>%s</dir>\n<cachedir>%s/fc-cache</cachedir>\n<include ignore_missing="yes">/etc/fonts/fonts.conf</include>\n</fontconfig>\n' "$FONTS" "$OUT" > "$OUT/fonts.conf"
+  export FONTCONFIG_FILE="$OUT/fonts.conf"
+fi
 mcs -nologo -r:System.Drawing.dll -out:"$OUT/MonsterEyeRebuild.exe" "$HERE/MonsterEyeRebuild.cs" "$HERE/MonsterEyeHud.cs" "$HERE/MonsterEyeFaces.cs"
 mono "$OUT/MonsterEyeRebuild.exe" "$1" "$HERE/monoscripts.tsv" "$HERE/shaders" "$HERE/lost-objects.tsv" "$HERE/standins" "$HERE/damaged-objects.tsv" ${2:+"$HERE/recovered-objects.tsv" "$2"}
