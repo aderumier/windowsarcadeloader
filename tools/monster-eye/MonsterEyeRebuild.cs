@@ -1004,6 +1004,15 @@ public static partial class MonsterEyeRebuild
             keys = "0:0,0,0; " + keys.Substring(6) + ":0,0,0";
             curvePath = "still";
         }
+        // "on:<child path>|<keys>": the curves move that child (S5_C04_Car's Car_Bone_Bady: the
+        // car's clips move its body bone, not its root); a key's "@x,y,z,w" gives its rotation
+        // itself (a bone whose axes are not the look rotation's)
+        if (keys.StartsWith("on:"))
+        {
+            int bar = keys.IndexOf('|');
+            curvePath = keys.Substring(3, bar - 3);
+            keys = keys.Substring(bar + 1);
+        }
         var ks = keys.Split(';').Select(k => k.Trim()).Where(k => k.Length > 0).ToArray();
         int n = ks.Length;
         if (n < 2)
@@ -1012,11 +1021,19 @@ public static partial class MonsterEyeRebuild
         var pos = new float[3][];
         for (int c = 0; c < 3; c++) pos[c] = new float[n];
         var face = new double[n][];
+        var given = new float[n][];
         for (int i = 0; i < n; i++)
         {
             int colon = ks[i].IndexOf(':');
             t[i] = F(ks[i].Substring(0, colon));
-            string[] parts = ks[i].Substring(colon + 1).Split('>');
+            string rest = ks[i].Substring(colon + 1);
+            int at = rest.IndexOf('@');
+            if (at >= 0)
+            {
+                given[i] = Floats(rest.Substring(at + 1)).Select(v => (float)v).ToArray();
+                rest = rest.Substring(0, at);
+            }
+            string[] parts = rest.Split('>');
             var p = Floats(parts[0]);
             for (int c = 0; c < 3; c++) pos[c][i] = p[c];
             if (parts.Length == 3 && parts[1].Length == 0)
@@ -1045,7 +1062,7 @@ public static partial class MonsterEyeRebuild
                 int a = Math.Max(0, i - 1), b = Math.Min(n - 1, i + 1);
                 d = new double[] { pos[0][b] - pos[0][a], pos[1][b] - pos[1][a], pos[2][b] - pos[2][a] };
             }
-            float[] q = Len(d) > 1e-3 ? LookRotation(d) : (last ?? new float[] { 0, 0, 0, 1 });
+            float[] q = given[i] ?? (Len(d) > 1e-3 ? LookRotation(d) : (last ?? new float[] { 0, 0, 0, 1 }));
             if (last != null && q[0] * last[0] + q[1] * last[1] + q[2] * last[2] + q[3] * last[3] < 0)
                 q = q.Select(v => -v).ToArray();
             for (int c = 0; c < 4; c++) rot[c][i] = q[c];

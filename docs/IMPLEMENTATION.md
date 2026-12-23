@@ -9108,7 +9108,16 @@ is not on the image. The playable copy is rebuilt from what is readable:
     head (both circle the same way), looking between its head and spine (pitch -15..20 deg);
     their events drive the cut's triggers: claw 2 (`09`), the loop camera's claw 3 each pass
     (`10`, its counter shows group_3 then group_4) and `05`'s counter to `execute` once both
-    broke, the bite (`11`), then 04-6. Cameras with a compressed rotation curve (like
+    broke, then 04-6. The car's own clips (S5_C04_Car, sharedassets104:30, 34, 33, 13, 36, 14,
+    38) were lost too, so it stayed parked at its bind pose and the camera drove without it: each
+    is rebuilt on its body bone (`on:Car_Bone_Bady|` rows, keys with their rotation after `@`),
+    the camera in its front passenger seat (0.75 m above the body bone, the hood and windscreen
+    frame at the screen's bottom; the driving cameras look up 7 deg at most). When both claws
+    broke (`execute`), the car drives on until the boss's front hands (OutLoopInEndAtk's
+    LizardKing(F)(R)LegDigit22) close on it at 5-6 s; it rides in them (under the deck's ceiling,
+    looking across at the boss) out of the garage to the boss's mouth, where 04-6 shows the bite
+    rings on its teeth (`11`, 1.5 s in), drops it back on the deck at 10.5 s (EndAtk02 lets go)
+    and laps on to `cam5_05_battle`'s start, as on the cabinet. Cameras with a compressed rotation curve (like
     `cam5_04-1`) are read with Unity's packed quaternions (3 flag bits, 9/10-bit components).
     The bats' paths are not rebuilt.
     Cut07 (the garage's stairwell, video 38:00-38:20): its 50 small mice's paths
