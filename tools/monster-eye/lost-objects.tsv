@@ -43,7 +43,9 @@ sharedassets2.assets	41	material	invisible		lost material of 1 MeshRenderer, 88 
 sharedassets2.assets	42	material	invisible		lost material of 34 MeshRenderer
 sharedassets2.assets	43	material	invisible		lost material of 99 MeshRenderer
 sharedassets2.assets	44	material	invisible		lost material of 104 MeshRenderer
-sharedassets2.assets	45	material	invisible		lost material of 107 MeshRenderer, 2 SkinnedMeshRenderer
+sharedassets2.assets	45	material	lit:123@0.55	GUN03_CutScene	lost material of the heroes' cutscene guns (JackGun, BettyGun: 107 MeshRenderers, 2 SkinnedMeshRenderers): GUN_03 at the readable GUN03_CutScene's (sharedassets49) and the character materials' tint
+sharedassets2.assets	161	mesh	scaled:sharedassets61.assets:18*1	JackGun	lost mesh of Jack's cutscene gun (the JackGun object of every level with the heroes, moved by their clips): the readable QTE copy (sharedassets61, same name, level60's hand-held one)
+sharedassets2.assets	162	mesh	scaled:sharedassets61.assets:17*1	BettyGun	lost mesh of Betty's cutscene gun: the readable QTE copy (sharedassets61 BettyGun)
 sharedassets2.assets	46	material	invisible		lost material of 2 MeshRenderer
 sharedassets2.assets	168	shader	particles-additive	Lost/sharedassets2.assets 168	its 76 materials are effect trails and rings with _TintColor (Ef_trail, Ef_Ring)
 sharedassets2.assets	169	shader	particles-alpha-blended	Lost/sharedassets2.assets 169	its 57 materials are particle effects with _TintColor (factory steam Smoke05, stones, paper, water splashes; 4 water meshes): the transparent stand-in drew them without tint or the particles' fade, opaque white steam in Stage 3's factory

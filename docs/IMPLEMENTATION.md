@@ -8667,7 +8667,11 @@ is not on the image. The playable copy is rebuilt from what is readable:
     <out>` writes the head meshes as OBJ and the painted cells as PPM, `--face <game> <tools
     folder> <hero>` lists the face markers and their UVs, `--bones <game> <scene> <object>
     <mesh>` a renderer's bones; `MONSTEREYE_PREVIEW=<folder>` writes every hero mesh as OBJ and
-    texture as PPM. Not rebuilt: the real body meshes, Jack's backpack, the Doctor.
+    texture as PPM. Their cutscene guns (JackGun, BettyGun: children of the hero roots, placed
+    by the clips) lost their meshes (sharedassets2 161, 162: no row, so no gun in any hand) and
+    material (45, invisible): the meshes are the readable QTE copies of sharedassets61 (17, 18,
+    same names), the material `lit:123@0.55` (GUN_03). Not rebuilt: the real body meshes,
+    Jack's backpack, the Doctor.
   - *Recovered objects* (rebuild, `recovered-objects.tsv`, `build.sh`'s partials folder): a
     separate analysis of the disk image (no key: a dictionary of observed 16-byte blocks)
     made partial decodes of 25 encrypted asset files, each with a mask of its known blocks.
