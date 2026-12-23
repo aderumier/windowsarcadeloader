@@ -15,13 +15,13 @@ sharedassets2.assets	12	material	invisible		lost material of 23 ParticleSystemRe
 sharedassets2.assets	13	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets2.assets	14	material	invisible		lost material of 2 MeshRenderer
 sharedassets2.assets	15	material	invisible		lost material of 2 MeshRenderer
-sharedassets2.assets	16	material	lit:101	Betty_body	lost material of 495 SkinnedMeshRenderer (Betty's body): lit, Betty_diffuse's stand-in
-sharedassets2.assets	18	material	invisible		lost material of 55 SkinnedMeshRenderer
-sharedassets2.assets	19	material	lit:49	Bruce_hair	lost material of 56 SkinnedMeshRenderer (Bruce's body): lit, Bruce_Diffuse's stand-in
-sharedassets2.assets	20	material	lit:49	Bruce_skin	lost material of 112 SkinnedMeshRenderer (Bruce's body): lit, Bruce_Diffuse's stand-in
+sharedassets2.assets	16	material	lit:101@0.55	Betty_body	lost material of 495 SkinnedMeshRenderer (Betty's body): lit, Betty_diffuse's stand-in (grey 0.55, the readable character materials' tint: an untinted copy drew twice too bright)
+sharedassets2.assets	18	material	lit:69@0.55	Betty_hair	lost material of 55 SkinnedMeshRenderer (Betty's hair): lit, Betty_hair's stand-in
+sharedassets2.assets	19	material	lit:49@0.55	Bruce_hair	lost material of 56 SkinnedMeshRenderer (Bruce's body): lit, Bruce_Diffuse's stand-in (grey 0.55, the readable character materials' tint: an untinted copy drew twice too bright)
+sharedassets2.assets	20	material	lit:49@0.55	Bruce_skin	lost material of 112 SkinnedMeshRenderer (Bruce's body): lit, Bruce_Diffuse's stand-in (grey 0.55, the readable character materials' tint: an untinted copy drew twice too bright)
 sharedassets2.assets	21	material	invisible		lost material of 5 SkinnedMeshRenderer
-sharedassets2.assets	22	material	lit:64	Jack_Diffuse	lost material of 552 SkinnedMeshRenderer (Jack's body): lit, Jack_Diffuse (sharedassets61's copy)
-sharedassets2.assets	23	material	invisible		lost material of 55 SkinnedMeshRenderer
+sharedassets2.assets	22	material	lit:64@0.55	Jack_Diffuse	lost material of 552 SkinnedMeshRenderer (Jack's body): lit, Jack_Diffuse (sharedassets61's copy) (grey 0.55, the readable character materials' tint: an untinted copy drew twice too bright)
+sharedassets2.assets	23	material	lit:105@0.55	Jack_hair	lost material of 55 SkinnedMeshRenderer (Jack's hair): lit, Jack_hair's stand-in
 sharedassets2.assets	24	material	invisible		lost material of 21 SkinnedMeshRenderer
 sharedassets2.assets	25	material	invisible		lost material of 13 SkinnedMeshRenderer
 sharedassets2.assets	26	material	invisible		lost material of 17 SkinnedMeshRenderer
@@ -297,20 +297,22 @@ sharedassets16.assets	29	texture	color:2F1A17	ScorpionBossLegs	lost scorpion bos
 sharedassets16.assets	35	texture	color:3C8CC8	ScorpionBossCrystals	lost scorpion boss texture: crystal blue
 sharedassets16.assets	38	texture	color:2F1A17	ScorpionBossBody	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
 sharedassets16.assets	55	texture	color:2F1A17	ScorpionBossHead	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
-sharedassets2.assets	49	texture	color:7A6A55	Bruce_Diffuse	lost character texture (Bruce's skin and hair): a warm cloth and skin tone (the mannequin bodies)
+sharedassets2.assets	49	texture	sheet:skin=C08A66,top=D8A838/fade=3E8A8C,sleeve=D8A838,shoulder=D8A838,hips=5E5A38,thigh=5E5A38,shoe=6A4A2A,hat=D6C68E,hair=3A2C22	Bruce_Diffuse	lost character texture (Bruce's skin and hair): a sheet of his colours after the cabinet video (tanned skin, a yellow shirt whose palm print turns teal at the bottom, olive shorts, sandals, a straw hat)
 sharedassets2.assets	64	texture	sharedassets61.assets:14	Jack_Diffuse	lost character texture: Jack_Diffuse is readable in sharedassets61
-sharedassets2.assets	69	texture	color:3C281E	Betty_hair	lost hair texture: a dark brown
-sharedassets2.assets	101	texture	color:9A7468	Betty_diffuse	lost character texture: a warm cloth and skin tone (the mannequin bodies)
-sharedassets2.assets	105	texture	color:32231A	Jack_hair	lost hair texture: a dark brown
+sharedassets2.assets	69	texture	color:8E6E4A	Betty_hair	lost hair texture: her dark blonde (cabinet video)
+sharedassets2.assets	101	texture	sheet:skin=D9A890,top=6E3A6E/stripes=4A2448,hips=34303A,thigh=D9A890/split=34303A@0.3,shoe=5A4434,hair=8E6E4A	Betty_diffuse	lost character texture: a sheet of her colours after the cabinet video (bare arms and shoulders, a striped purple camisole, dark shorts)
+sharedassets2.assets	105	texture	color:5E4A3A	Jack_hair	lost hair texture: his brown (cabinet video)
 sharedassets2.assets	123	texture	color:37373C	GUN_03	lost gun texture: dark metal
 sharedassets26.assets	49	texture	color:6E6964	b_435_Diffuse	lost Chinatown building texture: a grey
 sharedassets26.assets	53	texture	color:5A5550	g_debris	lost debris texture: a grey
 sharedassets27.assets	24	texture	color:6E6964	b_433_1	lost Chinatown building texture: a grey
 sharedassets27.assets	25	texture	color:6E6964	Modular_Building	lost building texture: a grey
 sharedassets27.assets	70	texture	color:6E6964	e401	lost building texture: a grey
-sharedassets2.assets	157	mesh	body:level20:Jack_body	Jack_body	lost character mesh: a mannequin over its skeleton
-sharedassets2.assets	137	mesh	body:level20:Betty_body	Betty_body	lost character mesh: a mannequin over its skeleton
-sharedassets2.assets	129	mesh	body:level94:Bruce_Body	Bruce_Body	lost character mesh: a mannequin over its skeleton
+sharedassets2.assets	157	mesh	body:level20:Jack_body:layout=jack:arm=sharedassets61.assets/16/level60/Jack_body:armuv=keep	Jack_body	lost character mesh: a mannequin over its skeleton on Jack_Diffuse's atlas (vest, trousers, face), with Stage 3's readable left arm (sharedassets61) and its mirror
+sharedassets2.assets	137	mesh	body:level20:Betty_body:layout=sheet:arm=sharedassets61.assets/15/level60/Betty_body	Betty_body	lost character mesh: a mannequin over its skeleton (Betty_diffuse's sheet), with Stage 3's readable right arm (sharedassets61, its texture lost: skin) and its mirror
+sharedassets2.assets	129	mesh	body:level94:Bruce_Body:layout=sheet:hat=1	Bruce_Body	lost character mesh: a mannequin over its skeleton (Bruce_Diffuse's sheet) with his straw hat
+sharedassets2.assets	146	mesh	hair:level20:Jack_hair:Jack_body	Jack_hair	lost hair mesh: a cap over the head
+sharedassets2.assets	153	mesh	hair:level20:Betty_hair:Betty_body	Betty_hair	lost hair mesh: a cap over the head and her ponytail and locks over their bones
 sharedassets27.assets	47	texture	color:7A3A30	s_4in1_004_diffuse	lost prop atlas (cafe chairs, tables, red-checkered umbrellas: 188 renderers of 4 stages, white): a muted red-brown between the cabinet's dark furniture and red umbrellas
 sharedassets27.assets	40	texture	sky:back	Sunny1_back	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
 sharedassets27.assets	41	texture	sky:down	Sunny1_down	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky

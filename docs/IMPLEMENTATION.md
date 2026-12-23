@@ -8554,8 +8554,30 @@ is not on the image. The playable copy is rebuilt from what is readable:
   - *HUD* (lost): the health bars, scores and sights are NGUI sprites from the encrypted
     atlases. The common crosshair option (`WAL_CROSSHAIR`, on) draws each gun's aim over the
     Direct3D 9 picture.
-  - *Stage 4-1's intro characters* (lost): Jack, Betty and Bruce (`Stage4-1/Cache`): their
-    meshes, skeletons and materials are in encrypted sharedassets2.
+  - *The heroes* (lost, rebuilt as textured mannequins: `lost-objects.tsv` sharedassets2 rows,
+    `BodyMesh()`, `HairMesh()`, `SheetTexture()`): Jack, Betty and Bruce's body, face and hair
+    meshes, their materials and every texture but Jack_Diffuse are in encrypted sharedassets2
+    (no partial decode); the Doctor (Stage 5's ending) is whole in encrypted sharedassets103.
+    Their skeletons, face rigs (`<name>Face:` markers, eyes, nose) and 250 animation clips are
+    readable in the levels, so the stand-ins move with the scenes. The only readable copies:
+    Jack_Diffuse (2048, sharedassets61) and Stage 3's punch QTE first person arms
+    (sharedassets61: Jack's left arm with its sleeve, watch and glove, on Jack_Diffuse, Betty's
+    right arm, its texture lost). The face meshes (`*Face:jntBipHeadPoint`) and Bruce's hat
+    and sunglasses have no copy. Each body (`body:<scene>:<object>:<options>`) is a mannequin
+    over the skeleton (rounded segments per bone, a head ball facing the face rig's nose
+    marker) with UVs by `layout`: `jack` maps the parts onto Jack_Diffuse's own atlas (the
+    striped vest round the torso, the trousers, the boots, the half face mirrored round the
+    head); `sheet` onto a generated 4x4 sheet of colours taken from a cabinet video (Betty: a
+    striped purple camisole, dark shorts, bare arms and legs; Bruce: a yellow shirt fading to
+    teal, olive shorts, a straw hat, `hat=1`). `arm=` grafts the readable arm in place of the
+    mannequin's: posed on the body's skeleton through its own bones by name, mirrored for the
+    other side (a Biped side's bone frame is the other's with local z negated), its shoulder
+    end left out (the first person rig holds its shoulders elsewhere: a flared collar);
+    `armuv=keep` keeps Jack's real UVs, Betty's take her skin. The hair meshes become a cap
+    over the head ball and Betty's ponytail and locks over their bones (`hair:`). The lost
+    character materials are `lit:<texture>@0.55` (the readable ones' tint; untinted drew twice
+    too bright). Not rebuilt: the real body shapes, faces (expressions), Jack's backpack,
+    Bruce's sunglasses, the Doctor.
   - *Recovered objects* (rebuild, `recovered-objects.tsv`, `build.sh`'s partials folder): a
     separate analysis of the disk image (no key: a dictionary of observed 16-byte blocks)
     made partial decodes of 25 encrypted asset files, each with a mask of its known blocks.
@@ -8710,8 +8732,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
       monsters never come; cut 5's camera clip too.
     - sharedassets126: Stage 3 cuts 02, 03-2, 05 and 07's camera clips (skipped), cuts 08 and
       09's first clips.
-    - sharedassets2: Jack, Betty and Bruce's models, faces and hair (mannequins stand in), their
-      materials, 7 effect textures (dots stand in).
+    - sharedassets2: Jack, Betty and Bruce's models, faces and hair (textured mannequins stand
+      in, see *The heroes*), their materials and textures, 7 effect textures (dots stand in).
+    - sharedassets103: the Doctor's model, materials and textures (Stage 5's ending: invisible).
     - sharedassets37 (partial): the flying fish's death burst and broken model (prefabs 68, 58:
       partly known, left out; Ef_Die_Puffer stands in, `retarget.tsv`).
     - sharedassets27 (partial): Sunny1 Skybox's six faces (a generated sky stands in), the cafe
