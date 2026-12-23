@@ -180,8 +180,12 @@ unsafe extern "C" fn gun_status(out: *mut [Gun; PLAYERS]) -> i32 {
         let mut guns = [Gun::default(); PLAYERS];
         for (player, stick) in sticks.iter().enumerate() {
             let pressed = natives(io, player, stick);
-            let fx = (stick.axis(Axis::LeftX) as f32 + 32768.0) / 65535.0;
-            let fy = (stick.axis(Axis::LeftY) as f32 + 32768.0) / 65535.0;
+            // the aim spans the screen: its place in the game's picture (the crosshair's),
+            // fitted 4:3 on the screen (`WAL_DESKTOP_SIZE`); off the picture is off the screen
+            let sx = (stick.axis(Axis::LeftX) as f32 + 32768.0) / 65535.0;
+            let sy = (stick.axis(Axis::LeftY) as f32 + 32768.0) / 65535.0;
+            let [px, py, pw, ph] = wal_payload_common::screenshot::picture_rect();
+            let (fx, fy) = ((sx - px) / pw, (sy - py) / ph);
             let offscreen = pressed.contains(&Native::Offscreen);
             let on = (0.0..1.0).contains(&fx) && (0.0..1.0).contains(&fy) && !offscreen;
             let trigger = offscreen || pressed.contains(&Native::Trigger);

@@ -16,6 +16,10 @@ env:
   WAL_OUTPUTS_NAME: "sha"
   WAL_WINDOW_POPUP: "1"
   WAL_WINDOW_SIZE: screen
+  # a 640x480 desktop, fitted 4:3 on the screen: windowed (the Sinden frame forces it), the
+  # game takes its client size as its view and casts the shots in it (a 1920x1080 window: hits
+  # up and left of the aim); the guns aim over that 4:3 picture
+  WAL_DESKTOP_SIZE: "640x480"
   WAL_HIDE_CURSOR: "1"
   # each player's crosshair where the gun (or mouse) aims: the common option's default
   WAL_CROSSHAIR: "1"

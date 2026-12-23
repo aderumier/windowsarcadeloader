@@ -4163,6 +4163,14 @@ and return -1 done (true), 0 failed (false).
   one per pull; off the screen, the shot reloads (`offscreen`, the pointer out of the window).
   The game's 5-point calibration (test menu, `Data/TestDat/gun.1`) is skipped: the calibrated
   branch of the gun read (`jne` at 0x4d1303) is removed, the position is the screen's.
+- **Window size**: windowed, the game takes its window's client size as its view
+  (`GetClientRect`, 0x406c00; full screen, the configured 640x480) and casts the shots in it.
+  The Sinden frame forces the window to the screen: a 1920x1080 view drawn into the 640x480
+  back buffer (the picture right once stretched) but the shots cast up and left of the aim.
+  The profile gives the game a 640x480 desktop (`WAL_DESKTOP_SIZE`, the client size answering
+  in its units), fitted 4:3 on the screen (inside the frame: the letterbox's 4:3 picture); the
+  guns' aim, over the screen, is mapped onto that picture (`screenshot::picture_rect`, the
+  crosshair's), off it is off the screen.
 - **Coins**: `shaiolib_COIN_count` (coins inserted) then `COIN_consume`; the credits are the
   BM-System's (`bms_credit_coin_throw`). The dump's settings are FREE PLAY.
 - **Security plug**: the boot asks `shaiolib_SECURE_check_no_error` for each region's plug id
