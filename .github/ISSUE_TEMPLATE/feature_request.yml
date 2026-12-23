@@ -1,0 +1,27 @@
+name: Feature request
+description: A new game, device or option
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What you would like
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Windows (other version)
+        - Linux (Batocera)
+        - Linux (other distribution)
+        - Other
+  - type: input
+    id: loader-version
+    attributes:
+      label: Loader version
+      description: The content of the `openarcadeloader/VERSION` file, or the release you downloaded
+      placeholder: "v0.28"

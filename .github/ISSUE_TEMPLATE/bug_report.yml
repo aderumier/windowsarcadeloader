@@ -1,0 +1,56 @@
+name: Bug report
+description: A game or the loader does not work as expected
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Windows (other version)
+        - Linux (Batocera)
+        - Linux (other distribution)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os-details
+    attributes:
+      label: OS version details
+      description: Batocera version, distribution name and version, or Windows build
+      placeholder: "Batocera v43, Arch Linux, Windows 11 24H2..."
+  - type: input
+    id: loader-version
+    attributes:
+      label: Loader version
+      description: The content of the `openarcadeloader/VERSION` file, or the release you downloaded
+      placeholder: "v0.28"
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      description: Game name and system (or "none" if the issue is not about a game)
+      placeholder: "Initial D Arcade Stage 8 (RingEdge)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log file
+      description: |
+        Attach the game's log file `<game>.log` (drag and drop it here). It is rewritten at each launch, so attach it right after the failing run.
+        - Batocera: `/userdata/system/logs/openarcadeloader/`
+        - Windows and other Linux: the `logs` folder next to the `arcade-loader` executable
+    validations:
+      required: true
