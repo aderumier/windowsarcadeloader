@@ -8804,8 +8804,12 @@ is not on the image. The playable copy is rebuilt from what is readable:
     scene clips in sharedassets67): Cut01's shot 6-2 (the train carried on for 2.3 s); Cut02's
     camera (the rhino beetle on the train: it started the boss and the boulders, without it the
     cut ended at once); Cut03-2's punch QTE (`S3_C03-2_QTE01`, success and failure branches
-    with their `_QTEHurt`); Cut05's CutInfo (deluxe and general lists) pointed from the lost
-    sharedassets126:8 at the readable `cam3_05_battle` (patches.tsv, level125); Cut07 whole
+    with their `_QTEHurt`); Cut05's first clip (sharedassets126:8, 3 s: the stag beetle's
+    entrance on its readable path3_05_Boss_StageBeetles_Cutscene; its `_ActiveCombatPath`
+    enables the boss's path, disabled in the scene, and `/Cut05/Trigger_Chang_Next_Camera`
+    hands over to `cam3_05_battle` and the boss's battle path. An earlier patch pointed the
+    CutInfo straight at `cam3_05_battle`: the switch to the battle path found the boss's path
+    disabled and the boss stayed away for the whole tunnel); Cut07 whole
     (the double boss flight, 32 s: the train on from s3_c06 around the valley's loop at 25
     m/s, the stag beetle's weak points `cut07_Atk01/02/04/06` and the rhino beetle's 03/05/07
     with their attacks, the camera on the car turning to the attacker); Cut08's first shot;
