@@ -182,6 +182,16 @@ class OpenArcadeLoaderGenerator(Generator):
         if keep_aspect in ('on', 'off'):
             # games whose picture the payload scales to the screen (Gashaaaan)
             env_keys['WAL_KEEP_ASPECT_RATIO'] = _yaml_scalar('1' if keep_aspect == 'on' else '0')
+        shader = system.config.get('wal_shader')
+        if shader in ('0', 'fsr', 'sharp', 'crt', 'crt-curved', 'scanlines'):
+            # the payload's pixel shader chain where it scales the picture to the screen
+            env_keys['WAL_SHADER'] = json.dumps(shader)
+        sharpness = system.config.get('wal_fsr_sharpness')
+        if sharpness in ('0', '25', '50', '80', '100'):
+            env_keys['WAL_FSR_SHARPNESS'] = json.dumps(sharpness)
+        crt_lines = system.config.get('wal_crt_lines')
+        if crt_lines in ('auto', '224', '240', '288', '360', '480', '540'):
+            env_keys['WAL_CRT_LINES'] = json.dumps(crt_lines)
         crosshair = system.config.get('wal_crosshair')
         if crosshair in ('0', '1'):
             # the common crosshair option of the games able to show crosshairs
