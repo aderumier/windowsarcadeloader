@@ -8731,7 +8731,35 @@ is not on the image. The playable copy is rebuilt from what is readable:
     second (position, Animation clip and playing, disabled behaviours);
     `WAL_MONSTEREYE_AUTOAIM=1` plays player 1 for headless runs through a stage: the gun on an
     enabled hit frame on the picture (a weak point first, the nearest to the last), a shot every
-    4th key read, the trigger held off target, health held full while playing.
+    4th key read, the trigger held off target, health held full while playing. It aims with the
+    player that plays (`PlayerManager.GetPlayer`: after a cut jump it can be player 2), skips a
+    broken weak point (enabled still, `IsHittable` only while `HP > 0`) and reloads 24 key
+    reads in every 240.
+  - *Stage 1-2 cafe deck* (Cut06-08, cabinet video 23:19-23:57): after `cam1-2_06_battle` its
+    second camera clip, the king crab's four paths and the 20 small crabs' were lost
+    (sharedassets35, a stand-in): the cut ended after 2.5 s, straight on to Cut09. They are
+    rebuilt (sharedassets35 rows): the small crabs climb over the railings in waves and attack;
+    the king crab leaps in at 13.6 s, then the scene's own triggers drive it: loop 1
+    (`T04_toLoop1` at its end), weak points 1 broken -> loop 2 (`T06_Loop2loop` back to 3.5 s),
+    2 and 3 broken -> loop 3 (`T11_Loop3loop` back to 0.5 s, camera to 31.5 s), dead ->
+    `NextCut`. The camera holds 27-31 s (`/cut08/Trigger02_CameraLoop` at 30.95 s, back to 27
+    by `CameraChangePathTriggerAction`). The cut is `CUTSCENE_3RD` (type 2), where guns do not
+    shoot (`GamePlayStage.ResetPlayerGameTypeStatus`): its camera's `_ChangeCutType
+    MonsterBattle` at 0 s, as `cam1-2_04_battle` does for the tunnel crab. Cut12-1 (the mash
+    QTE, a QTE cut: at its camera's end `Cut12-2` on success, else its `m_qteFailCut`) lost
+    its only camera clip (sharedassets39:3), the stage went straight to the failure: 6 s facing
+    the fish's open mouth while `S1-2_C11-3_QTE01` (started by `cam1-2_11-3_qte`) runs out.
+  - *Stage 3* (cabinet video 8:45-15:30; camera clips in the stand-in sharedassets126, cut 07's
+    scene clips in sharedassets67): Cut01's shot 6-2 (the train carried on for 2.3 s); Cut02's
+    camera (the rhino beetle on the train: it started the boss and the boulders, without it the
+    cut ended at once); Cut03-2's punch QTE (`S3_C03-2_QTE01`, success and failure branches
+    with their `_QTEHurt`); Cut05's CutInfo (deluxe and general lists) pointed from the lost
+    sharedassets126:8 at the readable `cam3_05_battle` (patches.tsv, level125); Cut07 whole
+    (the double boss flight, 32 s: the train on from s3_c06 around the valley's loop at 25
+    m/s, the stag beetle's weak points `cut07_Atk01/02/04/06` and the rhino beetle's 03/05/07
+    with their attacks, the camera on the car turning to the attacker); Cut08's first shot;
+    Cut09's first clip (5.47 s, where `Trigger_Camera3_09_battle` sets the beetles' paths when
+    `cam3_09_battle_1` starts). Headless auto-aim: the stage plays to the end.
   - *Stage 4-1 boss loop* (`tools/monster-eye/patches.tsv`, `Patches()`, the last rebuild step:
     bytes of readable objects, each row checked against the old bytes): cut 22's camera loops
     44 -> 36 s for the final attack, `Trigger01_If_Final_Atk_Faild_TryAgain` should rewind the

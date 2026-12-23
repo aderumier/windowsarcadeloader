@@ -167,7 +167,7 @@ extern "system" fn acquire_key_states(buffer: *mut KeyStates) -> Bool {
     }
     KEY_READS.fetch_add(1, Ordering::Relaxed);
     let mut s = STATES.lock().unwrap();
-    let aim = AUTOAIM.lock().unwrap().as_ref().map(|a| (a.target, a.reads));
+    let aim = AUTOAIM.lock().unwrap().as_ref().map(|a| (a.target, a.reads, a.player));
     for p in 0..PLAYERS {
         if let Some(place) = gun::gun_of_player_in_picture(p) {
             (s.players[p].vr_x, s.players[p].vr_y) = vr(place);
@@ -175,11 +175,13 @@ extern "system" fn acquire_key_states(buffer: *mut KeyStates) -> Bool {
         s.players[p].trigger.update(held(p, Native::Trigger));
         s.players[p].action.update(held(p, Native::Action));
     }
-    if let Some((target, reads)) = aim {
+    if let Some((target, reads, ap)) = aim {
         // the debug auto-aim: player 1 on its target, a shot every 4th read (start and
-        // continue too); none: the gun off the picture's corner and the trigger held, a reload
-        (s.players[0].vr_x, s.players[0].vr_y) = vr(target.unwrap_or((0.0, 0.0)));
-        s.players[0].trigger.update(target.is_none() || reads % 4 < 2);
+        // continue too); none, and 24 reads in every 240 (a long fight empties the gun): the
+        // gun off the picture's corner and the trigger held, a reload
+        let target = target.filter(|_| reads % 240 < 216);
+        (s.players[ap].vr_x, s.players[ap].vr_y) = vr(target.unwrap_or((0.0, 0.0)));
+        s.players[ap].trigger.update(target.is_none() || reads % 4 < 2);
         if let Some(a) = AUTOAIM.lock().unwrap().as_mut() {
             a.reads += 1;
         }
@@ -850,6 +852,8 @@ fn no_postfx() {
 struct AutoAim {
     target: Option<(f32, f32)>,
     reads: u32,
+    /// the player that plays (0 or 1): its gun aims
+    player: usize,
 }
 
 static AUTOAIM: Mutex<Option<AutoAim>> = Mutex::new(None);
@@ -883,11 +887,20 @@ fn auto_aim() {
     let screen = m.class(ue, "UnityEngine", "Screen");
     let (sw, sh) = (int(call(screen, "get_width", null)) as f32, int(call(screen, "get_height", null)) as f32);
     let mut aim = AUTOAIM.lock().unwrap();
-    let a = aim.get_or_insert(AutoAim { target: None, reads: 0 });
+    let a = aim.get_or_insert(AutoAim { target: None, reads: 0, player: 0 });
     // the players' health held full while they play: a run never stops at a continue
     let player_class = m.class(acs, "", "PlayerController");
     let mut pargs = [m.type_object(player_class)];
     let players = m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "FindObjectsOfType", 1), null, &mut pargs).unwrap_or(null);
+    let pm = m.class(acs, "", "PlayerManager");
+    for i in 0..2i32 {
+        let mut ii = i;
+        let p = m.invoke(m.method(pm, "GetPlayer", 1), null, &mut [(&mut ii as *mut i32).cast()]).unwrap_or(null);
+        if !p.is_null() && int(call(player_class, "get_CurrentState", p)) == 0x10 {
+            a.player = i as usize;
+            break;
+        }
+    }
     for p in unsafe { array_items(players.cast()) } {
         const PLAYING: i32 = 0x10;
         if int(call(player_class, "get_CurrentState", p as P)) == PLAYING {
@@ -903,7 +916,10 @@ fn auto_aim() {
     let mut args = [m.type_object(base)];
     let all = m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "FindObjectsOfType", 1), null, &mut args).unwrap_or(null);
     let last = a.target;
-    let mut best: Option<(bool, f32, (f32, f32))> = None;
+    let mut best: Option<(bool, f32, (f32, f32), P)> = None;
+    // debug: every 300 key reads (5 s), every enabled hit frame on the picture
+    let dump = a.reads / 300 != a.reads.saturating_sub(6) / 300;
+    let mut listed: Vec<String> = Vec::new();
     for f in unsafe { array_items(all.cast()) } {
         let f = f as P;
         let class = m.class_of(f);
@@ -927,14 +943,68 @@ fn auto_aim() {
             continue;
         }
         let weak = class == weak_class;
+        if dump {
+            let name = m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "get_name", 0), f, &mut []).unwrap_or(null);
+            let name = if name.is_null() { "-".into() } else {
+                unsafe { String::from_utf16_lossy(std::slice::from_raw_parts(name.cast::<u8>().add(12).cast::<u16>(), (*name.cast::<u8>().add(8).cast::<i32>()).max(0) as usize)) }
+            };
+            listed.push(format!("{}{} {:.2},{:.2} r{:.3}", if weak { "*" } else { "" }, name, x, y, unsafe { *c.add(2) } / sh));
+        }
+        // a broken weak point stays enabled but takes no more shots (IsHittable: HP > 0)
+        if weak {
+            let hp = m.invoke(m.method(weak_class, "get_HP", 0), f, &mut []).unwrap_or(null);
+            if hp.is_null() || unsafe { *hp.cast::<u8>().add(BOXED).cast::<f32>() } <= 0.0 {
+                continue;
+            }
+        }
         let d = last.map_or(0.0, |(lx, ly)| (x - lx).hypot(y - ly));
-        if best.is_none_or(|(bw, bd, _)| (weak, -d) > (bw, -bd)) {
-            best = Some((weak, d, (x, y)));
+        if best.is_none_or(|(bw, bd, _, _)| (weak, -d) > (bw, -bd)) {
+            best = Some((weak, d, (x, y), f));
         }
     }
     a.target = best.map(|b| b.2);
     if a.reads / 60 != (a.reads.saturating_sub(6)) / 60 {
-        log!("monstereye autoaim: target {:?} weak {:?}, {} key reads", a.target, best.map(|b| b.0), a.reads);
+        // a weak point: its object's name and HP left
+        let what = match best {
+            Some((true, _, _, f)) => {
+                let name = m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "get_name", 0), f, &mut []).unwrap_or(null);
+                let hp = m.invoke(m.method(weak_class, "get_HP", 0), f, &mut []).unwrap_or(null);
+                let name = if name.is_null() { "-".into() } else {
+                    unsafe { String::from_utf16_lossy(std::slice::from_raw_parts(name.cast::<u8>().add(12).cast::<u16>(), (*name.cast::<u8>().add(8).cast::<i32>()).max(0) as usize)) }
+                };
+                // what the game's own hit test finds there (a shot from the camera, 8 pixels)
+                let (tx, ty) = best.map(|b| b.2).unwrap_or((0.5, 0.5));
+                let tr = call(m.class(ue, "UnityEngine", "Component"), "get_transform", camera);
+                let pos = call(m.class(ue, "UnityEngine", "Transform"), "get_position", tr);
+                let mut circle = [tx * sw, (1.0 - ty) * sh, 8.0f32];
+                let mut range = f32::INFINITY;
+                let pos_data = if pos.is_null() { null } else { unsafe { pos.cast::<u8>().add(BOXED).cast() } };
+                let mut hargs = [pos_data, circle.as_mut_ptr().cast(), (&mut range as *mut f32).cast()];
+                let hit = if pos_data.is_null() { null } else {
+                    m.invoke(m.method(m.class(acs, "", "BaseHitframeManager"), "ComputeNearestIntersectionHitframe", 3), null, &mut hargs).unwrap_or(null)
+                };
+                let hit = if hit.is_null() { "nothing".into() } else {
+                    let n = m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "get_name", 0), hit, &mut []).unwrap_or(null);
+                    if n.is_null() { "-".into() } else { unsafe { String::from_utf16_lossy(std::slice::from_raw_parts(n.cast::<u8>().add(12).cast::<u16>(), (*n.cast::<u8>().add(8).cast::<i32>()).max(0) as usize)) } }
+                };
+                let wm = m.class(acs, "", "WeaponManager");
+                let mut i0 = a.player as i32;
+                let w = m.invoke(m.method(wm, "GetWeapon", 1), null, &mut [(&mut i0 as *mut i32).cast()]).unwrap_or(null);
+                let wc = m.class(acs, "", "WeaponController");
+                let can = if w.is_null() { -1 } else { int(call(wc, "get_CanShot", w)) & 0xff };
+                let wstate = if w.is_null() { -1 } else { int(call(wc, "get_CurrentState", w)) };
+                let mut states = Vec::new();
+                for p in unsafe { array_items(players.cast()) } {
+                    states.push(format!("{:#x}", int(call(player_class, "get_CurrentState", p as P))));
+                }
+                format!(" {} hp {} (hit test: {}; weapon can shoot {} state {}; players {})", name, if hp.is_null() { -1.0 } else { unsafe { *hp.cast::<u8>().add(BOXED).cast::<f32>() } }, hit, can, wstate, states.join(","))
+            }
+            _ => String::new(),
+        };
+        log!("monstereye autoaim: target {:?} weak {:?}{}, {} key reads", a.target, best.map(|b| b.0), what, a.reads);
+    }
+    if dump && !listed.is_empty() {
+        log!("monstereye autoaim: hit frames {}", listed.join("; "));
     }
 }
 
