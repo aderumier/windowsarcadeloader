@@ -163,10 +163,19 @@ impl Runtimes {
         (self.done(LAVFILTERS, arch) && dir.join("LAVSplitter.ax").is_file()).then_some(dir)
     }
 
-    /// The .NET Framework 1.1's folder (`dotnet11.rs`, 32-bit only), when there.
+    /// The .NET Framework 1.1's folder (`dotnet11.rs`, 32-bit only), when there, with the
+    /// system's `mscoreei.dll` beside it (copied here when missing: a folder filled on another
+    /// machine, `prefill`).
     pub fn dotnet11(&self) -> Option<PathBuf> {
         let dir = self.dir.join("x86").join(super::dotnet11::DIR);
-        (self.done("dotnet11", "x86") && dir.join(super::dotnet11::VERSION).join("mscorwks.dll").is_file()).then_some(dir)
+        if !(self.done("dotnet11", "x86") && dir.join(super::dotnet11::VERSION).join("mscorwks.dll").is_file()) {
+            return None;
+        }
+        if let Err(e) = copy_mscoreei(&dir) {
+            eprintln!("runtimes: dotnet11: {e:#}");
+            return None;
+        }
+        Some(dir)
     }
 
     /// The .NET Framework 1.1 into `runtimes/x86/dotnet11` (`dotnet11.rs`): its files, the
@@ -180,11 +189,34 @@ impl Runtimes {
             }
             fs::write(&path, data).with_context(|| format!("writing {}", path.display()))?;
         }
-        let windir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()));
-        let shim = windir.join("Microsoft.NET").join("Framework").join("v4.0.30319").join("mscoreei.dll");
-        let v4 = dir.join("v4.0.30319");
-        fs::create_dir_all(&v4)?;
-        fs::copy(&shim, v4.join("mscoreei.dll")).with_context(|| format!("copying {}", shim.display()))?;
+        // (filled on Linux, `prefill`: copied at the first game instead)
+        if cfg!(windows) { copy_mscoreei(&dir) } else { Ok(()) }
+    }
+
+    /// Every verb the folder can hold, for both architectures, and the Visual C++ 2005 / 2008
+    /// redistributables the private assemblies are taken from at a game's start (kept in
+    /// `downloads`): the full Windows package's folder, ready without the Internet. The other
+    /// downloads are deleted once extracted.
+    pub fn prefill(&self) -> Result<()> {
+        for verb in local_verbs() {
+            for arch in ARCHES {
+                if !self.done(&verb, arch) {
+                    eprintln!("runtimes: {verb} ({arch})");
+                    self.install(&verb, arch)?;
+                }
+            }
+        }
+        *self.last.borrow_mut() = None;
+        let keep: Vec<PathBuf> = VCRUN2005.iter().chain(&VCRUN2008).map(|d| downloads::fetch_to(d, &self.dir.join("downloads"))).collect::<Result<_>>()?;
+        for entry in fs::read_dir(self.dir.join("downloads"))?.flatten() {
+            let package = entry.path();
+            for file in fs::read_dir(&package).into_iter().flatten().flatten() {
+                if !keep.contains(&file.path()) {
+                    fs::remove_file(file.path()).with_context(|| format!("removing {}", file.path().display()))?;
+                }
+            }
+            let _ = fs::remove_dir(&package);
+        }
         Ok(())
     }
 
@@ -353,6 +385,27 @@ impl Runtimes {
         // file names only (the cabinets' paths dropped)
         Ok(files.into_iter().map(|(path, data)| (path.rsplit('/').next().unwrap_or(&path).to_string(), data)).collect())
     }
+}
+
+/// Every verb whose DLLs the folder holds ([`local`]).
+pub fn local_verbs() -> Vec<String> {
+    let mut verbs: Vec<String> = (24..=43).map(|n| format!("d3dx9_{n}")).chain((33..=43).map(|n| format!("d3dx10_{n}"))).collect();
+    verbs.extend(["d3dx11_42", "d3dx11_43", "d3dcompiler_42", "d3dcompiler_43"].map(String::from));
+    verbs.extend(["dmusic32", "xact", "xinput", LAVFILTERS, "openal", DIRECTPLAY, "vcrun2003", "vcrun2010", "vcrun2012", "vcrun2013", "dotnet11"].map(String::from));
+    verbs
+}
+
+/// The system's `mscoreei.dll` in the .NET 1.1 folder's `v4.0.30319` (`dotnet11.rs`), when missing.
+fn copy_mscoreei(dir: &std::path::Path) -> Result<()> {
+    let v4 = dir.join("v4.0.30319");
+    if v4.join("mscoreei.dll").is_file() {
+        return Ok(());
+    }
+    let windir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()));
+    let shim = windir.join("Microsoft.NET").join("Framework").join("v4.0.30319").join("mscoreei.dll");
+    fs::create_dir_all(&v4)?;
+    fs::copy(&shim, v4.join("mscoreei.dll")).with_context(|| format!("copying {}", shim.display()))?;
+    Ok(())
 }
 
 /// The Visual C++ 2005 and 2008 side-by-side assemblies the loader can supply privately, and
@@ -618,6 +671,8 @@ mod tests {
         assert!(openal_entry(false).ends_with("/Win32/soft_oal.dll") && openal_entry(true).ends_with("/Win64/soft_oal.dll"));
         let dlls: Vec<String> = ["xinput1_3.dll", "d3dx9_43.dll", "msvcr90.dll", "kernel32.dll", "xinput1_4.dll", "xaudio2_9.dll"].map(String::from).to_vec();
         assert_eq!(verbs_for_imports(&dlls), ["d3dx9_43", "vcrun2008", "xinput"]);
+        assert!(local_verbs().iter().all(|v| local(v)));
+        assert_eq!(local_verbs().len(), 20 + 11 + 4 + 11);
     }
 
     #[test]

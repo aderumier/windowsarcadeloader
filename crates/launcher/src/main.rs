@@ -60,6 +60,8 @@ mod touch;
 mod wheels;
 #[cfg_attr(windows, path = "win/host.rs")]
 mod wine;
+#[cfg(unix)]
+mod winruntimes;
 
 use std::process::Command;
 use std::path::{Path, PathBuf};
@@ -112,7 +114,11 @@ usage:
       Add the executables of the game images and dump folders under the folders, or of the
       images and dump files named (their <gameid>.windowsloader files), to
       systemprofiles/exe-index.yaml: the frontend's scan
-      recognises a dump without its .windowsloader file from its executable's MD5.";
+      recognises a dump without its .windowsloader file from its executable's MD5.
+  arcade-loader windows-runtimes [DIR] [--root DIR]
+      Fill the Windows launcher's runtimes folder (default: runtimes beside systemprofiles)
+      with every runtime it can hold, both architectures, ready without the Internet (the
+      release's full Windows package; runs on Linux too).";
 
 struct Args {
     command: String,
@@ -171,7 +177,7 @@ fn parse_args() -> Result<Args> {
     }
     let mut positional = positional.into_iter();
     match positional.next() {
-        Some(c) if ["run", "input-test", "show", "prepare", "gui", "exe-index"].contains(&c.as_str()) => {
+        Some(c) if ["run", "input-test", "show", "prepare", "gui", "exe-index", "windows-runtimes"].contains(&c.as_str()) => {
             args.command = c;
             args.profile = positional.next();
         }
@@ -237,6 +243,17 @@ fn real_main() -> Result<()> {
                 bail!("exe-index: missing <folder>\n{USAGE}");
             }
             exe_index::build(&config::profiles_root(args.root.as_deref())?, &dirs)
+        }
+        "windows-runtimes" => {
+            #[cfg(unix)]
+            use winruntimes::runtimes::Runtimes;
+            #[cfg(windows)]
+            use wine::runtimes::Runtimes;
+            let dir = match &args.profile {
+                Some(d) => PathBuf::from(d),
+                None => config::profiles_root(args.root.as_deref())?.join("runtimes"),
+            };
+            Runtimes::new(dir).prefill()
         }
         "show" => {
             let p = load()?;

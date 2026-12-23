@@ -8,6 +8,10 @@
 #   systemprofiles/, tools/windows/launcher.yaml and README.txt, squashoverlay's mount.exe from
 #   github.com/aderumier/mount_squashfs_overlay for the .squashfs images, the Linux loader's
 #   Windows build in linuxloader/)
+# - open-arcade-loader-win64-full.zip: the same with runtimes/ filled (`arcade-loader
+#   windows-runtimes`: every DirectX / Visual C++ / XACT / XInput / LAV Filters / OpenAL /
+#   DirectPlay / .NET 1.1 runtime the Windows launcher downloads, both architectures): no
+#   download at the first start, for offline PCs
 # The Linux loader is the latest release of github.com/openarcadeloader/linuxloader (its
 # linuxloader-linux.tar.gz and linuxloader-win32.zip; linuxloader/VERSION: its tag).
 # - a pushed tag: published as the GitHub release of that tag (<version> = the tag)
@@ -143,6 +147,12 @@ jobs:
           echo "$version" > "$win/VERSION"
           (cd staging-windows && zip -qr ../open-arcade-loader-win64.zip openarcadeloader)
           sha256sum open-arcade-loader-win64.zip > open-arcade-loader-win64.zip.sha256
+          # Windows full package: the runtimes folder filled (the launcher's own extraction, on Linux)
+          # (curl's progress meters in the log, printed on a failure only)
+          dist/arcade-loader windows-runtimes "$win/runtimes" > runtimes.log 2>&1 || { cat runtimes.log; exit 1; }
+          grep '^runtimes:' runtimes.log
+          (cd staging-windows && zip -qr ../open-arcade-loader-win64-full.zip openarcadeloader)
+          sha256sum open-arcade-loader-win64-full.zip > open-arcade-loader-win64-full.zip.sha256
 
       - name: Artifact
         if: env.PACKAGE == 'true' && github.ref_type != 'tag'
@@ -154,6 +164,8 @@ jobs:
             open-arcade-loader.tar.gz.sha256
             open-arcade-loader-win64.zip
             open-arcade-loader-win64.zip.sha256
+            open-arcade-loader-win64-full.zip
+            open-arcade-loader-win64-full.zip.sha256
 
       - name: Release
         if: github.ref_type == 'tag'
@@ -171,4 +183,5 @@ jobs:
           } > release-notes.md
           gh release create "$GITHUB_REF_NAME" open-arcade-loader.tar.gz open-arcade-loader.tar.gz.sha256 \
             open-arcade-loader-win64.zip open-arcade-loader-win64.zip.sha256 \
+            open-arcade-loader-win64-full.zip open-arcade-loader-win64-full.zip.sha256 \
             --title "$GITHUB_REF_NAME" --notes-file release-notes.md --generate-notes

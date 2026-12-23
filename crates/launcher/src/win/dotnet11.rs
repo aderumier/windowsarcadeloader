@@ -217,6 +217,7 @@ pub fn registry_keys(root: &Path) -> Vec<(&'static str, &'static str, Value)> {
 }
 
 /// [`registry_keys`] written in the payload's HKLM redirect (`HKCU\Software\WindowsArcadeLoader\HKLM`).
+#[cfg(windows)]
 pub fn register(root: &Path) -> Result<()> {
     use windows_sys::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey, RegCreateKeyExW, RegSetValueExW};
     let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
