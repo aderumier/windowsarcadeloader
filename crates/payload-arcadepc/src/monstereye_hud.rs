@@ -15,10 +15,11 @@
 //! (Direct3D 9, before each `Present`) makes a picture of each part again when its values change.
 //!
 //! The big monsters' weak points (`WeaknessHitframe`, shot to break the monster's attack): the
-//! game shows them with `WeaknessHitframeHUDTracker`s (NGUI `HunterUIHitFrame`s, lost too).
-//! Drawn here in their place each frame, at the hit frame's circle on the screen
-//! (`GetProjectCircle`, the same circle the shots are tested against): an empty circle, green,
-//! yellow under 3 s left and red under 1 s.
+//! game shows them with `WeaknessHitframeHUDTracker`s (NGUI `HunterUIHitFrame`s, whose atlas
+//! the rebuild writes again: the game draws and animates them itself). With
+//! `WAL_MONSTEREYE_WEAK_RINGS=1` (a copy rebuilt without that atlas) they are drawn here each
+//! frame, at the hit frame's circle on the screen (`GetProjectCircle`, the same circle the shots
+//! are tested against): an empty circle, green, yellow under 3 s left and red under 1 s.
 //!
 //! The continue screen and game over (lost too: the paused picture looked frozen): a band with
 //! `CONTINUE?`, the seconds left (`GamePlayStage.m_continueTime`) and `PRESS START` or `INSERT
@@ -157,6 +158,10 @@ const HURT_TIME: f32 = 0.6;
 const HURT_STEPS: f32 = 8.0;
 static ON: AtomicBool = AtomicBool::new(false);
 static CROSSHAIR: AtomicBool = AtomicBool::new(false);
+/// The payload's own weak point rings (`WAL_MONSTEREYE_WEAK_RINGS=1`): for a game copy rebuilt
+/// before the weak point ring's atlas (tools/monster-eye's `Atlases()`), which the game draws
+/// itself.
+static WEAK_RINGS: AtomicBool = AtomicBool::new(false);
 
 /// A stage's card on the select screen (1920x1080 design, centred on the picture).
 struct Card {
@@ -185,6 +190,7 @@ pub fn init() {
         return;
     }
     ON.store(true, Ordering::Relaxed);
+    WEAK_RINGS.store(std::env::var("WAL_MONSTEREYE_WEAK_RINGS").is_ok_and(|v| v.trim() == "1"), Ordering::Relaxed);
     CROSSHAIR.store(crosshair::init_chained(), Ordering::Relaxed);
     screenshot::set_overlay(draw, reset);
     log!("monstereye: HUD and stage select drawn by the payload");
@@ -1366,7 +1372,7 @@ unsafe fn paint(dev: P, shown: &Shown) {
                         quad(dev, tex, (0.0, 0.0, wf, hf));
                     }
                 }
-                let weak = WEAK.lock().unwrap().clone();
+                let weak = if WEAK_RINGS.load(Ordering::Relaxed) { WEAK.lock().unwrap().clone() } else { Vec::new() };
                 for (i, p) in weak.iter().enumerate() {
                     if res.weak.len() <= i {
                         res.weak.push(Part::default());

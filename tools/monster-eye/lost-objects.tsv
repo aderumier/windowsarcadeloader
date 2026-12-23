@@ -1,6 +1,6 @@
 # Monster Eye 5D: objects of encrypted asset files that readable files reference, and their
 # stand-ins (MonsterEyeRebuild replaces each listed file with them; docs/IMPLEMENTATION.md).
-# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, smoke, sky:<face>, color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object> or scaled:<file>:<path id>*<bind pose scale>, for a material invisible, sky or lit:<texture path id>, for a cubemap <file>:<path id> of a readable one)	shader or texture name	why
+# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, smoke, sky:<face>, color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object> or scaled:<file>:<path id>*<bind pose scale>, for a material invisible, sky or lit:<texture path id>, for a cubemap <file>:<path id> of a readable one, for an NGUI atlas weakring or weakring-glow: the sprites WeakRingAtlas() draws)	shader or texture name	why
 sharedassets2.assets	2	material	invisible		lost material of 434 ParticleSystemRenderer
 sharedassets2.assets	3	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets2.assets	4	material	invisible		lost material of 30 ParticleSystemRenderer
@@ -257,6 +257,8 @@ sharedassets125.assets	2	material	invisible		lost material of 5 MeshRenderer
 sharedassets126.assets	2	material	invisible		lost material of 3 MeshRenderer
 sharedassets129.assets	25	shader	transparent	Lost/sharedassets129.assets 25	its materials are UI pictures (GameOver_Dead, Loading), _MainTex and alpha adjusts
 sharedassets129.assets	28	shader	transparent	Lost/sharedassets129.assets 28	its materials are UI pictures (GameOver, HardwareInfo), _MainTex only
+sharedassets129.assets	58	atlas	weakring	Lost atlas 58	NGUI atlas of the HUD (level128/129, resources.assets widgets): only the weak point ring's bars and triangles are drawn (WeakRingAtlas()), its other sprites stay undrawn
+sharedassets129.assets	59	atlas	weakring-glow	Lost atlas 59	NGUI atlas of the HUD's glows: only the weak point ring's glow (WeakRingNEW_Bottom) is drawn
 sharedassets130.assets	67	shader	transparent	Lost/sharedassets130.assets 67	its material is the Chinese subtitle shadow, _MainTex only
 sharedassets131.assets	2	material	invisible		lost material of 1 ParticleSystemRenderer
 sharedassets131.assets	3	material	invisible		lost material of 8 ParticleSystemRenderer

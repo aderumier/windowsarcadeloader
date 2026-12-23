@@ -453,6 +453,7 @@ public static class MonsterEyeRebuild
             // a sky material's faces (path IDs below its shader's), in m_TexEnvs' order (by name)
             string[] faces = { "back", "down", "front", "left", "right", "up" };
             int shaders = 0, materials = 0, textures = 0, meshes = 0;
+            var atlases = new List<string[]>();
             foreach (var c in group)
             {
                 long id = long.Parse(c[1]);
@@ -518,8 +519,16 @@ public static class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = BodyMesh(folder, at[1], at[2], id, c[4]) });
                     meshes++;
                 }
+                else if (c[2] == "atlas")
+                    atlases.Add(c);
                 else
                     throw new InvalidDataException(table + ": unknown row " + string.Join(" ", c));
+            }
+            if (atlases.Count > 0)
+            {
+                Atlases(file, atlases, Script(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(table)), "monoscripts.tsv"), "UIAtlas"));
+                materials++;
+                textures++;
             }
             if (skyMaterials > 0)
             {
@@ -547,6 +556,155 @@ public static class MonsterEyeRebuild
             Replace(path, p => File.WriteAllBytes(p, file.Write()));
             Console.WriteLine("{0}: {1} stand-in shaders, {2} stand-in materials, {3} stand-in textures, {4} stand-in meshes", group.Key, shaders, materials, textures, meshes);
         }
+    }
+
+    // ---- lost NGUI atlases: the weak point ring's pictures ----
+
+    /// lost-objects.tsv's atlas rows: NGUI UIAtlas components lost with their encrypted file,
+    /// written into its stand-in so the readable widgets that name them draw again. The weak
+    /// point ring (level129's `Weakness`, a HunterUIHitFrame: three bars, three triangles, a glow,
+    /// every widget tinted by TweenColorAllTo) only lacked its pictures: its own scripts then
+    /// colour it (green, yellow under 3 s left, red under 1 s, a 0.2 s blend), zoom it in, break a
+    /// bar for each third of HP lost and shake it on a hit. Each atlas is a prefab (GameObject,
+    /// Transform, UIAtlas at the row's path ID), all of a file sharing one material (NGUI's
+    /// Unlit/Transparent Colored stand-in, sharedassets0) and one texture (WeakRingAtlas()).
+    /// Every sprite name the readable widgets give that atlas and the atlas lacks stays
+    /// undrawn (UIAtlas.GetSprite: null); its first sprite, which a widget with no sprite name
+    /// takes, is transparent.
+    static void Atlases(SerializedFile file, List<string[]> rows, int script)
+    {
+        const short MonoBehaviourClass = 114;
+        const long texture = int.MaxValue - 16, material = int.MaxValue - 17;
+        if (file.Externals.Count != 0)
+            throw new InvalidDataException("atlas stand-ins: the file already has externals");
+        file.Externals.Add(new SerializedFile.External { Path = "sharedassets0.assets" });
+        const int shared0 = 1, transparentColored = 100002;
+        var sprites = new Dictionary<string, int[]>();
+        file.Objects.Add(new SerializedFile.Obj { PathId = texture, TypeId = TextureClass, ClassId = TextureClass, Data = WeakRingAtlas(sprites) });
+        // Material: name, shader, keywords, render queue, _MainTex, no float, no colour
+        file.Objects.Add(new SerializedFile.Obj { PathId = material, TypeId = MaterialClass, ClassId = MaterialClass, Data = new Writer()
+            .Str("WeakRing").Int(shared0).Int(transparentColored).Int(0).Int(-1)
+            .Int(1).Str("_MainTex").Int(0).Int((int)texture).Float(1).Float(1).Float(0).Float(0).Int(0).Int(0).Bytes() });
+        for (int k = 0; k < rows.Count; k++)
+        {
+            string[] c = rows[k];
+            long id = long.Parse(c[1]), go = int.MaxValue - 18 - 2 * k, transform = go - 1;
+            string[] names;
+            if (c[3] == "weakring")
+                names = new[] { "WeakRingNEW_Bar1", "WeakRingNEW_Bar2", "WeakRingNEW_Bar3", "WeakRingNEW_TargetDeco", "WeakRingNEW_TargetDeco2" };
+            else if (c[3] == "weakring-glow")
+                names = new[] { "WeakRingNEW_Bottom", "WeakRingNEW_Bottom2" };
+            else
+                throw new InvalidDataException("unknown atlas stand-in " + c[3]);
+            // GameObject: components (class ID, PPtr), layer, name, tag, active
+            file.Objects.Add(new SerializedFile.Obj { PathId = go, TypeId = GameObjectClass, ClassId = GameObjectClass, Data = new Writer()
+                .Int(2).Int(TransformClass).Int(0).Int((int)transform).Int(MonoBehaviourClass).Int(0).Int((int)id)
+                .Int(0).Str(c[4]).Raw(new byte[] { 0, 0, 1 }).Align().Bytes() });
+            // Transform: game object, rotation, position, scale, no child, no father
+            file.Objects.Add(new SerializedFile.Obj { PathId = transform, TypeId = TransformClass, ClassId = TransformClass, Data = new Writer()
+                .Int(0).Int((int)go).Float(0).Float(0).Float(0).Float(1).Float(0).Float(0).Float(0).Float(1).Float(1).Float(1)
+                .Int(0).Int(0).Int(0).Bytes() });
+            // UIAtlas: MonoBehaviour (game object, enabled, script, name), material, sprites
+            // (name, outer and inner rects in pixels from the top left, rotated, paddings),
+            // coordinates (pixels), pixel size, no replacement
+            var w = new Writer().Int(0).Int((int)go).Bool(true).Align().Int(shared0).Int(script).Str("")
+                .Int(0).Int((int)material).Int(names.Length + 1);
+            foreach (string name in new[] { "Lost" }.Concat(names))
+            {
+                int[] r = sprites[name];
+                w.Str(name);
+                for (int twice = 0; twice < 2; twice++)
+                    w.Float(r[0]).Float(r[1]).Float(r[2]).Float(r[3]);
+                w.Bool(false).Align().Float(0).Float(0).Float(0).Float(0);
+            }
+            w.Int(0).Float(1).Int(0).Int(0);
+            file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = -1, ClassId = MonoBehaviourClass, Data = w.Bytes() });
+        }
+    }
+
+    /// The weak point ring's pictures (reconstructed after the cabinet's videos and the ring in
+    /// resources.assets' Loading tips picture): white and grey, the widgets' tint colours them.
+    /// Each sprite is drawn at its widget's size in level129 (the ring prefab is 300 pixels
+    /// across for the hit frame's circle, HunterUIHitFrame.m_pixelSize): three concentric bars
+    /// (Bar3 on top, inside, then Bar2 and Bar1) making one band from 0.68 to 1.0 of the
+    /// circle's radius, each with a dark inner edge line and fine rings; the triangle (64x79,
+    /// pivot at its bottom, the outer side: its tip toward the centre), lighter at its edges; the
+    /// glow behind the ring (Bottom, 322x323); TargetDeco2 (three 236x90 strips across the
+    /// ring, not seen on the cabinet) transparent. RGBA32 1024x1024, sprite rects in pixels from
+    /// the top left (NGUI's), the image stored bottom row first.
+    static byte[] WeakRingAtlas(Dictionary<string, int[]> sprites)
+    {
+        const int size = 1024;
+        var pixels = new byte[size * size * 4];
+        Action<int, int, double, double> put = (x, y, grey, alpha) =>
+        {
+            int i = ((size - 1 - y) * size + x) * 4;
+            byte g = (byte)Math.Round(255 * Math.Max(0, Math.Min(1, grey)));
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = g;
+            pixels[i + 3] = (byte)Math.Round(255 * Math.Max(0, Math.Min(1, alpha)));
+        };
+        Func<double, double> clamp = v => Math.Max(0, Math.Min(1, v));
+        // a bar: its band from `inner` to `outer` pixels from its centre
+        Action<string, int, int, int, double, double> bar = (name, x0, y0, side, inner, outer) =>
+        {
+            sprites[name] = new[] { x0, y0, side, side };
+            double o = side / 2.0;
+            for (int y = 0; y < side; y++)
+                for (int x = 0; x < side; x++)
+                {
+                    double d = Math.Sqrt((x + 0.5 - o) * (x + 0.5 - o) + (y + 0.5 - o) * (y + 0.5 - o));
+                    double alpha = clamp(d - inner + 0.5) * clamp(outer - d + 0.5);
+                    if (alpha <= 0)
+                        continue;
+                    double t = (d - inner) / (outer - inner);
+                    double grey = 0.92 + 0.08 * Math.Cos(d * 1.3);
+                    if (d - inner < 2.5)
+                        grey = 0.38;
+                    else if (outer - d < 1.5)
+                        grey = 1.0;
+                    else
+                        grey *= 0.86 + 0.14 * t;
+                    put(x0 + x, y0 + y, grey, alpha);
+                }
+        };
+        bar("WeakRingNEW_Bar1", 0, 0, 304, 136, 150.5);
+        bar("WeakRingNEW_Bar2", 304, 0, 276, 118, 137.5);
+        bar("WeakRingNEW_Bar3", 580, 0, 260, 102, 129.5);
+        // the triangle: tip at the top centre, base along the bottom
+        {
+            const int x0 = 324, y0 = 304, w = 64, h = 79;
+            sprites["WeakRingNEW_TargetDeco"] = new[] { x0, y0, w, h };
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    double px = x + 0.5, py = y + 0.5;
+                    // distances inside the three edges (base, left and right sides)
+                    double half = (w / 2.0 - 2) * (py - 2) / (h - 4);
+                    double side = (half - Math.Abs(px - w / 2.0)) * (h - 4) / Math.Sqrt((h - 4) * (h - 4) + (w / 2.0 - 2) * (w / 2.0 - 2));
+                    double inside = Math.Min(side, (h - 2) - py);
+                    double alpha = clamp(inside + 0.5) * clamp(py - 1.5);
+                    if (alpha <= 0)
+                        continue;
+                    put(x0 + x, y0 + y, inside < 5 ? 1.0 : 0.55 + 0.25 * (py / h), alpha);
+                }
+        }
+        // the glow behind the ring
+        {
+            const int x0 = 0, y0 = 304, side = 324;
+            sprites["WeakRingNEW_Bottom"] = sprites["WeakRingNEW_Bottom2"] = new[] { x0, y0, side, side };
+            double o = side / 2.0;
+            for (int y = 0; y < side; y++)
+                for (int x = 0; x < side; x++)
+                {
+                    double d = Math.Sqrt((x + 0.5 - o) * (x + 0.5 - o) + (y + 0.5 - o) * (y + 0.5 - o));
+                    double alpha = 0.5 * Math.Exp(-Math.Pow((d - 142) / 14.0, 2)) * clamp(o - 1 - d);
+                    if (alpha > 0.004)
+                        put(x0 + x, y0 + y, 1.0, alpha);
+                }
+        }
+        // transparent: the first sprite and TargetDeco2
+        sprites["Lost"] = sprites["WeakRingNEW_TargetDeco2"] = new[] { size - 4, size - 4, 4, 4 };
+        return Texture("WeakRing", size, pixels, 1);
     }
 
     // ---- lost path clips: a monster's path (CombatPath's animation) written from a table ----

@@ -8602,7 +8602,35 @@ is not on the image. The playable copy is rebuilt from what is readable:
     (`/cut03/Trigger11_ShowWP1st`) reach `TriggerEvent` (slot 449: 35 field-less components on
     the bosses' paths and every MainCamera), which had no class: only the groups shown by the
     monster's own `_ShowWeaknessHitframeGroup` events opened (one ring on the rat's hand, none
-    on the crab's crystals).
+    on the crab's crystals). The payload's ring is now drawn only with
+    `WAL_MONSTEREYE_WEAK_RINGS=1` (a copy rebuilt without the atlas below); the log and the
+    auto-aim still read the weak points.
+  - *Weak point rings* (rebuild: `lost-objects.tsv` kind `atlas`, `Atlases()`,
+    `WeakRingAtlas()`, `patches.tsv`): the game's own ring (level129's `Weakness`, a
+    `HunterUIHitFrame` under `UIWeakness`) is whole in the readable scene. Only its pictures were
+    lost: NGUI atlases sharedassets129:58 (bars, triangles) and 59 (glow), whose material and
+    texture are encrypted too, so every widget drew nothing. The atlases are written into
+    sharedassets129's stand-in again: one prefab each (GameObject, Transform, `UIAtlas` at the
+    referenced path ID), sharing a material (NGUI's `Unlit/Transparent Colored` stand-in,
+    sharedassets0:100002) and a generated 1024x1024 texture. The pictures are white and grey, and
+    the widgets' tint colours them. Each is drawn at its widget's size (the prefab is 300 pixels
+    across for the hit frame's circle, `m_pixelSize`), after both cabinet videos and the ring in
+    resources.assets' `Loading` tips picture (the crab's crystals). Bar1..3 are concentric, one
+    band from 0.68 to 1.0 of the radius, each with a dark inner line. `TargetDeco` is the triangle
+    (64x79, bottom pivot, tip toward the centre). `Bottom` is the glow behind, and `TargetDeco2`
+    (not seen on the cabinet) is transparent. Each atlas's first sprite, which widgets with no
+    sprite name take, is transparent. The other HUD sprites of those atlases are not drawn
+    (`GetSprite`: null), so the payload's HUD stays.
+    The game then runs the ring itself, as on the cabinet: the tint of its `TweenColorAllTo`
+    groups (green (0.33, 1, 0.72) above 3 s left, yellow (1, 0.82, 0) under 3 s, red (1, 0.13,
+    0.13) under 1 s, blended over 0.2 s), the zoom-in on approach, a bar broken per third of HP
+    lost, the shake on a hit and the fade on exit. Only the groups with a HUD tracker get a ring
+    (the payload ringed every weak point open).
+    On the cabinet the three triangles stand on the ring at 12, 4 and 8 o'clock, their tips in the
+    hole. The prefab's tweens end them beyond the ring at 6, 2 and 10 o'clock (1.5x the radius),
+    so `patches.tsv` mirrors Triangle1..3 (position y negated, rotation 180 - a) and swaps their
+    `TweenPosition`s: they slide in to the inner end. The break and shatter sprite animations
+    (sharedassets130:128) stay lost.
   - *Script slots rechecked* (`monoscripts.tsv`): every used slot's components checked against
     its class's serialized layout (Unity 4.6, 32-bit: 4-byte aligned bools, `[Serializable]`
     nested classes inline, arrays of other classes not serialized, generic bases substituted,
