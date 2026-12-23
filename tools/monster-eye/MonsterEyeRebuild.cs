@@ -1045,8 +1045,22 @@ public static partial class MonsterEyeRebuild
                 for (int c = 0; c < 3; c++) w.Float(ps[c][i]);
         }
         w.Int(2).Int(2).Str("");
-        // m_ScaleCurves, m_FloatCurves, m_PPtrCurves; m_SampleRate, m_WrapMode, m_Bounds
-        w.Int(0).Int(0).Int(0).Float(60).Int(0);
+        // m_ScaleCurves; m_FloatCurves: a camera's clip (its keys look at a point) holds the
+        // field of view the readable battle cameras hold (40), else the camera keeps the last
+        // clip's (Stage 3 Cut01's second shot zooms to 7.6 and Cut02's rebuilt camera kept it);
+        // m_PPtrCurves; m_SampleRate, m_WrapMode, m_Bounds
+        w.Int(0);
+        bool camera = ks.Any(k => k.Contains(">>"));
+        if (camera)
+        {
+            w.Int(1).Int(2);
+            foreach (float time in new[] { 0f, t[n - 1] })
+                w.Float(time).Float(40).Float(0).Float(0);
+            w.Int(2).Int(2).Str("field of view").Str("").Int(20).Int(0).Int(0);
+        }
+        else
+            w.Int(0);
+        w.Int(0).Float(60).Int(0);
         for (int i = 0; i < 6; i++) w.Float(0);
         // m_MuscleClipSize, m_MuscleClip: a legacy clip's empty one (as the readable paths')
         Action xform = () => { for (int i = 0; i < 7; i++) w.Float(0); for (int i = 0; i < 5; i++) w.Float(1); };

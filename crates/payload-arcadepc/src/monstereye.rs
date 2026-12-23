@@ -1118,7 +1118,8 @@ fn scene_probe() {
     static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
     {
         let mut last = LAST.lock().unwrap();
-        if last.is_some_and(|t| t.elapsed() < Duration::from_secs(10)) {
+        let every = std::env::var("WAL_MONSTEREYE_PROBE_SECS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(10.0);
+        if last.is_some_and(|t| t.elapsed() < Duration::from_secs_f64(every)) {
             return;
         }
         *last = Some(std::time::Instant::now());
@@ -1193,6 +1194,24 @@ fn scene_probe() {
             log!("monstereye probe: {n} MeshRenderers, {enabled} enabled, {visible} visible; global max LOD {}", int(call(sh, "get_globalMaximumLOD", std::ptr::null_mut())));
             for (k, (c, v)) in shaders.iter().filter(|(_, (c, _))| *c >= 5) {
                 log!("monstereye probe:   {c:5} ({v:4} visible) {k}");
+            }
+        }
+    }
+    // WAL_MONSTEREYE_PROBE_NAMES: the world positions of the objects with these names
+    if let Ok(names) = std::env::var("WAL_MONSTEREYE_PROBE_NAMES") {
+        let names: Vec<&str> = names.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
+        let mut args = [m.type_object(tr)];
+        let all = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+        if !all.is_null() {
+            let n = unsafe { *all.cast::<u8>().add(12).cast::<u32>() } as usize;
+            for i in 0..n {
+                let t = unsafe { *all.cast::<u8>().add(16).cast::<P>().add(i) };
+                let name = text(call(obj, "get_name", t));
+                if names.iter().any(|w| *w == name) {
+                    let (x, y, z) = vec3(call(tr, "get_position", t));
+                    let parent = call(tr, "get_parent", t);
+                    log!("monstereye probe:   object '{name}' (parent '{}') pos ({x:.1} {y:.1} {z:.1})", if parent.is_null() { "-".into() } else { text(call(obj, "get_name", parent)) });
+                }
             }
         }
     }

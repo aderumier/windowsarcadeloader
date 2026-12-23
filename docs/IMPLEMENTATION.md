@@ -8676,7 +8676,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
     damage receivers' slots (1241, 438, 926, 962: `pins.tsv`) were swapped with HUD tracker,
     `Boid`, `T4MPartSC` and `HunterUISound` guesses. `WAL_MONSTEREYE_DEBUG=1` logs every 10 s
     the weapons, `WeaponManager`'s last shot frame, the hitframes hit and the receivers damaged
-    by class, the players' states, and the game's own hit search over a 16x9 grid.
+    by class, the players' states, and the game's own hit search over a 16x9 grid
+    (`WAL_MONSTEREYE_PROBE_SECS`: another period; `WAL_MONSTEREYE_PROBE_NAMES=a,b`: the world
+    positions of the objects of these names, with the cameras' field of view).
   - *HUD and stage select* (`monstereye_hud.rs`, `WAL_MONSTEREYE_HUD=0`: off): their NGUI
     pictures are lost, so the payload draws them over the picture before each `Present`
     (Direct3D 9, the common crosshair chained after), after photos of a cabinet: each joined
@@ -8941,7 +8943,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
   - *Stage 3* (cabinet video 8:45-15:30; camera clips in the stand-in sharedassets126, cut 07's
     scene clips in sharedassets67): Cut01's shot 6-2 (the train carried on for 2.3 s); Cut02's
     camera (the rhino beetle on the train: it started the boss and the boulders, without it the
-    cut ended at once); Cut03-2's punch QTE (`S3_C03-2_QTE01`, success and failure branches
+    cut ended at once; like every rebuilt camera clip it holds the battle cameras' 40° field of
+    view: without it the camera kept Cut01's second shot's 7.6° zoom when the opening was skipped,
+    the beetle filling the screen); Cut03-2's punch QTE (`S3_C03-2_QTE01`, success and failure branches
     with their `_QTEHurt`); Cut05's first clip (sharedassets126:8, 3 s: the stag beetle's
     entrance on its readable path3_05_Boss_StageBeetles_Cutscene; its `_ActiveCombatPath`
     enables the boss's path, disabled in the scene, and `/Cut05/Trigger_Chang_Next_Camera`
