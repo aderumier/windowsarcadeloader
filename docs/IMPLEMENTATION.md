@@ -8776,6 +8776,16 @@ is not on the image. The playable copy is rebuilt from what is readable:
     (`_SetGamePlaySpeed` at 6.48, 19.5, 31.5, 35, 44.33 s, the bullet time of
     `cut09_atk03_claw_slowmotion` at 28.67 s), in clip time (a slow-down slows the clips).
     The fighters' and helicopter's paths (sharedassets109:15-21) are not rebuilt.
+    Cut13 (its second part, on the parking tower's block, video 39:52-41:30): its nine camera
+    clips (sharedassets113:25-33) and boss paths (34-36, 47) were lost, so the cut ended after
+    `cam5_13-1`. The rebuilt clips follow the cut's own trigger state machine
+    (`CameraChangePathTriggerAction`, `CombatPathSwitchPathTriggerAction`): `cam5_13-2`
+    climbs to the boss (the cut a MonsterBattle from here), the left camera loops with the
+    boss's left path (mouth cannon `cut13_cannon_left`, T28) until it breaks, the right one
+    (`cannon_right`, `_2`, T29), then front, up, the upper cannon (T08, T09), the spit, the
+    right hand (WP1, WP2 by T13) and the fall (clip 29, T26), whose end ends the cut. The
+    cameras look at the boss's head (or thumb), the boss turned to face the camera; the
+    16 mice, fighters, tanks and flying objects of the cut are not rebuilt.
   - *Stage 4-1 boss loop* (`tools/monster-eye/patches.tsv`, `Patches()`, the last rebuild step:
     bytes of readable objects, each row checked against the old bytes): cut 22's camera loops
     44 -> 36 s for the final attack, `Trigger01_If_Final_Atk_Faild_TryAgain` should rewind the
