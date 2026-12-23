@@ -8866,8 +8866,10 @@ is not on the image. The playable copy is rebuilt from what is readable:
     hands over to `cam3_05_battle` and the boss's battle path. An earlier patch pointed the
     CutInfo straight at `cam3_05_battle`: the switch to the battle path found the boss's path
     disabled and the boss stayed away for the whole tunnel); Cut07 whole
-    (the double boss flight, 32 s: the train on from s3_c06 around the valley's loop at 25
-    m/s, the stag beetle's weak points `cut07_Atk01/02/04/06` and the rhino beetle's 03/05/07
+    (the double boss flight, 32 s: the train on from s3_c06 at 25 m/s along the readable
+    track, level71's `stage3_tast_rail_01` traced to its centre line (the spiral climbs 13 to
+    51 m; a guessed circle had the train, so the beetles around it, in the cliffs and the steel
+    trestles), the beetles kept within 2 m below to 3 m over the car, the stag beetle's weak points `cut07_Atk01/02/04/06` and the rhino beetle's 03/05/07
     with their attacks, the camera on the car turning to the attacker); Cut08's first shot;
     Cut09's first clip (5.47 s, where `Trigger_Camera3_09_battle` sets the beetles' paths when
     `cam3_09_battle_1` starts). Headless auto-aim: the stage plays to the end.
