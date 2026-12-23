@@ -167,12 +167,22 @@ extern "system" fn acquire_key_states(buffer: *mut KeyStates) -> Bool {
     }
     KEY_READS.fetch_add(1, Ordering::Relaxed);
     let mut s = STATES.lock().unwrap();
+    let aim = AUTOAIM.lock().unwrap().as_ref().map(|a| (a.target, a.reads));
     for p in 0..PLAYERS {
         if let Some(place) = gun::gun_of_player_in_picture(p) {
             (s.players[p].vr_x, s.players[p].vr_y) = vr(place);
         }
         s.players[p].trigger.update(held(p, Native::Trigger));
         s.players[p].action.update(held(p, Native::Action));
+    }
+    if let Some((target, reads)) = aim {
+        // the debug auto-aim: player 1 on its target, a shot every 4th read (start and
+        // continue too); none: the gun off the picture's corner and the trigger held, a reload
+        (s.players[0].vr_x, s.players[0].vr_y) = vr(target.unwrap_or((0.0, 0.0)));
+        s.players[0].trigger.update(target.is_none() || reads % 4 < 2);
+        if let Some(a) = AUTOAIM.lock().unwrap().as_mut() {
+            a.reads += 1;
+        }
     }
     s.service.update(held(0, Native::Service));
     s.test.update(held(0, Native::Test));
@@ -209,6 +219,9 @@ extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
     }
     if let Ok(names) = std::env::var("WAL_MONSTEREYE_PROBE") {
         object_probe(&names);
+    }
+    if std::env::var("WAL_MONSTEREYE_AUTOAIM").is_ok_and(|v| v.trim() == "1") {
+        auto_aim();
     }
     let (c1, c2) = (COIN[0].load(Ordering::Relaxed), COIN[1].load(Ordering::Relaxed));
     unsafe {
@@ -834,6 +847,97 @@ fn no_postfx() {
 /// Debug (`WAL_MONSTEREYE_PROBE=name,name`): every second the named game objects (found by
 /// name, active ones only), their world position, their Animation's clip and whether it plays,
 /// and every behaviour on them that is disabled: a rebuilt path checked while it runs.
+struct AutoAim {
+    target: Option<(f32, f32)>,
+    reads: u32,
+}
+
+static AUTOAIM: Mutex<Option<AutoAim>> = Mutex::new(None);
+
+/// Debug (`WAL_MONSTEREYE_AUTOAIM` 1), for headless runs through a stage: player 1 aims at an
+/// enabled hit frame on the picture (a weak point first, the nearest to the last target), and
+/// fires (`acquire_key_states`). Unity's main thread, every 100 ms.
+fn auto_aim() {
+    use std::ffi::c_void;
+    type P = *mut c_void;
+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < Duration::from_millis(100)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    use wal_payload_common::mono::{BOXED, array_items};
+    let (acs, ue) = (m.image("Assembly-CSharp"), m.image("UnityEngine"));
+    let null = std::ptr::null_mut();
+    let base = m.class(acs, "", "BaseHitframe");
+    let weak_class = m.class(acs, "", "WeaknessHitframe");
+    if base.is_null() {
+        return;
+    }
+    let call = |class: P, name: &str, this: P| -> P { m.invoke(m.method(class, name, 0), this, &mut []).unwrap_or(null) };
+    let int = |o: P| if o.is_null() { 0 } else { unsafe { *o.cast::<u8>().add(BOXED).cast::<i32>() } };
+    let camera = call(m.class(ue, "UnityEngine", "Camera"), "get_main", null);
+    let screen = m.class(ue, "UnityEngine", "Screen");
+    let (sw, sh) = (int(call(screen, "get_width", null)) as f32, int(call(screen, "get_height", null)) as f32);
+    let mut aim = AUTOAIM.lock().unwrap();
+    let a = aim.get_or_insert(AutoAim { target: None, reads: 0 });
+    // the players' health held full while they play: a run never stops at a continue
+    let player_class = m.class(acs, "", "PlayerController");
+    let mut pargs = [m.type_object(player_class)];
+    let players = m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "FindObjectsOfType", 1), null, &mut pargs).unwrap_or(null);
+    for p in unsafe { array_items(players.cast()) } {
+        const PLAYING: i32 = 0x10;
+        if int(call(player_class, "get_CurrentState", p as P)) == PLAYING {
+            let mut hp = 1000.0f32;
+            let mut args = [(&mut hp as *mut f32).cast()];
+            m.invoke(m.method(player_class, "SetHPDirect", 1), p as P, &mut args);
+        }
+    }
+    if camera.is_null() || sw <= 0.0 || sh <= 0.0 {
+        a.target = None;
+        return;
+    }
+    let mut args = [m.type_object(base)];
+    let all = m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "FindObjectsOfType", 1), null, &mut args).unwrap_or(null);
+    let last = a.target;
+    let mut best: Option<(bool, f32, (f32, f32))> = None;
+    for f in unsafe { array_items(all.cast()) } {
+        let f = f as P;
+        let class = m.class_of(f);
+        // the object's own override, else BaseHitframe's (the lookup does not climb)
+        let method = |name: &str, args: i32| {
+            let own = m.method(class, name, args);
+            if own.is_null() { m.method(base, name, args) } else { own }
+        };
+        let enabled = m.invoke(method("IsEnabled", 0), f, &mut []).unwrap_or(null);
+        if int(enabled) & 0xff == 0 {
+            continue;
+        }
+        let mut cam = [camera];
+        let circle = m.invoke(method("GetProjectCircle", 1), f, &mut cam).unwrap_or(null);
+        if circle.is_null() {
+            continue;
+        }
+        let c = unsafe { circle.cast::<u8>().add(BOXED).cast::<f32>() };
+        let (x, y) = unsafe { (*c / sw, 1.0 - *c.add(1) / sh) };
+        if !(0.02..0.98).contains(&x) || !(0.02..0.98).contains(&y) {
+            continue;
+        }
+        let weak = class == weak_class;
+        let d = last.map_or(0.0, |(lx, ly)| (x - lx).hypot(y - ly));
+        if best.is_none_or(|(bw, bd, _)| (weak, -d) > (bw, -bd)) {
+            best = Some((weak, d, (x, y)));
+        }
+    }
+    a.target = best.map(|b| b.2);
+    if a.reads / 60 != (a.reads.saturating_sub(6)) / 60 {
+        log!("monstereye autoaim: target {:?} weak {:?}, {} key reads", a.target, best.map(|b| b.0), a.reads);
+    }
+}
+
 fn object_probe(names: &str) {
     use std::ffi::c_void;
     type P = *mut c_void;

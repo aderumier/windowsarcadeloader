@@ -1562,6 +1562,42 @@ public static class MonsterEyeRebuild
         return dropRoots.Count + orphans.Count;
     }
 
+    /// patches.tsv: bytes of readable objects rewritten where the game's own data softlocks it
+    /// (file, path id, offset in the object, old bytes, new bytes, hex): each old must be there,
+    /// a rerun finds the new ones and leaves them.
+    static void Patches(string folder, string table)
+    {
+        if (!File.Exists(table))
+            return;
+        var rows = File.ReadAllLines(table).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t'));
+        Func<string, byte[]> hex = h => Enumerable.Range(0, h.Length / 2).Select(i => Convert.ToByte(h.Substring(i * 2, 2), 16)).ToArray();
+        foreach (var group in rows.GroupBy(c => c[0]))
+        {
+            string path = Path.Combine(folder, group.Key);
+            var file = SerializedFile.Read(path);
+            file.DataAlign = BigEndian(File.ReadAllBytes(path), 12);
+            int changed = 0;
+            foreach (var c in group)
+            {
+                long id = long.Parse(c[1]);
+                int at = int.Parse(c[2]);
+                byte[] old = hex(c[3]), now = hex(c[4]);
+                var d = file.Objects.Single(o => o.PathId == id).Data;
+                Func<byte[], bool> holds = b => at + b.Length <= d.Length && b.Select((v, i) => d[at + i] == v).All(x => x);
+                if (holds(now))
+                    continue;
+                if (!holds(old))
+                    throw new InvalidDataException(group.Key + ":" + id + ": not the bytes patches.tsv expects at " + at);
+                Array.Copy(now, 0, d, at, now.Length);
+                changed++;
+            }
+            if (changed == 0)
+                continue;
+            Replace(path, p => File.WriteAllBytes(p, file.Write()));
+            Console.WriteLine("{0}: {1} patches", group.Key, changed);
+        }
+    }
+
     static void EmptyFiles(string folder)
     {
         foreach (string path in Directory.GetFiles(folder, "sharedassets*.assets"))
@@ -1617,6 +1653,7 @@ public static class MonsterEyeRebuild
         DamagedObjects(data, args[5]);
         Retarget(data, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[3])), "retarget.tsv"));
         LightmapIndexes(data);
+        Patches(data, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[3])), "patches.tsv"));
         return 0;
     }
 }

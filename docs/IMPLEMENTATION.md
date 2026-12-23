@@ -8728,7 +8728,21 @@ is not on the image. The playable copy is rebuilt from what is readable:
     sorted list, one listed after a later one never fires (only a crossfade's replay did).
     Debug: `WAL_MONSTEREYE_CUT=Cut06` jumps to a cut once the stage plays
     (`StageManager.JumpCut`); `WAL_MONSTEREYE_PROBE=<name>,...` logs those game objects every
-    second (position, Animation clip and playing, disabled behaviours).
+    second (position, Animation clip and playing, disabled behaviours);
+    `WAL_MONSTEREYE_AUTOAIM=1` plays player 1 for headless runs through a stage: the gun on an
+    enabled hit frame on the picture (a weak point first, the nearest to the last), a shot every
+    4th key read, the trigger held off target, health held full while playing.
+  - *Stage 4-1 boss loop* (`tools/monster-eye/patches.tsv`, `Patches()`, the last rebuild step:
+    bytes of readable objects, each row checked against the old bytes): cut 22's camera loops
+    44 -> 36 s for the final attack, `Trigger01_If_Final_Atk_Faild_TryAgain` should rewind the
+    boss (`Path4-1_22_boss41_F1`) to 36 s each time. It is a `TriggerOrLogic` of
+    `If_Boss_Is_NOT_Dead` (a NOT of the boss die condition, met from `Start`) and
+    `When_Event_Meet` (the camera's event at 43.98): met once, it never changes again, so its
+    action runs once; the boss clip played on to its end and stood still, its last weak points
+    (one of A3..A6 a pass, `Trigger06_ShowWhGroups`) never showed and the camera looped forever
+    (the user's game). Both entries are `When_Event_Meet` now: each failed final attack starts
+    again, a dead boss leaves by `Trigger02` to cut 23 (headless auto-aim: boss dead on the 4th
+    pass, cuts 23-1..23-6, stage end).
   - *Darker scenes* (slot 322, `pins.tsv`): the stages' `SceneEnter` triggers are
     `DeluxEffectTriggerAction`s (64 bytes, the guess there was `Bouyancy`); they apply the
     scene's post-effect preset (`Resources/Common/DeluxeEffectPrefebListData`, by camera and
