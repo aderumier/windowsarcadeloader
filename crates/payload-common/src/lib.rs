@@ -130,6 +130,8 @@ pub mod nvasm;
 // an OpenGL game drawn at its own size, scaled to the screen
 #[cfg(windows)]
 pub mod glscale;
+#[cfg(windows)]
+pub mod gl_fps;
 pub mod gl_exports;
 #[cfg(windows)]
 pub mod ds3d;
@@ -361,6 +363,8 @@ pub fn start(name: &'static str) {
             ddraw_overlay::init();
             // OpenGL pictures of the game's own size scaled to the window (`WAL_GL_SCALE`)
             glscale::init_generic();
+            // `WAL_GL_MAX_FPS`: OpenGL swaps paced on native Windows
+            gl_fps::init();
             split_capture::init();
             split_names::init();
             workarea::init();
