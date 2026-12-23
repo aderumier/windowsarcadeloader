@@ -34,7 +34,7 @@ input:
       KEY_DOWN: brake
 
 # The second cabinet COM object (TsuNet) is the dump's real in-proc server, copied next to the
-# exe and registered in the prefix registry by the payload (docs/REVOLT-DEBUG.md).
+# exe and registered in the prefix registry by the payload.
 files:
   tsunet.dll: "{dump}/Tsunami/tsunet.dll"
   # the game's cabinet registration (Software\Tsunami\Apps\ReVolt, the cabinet's installer's

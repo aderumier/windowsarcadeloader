@@ -1,6 +1,5 @@
 //! Mario Party Challenge World (Capcom MT Framework, D3D11): the shader package and
-//! shaders its dump lacks (zero-filled files), rebuilt by the payload
-//! (docs/MARIO-PARTY-SHADER-REBUILD.md).
+//! shaders its dump lacks (zero-filled files), rebuilt by the payload.
 //!
 //! * `system\shader\ShaderPackage.mfx`: written by [`mfx::build`] from [`objects::objects`] and
 //!   opened instead of the dump's file.

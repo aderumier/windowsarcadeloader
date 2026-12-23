@@ -1,7 +1,7 @@
 //! MT Framework shader package (`rShader2`, `system\shader\ShaderPackage.mfx`) writer: the
 //! objects only (input layouts, constant buffers, samplers, render states, techniques, functions
 //! without code). Shader code comes from the payload's HLSL (`hlsl.rs`), compiled when the game
-//! asks for a shader. Format: docs/MARIO-PARTY-SHADER-REBUILD.md.
+//! asks for a shader.
 //!
 //! No Windows API here: `tools/mfxgen` includes this file to write a package on Linux.
 

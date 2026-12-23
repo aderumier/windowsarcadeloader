@@ -113,7 +113,7 @@ err:d3d:wined3d_debug_callback 022475A0: "GL_INVALID_VALUE in glTexImage2D(inval
 ```
 
 **width=5434182 is the bogus X desktop size territory** (the
-5434188x5434103 Xwayland garbage from `docs/CHASE-HQ-2-BOOT-DEBUG.md`). The
+5434188x5434103 Xwayland garbage seen with Chase H.Q. 2). The
 game's own device renders fine (attract + screenshots work); only this second
 context is broken.
 
@@ -182,8 +182,8 @@ Environment facts for the failure:
    attributes wined3d requests: core profile, GL version from
    `gl_info->selected_gl_version`), make each current.
 2. **The bogus X desktop (5434188x5434103) is the prime environmental
-   suspect** — same root as the CHQ2 blocker (that session is user-driven,
-   see `docs/CHASE-HQ-2-BOOT-DEBUG.md`). Once the Xwayland size is fixed,
+   suspect** — same root as the CHQ2 blocker (that session is user-driven).
+   Once the Xwayland size is fixed,
    rerun and re-check the VMR path; the `5434182` texture width strongly
    suggests the same garbage is involved.
 3. Check whether the movie plays at all on real Windows — web

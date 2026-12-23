@@ -1,5 +1,5 @@
 # Duo Drive (UNIS, Virtools 4.0, 32-bit) - BLOCKED / experimental: the rebuilt player (DuoDrive.player.exe, the
-# sibling M3BootLoader_Burn.exe reading duo.ini -> main.vmo), docs/DUO-DRIVE-DECRYPTION.md.
+# sibling M3BootLoader_Burn.exe reading duo.ini -> main.vmo).
 system: unis
 name: Duo Drive (experimental)
 
