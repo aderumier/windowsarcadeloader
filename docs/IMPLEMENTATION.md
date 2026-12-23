@@ -8894,6 +8894,16 @@ is not on the image. The playable copy is rebuilt from what is readable:
     repeats (`07_GoTo04-4_battle_LoopAtk`) until claw 3's groups (Wp1's group_3, then Wp2's
     group_4 by `loopcounter`) are broken (`14_WP_broken_Claw3` sets `outloopcondition`), and
     each pass swipes at the players.
+  - *Stage 5 Cut13's throws* (`lost-clips.tsv`): in the helicopter fight the 300X's left and
+    right battles threw nothing: the paths of what it throws (wall debris path5_13_Flyobj_01-09,
+    fighters path5_13_fighter*, sharedassets113:38-46, 50-54) and the events that started them
+    were lost with the camera and boss clips. The rebuilt cam5_13-3L_battle and
+    cam5_13-4R_battle start them (`_ActiveCombatPath`): six and seven throws, each from beside the
+    boss's chest to 4 m before the camera in 2.4-2.8 s, its ring (whGroup_01, group_1) open in
+    flight, the hit (attack_1, V_attack: instant hurts) at arrival; a second helicopter
+    (Path5_13_Helicopter_04, 49) crosses the right battle. Still lost: the cutscene cam5_13-1's
+    16 rats, its helicopter and fighter03, and the tank, tour buses and billboard the right hand's
+    break shows.
   - *Stage 5's car and city textures* (`lost-objects.tsv`, `patches.tsv`, `MonsterEyeStage5.cs`):
     the heroes' car (a yellow Camaro convertible on the cabinet) lost its body, interior and
     tyre meshes (sharedassets101:32, 37, 42, 58-71% known but not their vertex positions; the
