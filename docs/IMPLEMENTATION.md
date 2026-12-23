@@ -8904,6 +8904,14 @@ is not on the image. The playable copy is rebuilt from what is readable:
     (Path5_13_Helicopter_04, 49) crosses the right battle. Still lost: the cutscene cam5_13-1's
     16 rats, its helicopter and fighter03, and the tank, tour buses and billboard the right hand's
     break shows.
+  - *Stage 5 Cut09's allies* (`lost-clips.tsv`): the readable cam5_09_battle starts a wingman
+    helicopter and six fighters whose paths were lost (sharedassets109:15-21). The fighters now
+    come from behind the camera, pass it high and fly at the boss, pulling up over it; the
+    wingman flies 30 m ahead and 14 m right of the camera. Its `PathMoveController`
+    (`m_moveRelativelyToCamera`, also on Cut13's second helicopter) moves it relatively to the
+    camera: its keys are in camera space (x right, y up, z ahead), world keys put it 40 m off.
+    The helicopter itself is still not drawn: its meshes (sharedassets103:27, 32, 36, 40) and
+    materials are lost with no partial decode.
   - *Stage 5's car and city textures* (`lost-objects.tsv`, `patches.tsv`, `MonsterEyeStage5.cs`):
     the heroes' car (a yellow Camaro convertible on the cabinet) lost its body, interior and
     tyre meshes (sharedassets101:32, 37, 42, 58-71% known but not their vertex positions; the
