@@ -8701,8 +8701,15 @@ is not on the image. The playable copy is rebuilt from what is readable:
     along the path, the model's forward +z, or toward a point: the camera where a rat stops to
     bite) and the readable cut 9 paths' events: `_PlayAnimation` of the rat's own MoveRun /
     Wait02 (sharedassets80) and `_AttackPlayer` `F_JumpBite L_1P,1,0` / `R_2P,0,1` 4.5 m before
-    the camera (a 0.6 s delay). Debug: `WAL_MONSTEREYE_CUT=Cut06` jumps to a cut once the
-    stage plays (`StageManager.JumpCut`).
+    the camera (a 0.6 s delay). Cut 10 (scene Cut11, sharedassets87: the flight through the
+    vines, a fly carrying the players) shares 6 fly clips among its 27 flies, started on each of
+    the camera's three laps: their `PathMoveController` moves them relative to the camera
+    (`m_moveRelativelyToCamera`: keys camera-local, x right, y up, z ahead) and turns them
+    toward it, so each clip brings a fly in from one side to hover 7-9 m away, bobbing, and
+    starts its `F_AtkBump` (`FlyAttack` then dashes it at the camera) after 3.6-4.4 s, as the
+    cabinet's flies came ("The flies are coming!"); the cut's three rats fall off below the
+    camera at its start (world keys, `Sound/drop` at 0.97). Debug: `WAL_MONSTEREYE_CUT=Cut06`
+    jumps to a cut once the stage plays (`StageManager.JumpCut`).
   - *Darker scenes* (slot 322, `pins.tsv`): the stages' `SceneEnter` triggers are
     `DeluxEffectTriggerAction`s (64 bytes, the guess there was `Bouyancy`); they apply the
     scene's post-effect preset (`Resources/Common/DeluxeEffectPrefebListData`, by camera and
