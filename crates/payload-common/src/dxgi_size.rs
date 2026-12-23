@@ -483,6 +483,7 @@ fn hook_swap_chain(swap: P) {
     if frame_period().is_some() || trace() || cover {
         // IDXGISwapChain::Present
         hook_slot(swap, 8, present as *const () as usize, &PRESENT);
+        hook_present1(swap);
     }
 }
 
@@ -512,23 +513,96 @@ fn count_present(swap: P, interval: u32, flags: u32, hr: HRESULT) {
 
 static PRESENT: AtomicUsize = AtomicUsize::new(0);
 
-/// `WAL_DXGI_MAX_FPS=<n>`: the swap chains' presents paced to `n` per second (a game timed by
-/// its frames presenting without vsync; d3d8/d3d9: `WAL_D3D9_MAX_FPS`).
+static PRESENT1: AtomicUsize = AtomicUsize::new(0);
+
+/// `WAL_DXGI_MAX_FPS=<n>` (60 in the launcher's defaults, "0": no limit): the swap chains'
+/// presents paced to `n` per second on native Windows (a game timed by its frames presenting
+/// without vsync: Batman ran too fast on a high refresh rate screen with vsync off in the
+/// driver; d3d8/d3d9: `WAL_D3D9_MAX_FPS`). Nothing under Wine: DXVK and vsync pace the games
+/// there.
 fn frame_period() -> Option<Duration> {
     static PERIOD: std::sync::OnceLock<Option<Duration>> = std::sync::OnceLock::new();
     *PERIOD.get_or_init(|| {
+        if crate::registry::under_wine() {
+            return None;
+        }
         std::env::var("WAL_DXGI_MAX_FPS").ok().and_then(|v| v.trim().parse::<f64>().ok()).filter(|f| *f > 0.0).map(|f| Duration::from_secs_f64(1.0 / f))
     })
 }
 
-/// `IDXGISwapChain::Present`, waiting until one frame period after the previous one (sleep,
-/// then spin the last 2 ms; late frames do not pile up).
+/// `DXGI_PRESENT_TEST`: a present that shows nothing (the occlusion check), never waited for.
+const PRESENT_TEST: u32 = 0x1;
+
+thread_local! {
+    /// In a paced present: a `Present` calling `Present1` through the vtable (DXVK) paced once.
+    static PACING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Clears [`PACING`] when the outer present returns.
+struct Pacing(bool);
+
+impl Drop for Pacing {
+    fn drop(&mut self) {
+        if self.0 {
+            PACING.with(|p| p.set(false));
+        }
+    }
+}
+
+/// `IDXGISwapChain1::Present1` (the swap chains of `CreateSwapChainForHwnd`, flip model games),
+/// paced as `Present`.
+unsafe extern "system" fn present1(swap: P, interval: u32, flags: u32, params: P) -> HRESULT {
+    let orig: unsafe extern "system" fn(P, u32, u32, P) -> HRESULT = unsafe { std::mem::transmute(PRESENT1.load(Ordering::Relaxed)) };
+    cover_pending();
+    let _pacing = pace(flags);
+    let hr = unsafe { orig(swap, interval, flags, params) };
+    if trace() {
+        count_present(swap, interval, flags, hr);
+    }
+    hr
+}
+
+/// IID_IDXGISwapChain1
+const IID_SWAP_CHAIN1: GUID = GUID::from_u128(0x790a45f7_0d42_4876_983a_0a55cfe6f4aa);
+
+/// The swap chain's `IDXGISwapChain1::Present1` hooked, when it has that interface.
+fn hook_present1(swap: P) {
+    let vt = |o: P, i: usize| unsafe { *(*(o as *const *const usize)).add(i) };
+    let query: unsafe extern "system" fn(P, *const GUID, *mut P) -> HRESULT = unsafe { std::mem::transmute(vt(swap, 0)) };
+    let mut swap1: P = std::ptr::null_mut();
+    if unsafe { query(swap, &IID_SWAP_CHAIN1, &mut swap1) } < 0 || swap1.is_null() {
+        return;
+    }
+    // IDXGISwapChain1::Present1
+    hook_slot(swap1, 22, present1 as *const () as usize, &PRESENT1);
+    let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(vt(swap1, 2)) };
+    unsafe { release(swap1) };
+}
+
+/// `IDXGISwapChain::Present`, paced ([`pace`]).
 unsafe extern "system" fn present(swap: P, interval: u32, flags: u32) -> HRESULT {
+    cover_pending();
+    let _pacing = pace(flags);
+    let orig: unsafe extern "system" fn(P, u32, u32) -> HRESULT = unsafe { std::mem::transmute(PRESENT.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(swap, interval, flags) };
+    if trace() {
+        count_present(swap, interval, flags, hr);
+    }
+    hr
+}
+
+/// Waits until one frame period after the previous present (sleep, then spin the last 2 ms;
+/// late frames do not pile up); a nested present (`Present` -> `Present1`) and a test present
+/// not waited for. The guard is held across the original present.
+#[must_use]
+fn pace(flags: u32) -> Pacing {
     use std::sync::Mutex;
     use std::time::Instant;
-    cover_pending();
+    if PACING.with(|p| p.replace(true)) {
+        return Pacing(false);
+    }
     static NEXT: Mutex<Option<Instant>> = Mutex::new(None);
-    if let Some(period) = frame_period() {
+    if let Some(period) = frame_period().filter(|_| flags & PRESENT_TEST == 0) {
         let mut next = NEXT.lock().unwrap_or_else(|e| e.into_inner());
         let target = next.unwrap_or_else(Instant::now);
         let now = Instant::now();
@@ -545,12 +619,7 @@ unsafe extern "system" fn present(swap: P, interval: u32, flags: u32) -> HRESULT
         let after = Instant::now();
         *next = Some(if target + period > after { target + period } else { after + period });
     }
-    let orig: unsafe extern "system" fn(P, u32, u32) -> HRESULT = unsafe { std::mem::transmute(PRESENT.load(Ordering::Relaxed)) };
-    let hr = unsafe { orig(swap, interval, flags) };
-    if trace() {
-        count_present(swap, interval, flags, hr);
-    }
-    hr
+    Pacing(true)
 }
 
 /// `IDXGISwapChain::SetFullscreenState`: always windowed (the state asked for kept for

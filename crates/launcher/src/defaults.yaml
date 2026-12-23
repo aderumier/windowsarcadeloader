@@ -165,6 +165,9 @@ env:
   # too fast where vsync is not given (high refresh rate screens, VRR, windowed games on
   # some drivers). "0": no limit.
   WAL_D3D9_MAX_FPS: "60"
+  # Direct3D 10/11 (DXGI) presents held to 60 per second, native Windows only (Linux: DXVK
+  # and vsync pace them). "0": no limit.
+  WAL_DXGI_MAX_FPS: "60"
   # Free play where the system's payload can set it (apm3, konami, segashell, europar, unis,
   # namcoes3's WMMT5 terminal, linuxloader): the common option ("0": coins; a system's own variable,
   # WAL_KONAMI_FREEPLAY..., wins). The GUI's Common options, Batocera's FREE PLAY.
