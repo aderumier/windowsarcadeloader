@@ -283,6 +283,7 @@
 - {game: madden-nfl-season-2, exe: gvr/shell/shell.exe, size: 1007616, md5: dc2aa8882f697804405718e6bc90585b}
 - {game: magical-beat, exe: game.exe, size: 2615808, md5: d5f90b568b99fca413009d87d2871c72}
 - {game: magicians-dead, exe: BppGame/Binaries/Win64/BppGame-Win64-Shipping.exe, size: 72091648, md5: 3ac339c2eb7961500aa772b21fd83563}
+- {game: magicians-dead, exe: BppGame/Binaries/Win64/BppGame-Win64-Shipping.exe, size: 72091648, md5: 4ad3c3e7f9b2edb1e00d274531068a1f}
 - {game: maimai-finale, exe: maimai/maimai_dump_.exe, size: 12873728, md5: fcfc3e9bb67de8de010246b3ac1392e2}
 - {game: maimai-green, exe: maimai/maimai_dump_.exe, size: 5865472, md5: 86cdfadc9948e9e4d2651dcef4bce0cd}
 - {game: maimai-pink, exe: maimai/maimai.exe, size: 8010240, md5: 7b01f6e4454d02f130f367544fc05dfd}
