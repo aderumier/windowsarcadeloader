@@ -305,6 +305,7 @@ impl Drop for PresentingGuard {
 unsafe fn overlay_reset(dev: P) {
     border_reset();
     letterbox_reset();
+    crate::shader_d3d9::reset();
     crate::rotate_d3d9::reset();
     let f = OVERLAY_RESET.load(Ordering::Relaxed);
     if f != 0 {
@@ -391,7 +392,7 @@ pub fn init() {
     POW2.store(pow2, Ordering::Relaxed);
     let multithreaded = std::env::var("WAL_D3D9_MULTITHREADED").is_ok_and(|v| v == "1");
     MULTITHREADED.store(multithreaded, Ordering::Relaxed);
-    if crate::border::config().is_none() && secs.is_none() && size.is_none() && windowed_size.is_none() && aspect.is_none() && source.is_none() && max_fps.is_none() && !force && !query_fix && !update_texture_fix && !lock_slack && !trace && !pow2 && !multithreaded && !borderless() {
+    if crate::border::config().is_none() && !crate::shader::active() && secs.is_none() && size.is_none() && windowed_size.is_none() && aspect.is_none() && source.is_none() && max_fps.is_none() && !force && !query_fix && !update_texture_fix && !lock_slack && !trace && !pow2 && !multithreaded && !borderless() {
         return;
     }
     // the game and the DLLs of its directory (engines creating the device themselves), also
@@ -1051,7 +1052,9 @@ unsafe fn override_size_at(params: P, windowed_index: usize) {
         }
         log!("d3d: back buffer {old_w}x{old_h} (windowed {old_windowed}) -> windowed {w}x{h}");
     }
-    if crate::border::config().is_some() {
+    // the Sinden frame, the shader chain: drawn in the letterbox's additional swap chain, which
+    // a fullscreen device refuses (DXVK: D3DERR_INVALIDCALL, Contra: Evolution's Reset)
+    if crate::border::config().is_some() || crate::shader::active() {
         unsafe { make_windowed(params,windowed_index) };
     }
     if borderless() && unsafe { *p.add(windowed_index) } == 0 && let Some((w, h)) = *BORDERLESS_SIZE.lock().unwrap() {
@@ -2138,7 +2141,7 @@ unsafe fn letterbox(dev: P, src: P, window: P, picture: Option<(u32, u32)>) -> O
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, SW_HIDE, ShowWindow};
     let aspect = *ASPECT.lock().unwrap();
-    if aspect.is_none() && crate::border::config().is_none() { return None; }
+    if aspect.is_none() && crate::border::config().is_none() && !crate::shader::active() { return None; }
     if LETTERBOX_FAILED.load(Ordering::Relaxed) {
         return None;
     }
@@ -2217,7 +2220,8 @@ unsafe fn letterbox(dev: P, src: P, window: P, picture: Option<(u32, u32)>) -> O
             let (fw, fh) = (cw as f32, ch as f32);
             *FRAMED_PICTURE.lock().unwrap() = Some([rect[0] as f32 / fw, rect[2] as f32 / fw, rect[1] as f32 / fh, rect[3] as f32 / fh]);
         }
-        let hr = stretch(dev, back, src as *const i32, target, rect.as_ptr(), D3DTEXF_LINEAR);
+        // `WAL_SHADER`: the picture drawn through the shader chain (stretched when it cannot run)
+        let hr = if crate::shader_d3d9::draw(dev, back, src as *const i32, target, rect) { 0 } else { stretch(dev, back, src as *const i32, target, rect.as_ptr(), D3DTEXF_LINEAR) };
         if hr < 0 && !LETTERBOX_STRETCH_LOGGED.swap(true, Ordering::Relaxed) {
             log!("d3d9: letterbox StretchRect failed: {hr:#x}");
         }
@@ -2267,18 +2271,24 @@ fn letterbox_reset() {
 /// handled. A child, not a topmost popup: Batocera's openbox kept the game's screen-sized window
 /// (its fullscreen layer) above a topmost one, the game's unpresented window showed white.
 fn letterbox_window(parent: P) -> P {
+    child_window(&LETTERBOX_WINDOW, parent, "WalLetterbox")
+}
+
+/// A disabled child window covering `parent` (kept in `slot`, made again for another parent),
+/// for a swap chain of the payload's over the game's picture: the letterbox, the D3D11 shader chain.
+pub(crate) fn child_window(slot: &AtomicUsize, parent: P, name: &str) -> P {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetParent, MSG, PM_REMOVE, PeekMessageW, RegisterClassW, WNDCLASSW,
         WS_CHILD, WS_CLIPSIBLINGS, WS_DISABLED,
     };
-    let mut hwnd = LETTERBOX_WINDOW.load(Ordering::Relaxed) as P;
+    let mut hwnd = slot.load(Ordering::Relaxed) as P;
     if !hwnd.is_null() && unsafe { GetParent(hwnd) } != parent {
         // a new game window (its swap chain, on the old letterbox window, is then recreated)
         unsafe { DestroyWindow(hwnd) };
         hwnd = std::ptr::null_mut();
     }
     if hwnd.is_null() {
-        let class: Vec<u16> = "WalLetterbox\0".encode_utf16().collect();
+        let class: Vec<u16> = name.encode_utf16().chain([0]).collect();
         let instance = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()) };
         let wc = WNDCLASSW {
             style: 0,
@@ -2298,8 +2308,8 @@ fn letterbox_window(parent: P) -> P {
         // and waits for that frame: Happy Water Sprite II) would never answer it.
         let style = WS_CHILD | WS_CLIPSIBLINGS | WS_DISABLED;
         hwnd = unsafe { CreateWindowExW(windows_sys::Win32::UI::WindowsAndMessaging::WS_EX_NOPARENTNOTIFY, class.as_ptr(), class.as_ptr(), style, 0, 0, 1, 1, parent, std::ptr::null_mut(), instance, std::ptr::null()) };
-        log!("d3d9: letterbox window {hwnd:?}");
-        LETTERBOX_WINDOW.store(hwnd as usize, Ordering::Relaxed);
+        log!("{name}: window {hwnd:?}");
+        slot.store(hwnd as usize, Ordering::Relaxed);
     }
     // it belongs to the game's render thread, which may have no message loop
     let mut msg: MSG = unsafe { std::mem::zeroed() };
@@ -2313,7 +2323,7 @@ fn letterbox_window(parent: P) -> P {
 /// The parent does not clip its children (`WS_CLIPCHILDREN` removed): Wine then composited both
 /// windows' Vulkan surfaces offscreen, a black screen on Batocera's NVIDIA Xorg (Blazing Angels);
 /// without it the parent's stays on screen, the letterbox's copied over it (Dariusburst).
-fn letterbox_place(hwnd: P, w: i32, h: i32) {
+pub(crate) fn letterbox_place(hwnd: P, w: i32, h: i32) {
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GWL_STYLE, GetClientRect, GetParent, GetWindowLongW, HWND_TOP, IsWindowVisible, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetWindowLongW,
@@ -2763,6 +2773,7 @@ mod d3d8 {
 
     unsafe extern "system" fn reset(dev: P, params: P) -> HRESULT {
         crate::border_d3d8::reset();
+        crate::shader_d3d8::reset();
         crate::overlay_d3d8::reset();
         crate::rotate_d3d8::reset();
         unsafe { override_size_at(params, WINDOWED) };
@@ -2788,6 +2799,9 @@ mod d3d8 {
         if let Some(hr) = unsafe { crate::rotate_d3d8::present(dev, window, super::DEVICE_WINDOW.load(Ordering::Relaxed) as P) } {
             return hr;
         }
+        // `WAL_SHADER`: the picture through the shader chain (Direct3D 11) over the game's window,
+        // the game's own Present still run under it
+        crate::shader_d3d8::present(dev, if window.is_null() { super::DEVICE_WINDOW.load(Ordering::Relaxed) as P } else { window });
         let orig: unsafe extern "system" fn(P, P, P, P, P) -> HRESULT = unsafe { std::mem::transmute(original(dev, DEV_PRESENT, &ORIG_PRESENT)) };
         // as Direct3D 9's: the windowed size's rectangles dropped, the picture presented to the
         // centered rectangle of `WAL_D3D9_ASPECT` (Photo Finish Racing: a screen-sized window,

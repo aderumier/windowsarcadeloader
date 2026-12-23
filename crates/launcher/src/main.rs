@@ -1044,6 +1044,12 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
         }
     }
 
+    // Linux: the shader chain draws at the window's size, a 640x480 fullscreen device's window
+    // was stretched by gamescope outside the game (KOF '98 UM: the CRT ran 1:1): the window made a
+    // borderless one over the screen, as on native Windows (`win/host.rs`)
+    if !cfg!(windows) && config::shader_on(&profile.env) && !profile.env.contains_key("WAL_D3D_BORDERLESS") {
+        wine.set_env("WAL_D3D_BORDERLESS", "1");
+    }
     wine.set_env("WAL_SINDEN_BORDER", if border.is_some() { "1" } else { "0" });
     if let Some(border) = border {
         // Physical geometry is shared with the renderer even if a game changes its mode.

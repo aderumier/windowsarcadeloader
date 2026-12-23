@@ -40,6 +40,24 @@ static HOOKED: AtomicBool = AtomicBool::new(false);
 static FIXED: AtomicBool = AtomicBool::new(false);
 static FIXED_SIZE: AtomicU64 = AtomicU64::new(0);
 
+thread_local! {
+    static OWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with the payload's own swap chain calls (`shader_d3d11`'s chain: created,
+/// presented) passed straight to DXGI by every hook (`dxgi_size`, `border_d3d11`).
+pub fn own<R>(f: impl FnOnce() -> R) -> R {
+    let before = OWN.with(|o| o.replace(true));
+    let result = f();
+    OWN.with(|o| o.set(before));
+    result
+}
+
+/// Whether the call comes from [`own`].
+pub fn is_own() -> bool {
+    OWN.with(|o| o.get())
+}
+
 pub fn init() {
     // a split screen instance on native Windows: its swap chains windowed (its window hidden
     // off the screen: native DXGI fails their full screen state, Mario Party Challenge World's
@@ -366,6 +384,9 @@ fn desktop_size(what: &str, width: &mut u32, height: &mut u32) {
 /// `IDXGIFactory::CreateSwapChain`: DXGI_SWAP_CHAIN_DESC (BufferDesc's Width, Height first).
 unsafe extern "system" fn create_swap_chain(factory: P, device: P, desc: *mut u32, out: *mut P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, P, *mut u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(CREATE_SWAP_CHAIN.load(Ordering::Relaxed)) };
+    if is_own() {
+        return unsafe { orig(factory, device, desc, out) };
+    }
     // the window of a full screen swap chain made windowed (`WAL_D3D_BORDERLESS`: covers the screen)
     let mut cover: P = std::ptr::null_mut();
     if !desc.is_null() {
@@ -402,6 +423,9 @@ unsafe extern "system" fn create_swap_chain(factory: P, device: P, desc: *mut u3
 /// `IDXGIFactory2::CreateSwapChainForHwnd`: DXGI_SWAP_CHAIN_DESC1 (Width, Height first).
 unsafe extern "system" fn create_swap_chain_hwnd(factory: P, device: P, hwnd: P, desc: *mut u32, fullscreen: P, output: P, out: *mut P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, P, P, *mut u32, P, P, *mut P) -> HRESULT = unsafe { std::mem::transmute(CREATE_SWAP_CHAIN_HWND.load(Ordering::Relaxed)) };
+    if is_own() {
+        return unsafe { orig(factory, device, hwnd, desc, fullscreen, output, out) };
+    }
     if !desc.is_null() {
         unsafe { desktop_size("swap chain", &mut *desc, &mut *desc.add(1)) };
         remember_size(unsafe { *desc }, unsafe { *desc.add(1) });
@@ -553,6 +577,9 @@ impl Drop for Pacing {
 /// paced as `Present`.
 unsafe extern "system" fn present1(swap: P, interval: u32, flags: u32, params: P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, u32, u32, P) -> HRESULT = unsafe { std::mem::transmute(PRESENT1.load(Ordering::Relaxed)) };
+    if is_own() {
+        return unsafe { orig(swap, interval, flags, params) };
+    }
     cover_pending();
     let _pacing = pace(flags);
     let hr = unsafe { orig(swap, interval, flags, params) };
@@ -581,6 +608,10 @@ fn hook_present1(swap: P) {
 
 /// `IDXGISwapChain::Present`, paced ([`pace`]).
 unsafe extern "system" fn present(swap: P, interval: u32, flags: u32) -> HRESULT {
+    if is_own() {
+        let orig: unsafe extern "system" fn(P, u32, u32) -> HRESULT = unsafe { std::mem::transmute(PRESENT.load(Ordering::Relaxed)) };
+        return unsafe { orig(swap, interval, flags) };
+    }
     cover_pending();
     let _pacing = pace(flags);
     let orig: unsafe extern "system" fn(P, u32, u32) -> HRESULT = unsafe { std::mem::transmute(PRESENT.load(Ordering::Relaxed)) };

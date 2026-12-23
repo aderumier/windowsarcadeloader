@@ -235,6 +235,14 @@ pub mod split_names;
 pub mod sgreader;
 #[cfg(windows)]
 pub mod screenshot;
+// `WAL_SHADER`: FSR / CRT pixel shader passes where the picture is scaled to its window
+pub mod shader;
+#[cfg(windows)]
+pub mod shader_d3d9;
+#[cfg(windows)]
+pub mod shader_d3d11;
+#[cfg(windows)]
+pub mod shader_d3d8;
 #[cfg(windows)]
 pub mod sdl;
 pub mod unreal_ini;
@@ -345,7 +353,7 @@ pub fn start(name: &'static str) {
             peek::init();
             peek::init_debug_strings();
             peek::init_sampler();
-            if border::config().is_some() { border_d3d11::init(); }
+            if border::config().is_some() || shader::active() { border_d3d11::init(); }
             screenshot::init();
             window::init();
             late_hooks::init_env();

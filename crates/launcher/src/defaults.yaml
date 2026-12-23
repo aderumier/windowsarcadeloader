@@ -178,6 +178,17 @@ env:
   # The game's sound level in percent (its process's audio session volume, every audio API):
   # the common option, the GUI's Common options.
   WAL_VOLUME: "100"
+  # Pixel shaders over the picture where the payload scales it to the screen (Direct3D 9: the
+  # letterbox; DXGI: a window-sized swap chain over the game's), under Wine as on Windows: "fsr"
+  # (AMD FSR 1 upscaling + sharpening, WAL_FSR_SHARPNESS 0..100: 3D games), "sharp" (crisp
+  # square pixels: 2D pixel art), "crt", "crt-curved",
+  # "scanlines", a comma-separated chain, or .hlsl files; WAL_SHADER_FILE: an HLSL pass of the
+  # user's after them. "0": off.
+  WAL_SHADER: "0"
+  WAL_FSR_SHARPNESS: "80"
+  # The CRT's lines: "auto" (the game's, a full HD game as 360), or a count (240, 480...).
+  WAL_CRT_LINES: "auto"
+  WAL_SHADER_FILE: ""
   # The cabinet link across PCs, for the games whose profile sets WAL_LINK ("0": alone, their
   # default): this cabinet's number (auto: the first cabinet started is the master, 1, and
   # announces itself, the others find it and get the next numbers; 1..8 forced) and the
