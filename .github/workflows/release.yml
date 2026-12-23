@@ -149,7 +149,10 @@ jobs:
           sha256sum open-arcade-loader-win64.zip > open-arcade-loader-win64.zip.sha256
           # Windows full package: the runtimes folder filled (the launcher's own extraction, on Linux)
           # (curl's progress meters in the log, printed on a failure only)
-          dist/arcade-loader windows-runtimes "$win/runtimes" > runtimes.log 2>&1 || { cat runtimes.log; exit 1; }
+          # (the runner has no libSDL3: the one built from source, in cargo's build folder)
+          sdl=$(find target/release/build -name libSDL3.so.0 -printf '%T@ %h\n' | sort -n | tail -1 | cut -d' ' -f2)
+          [ -n "$sdl" ] || { echo "libSDL3.so.0 not found in target/release/build"; exit 1; }
+          LD_LIBRARY_PATH="$sdl" dist/arcade-loader windows-runtimes "$win/runtimes" > runtimes.log 2>&1 || { cat runtimes.log; exit 1; }
           grep '^runtimes:' runtimes.log
           (cd staging-windows && zip -qr ../open-arcade-loader-win64-full.zip openarcadeloader)
           sha256sum open-arcade-loader-win64-full.zip > open-arcade-loader-win64-full.zip.sha256
