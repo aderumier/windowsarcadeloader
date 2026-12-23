@@ -8893,7 +8893,12 @@ is not on the image. The playable copy is rebuilt from what is readable:
     on the cabinet (the deck's ceiling filled half the screen). The loop itself was right: it
     repeats (`07_GoTo04-4_battle_LoopAtk`) until claw 3's groups (Wp1's group_3, then Wp2's
     group_4 by `loopcounter`) are broken (`14_WP_broken_Claw3` sets `outloopcondition`), and
-    each pass swipes at the players.
+    each pass swipes at the players. The lap also starts twelve single bats (Path5_04_Bat01-12,
+    lost sharedassets104:15-26, referenced by nothing readable): each flies in from 25 m ahead,
+    bites at the camera (S_Bite / S_Gnaw) and flees. Cut07's rooftop flocks (30 and 15 bats,
+    started by cam5_07_battle's Trigger_Bat_Flock01/02 at 39 and 40 s) lost their leaders' paths
+    too (sharedassets107:3, 4): they fly in from the sky ahead and swarm 7-12 m before the camera
+    biting until the helicopter comes.
   - *Stage 5 Cut13's throws* (`lost-clips.tsv`): in the helicopter fight the 300X's left and
     right battles threw nothing: the paths of what it throws (wall debris path5_13_Flyobj_01-09,
     fighters path5_13_fighter*, sharedassets113:38-46, 50-54) and the events that started them
