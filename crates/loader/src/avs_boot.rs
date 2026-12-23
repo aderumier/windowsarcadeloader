@@ -444,6 +444,8 @@ fn bootstrap_default_files(core: HMODULE, names: &AvsNames) {
     let Ok(bytes) = std::fs::read("prop/bootstrap.xml") else { return };
     let xml = String::from_utf8_lossy(&bytes).into_owned();
     let Some(defaults) = xml.find("<default>").and_then(|a| xml[a..].find("</default>").map(|b| &xml[a..a + b])) else { return };
+    // the last boot's temporary file (Windows: still open by AVS when it was to be removed)
+    let _ = std::fs::remove_file("wal-nvram.tmp");
     type Open = unsafe extern "C" fn(*const u8, u16, i32) -> i32;
     type Close = unsafe extern "C" fn(i32);
     type Copy = unsafe extern "C" fn(*const u8, *const u8) -> i32;
@@ -502,6 +504,8 @@ fn bootstrap_default_files(core: HMODULE, names: &AvsNames) {
                 }
             }
         }
+        // (on Windows AVS keeps it open until its process ends, os error 32: removed at the next
+        // boot, at the start)
         let _ = std::fs::remove_file("wal-nvram.tmp");
     };
     // `<tag ...>` (the first after `after`): its text set to `value`; true when it changed

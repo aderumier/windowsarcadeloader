@@ -5258,7 +5258,7 @@ cabinet's camera summon the team, the winner's monster is printed as a new card.
   `encode(card, out)` (rva 0x2f300, as printed). The game's QR writer (rva 0x1670d0) is hooked:
   the data of each printed card is saved beside its picture (`card-NNNN.qr`, hex). The monster
   list is `data/card/chd.bin` (LZSS, Okumura's 4096-byte ring; Shift-JIS CSV: code, Japanese name,
-  card number `OBnn-nnn`, stars): 785 cards. Player cards (`PLAYERID`) exist in the code but the
+  card number `OBnn-nnn`, stars): 784 cards. Player cards (`PLAYERID`) exist in the code but the
   game printed none in a whole game and refused a made one: not offered.
 - **Binder** (`kep_binder.rs`, `kep_art.rs`): `card` (F4) opens it over the picture: the printed
   cards (upright), then the monsters by series; the stick moves, start shows the card (the game
@@ -5267,7 +5267,7 @@ cabinet's camera summon the team, the winner's monster is printed as a new card.
   art (`data/afp/01monsters/afp_c<code>.ifs`, Konami IFS: a big-endian header, a kbin manifest,
   the images in `tex` named by the MD5 of their name, LZ77, DXT5 with 16-bit words byte swapped):
   `C<code>_pic_a` (bosses `C<code>_pic`) and the English name, a picture only (`C<code>_name`).
-  690 of the 785 cards have art in this dump.
+  690 of the 784 cards have art in this dump.
 - **Display.** A borderless 9:16 window centered on the screen (`WAL_D3D9_ASPECT=9:16`,
   `WAL_WINDOW_SIZE=aspect`). The English text needs no Japanese locale.
 - **e-Amusement.** The fake server (`WAL_KONAMI_EASRV`): the game boots online
