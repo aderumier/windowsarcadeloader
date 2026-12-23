@@ -1194,6 +1194,16 @@ mod cover_tests {
     }
 }
 
+/// `WAL_D3D9_WINDOWED_SIZE` set by a board (the size it gave the game), before the game's
+/// device; the profile's `WAL_D3D9_WINDOWED_SIZE` wins.
+pub fn set_windowed_size(w: u32, h: u32) {
+    let mut size = WINDOWED_SIZE.lock().unwrap();
+    if size.is_none() {
+        *size = Some((w, h));
+        log!("d3d9: windowed size {w}x{h}");
+    }
+}
+
 /// `WAL_D3D_BORDERLESS=1`.
 pub fn borderless() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();

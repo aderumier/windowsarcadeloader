@@ -7557,7 +7557,11 @@ patched large address aware): removed, the executable's header restored (flag an
 - **Screen.** Unity 3.3 has no command line options; it reads its size from the registry
   (`HKCU\Software\InjoyMotion\Tanks_II`, `Screenmanager Resolution Width` / `Height`, `Is
   Fullscreen mode`), 16:9 only (a 1280x1024 fullscreen became 1280x720). The payload writes the
-  screen's largest 16:9 size, windowed; the window options (`WAL_WINDOW_POPUP`,
+  screen's largest 16:9 size, windowed. The player still makes its device full screen (the
+  settings' default in `mainData`, whatever the registry): a 1920x1080 mode on a 1920x1200
+  screen, which Wine scales, the screen-sized window in it cut at the bottom (user,
+  2026-12-23). The d3d9 shim creates it windowed at that size instead
+  (`screenshot::set_windowed_size`, as `WAL_D3D9_WINDOWED_SIZE`). The window options (`WAL_WINDOW_POPUP`,
   `WAL_WINDOW_SIZE=picture`, `WAL_D3D9_ASPECT=16:9`, `WAL_KEEP_ASPECT_RATIO=0`) make it a popup
   over the screen, the game's own `MoveWindow` (a Mono `DllImport`, `Procedures.Start`) is the
   payload's (no move), and a thread puts the window back over the screen after Unity sizes it to

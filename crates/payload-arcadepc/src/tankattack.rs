@@ -33,7 +33,10 @@
 //! * Screen: Unity 3.3 takes its size from the registry (`HKCU\Software\InjoyMotion\Tanks_II`,
 //!   `Screenmanager Resolution Width` / `Height`, fullscreen; 16:9 only: a 1280x1024 fullscreen
 //!   became 1280x720): the largest 16:9 size of the screen (or `WAL_DESKTOP_SIZE`), windowed,
-//!   written before the player reads it; the profile's window options place it over the screen
+//!   written before the player reads it; it still makes its device full screen (mainData's
+//!   default): made windowed at that size (`screenshot::set_windowed_size`; full screen, a
+//!   1920x1080 mode on a 1920x1200 screen cut the picture's bottom). The profile's window
+//!   options place it over the screen
 //!   (stretched on a 4:3 screen, `WAL_KEEP_ASPECT_RATIO`). The game's own `MoveWindow` to its
 //!   size (`Procedures.Start`, a Mono `DllImport`: not an import of a module) is left out
 //!   (`mono_imports`), and Unity's own resizes to its size are undone (a thread puts the window
@@ -384,6 +387,10 @@ fn screen() {
         unsafe { RegSetValueExW(key, name.as_ptr(), 0, REG_DWORD, value.to_le_bytes().as_ptr(), 4) };
     }
     unsafe { RegCloseKey(key) };
+    // the player takes full screen from its settings (mainData's default) whatever the
+    // registry: a 1920x1080 mode on a 1920x1200 screen, Wine scaling it, the window put over
+    // the screen in it cut at the bottom; its device made windowed at that size instead
+    wal_payload_common::screenshot::set_windowed_size(w as u32, h as u32);
     log!("tankattack: screen {sw}x{sh}: window {w}x{h}");
 }
 
