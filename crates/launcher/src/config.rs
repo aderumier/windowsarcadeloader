@@ -18,14 +18,18 @@ pub const CROSSHAIR_ENV: &str = "WAL_CROSSHAIR";
 /// The game's sound level in percent (every game: the payload's audio session volume); the
 /// GUI's Common options change it.
 pub const VOLUME_ENV: &str = "WAL_VOLUME";
-/// The payload's pixel shader chain (`payload-common` shader.rs): its GUI choices.
+/// The payload's pixel shader chain (`payload-common` shader.rs): the scaling, then the shader
+/// (two GUI options; `WAL_SHADER` also takes a chain of any passes or .hlsl files).
+pub const SCALING_ENV: &str = "WAL_SCALING";
+pub const SCALINGS: [&str; 3] = ["0", "fsr", "sharp"];
 pub const SHADER_ENV: &str = "WAL_SHADER";
-pub const SHADERS: [&str; 7] = ["0", "fsr", "sharp", "crt", "crt-curved", "scanlines", "fsr,scanlines"];
+pub const SHADERS: [&str; 4] = ["0", "crt", "crt-curved", "scanlines"];
 
-/// Whether the payload runs a shader chain (`WAL_SHADER` or `WAL_SHADER_FILE` set, not off).
+/// Whether the payload runs a shader chain (`WAL_SCALING`, `WAL_SHADER` or `WAL_SHADER_FILE` set,
+/// not off).
 pub fn shader_on(env: &std::collections::BTreeMap<String, String>) -> bool {
     let on = |key: &str| env.get(key).is_some_and(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "none" | "off"));
-    on(SHADER_ENV) || on("WAL_SHADER_FILE")
+    [SCALING_ENV, SHADER_ENV, "WAL_SHADER_FILE"].into_iter().any(on)
 }
 /// The common free play option (`1`/`0`, default `1`: `defaults.yaml`), for the systems whose
 /// payload can set free play ([`FREEPLAY_SYSTEMS`]).
@@ -680,18 +684,16 @@ impl Profile {
                 ..option(VOLUME_ENV, "Volume", "The game's sound level in percent (all its sounds, music and videos).")
             });
         }
-        if !declared(SHADER_ENV) {
+        if !declared(SCALING_ENV) {
             common.push(GameOption {
                 kind: OptionKind::Choice,
-                choices: SHADERS.map(String::from).to_vec(),
+                choices: SCALINGS.map(String::from).to_vec(),
                 ..option(
-                    SHADER_ENV,
-                    "Shader",
-                    "The picture drawn through pixel shaders when it is scaled to the screen (Direct3D 8, 9 and \
-                     11 games). fsr: AMD FSR 1 upscaling and sharpening (3D games); sharp: crisp square pixels \
-                     (2D pixel art); crt: a CRT tube (scanlines, bloom, \
-                     aperture grille); crt-curved: a curved tube (guns aim slightly off near its edges); \
-                     scanlines: dark lines between the game's lines. 0: off.",
+                    SCALING_ENV,
+                    "Scaling",
+                    "How the picture is scaled to the screen (Direct3D 8, 9 and 11 games). fsr: AMD FSR 1 \
+                     upscaling and sharpening (3D games drawn at a low resolution); sharp: crisp square pixels \
+                     (2D pixel art). 0: the plain stretch.",
                 )
             });
             common.push(GameOption {
@@ -702,11 +704,22 @@ impl Profile {
             });
             common.push(GameOption {
                 kind: OptionKind::Choice,
+                choices: SHADERS.map(String::from).to_vec(),
+                ..option(
+                    SHADER_ENV,
+                    "Shader",
+                    "A shader after the scaling (Direct3D 8, 9 and 11 games). crt: a CRT tube (scanlines, glow, aperture grille; it redraws \
+                     the game's pixels, FSR's detail mostly lost); crt-curved: a curved tube (guns aim slightly \
+                     off near its edges); scanlines: dark lines between the game's lines (FSR's detail kept). 0: off.",
+                )
+            });
+            common.push(GameOption {
+                kind: OptionKind::Choice,
                 choices: ["auto", "224", "240", "288", "360", "480", "540"].map(String::from).to_vec(),
                 ..option(
                     "WAL_CRT_LINES",
                     "CRT lines",
-                    "The scanlines of the crt shaders: auto (the game's lines; a high resolution game shown \
+                    "The scanlines of the CRT shaders: auto (the game's lines; a high resolution game shown \
                      as fewer, full HD as 360, else its scanlines are too fine to see), or a count.",
                 )
             });
@@ -715,7 +728,7 @@ impl Profile {
                 ..option(
                     "WAL_SHADER_FILE",
                     "Shader file",
-                    "An HLSL pass of your own after the shader above (its path): it defines float4 effect(float2 \
+                    "An HLSL pass of your own after the shaders above (its path): it defines float4 effect(float2 \
                      uv) and reads the picture with Source(uv) (see payload-common's shader.rs). Empty: none.",
                 )
             });
@@ -1083,7 +1096,7 @@ options:
         let mut v: Value = serde_yaml_ng::from_str(DEFAULTS).expect("valid defaults.yaml");
         merge(&mut v, serde_yaml_ng::from_str("system: test\n").unwrap());
         let p = Profile::from_value(v, Path::new("/x"), "test/game", vec![]).unwrap();
-        assert_eq!(common_keys(&p), [VOLUME_ENV, SHADER_ENV, "WAL_FSR_SHARPNESS", "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+        assert_eq!(common_keys(&p), [VOLUME_ENV, SCALING_ENV, "WAL_FSR_SHARPNESS", SHADER_ENV, "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
         assert_eq!(p.env.get(VOLUME_ENV).map(String::as_str), Some("100"));
     }
 
@@ -1103,6 +1116,8 @@ options:
         assert!(!shader_on(&env(&[(SHADER_ENV, "0"), ("WAL_SHADER_FILE", "")])));
         assert!(shader_on(&env(&[(SHADER_ENV, "crt")])));
         assert!(shader_on(&env(&[(SHADER_ENV, "0"), ("WAL_SHADER_FILE", "my.hlsl")])));
+        assert!(shader_on(&env(&[(SCALING_ENV, "fsr"), (SHADER_ENV, "0")])));
+        assert!(shader_on(&env(&[(SCALING_ENV, "0"), (SHADER_ENV, "crt")])));
     }
 
     #[test]
@@ -1130,10 +1145,10 @@ options:
         // declared by the game itself (its own label): not added again
         let p = load("system: test\nenv: {WAL_CROSSHAIR: \"1\"}\noptions: [{options: [{key: WAL_CROSSHAIR, label: Pointer, kind: bool}]}]\n");
         assert_eq!(p.options.len(), 2);
-        assert_eq!(common_keys(&p), [VOLUME_ENV, SHADER_ENV, "WAL_FSR_SHARPNESS", "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+        assert_eq!(common_keys(&p), [VOLUME_ENV, SCALING_ENV, "WAL_FSR_SHARPNESS", SHADER_ENV, "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
         assert_eq!(p.options[1].options[0].label.as_deref(), Some("Pointer"));
         // a game without crosshairs: the volume alone
-        assert_eq!(common_keys(&load("system: test\n")), [VOLUME_ENV, SHADER_ENV, "WAL_FSR_SHARPNESS", "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+        assert_eq!(common_keys(&load("system: test\n")), [VOLUME_ENV, SCALING_ENV, "WAL_FSR_SHARPNESS", SHADER_ENV, "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
     }
 
     #[test]
@@ -1148,9 +1163,9 @@ options:
         assert_eq!(p.env.get(FREEPLAY_ENV).map(String::as_str), Some("1"));
         assert_eq!(p.options.len(), 1);
         let keys: Vec<&str> = p.options[0].options.iter().map(|o| o.key.as_str()).collect();
-        assert_eq!(keys, [CROSSHAIR_ENV, FREEPLAY_ENV, VOLUME_ENV, SHADER_ENV, "WAL_FSR_SHARPNESS", "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+        assert_eq!(keys, [CROSSHAIR_ENV, FREEPLAY_ENV, VOLUME_ENV, SCALING_ENV, "WAL_FSR_SHARPNESS", SHADER_ENV, "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
         // another system: not shown
-        assert_eq!(common_keys(&load("system: typex\n")), [VOLUME_ENV, SHADER_ENV, "WAL_FSR_SHARPNESS", "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+        assert_eq!(common_keys(&load("system: typex\n")), [VOLUME_ENV, SCALING_ENV, "WAL_FSR_SHARPNESS", SHADER_ENV, "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
     }
 
     #[test]
@@ -1162,14 +1177,14 @@ options:
         };
         // a game able to link: off by default, its number found, the master found on the network
         let p = load("system: typex\nenv: {WAL_LINK: \"0\"}\n");
-        assert_eq!(common_keys(&p), [LINK_ENV, CABINET_ENV, LINK_MASTER_ENV, VOLUME_ENV, SHADER_ENV, "WAL_FSR_SHARPNESS", "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+        assert_eq!(common_keys(&p), [LINK_ENV, CABINET_ENV, LINK_MASTER_ENV, VOLUME_ENV, SCALING_ENV, "WAL_FSR_SHARPNESS", SHADER_ENV, "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
         assert_eq!(p.env.get(CABINET_ENV).map(String::as_str), Some("auto"));
         assert_eq!(p.env.get(LINK_MASTER_ENV).map(String::as_str), Some(""));
         // another game: not shown
-        assert_eq!(common_keys(&load("system: typex\n")), [VOLUME_ENV, SHADER_ENV, "WAL_FSR_SHARPNESS", "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+        assert_eq!(common_keys(&load("system: typex\n")), [VOLUME_ENV, SCALING_ENV, "WAL_FSR_SHARPNESS", SHADER_ENV, "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
         // a game reading the cabinets' count at its start: shown too
         let p = load("system: ringedge\nenv: {WAL_LINK: \"0\", WAL_LINK_CABINETS: \"2\"}\n");
-        assert_eq!(common_keys(&p), [LINK_ENV, CABINET_ENV, LINK_CABINETS_ENV, LINK_MASTER_ENV, VOLUME_ENV, SHADER_ENV, "WAL_FSR_SHARPNESS", "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
+        assert_eq!(common_keys(&p), [LINK_ENV, CABINET_ENV, LINK_CABINETS_ENV, LINK_MASTER_ENV, VOLUME_ENV, SCALING_ENV, "WAL_FSR_SHARPNESS", SHADER_ENV, "WAL_CRT_LINES", "WAL_SHADER_FILE", OUTPUTS, OUTPUTS_PORT, "WAL_OUTPUTS_RECOIL_ON", "WAL_OUTPUTS_RECOIL_OFF", "WAL_OUTPUTS_DAMAGED"]);
     }
 
     #[test]

@@ -1,5 +1,5 @@
 //! Post-processing of the game's picture when it is scaled to its window: a chain of pixel
-//! shader passes (`WAL_SHADER`, `WAL_SHADER_FILE`) run where the payload scales the back buffer
+//! shader passes (`WAL_SCALING`, `WAL_SHADER`, `WAL_SHADER_FILE`) run where the payload scales the back buffer
 //! into the screen-sized picture (`shader_d3d9`: the Direct3D 9 letterbox; `shader_d3d11`: a
 //! window-sized swap chain over a DXGI game's window; `shader_d3d8`: a Direct3D 8 game's back
 //! buffer read back and drawn through the Direct3D 11 chain). The Sinden frame is drawn around
@@ -39,11 +39,14 @@ pub struct Pass {
     pub source: String,
 }
 
-/// The chain from `WAL_SHADER` and `WAL_SHADER_FILE` (empty: off).
+/// The chain (empty: off): the scaling (`WAL_SCALING`: fsr, sharp), then the shader
+/// (`WAL_SHADER`: crt, crt-curved, scanlines, or a chain of any passes and .hlsl files), then
+/// `WAL_SHADER_FILE`. Two options, so FSR then a CRT.
 pub fn passes() -> &'static [Pass] {
     static PASSES: OnceLock<Vec<Pass>> = OnceLock::new();
     PASSES.get_or_init(|| {
-        let chain = std::env::var("WAL_SHADER").unwrap_or_default();
+        let var = |key| std::env::var(key).unwrap_or_default();
+        let chain = chain(&var("WAL_SCALING"), &var("WAL_SHADER"));
         let file = std::env::var("WAL_SHADER_FILE").unwrap_or_default();
         let passes = parse(&chain, &file, |path| std::fs::read_to_string(path).map_err(|e| e.to_string()));
         if !passes.is_empty() {
@@ -54,6 +57,11 @@ pub fn passes() -> &'static [Pass] {
 }
 
 /// Whether a chain runs.
+/// The scaling, then the shader: one comma-separated chain (off entries are skipped by `parse`).
+fn chain(scaling: &str, shader: &str) -> String {
+    [scaling, shader].join(",")
+}
+
 pub fn active() -> bool {
     !passes().is_empty()
 }
@@ -485,6 +493,10 @@ mod tests {
         assert_eq!(names("FSR, scanlines", "my.hlsl"), ["fsr-easu", "fsr-rcas", "scanlines", "my.hlsl"]);
         assert_eq!(names("crt,bogus,gone.hlsl", ""), ["crt"]);
         assert_eq!(names("sharp", ""), ["sharp"]);
+        assert_eq!(names(&chain("fsr", "crt"), ""), ["fsr-easu", "fsr-rcas", "crt"]);
+        assert_eq!(names(&chain("sharp", "scanlines"), ""), ["sharp", "scanlines"]);
+        assert_eq!(names(&chain("0", "crt-curved,my.hlsl"), ""), ["crt-curved", "my.hlsl"]);
+        assert!(names(&chain("0", "0"), "").is_empty());
     }
 
     #[test]

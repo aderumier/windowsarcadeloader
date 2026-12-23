@@ -182,9 +182,13 @@ class OpenArcadeLoaderGenerator(Generator):
         if keep_aspect in ('on', 'off'):
             # games whose picture the payload scales to the screen (Gashaaaan)
             env_keys['WAL_KEEP_ASPECT_RATIO'] = _yaml_scalar('1' if keep_aspect == 'on' else '0')
+        # the payload's pixel shaders where it scales the picture to the screen: the scaling,
+        # then the shader
+        scaling = system.config.get('wal_scaling')
+        if scaling in ('0', 'fsr', 'sharp'):
+            env_keys['WAL_SCALING'] = json.dumps(scaling)
         shader = system.config.get('wal_shader')
-        if shader in ('0', 'fsr', 'sharp', 'crt', 'crt-curved', 'scanlines'):
-            # the payload's pixel shader chain where it scales the picture to the screen
+        if shader in ('0', 'crt', 'crt-curved', 'scanlines'):
             env_keys['WAL_SHADER'] = json.dumps(shader)
         sharpness = system.config.get('wal_fsr_sharpness')
         if sharpness in ('0', '25', '50', '80', '100'):
