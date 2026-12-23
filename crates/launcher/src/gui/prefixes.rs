@@ -36,6 +36,12 @@ impl Entry {
     fn ready(&self) -> bool {
         self.prefix.join("system.reg").is_file()
     }
+
+    /// Not set up and no archive: its games cannot start (an archive is unpacked by the game's
+    /// first start, `Wine::prepare_prefix`).
+    fn missing(&self) -> bool {
+        !self.ready() && self.archive.is_none()
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -76,7 +82,8 @@ pub struct Prefixes {
 
 impl Prefixes {
     /// The prefixes of the games' profiles that have their own verbs (and no other prefix's
-    /// archive), opened when one is missing; none for the Linux loader's games.
+    /// archive), opened when one is missing (neither set up nor archived: an archive alone is
+    /// unpacked at its games' first start); none for the Linux loader's games.
     pub fn new(root: &Path, profiles: &[(String, &Profile)]) -> Prefixes {
         let mut found: BTreeMap<PathBuf, Entry> = BTreeMap::new();
         for (id, p) in profiles {
@@ -101,7 +108,7 @@ impl Prefixes {
             entry.games += 1;
         }
         let entries: Vec<Entry> = found.into_values().collect();
-        let open = entries.iter().any(|e| !e.ready());
+        let open = entries.iter().any(Entry::missing);
         Prefixes { open, root: root.to_path_buf(), entries, job: None, queue: Vec::new() }
     }
 
@@ -178,6 +185,9 @@ impl Prefixes {
                         ui.colored_label(egui::Color32::LIGHT_RED, "❌ failed").on_hover_text(err);
                     } else if e.ready() {
                         ui.colored_label(egui::Color32::LIGHT_GREEN, "✔ ready");
+                    } else if e.archive.is_some() {
+                        ui.colored_label(egui::Color32::LIGHT_GREEN, "📦 archive")
+                            .on_hover_text("unpacked at its games' first start (or now: Unpack archive)");
                     } else {
                         ui.colored_label(egui::Color32::YELLOW, "missing");
                     }
@@ -208,6 +218,8 @@ impl Prefixes {
                 }
                 if missing.is_empty() && !busy {
                     ui.label("All the prefixes are ready.");
+                } else if !busy && !self.entries.iter().any(Entry::missing) {
+                    ui.label("Every prefix is ready or archived: an archive is unpacked at its games' first start.");
                 }
             });
             for e in self.entries.iter().filter(|e| e.error.is_some()) {
