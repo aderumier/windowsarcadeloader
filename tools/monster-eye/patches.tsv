@@ -11,3 +11,4 @@ level129	2215	112	baca0343b8e598420000000088114843cd86e94200000000	88114843cd86e
 sharedassets101.assets	6	56	0000000015000000	00000000e9030000	Stage 5's car body material cam_01_03_diffuse: its _BumpMap (the Camaro's cam_Exterior_n, on UVs its stand-in mesh does not have) -> 1001, the DB9's normal map (lost-objects.tsv)
 sharedassets101.assets	6	164	0000000019000000	00000000ea030000	the same, its _MainTex (cam_Exterior_d) -> 1002, the DB9's texture repainted yellow
 sharedassets101.assets	6	204	0000000014000000	00000000ea030000	the same, its _SpecCMap (cam_Exterior_s, lost) -> 1002
+level103	7234	56	000020400000803f	666686400000803f	Stage 5 Cut04 claw loop: 10_Atk&ShowWp_Claw3 shows claw 3's rings (group_3, four, then group_4, two) for 4.2 s instead of 2.5 (until the loop's 05_GoTo04-5_battle check at 4.7 s): one broken set ends the loop (14_WP_broken_Claw3), but all its rings on the swinging claw within 2.5 s took many passes

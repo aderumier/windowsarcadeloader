@@ -9113,7 +9113,12 @@ is not on the image. The playable copy is rebuilt from what is readable:
     is rebuilt on its body bone (`on:Car_Bone_Bady|` rows, keys with their rotation after `@`),
     the camera in its front passenger seat (0.75 m above the body bone, the hood and windscreen
     frame at the screen's bottom; the driving cameras look up 7 deg at most). When both claws
-    broke (`execute`), the car drives to the ring's east side and stops heading north, the boss
+    The claw loop's car stops facing where claw 3 swings past its front with its rings up
+    (0.5-2 s of LoopAtk, 6 m away, yaw 184 deg), the camera fixed on that swing as on the cabinet
+    (looking at the boss's head, or following the claw out over the street, the rings were at the
+    screen's edge or off it). One broken set ends the loop (`14_WP_broken_Claw3` adds to
+    `outloopcondition`, `05`'s counter runs `execute` at 1), but all its rings must break while
+    shown: patches.tsv shows them 4.2 s instead of 2.5. Once a set broke (`execute`), the car drives to the ring's east side and stops heading north, the boss
     on its right, where the boss's front hands (OutLoopInEndAtk's LizardKing(F)(R)LegDigit22)
     reach in front of the camera and close on it at 5-6 s. `execute` also resets the boss's
     idle clip to LoopAtk_Wait, and the setter plays a new idle clip at once on an idle boss, which
