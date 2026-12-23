@@ -8901,9 +8901,12 @@ is not on the image. The playable copy is rebuilt from what is readable:
     cam5_13-4R_battle start them (`_ActiveCombatPath`): six and seven throws, each from beside the
     boss's chest to 4 m before the camera in 2.4-2.8 s, its ring (whGroup_01, group_1) open in
     flight, the hit (attack_1, V_attack: instant hurts) at arrival; a second helicopter
-    (Path5_13_Helicopter_04, 49) crosses the right battle. Still lost: the cutscene cam5_13-1's
-    16 rats, its helicopter and fighter03, and the tank, tour buses and billboard the right hand's
-    break shows.
+    (Path5_13_Helicopter_04, 49) crosses the right battle. The opening cutscene cam5_13-1
+    (readable) starts 16 rats, a helicopter and fighter03 whose paths were lost too
+    (sharedassets113:58-73, 48, 53): the rats now run down the street ahead of its low camera
+    toward the boss (the cabinet video's dark swarm), the helicopter passes over the camera and
+    climbs beside the boss, the fighter streaks across. Still lost: the tank, tour buses and
+    billboard the right hand's break shows.
   - *Stage 5 Cut09's allies* (`lost-clips.tsv`): the readable cam5_09_battle starts a wingman
     helicopter and six fighters whose paths were lost (sharedassets109:15-21). The fighters now
     come from behind the camera, pass it high and fly at the boss, pulling up over it; the
