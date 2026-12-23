@@ -8697,7 +8697,8 @@ is not on the image. The playable copy is rebuilt from what is readable:
     the weapons, `WeaponManager`'s last shot frame, the hitframes hit and the receivers damaged
     by class, the players' states, and the game's own hit search over a 16x9 grid
     (`WAL_MONSTEREYE_PROBE_SECS`: another period; `WAL_MONSTEREYE_PROBE_NAMES=a,b`: the world
-    positions of the objects of these names, with the cameras' field of view).
+    positions of the objects of these names, with the cameras' field of view; the weakness
+    groups showing, with their combat object and the seconds left).
   - *HUD and stage select* (`monstereye_hud.rs`, `WAL_MONSTEREYE_HUD=0`: off): their NGUI
     pictures are lost, so the payload draws them over the picture before each `Present`
     (Direct3D 9, the common crosshair chained after), after photos of a cabinet: each joined
@@ -8879,6 +8880,20 @@ is not on the image. The playable copy is rebuilt from what is readable:
     as solid green walls. The lost bush meshes are copies of Plane143 (y up, as the bushes'
     transforms: L4_TreeB001's z-up cards lay on their side), the vine strips copies of the
     readable vineplane_02/04.
+  - *Stage 5 Cut04's bats* (`lost-clips.tsv`): the garage lap (cam5_04-3_battle, 20 s around
+    the 150X) had nothing to shoot and nothing attacking, as the user saw: its two bat flocks
+    (the cabinet video's black cloud, 8 and 7 bats) lost their leaders' paths
+    (sharedassets104:28, 29), and every flock boid's own clip (sharedassets15:7, shared with
+    Stage 1-1's wasps) is lost too, so no boid went live ("Cant active path"). The leaders now
+    fly in ahead of the lap camera and swarm 5-8 m in front of it from 3.5 to 8.5 s and from 10
+    to 15 s, biting (`_FlockAttackPlayer`, the boids' S_Bite / S_Gnaw attacks), started by the
+    lap camera's `_ActiveCombatPath` events. The boids' clip is a `still:600` row: a clip whose
+    curves are on a child no object has, so it lasts without moving the boid (the Flock steers
+    its rigidbody). The 04-4 claw loop's camera looks 4.5 m lower than first drawn, level as
+    on the cabinet (the deck's ceiling filled half the screen). The loop itself was right: it
+    repeats (`07_GoTo04-4_battle_LoopAtk`) until claw 3's groups (Wp1's group_3, then Wp2's
+    group_4 by `loopcounter`) are broken (`14_WP_broken_Claw3` sets `outloopcondition`), and
+    each pass swipes at the players.
   - *Stage 5's car and city textures* (`lost-objects.tsv`, `patches.tsv`, `MonsterEyeStage5.cs`):
     the heroes' car (a yellow Camaro convertible on the cabinet) lost its body, interior and
     tyre meshes (sharedassets101:32, 37, 42, 58-71% known but not their vertex positions; the
@@ -9117,7 +9132,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
     1173, 491, 1331, 1323, 403); they are plain classes the game builds in code.
   - Open: `Boid` on some ids (wrong guesses: errors each frame), untextured stand-in effect
     materials (cyan quads).
-- Debugging: `WAL_MONO_INVOKE_TRACE=1` logs each managed method Unity invokes once; the crash
+- Debugging: `WAL_MONO_INVOKE_TRACE=1` logs each managed method Unity invokes once (`=2`: also
+  every trigger and combat animation event, `_TriggerConditionMeet`, `_ShowWeaknessHitframeGroup`,
+  `_AttackPlayer`, `_FlockAttackPlayer`, `_ActiveCombatPath`, with its string and time); the crash
   reporter names JIT-compiled managed methods (`[managed] Class:Method`) and the allocation of
   code outside modules.
 

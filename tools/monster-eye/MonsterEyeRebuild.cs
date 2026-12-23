@@ -990,6 +990,15 @@ public static partial class MonsterEyeRebuild
     /// between them: the monster's own animations (_PlayAnimation) and attacks (_AttackPlayer).
     static byte[] PathClip(SerializedFile file, string name, string keys, string events)
     {
+        // "still:<seconds>": a clip that moves nothing (its curves on a child no object has) but
+        // lasts, for objects others move: a flock's boids (the rigidbody Flock steers), whose
+        // CombatPath does not go live without a clip
+        string curvePath = "";
+        if (keys.StartsWith("still:"))
+        {
+            keys = "0:0,0,0; " + keys.Substring(6) + ":0,0,0";
+            curvePath = "still";
+        }
         var ks = keys.Split(';').Select(k => k.Trim()).Where(k => k.Length > 0).ToArray();
         int n = ks.Length;
         if (n < 2)
@@ -1049,7 +1058,7 @@ public static partial class MonsterEyeRebuild
             for (int s = 0; s < 2; s++)
                 for (int c = 0; c < 4; c++) w.Float(rs[c][i]);
         }
-        w.Int(2).Int(2).Str("");
+        w.Int(2).Int(2).Str(curvePath);
         // m_CompressedRotationCurves, then m_PositionCurves: one vector curve on the root
         w.Int(0).Int(1).Int(n);
         for (int i = 0; i < n; i++)
@@ -1059,7 +1068,7 @@ public static partial class MonsterEyeRebuild
             for (int s = 0; s < 2; s++)
                 for (int c = 0; c < 3; c++) w.Float(ps[c][i]);
         }
-        w.Int(2).Int(2).Str("");
+        w.Int(2).Int(2).Str(curvePath);
         // m_ScaleCurves; m_FloatCurves: a camera's clip (its keys look at a point) holds the
         // field of view the readable battle cameras hold (40), else the camera keeps the last
         // clip's (Stage 3 Cut01's second shot zooms to 7.6 and Cut02's rebuilt camera kept it);

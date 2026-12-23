@@ -578,7 +578,7 @@ pub fn init() {
     mono_imports::stand_in(&["hunterio.dll", "lightboardio.dll", "a36controller.dll", "motionlib.dll"]);
     mono_imports::hook(resolve);
     std::thread::spawn(coin_thread);
-    if std::env::var("WAL_MONO_INVOKE_TRACE").is_ok_and(|v| v.trim() == "1") {
+    if std::env::var("WAL_MONO_INVOKE_TRACE").is_ok_and(|v| v.trim() == "1" || v.trim() == "2") {
         std::thread::spawn(invoke_trace);
     }
     log!("monstereye: HunterIO, LightBoardIO and A36Controller answered by the payload");
@@ -1319,6 +1319,30 @@ fn scene_probe() {
             let list = if at.is_null() { std::ptr::null_mut() } else { unsafe { *at.cast::<P>() } };
             if list.is_null() { -1 } else { int(call(m.class_of(list), "get_Count", list)) }
         };
+        // the weakness groups showing (enabled), with their combat object, and where their
+        // first hitframe stands on screen
+        {
+            let whg = m.class(acs, "", "WeaknessHitframeGroup");
+            let mut args = [m.type_object(whg)];
+            let groups = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+            let k = if groups.is_null() { 0 } else { (unsafe { *groups.cast::<u8>().add(12).cast::<u32>() }) as usize };
+            let mut shown = Vec::new();
+            for i in 0..k {
+                let g = unsafe { *groups.cast::<u8>().add(16).cast::<P>().add(i) };
+                if int(call(beh, "get_enabled", g)) & 0xff == 0 {
+                    continue;
+                }
+                let co = call(whg, "get_CombatObject", g);
+                let (x, y, z) = vec3(call(tr, "get_position", call(comp, "get_transform", g)));
+                shown.push(format!(
+                    "{} of {} at ({x:.1} {y:.1} {z:.1}) {:.1} s left",
+                    text(call(obj, "get_name", g)),
+                    if co.is_null() { "-".into() } else { text(call(obj, "get_name", co)) },
+                    float(call(whg, "get_RemainSeconds", g))
+                ));
+            }
+            log!("monstereye probe: {k} weakness groups, showing: {}", shown.join("; "));
+        }
         let mut grid = String::new();
         if n > 0 && !main.is_null() {
             let w = unsafe { *all.cast::<u8>().add(16).cast::<P>() };
@@ -1514,6 +1538,7 @@ fn motion_lib(name: &str) -> Option<usize> {
 // --- debugging: the managed methods Unity invokes (WAL_MONO_INVOKE_TRACE=1), each once
 static INVOKE_ORIG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static INVOKED: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+static EVENT_TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn mono_fn(name: &std::ffi::CStr) -> Option<usize> {
     let mono = unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(windows_sys::w!("mono.dll")) };
@@ -1531,6 +1556,29 @@ extern "C" fn traced_invoke(method: usize, obj: usize, params: usize, exc: usize
             true
         }
     };
+    // WAL_MONO_INVOKE_TRACE=2: also every animation event of the trigger and combat kinds,
+    // with its string and the clip time (_TriggerConditionMeet, _ShowWeaknessHitframeGroup...)
+    if EVENT_TRACE.load(Ordering::Relaxed) && params != 0 {
+        if let Some(f) = mono_fn(c"mono_method_get_name") {
+            let get: extern "C" fn(usize) -> *const std::ffi::c_char = unsafe { std::mem::transmute(f) };
+            let n = get(method);
+            let name = if n.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(n) }.to_string_lossy().into_owned() };
+            if ["_Trigger", "_ShowWeakness", "_AttackPlayer", "_FlockAttack", "_ActiveCombatPath"].iter().any(|k| name.starts_with(k)) {
+                if let Some(m) = wal_payload_common::mono::mono() {
+                    let evt = unsafe { *(params as *const *mut std::ffi::c_void) };
+                    let ev = m.class(m.image("UnityEngine"), "UnityEngine", "AnimationEvent");
+                    let s = m.invoke(m.method(ev, "get_stringParameter", 0), evt, &mut []).unwrap_or(std::ptr::null_mut());
+                    let t = m.invoke(m.method(ev, "get_time", 0), evt, &mut []).unwrap_or(std::ptr::null_mut());
+                    let time = if t.is_null() { f32::NAN } else { unsafe { *t.cast::<u8>().add(8).cast::<f32>() } };
+                    log!("event {name} '{}' at {time:.2}", if s.is_null() {
+                        String::new()
+                    } else {
+                        unsafe { String::from_utf16_lossy(std::slice::from_raw_parts(s.cast::<u8>().add(12).cast::<u16>(), (*s.cast::<u8>().add(8).cast::<i32>()).max(0) as usize)) }
+                    });
+                }
+            }
+        }
+    }
     if first {
         if let Some(f) = mono_fn(c"mono_method_full_name") {
             let full: extern "C" fn(usize, i32) -> *const std::ffi::c_char = unsafe { std::mem::transmute(f) };
@@ -1545,6 +1593,7 @@ extern "C" fn traced_invoke(method: usize, obj: usize, params: usize, exc: usize
 }
 
 fn invoke_trace() {
+    EVENT_TRACE.store(std::env::var("WAL_MONO_INVOKE_TRACE").is_ok_and(|v| v.trim() == "2"), Ordering::Relaxed);
     let at = loop {
         if let Some(f) = mono_fn(c"mono_runtime_invoke") {
             break f;
