@@ -41,7 +41,7 @@ public static partial class MonsterEyeRebuild
 
     static System.Drawing.Text.PrivateFontCollection loaderFonts;
 
-    /// A font family from the loader's fonts folder (MONSTEREYE_FONTS, build.sh: `<loader>/runtimes/fonts`,
+    /// A font family from the game folder's fonts (MONSTEREYE_FONTS, build.sh: `<game folder>/fonts`,
     /// any .ttf/.otf/.ttc there), else a system font through fontconfig; the generic sans serif when
     /// neither has it.
     static FontFamily Family(string name)
