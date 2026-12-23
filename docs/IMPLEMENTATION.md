@@ -7574,7 +7574,7 @@ unmodified but for the payload's patches.
 
 #### Allied Tank Attack
 
-Injoy Motion's Tank Attack II (`TankII-single.exe`, Unity 3.3, Mono, Direct3D 9, 32-bit, DXVK).
+Injoy Motion's Allied Tank Attack (`TankII-single.exe`, Unity 3.3, Mono, Direct3D 9, 32-bit, DXVK).
 On the cabinet an I/O program fed the game through `MemAPI32.dll`'s shared memory (`WinPC32`:
 `GDEGetBit` / `GDESetBit`, register 0x30, as Powerboat GT): the controls encoded at 911-916 and
 decoded through `VectorUtility.dll` (`WinPC32.MyProtectCode`, loaded by `LoadLibrary`;

@@ -1,4 +1,4 @@
-//! Allied Tank Attack / Tank Attack II (Injoy Motion, Unity 3.3 / Mono, 32-bit,
+//! Allied Tank Attack (Injoy Motion, Unity 3.3 / Mono, 32-bit,
 //! `TankII-single.exe`): `WAL_ARCADEPC_BOARD=tankattack`, x86 build.
 //!
 //! On the cabinet a separate I/O program fed the game through `MemAPI32.dll`'s shared memory
