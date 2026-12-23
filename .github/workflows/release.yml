@@ -35,6 +35,15 @@ on:
 
 permissions:
   contents: write
+  # the master run of a tagged commit cancels itself
+  actions: write
+
+# a tag and master pushed together (the same commit): one build, the tag's. A tag's run cancels
+# master's run of its commit; master's run, if it starts after the tag's (queued in the group),
+# finds the tag and cancels itself
+concurrency:
+  group: release-${{ github.sha }}
+  cancel-in-progress: ${{ github.ref_type == 'tag' }}
 
 jobs:
   release:
@@ -48,6 +57,18 @@ jobs:
         with:
           # the whole history and tags: the release's changelog since the previous tag
           fetch-depth: 0
+
+      - name: Tagged commit
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch -q --tags origin
+          tag=$(git tag --points-at HEAD | head -1)
+          [ -z "$tag" ] && exit 0
+          echo "commit tagged $tag: its run builds it"
+          gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY"
+          sleep 60
 
       - name: Build dependencies
         run: |
