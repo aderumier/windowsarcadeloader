@@ -18,7 +18,8 @@
 # - run by hand (Actions tab, "Run workflow"): the archives as the run's artifact only, no
 #   release (<version> = the branch and the commit's short hash)
 # - a push to master changing the dependencies (Cargo.lock, a Cargo.toml, this workflow), and
-#   every Monday (a new stable Rust): the build only, to save the dependencies' cache. GitHub
+#   every Monday (a new stable Rust): the build only, to save the dependencies' cache (and the
+#   Windows runtimes' cache, when it has none). GitHub
 #   gives a tag's run the caches of its own tag and of the default branch only: the tags' runs
 #   restore master's cache and save none (each tag's own was never read again).
 name: release
@@ -137,6 +138,33 @@ jobs:
           echo "launcher needs $glibc"
           [ "$(printf '%s\nGLIBC_2.40\n' "$glibc" | sort -V | tail -1)" = GLIBC_2.40 ]
 
+      # the full Windows package's runtimes folder (`arcade-loader windows-runtimes`: the Microsoft
+      # redistributables, two of them from the Internet Archive only), cached: downloaded once.
+      # Saved by master's runs (the cache a tag's run can read), restored by every run; the
+      # launcher fills only the runtimes the folder lacks (a runtime added: downloaded then)
+      - name: Restore the Windows runtimes
+        id: runtimes
+        uses: actions/cache/restore@v4
+        with:
+          path: runtimes-cache
+          key: windows-runtimes-v1
+
+      - name: Windows runtimes
+        run: |
+          # (the runner has no libSDL3: the one built from source, in cargo's build folder)
+          sdl=$(find target/release/build -name libSDL3.so.0 -printf '%T@ %h\n' | sort -n | tail -1 | cut -d' ' -f2)
+          [ -n "$sdl" ] || { echo "libSDL3.so.0 not found in target/release/build"; exit 1; }
+          # (curl's progress meters in the log, printed on a failure only)
+          LD_LIBRARY_PATH="$sdl" dist/arcade-loader windows-runtimes runtimes-cache > runtimes.log 2>&1 || { cat runtimes.log; exit 1; }
+          grep '^runtimes:' runtimes.log || echo "runtimes: all from the cache"
+
+      - name: Save the Windows runtimes
+        if: steps.runtimes.outputs.cache-hit != 'true' && github.ref == 'refs/heads/master'
+        uses: actions/cache/save@v4
+        with:
+          path: runtimes-cache
+          key: windows-runtimes-v1
+
       - name: Package
         if: env.PACKAGE == 'true'
         run: |
@@ -168,13 +196,8 @@ jobs:
           echo "$version" > "$win/VERSION"
           (cd staging-windows && zip -qr ../open-arcade-loader-win64.zip openarcadeloader)
           sha256sum open-arcade-loader-win64.zip > open-arcade-loader-win64.zip.sha256
-          # Windows full package: the runtimes folder filled (the launcher's own extraction, on Linux)
-          # (curl's progress meters in the log, printed on a failure only)
-          # (the runner has no libSDL3: the one built from source, in cargo's build folder)
-          sdl=$(find target/release/build -name libSDL3.so.0 -printf '%T@ %h\n' | sort -n | tail -1 | cut -d' ' -f2)
-          [ -n "$sdl" ] || { echo "libSDL3.so.0 not found in target/release/build"; exit 1; }
-          LD_LIBRARY_PATH="$sdl" dist/arcade-loader windows-runtimes "$win/runtimes" > runtimes.log 2>&1 || { cat runtimes.log; exit 1; }
-          grep '^runtimes:' runtimes.log
+          # Windows full package: the runtimes folder filled (step "Windows runtimes")
+          cp -r runtimes-cache "$win/runtimes"
           (cd staging-windows && zip -qr ../open-arcade-loader-win64-full.zip openarcadeloader)
           sha256sum open-arcade-loader-win64-full.zip > open-arcade-loader-win64-full.zip.sha256
 
