@@ -8764,9 +8764,10 @@ is not on the image. The playable copy is rebuilt from what is readable:
     labels; subtitles keep their readable font), read from the game folder's `fonts/`
     (`DejaVuSans-Bold.ttf`, `NotoSansCJK-Bold.ttc` and `-Regular.ttc`; not in the repo), which
     build.sh adds to fontconfig (`MONSTEREYE_FONTS`: another folder; libgdiplus has no metrics
-    for a private font collection). Font 54's Latin glyphs are drawn at 0.8 of their width (its
-    row's fifth field), the cabinet's narrow face: wider, `PRESS (S) TO START` wrapped onto
-    the credits line's rule. A sprite not in the catalogue stays transparent (each atlas's first sprite,
+    for a private font collection; a font row's fifth field narrows its Latin glyphs). The
+    credits line's texts (`PRESS (S) / TO START`, `FREE PLAY`, `PLEASE WAIT`) sit in their
+    sprites' top, above the line that crosses their widgets 16 px over the bottom, as on the
+    cabinet. A sprite not in the catalogue stays transparent (each atlas's first sprite,
     `Lost`).
     Slot 481 was `WeaknessHitframeWaitForHUDTracker` (a guess by GameObject names): its 42
     field-less components are `TimeLineSetVisibleAllBehavior`, the targets of the UI timelines'

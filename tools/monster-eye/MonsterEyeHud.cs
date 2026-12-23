@@ -448,15 +448,20 @@ public static partial class MonsterEyeRebuild
         }));
         Action<string, int, int, string> press = (name, w0, h0, then) => credits.Add(S(name, w0, h0, (g, w, h) =>
         {
-            Text(g, "PRESS", new RectangleF(4, 4, w * 0.6f, h * 0.42f), Color.White, Rgb(205, 215, 230), Rgb(15, 25, 45, 220), 1.6f, Latin, 1.1f, 1);
-            StartButton(g, new RectangleF(w * 0.64f, 1, h * 0.48f, h * 0.48f));
-            Text(g, then, new RectangleF(4, h * 0.53f, w - 8, h * 0.4f), Color.White, Rgb(205, 215, 230), Rgb(15, 25, 45, 220), 1.6f, Latin, 1.1f);
+            // both rows above the credits line, which crosses the widget 16 px over its bottom
+            float rows = h - 20;
+            Text(g, "PRESS", new RectangleF(w * 0.18f, 1, w * 0.46f, rows * 0.47f), Color.White, Rgb(205, 215, 230), Rgb(15, 25, 45, 220), 1.4f, Latin, 1.1f, 1);
+            StartButton(g, new RectangleF(w * 0.66f, 0, rows * 0.5f, rows * 0.5f));
+            Text(g, then, new RectangleF(w * 0.1f, rows * 0.53f, w * 0.8f, rows * 0.45f), Color.White, Rgb(205, 215, 230), Rgb(15, 25, 45, 220), 1.4f, Latin, 1.1f);
         }));
         press("Credits_Text_ButtonStart", 159, 57, "TO START");
         press("Credits_Text_ButtonContinue", 161, 61, "TO CONTINUE");
-        credits.Add(Words("Credits_Text_PlzWait", 129, 41, "PLEASE WAIT", 0.25f));
+        // above the credits line (16 px over the widgets' bottom), as the cabinet draws them
+        Func<string, int, int, string, HudSprite> above = (name, w0, h0, text) => S(name, w0, h0, (g, W, H) =>
+            Text(g, text, new RectangleF(3, 1, W - 6, H - 21), Color.White, Rgb(205, 215, 230), Rgb(15, 25, 45, 220), Math.Max(1.5f, H / 22f), Latin, 1.1f));
+        credits.Add(above("Credits_Text_PlzWait", 129, 41, "PLEASE WAIT"));
         credits.Add(Words("Credits_Text_Coins", 104, 41, "CREDIT", 0.25f));
-        credits.Add(Words("Credits_Text_FreePlay", 136, 41, "FREE PLAY", 0.25f));
+        credits.Add(above("Credits_Text_FreePlay", 136, 41, "FREE PLAY"));
         c["sharedassets131.assets:146"] = credits;
         var creditBands = new List<HudSprite>();
         creditBands.Add(S("Credits_Text_Bottom", 286, 37, (g, w, h) => Band(g, w, h, Rgb(0, 0, 0, 150), 0.22f)));
