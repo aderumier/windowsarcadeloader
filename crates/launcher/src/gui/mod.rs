@@ -1424,7 +1424,7 @@ impl App {
                         dialog = dialog.set_directory(d);
                     }
                     if let Some(d) = dialog.pick_folder() {
-                        self.set_gamedir(&id, Some(d));
+                        self.choose_folder(&id, &slug, ext, d);
                     }
                 }
                 if ui.button("Choose image…").on_hover_text("the dump packed as a SquashFS image (.squashfs)").clicked() {
@@ -1480,7 +1480,10 @@ impl App {
                 )),
                 DumpState::NoFile => ui.colored_label(
                     ui.visuals().warn_fg_color,
-                    format!("No {slug}.{ext} in this folder: choose the game executable to create it."),
+                    format!(
+                        "No {slug}.{ext} in this folder and no known version of the game's executable found in it: \
+                         choose the game executable to create it."
+                    ),
                 ),
                 DumpState::Checking => ui.weak("reading the image…"),
                 DumpState::Ready { exe, .. } if is_image => {
@@ -1492,11 +1495,64 @@ impl App {
         });
     }
 
+    /// The game's folder chosen: without its `<slug>.windowsloader` (`.linuxloader`), the game's
+    /// executable looked for in it (`exe_index`, as the scan does) and the file written; the
+    /// dump root found (the folder or one below it) becomes the game's folder.
+    fn choose_folder(&mut self, id: &str, slug: &str, ext: &str, dir: PathBuf) {
+        if dir.join(format!("{slug}.{ext}")).is_file() {
+            return self.set_gamedir(id, Some(dir));
+        }
+        let index = match exe_index::load(&self.root) {
+            Ok(i) => i,
+            Err(e) => {
+                self.set_gamedir(id, Some(dir));
+                self.status = format!("{e:#}");
+                return;
+            }
+        };
+        // this game's executables only: the user named the game (another game's own
+        // executable in the folder is not this one's)
+        let index: Vec<exe_index::Entry> = index.into_iter().filter(|e| e.game.eq_ignore_ascii_case(slug)).collect();
+        let found = exe_index::identify(&dir, &index).into_iter().find(|f| f.games.iter().any(|g| g.eq_ignore_ascii_case(slug)));
+        let Some(f) = found else {
+            return self.set_gamedir(id, Some(dir));
+        };
+        match write_dump_file(&self.root, &f.root, slug, &f.exe) {
+            Ok(()) => {
+                self.set_gamedir(id, Some(f.root.clone()));
+                self.status = format!("{slug}: {} recognised ({slug}.{ext} written)", f.exe);
+            }
+            Err(e) => {
+                self.set_gamedir(id, Some(dir));
+                self.status = e;
+            }
+        }
+    }
+
     /// Writes `<slug>.windowsloader` (`ext`: `.linuxloader` for a Linux loader game), the
-    /// executable's path in the dump.
+    /// executable's path in the dump. The dialog opens in the folder of the game's executable
+    /// (the index's), and a file that is not a known version of it is said.
     fn pick_exe(&mut self, id: &str, slug: &str, ext: &str) {
         let Some(dir) = self.gamedirs.get(id).cloned() else { return };
-        let dialog = rfd::FileDialog::new().set_directory(&dir);
+        let known: Vec<exe_index::Entry> =
+            exe_index::load(&self.root).unwrap_or_default().into_iter().filter(|e| e.game.eq_ignore_ascii_case(slug)).collect();
+        // the deepest folder of an indexed executable's path that the dump has
+        let start = known
+            .iter()
+            .filter_map(|e| {
+                let mut d = dir.clone();
+                for part in e.exe.split('/').collect::<Vec<_>>().split_last()?.1 {
+                    let next = d.join(part);
+                    if !next.is_dir() {
+                        break;
+                    }
+                    d = next;
+                }
+                Some(d)
+            })
+            .max_by_key(|d| d.components().count())
+            .unwrap_or_else(|| dir.clone());
+        let dialog = rfd::FileDialog::new().set_directory(&start);
         // an ELF has no extension of its own
         let dialog = if ext == DUMP_EXT { dialog.add_filter("Windows executable", &["exe", "EXE"]) } else { dialog };
         let Some(exe) = dialog.pick_file() else {
@@ -1509,7 +1565,15 @@ impl App {
         let file = dir.join(format!("{slug}.{ext}"));
         let rel = rel.to_string_lossy().replace('\\', "/");
         self.status = match std::fs::write(&file, format!("{rel}\n")) {
-            Ok(()) => format!("wrote {}", file.display()),
+            Ok(()) => match exe_index::check_file(&self.root, id, &exe, &rel) {
+                Ok(c) if !c.matches() => format!(
+                    "wrote {}, but {rel} is not the game's executable the loader knows: {} (expected {})",
+                    file.display(),
+                    c.line(),
+                    known.iter().map(|e| e.exe.as_str()).collect::<Vec<_>>().join(", ")
+                ),
+                _ => format!("wrote {}", file.display()),
+            },
             Err(e) => format!("writing {}: {e}", file.display()),
         };
     }
