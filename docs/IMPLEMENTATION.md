@@ -9113,8 +9113,12 @@ is not on the image. The playable copy is rebuilt from what is readable:
     is rebuilt on its body bone (`on:Car_Bone_Bady|` rows, keys with their rotation after `@`),
     the camera in its front passenger seat (0.75 m above the body bone, the hood and windscreen
     frame at the screen's bottom; the driving cameras look up 7 deg at most). When both claws
-    broke (`execute`), the car drives on until the boss's front hands (OutLoopInEndAtk's
-    LizardKing(F)(R)LegDigit22) close on it at 5-6 s; it rides in them (under the deck's ceiling,
+    broke (`execute`), the car drives to the ring's east side and stops heading north, the boss
+    on its right, where the boss's front hands (OutLoopInEndAtk's LizardKing(F)(R)LegDigit22)
+    reach in front of the camera and close on it at 5-6 s. `execute` also resets the boss's
+    idle clip to LoopAtk_Wait, and the setter plays a new idle clip at once on an idle boss, which
+    replaced OutLoopInEndAtk (its hands never came): the rebuilt boss path (lost too) sets that
+    idle clip at 2.1 s (`_SetIdleAnimation`, before Atk-02), so the reset changes nothing. The car rides in the hands (under the deck's ceiling,
     looking across at the boss) out of the garage to the boss's mouth, where 04-6 shows the bite
     rings on its teeth (`11`, 1.5 s in), drops it back on the deck at 10.5 s (EndAtk02 lets go)
     and laps on to `cam5_05_battle`'s start, as on the cabinet. Cameras with a compressed rotation curve (like
