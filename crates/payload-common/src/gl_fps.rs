@@ -7,7 +7,8 @@
 //! and the `wglSwapBuffers` a renderer takes from `GetProcAddress` wait until one frame period
 //! after the previous swap of the same DC (sleep, then spin the last 2 ms; a late frame starts
 //! the next period from now). Nothing under Wine: vsync paces the games there (Direct3D 9/8:
-//! `WAL_D3D9_MAX_FPS`, DXGI: `WAL_DXGI_MAX_FPS`).
+//! `WAL_D3D9_MAX_FPS`, DXGI: `WAL_DXGI_MAX_FPS`). `WAL_GL_TRACE=1`: the swaps per second logged
+//! every 10 s.
 
 use std::cell::Cell;
 use std::ffi::c_void;
@@ -94,7 +95,25 @@ fn swap(hdc: *mut c_void, orig: &AtomicUsize) -> i32 {
     }
     let ok = unsafe { f(hdc) };
     SWAPPING.with(|s| s.set(false));
+    count();
     ok
+}
+
+/// `WAL_GL_TRACE=1`: the swaps per second in the log, every 10 s.
+fn count() {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*ON.get_or_init(|| std::env::var("WAL_GL_TRACE").is_ok_and(|v| v.trim() == "1")) {
+        return;
+    }
+    static STATE: Mutex<Option<(Instant, u32)>> = Mutex::new(None);
+    let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    let (since, n) = state.get_or_insert_with(|| (Instant::now(), 0));
+    *n += 1;
+    let secs = since.elapsed().as_secs_f64();
+    if secs >= 10.0 {
+        log!("gl fps: {:.1} swaps/s", *n as f64 / secs);
+        *state = None;
+    }
 }
 
 unsafe extern "system" fn gdi_swap(hdc: *mut c_void) -> i32 {
