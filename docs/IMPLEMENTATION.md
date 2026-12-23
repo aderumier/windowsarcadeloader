@@ -8879,6 +8879,33 @@ is not on the image. The playable copy is rebuilt from what is readable:
     as solid green walls. The lost bush meshes are copies of Plane143 (y up, as the bushes'
     transforms: L4_TreeB001's z-up cards lay on their side), the vine strips copies of the
     readable vineplane_02/04.
+  - *Stage 5's car and city textures* (`lost-objects.tsv`, `patches.tsv`, `MonsterEyeStage5.cs`):
+    the heroes' car (a yellow Camaro convertible on the cabinet) lost its body, interior and
+    tyre meshes (sharedassets101:32, 37, 42, 58-71% known but not their vertex positions; the
+    Cut03 and Cut04 copies in sharedassets103 and 104 are wholly lost): only its windscreen and
+    brake callipers drew, white (their textures lost) and floating. The body is now Chinatown's
+    readable DB9 (sharedassets5:30, `car:` mesh rows, `CarMesh()`) with its roof cut away above
+    the belt line between the windscreen and the rear deck, scaled to the lost mesh's length,
+    its floor on the lost mesh's, on the bone `bady` with the lost mesh's bind pose (the
+    partial decode's header); its wheels stand in for the lost tyres. Cut04's `CamaroCar_Mod`
+    gets the same body on `Car_Bone_Bady` (6 bones, its interior and tyre sub-meshes one
+    degenerate triangle), Cut03's second car the partial decode's whole windscreen and callipers
+    (`partialmesh:` rows). `patches.tsv` points the body material (101:6) at the DB9's normal
+    map and at the DB9's texture with its blue-violet paint turned to the Camaro's yellow
+    (`recolor:` texture, cam_Exterior_d's median paint and its grime); glass dark and 70%
+    opaque, callipers dark grey. The city's buildings, plazas, wrecked cars, rocks, cans and
+    debris drew white: the shaders' default for a lost `_MainTex` (and `_SpecMap`: full
+    reflections). Each lost texture of a Stage 5 material now has a stand-in. `partial` rows
+    (`PartialTexture()`) take the known DXT blocks of the texture's first image in build.sh's
+    partials folder (b_4in1_008_01_diffuse is whole there, car01_low_ch 79%; the others only
+    rows of blocks) and fill the rest by inpainting (pull-push) or from the readable sibling
+    atlas of the same building set (b_4in1_005_01, 006_01, 008_01), a readable texture of the
+    same purpose (the street g_424 for the plazas' g_427, rock_d and C1-2rockAD for the rocks,
+    Wreckage for the falling blocks, b_403_1 for b_417) or a colour (the windows' b_436 pale
+    cyan, as the cabinet video's reflecting panes); lost specular maps are low (`303030`),
+    but the reflecting windows' b_4in1_008_02 (`A0A0A0`: low drew them black), normal maps flat.
+    Still lost: the Stage 5 buildings whose material is lost too (b438, b443, b405, b_430_5,
+    g_debris: invisible), the car's interior (no mesh draws it).
   - *Native Windows: DXVK*: on Windows' own Direct3D 9 (NVIDIA) the game's TMD terrain shaders
     drew blinking green, magenta and white specks over Stage 3's hills and the aquarium's sea
     bed (Unity's Diffuse on the same meshes, or forward rendering, were clean: the TMD programs'
@@ -8898,6 +8925,8 @@ is not on the image. The playable copy is rebuilt from what is readable:
     - sharedassets2: Jack, Betty and Bruce's models, faces and hair (textured mannequins stand
       in, see *The heroes*), their materials and textures, 7 effect textures (dots stand in).
     - sharedassets103: the Doctor's model, materials and textures (Stage 5's ending: invisible).
+    - sharedassets101 (partial), 103, 104: the Camaro's body, interior and tyre meshes (Chinatown's
+      DB9 stands in, see *Stage 5's car and city textures*).
     - sharedassets37 (partial): the flying fish's death burst and broken model (prefabs 68, 58:
       partly known, left out; Ef_Die_Puffer stands in, `retarget.tsv`).
     - sharedassets27 (partial): Sunny1 Skybox's six faces (a generated sky stands in), the cafe

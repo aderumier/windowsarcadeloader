@@ -524,12 +524,27 @@ public static partial class MonsterEyeRebuild
                 }
                 else if (c[2] == "texture")
                 {
-                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = TextureClass, ClassId = TextureClass, Data = StandInTexture(folder, c[3], c[4]) });
+                    var data = c[3].StartsWith("partial") ? PartialTexture(folder, group.Key, id, c[3], c[4])
+                        : c[3].StartsWith("recolor:") ? RecolorTexture(folder, c[3].Substring(8), c[4])
+                        : StandInTexture(folder, c[3], c[4]);
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = TextureClass, ClassId = TextureClass, Data = data });
                     textures++;
                 }
                 else if (c[2] == "mesh" && c[3].StartsWith("scaled:"))
                 {
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = ScaledMesh(folder, c[3].Substring(7), c[4]) });
+                    meshes++;
+                }
+                else if (c[2] == "mesh" && c[3].StartsWith("car:"))
+                {
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = CarMesh(folder, c[3].Substring(4), c[4]) });
+                    meshes++;
+                }
+                else if (c[2] == "mesh" && c[3].StartsWith("partialmesh:"))
+                {
+                    // without the partials folder the mesh stays lost
+                    if (PartialsDir == null) continue;
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = PartialMesh(c[3].Substring(12), c[4]) });
                     meshes++;
                 }
                 else if (c[2] == "mesh" && c[3].StartsWith("body:"))
@@ -2663,9 +2678,16 @@ public static partial class MonsterEyeRebuild
                 long id = long.Parse(c[1]);
                 int at = int.Parse(c[2]);
                 byte[] old = hex(c[3]), now = hex(c[4]);
-                var d = file.Objects.Single(o => o.PathId == id).Data;
+                var obj = file.Objects.SingleOrDefault(o => o.PathId == id);
+                // a file of stand-ins (built without the partial decode): its object not there
+                if (obj == null && file.UserInfo == StandInMarker)
+                    continue;
+                var d = obj.Data;
                 Func<byte[], bool> holds = b => at + b.Length <= d.Length && b.Select((v, i) => d[at + i] == v).All(x => x);
                 if (holds(now))
+                    continue;
+                // a shorter stand-in object of a file of stand-ins (built without the partial decode)
+                if (file.UserInfo == StandInMarker && at + old.Length > d.Length)
                     continue;
                 if (!holds(old))
                     throw new InvalidDataException(group.Key + ":" + id + ": not the bytes patches.tsv expects at " + at);
@@ -2725,6 +2747,7 @@ public static partial class MonsterEyeRebuild
         }
         string data = Path.Combine(args[0], "MonsterEye_Data");
         ToolDir = Path.GetDirectoryName(Path.GetFullPath(args[3])); DataDir = data;
+        if (args.Length == 8) PartialsDir = args[7];
         var shaders = Shaders(args[2]);
         Replace(Path.Combine(data, "sharedassets0.assets"), p => Scripts(args[1], shaders, data, p));
         Replace(Path.Combine(data, "mainData"), p => Mapper(Path.Combine(data, "mainData"), p, shaders, args[1]));

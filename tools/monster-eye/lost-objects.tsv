@@ -325,9 +325,7 @@ sharedassets2.assets	123	texture	color:37373C	GUN_03	lost gun texture: dark meta
 sharedassets26.assets	49	texture	color:6E6964	b_435_Diffuse	lost Chinatown building texture: a grey
 sharedassets26.assets	53	texture	color:5A5550	g_debris	lost debris texture: a grey
 sharedassets26.assets	64	texture	leaves:512:1C3410/6E9A40:8/0.45;0.484,0.475,0.751,0.742;0.75,0.479,1,0.739;0,0.482,0.478,0.989	vineplane_Diffuse	lost foliage atlas of Stage 4-1's bushes and vines (also Stage 1-2's deck and aquarium plants; vineplane_Diffuse_2's _MainTex, null: its vines drew flat): ivy patches of leaves, alpha-tested, a shrub on each plant card's square (L4_TreeB001 and Plane145, Plane143, Plane144)
-sharedassets27.assets	24	texture	color:6E6964	b_433_1	lost Chinatown building texture: a grey
 sharedassets27.assets	25	texture	color:6E6964	Modular_Building	lost building texture: a grey
-sharedassets27.assets	70	texture	color:6E6964	e401	lost building texture: a grey
 sharedassets2.assets	157	mesh	body:level20:Jack_body:layout=jack:shape=Jack:wide=1:arm=sharedassets61.assets/16/level60/Jack_body:armuv=keep:face=Jack	Jack_body	lost character mesh: a body lofted over its skeleton (hero-bodies.tsv) on the painted half of Jack_Diffuse's stand-in, its head the face mesh's (hero-faces.tsv), with Stage 3's readable left arm (sharedassets61) and its mirror on the readable half
 sharedassets2.assets	137	mesh	body:level20:Betty_body:layout=sheet:shape=Betty:arm=sharedassets61.assets/15/level60/Betty_body:face=Betty	Betty_body	lost character mesh: a body lofted over its skeleton (hero-bodies.tsv, Betty_diffuse's painted sheet), with Stage 3's readable right arm (sharedassets61, its texture lost: skin) and its mirror; its head the face mesh's (hero-faces.tsv)
 sharedassets2.assets	129	mesh	body:level94:Bruce_Body:layout=sheet:shape=Bruce:hat=1:face=Bruce	Bruce_Body	lost character mesh: a body lofted over its skeleton (hero-bodies.tsv, Bruce_Diffuse's painted sheet: arms, hands and fingers too) with his straw hat over his face mesh's head (hero-faces.tsv)
@@ -356,3 +354,56 @@ sharedassets16.assets	173	cubemap	sharedassets27.assets:185	Lost cube 173	lost r
 sharedassets16.assets	174	cubemap	sharedassets27.assets:185	Lost cube 174	lost reflection cube map of 15 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
 sharedassets15.assets	32	cubemap	sharedassets27.assets:185	Lost cube 32	lost reflection cube map of 10 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
 sharedassets26.assets	350	cubemap	sharedassets27.assets:185	Lost cube 350	lost reflection cube map of 3 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
+sharedassets101.assets	32	mesh	car:sharedassets5.assets:30:belt=0.92:cabin=-0.75,1.3:fit=-6.148,6.148,-1.473:bind=0.393696,-1.3942310,0.0001275,0.0578542	cam_Exterior	Stage 5 car body (Cut01, Cut03: the heroes' Camaro), lost (58% known, its vertex positions not): Chinatown's readable DB9 (sharedassets5:30) with its roof cut off, fitted to the lost mesh's length and floor, on the bone `bady` with the lost mesh's bind pose (the partial decode's); its wheels stand in for the lost `tire` mesh (101:42); the cabinet video (34:46, 36:47): a yellow Camaro convertible
+sharedassets103.assets	28	mesh	car:sharedassets5.assets:30:belt=0.92:cabin=-0.75,1.3:fit=-6.148,6.148,-1.473:bind=0.393696,-1.3942310,0.0001275,0.0578542	cam_Exterior	the same for Cut03's second copy of the car (Camarocut3, its bind pose that of 101:32)
+sharedassets104.assets	7	mesh	car:sharedassets5.assets:30:belt=0.92:cabin=-0.75,1.3:fit=-6.148,6.148,-1.473:bind=0.393696,-1.3942310,0.0001275,0.0578542:bones=6:submeshes=3	CamaroCar_Mod	the same for Cut04's car (S5_C04_Car, 6 bones, the body on Car_Bone_Bady; its interior and tyre sub-meshes one degenerate triangle each)
+sharedassets103.assets	33	mesh	partialmesh:sharedassets101.assets:40	cam_glass	Cut03's copy of the car's windscreen and lights: the partial decode's whole sharedassets101:40 (same bind pose)
+sharedassets103.assets	41	mesh	partialmesh:sharedassets101.assets:43	tire_stop	Cut03's copy of the car's brake callipers: the partial decode's whole sharedassets101:43 (same bind poses)
+sharedassets101.assets	1001	texture	sharedassets5.assets:20	cht_car_db9_01_N	the car body's normal map (patches.tsv points material 101:6 cam_01_03_diffuse at it): the DB9's
+sharedassets101.assets	1002	texture	recolor:sharedassets5.assets:21:736929:sharedassets101.assets:25	cam_db9_yellow	the car body's paint (patches.tsv: 101:6's _MainTex and _SpecCMap): the DB9's texture, its blue-violet paint in the Camaro's yellow (cam_Exterior_d's median paint) with cam_Exterior_d's grime
+sharedassets101.assets	12	texture	color:505050	cam_Exterior_Srgb	the car body's specular map (8% known, on the Camaro's UVs): even, mid gloss (a null map read white: full reflection)
+sharedassets101.assets	17	texture	color:2A3238B0	cam_glass_d	the windscreen and lights' glass (0% known): dark, 70% opaque (drawn white before)
+sharedassets101.assets	14	texture	color:8080FF80	cam_glass_n	the glass's normal map (21% known): flat
+sharedassets101.assets	19	texture	partial:color:2A2A2A	tire_b_e_d	the brake callipers' and tyres' texture (8% known): the known blocks, dark grey elsewhere (white callipers before)
+sharedassets101.assets	16	texture	partial:inpaint	tire_b_e_Srgb	its specular map: 92% known, the rest inpainted
+sharedassets101.assets	18	texture	partial@512x12+72:color:8080FF80	tire_b_e_n	its normal map: 74% known, flat elsewhere
+sharedassets27.assets	24	texture	partial:inpaint	b_4in1_008_01_diffuse	Adam City buildings b_431/b_432 (82 renderers, material b_4in1_008_01_diffuse, Stage 5 scenes 02-03) and Chinatown's b_433: the first image is whole in the partial decode (86% of the object; its smaller mipmaps rebuilt); was a flat grey
+sharedassets27.assets	31	texture	partial:color:8080FF80	b_4in1_008_01_N	its normal map: 89% known, flat elsewhere
+sharedassets27.assets	37	texture	color:303030	b_4in1_008_01_RGB	its specular map (3% known): low (a null map read white: full reflection)
+sharedassets27.assets	71	texture	partial:partial-of:sharedassets27.assets:24	b_4in1_008_02_diffuse	Adam City buildings b_431 windows (139 renderers, drawn white): its known rows (7%), the rest from its sibling atlas b_4in1_008_01_diffuse (the same building set)
+sharedassets27.assets	48	texture	color:A0A0A0	b_4in1_008_02_RGB	its specular map (0% known): fairly high, the windows reflect the sky (the material's blue _ReflectColor, shininess 0.7; a low map drew them black)
+sharedassets27.assets	70	texture	partial:color:6E6964	e401	lost building texture (Stage 5 cut 02 debris e401_above): its known rows (12%), grey elsewhere
+sharedassets27.assets	79	texture	partial:color:8080FF80	e401_normal	its normal map (6% known): flat elsewhere
+sharedassets27.assets	73	texture	color:6E6964	e402	the bucket of Stage 5 cut 13 (e402, header not known): grey (white before)
+sharedassets27.assets	64	texture	color:303030	e402_S	its specular map: low
+sharedassets27.assets	74	texture	color:303030	s_4in1_001_RGB	s_4in1_001_diffuse's specular map (14% known): low
+sharedassets119.assets	43	texture	partial:sharedassets30.assets:25	b_4in1_005_02_diffuse	Adam City building (34 renderers part0, drawn white): its known rows (12%, shop fronts), the rest its sibling atlas b_4in1_005_01_diffuse's (sharedassets30:25)
+sharedassets119.assets	38	texture	color:303030	b_4in1_005_02_RGB	its specular map (55% known, header not): low
+sharedassets119.assets	26	texture	partial:sharedassets100.assets:55	b_4in1_006_02_diffuse	Adam City building (5 renderers part1, drawn white): its known rows (24%), the rest its sibling atlas b_4in1_006_01_diffuse's (sharedassets100:55)
+sharedassets119.assets	25	texture	partial:color:303030	b_4in1_006_02RGB	its specular map: 85% known
+sharedassets119.assets	22	texture	partial:color:8080FF80	b_4in1_006_02_N	its normal map: 92% known
+sharedassets119.assets	23	texture	partial:sharedassets99.assets:79	g_427_Diffuse	the plazas and crossings of Stage 5's streets (136 renderers g_427, drawn white): its known rows (12%, the crossing's diamonds), the rest the readable street texture g_424_Diffuse (sharedassets99:79)
+sharedassets119.assets	34	texture	partial:color:8080FF80	g_427_N	its normal map (12% known): flat elsewhere
+sharedassets119.assets	33	texture	color:303030	g_427_RGB	its specular map (header not known): low
+sharedassets119.assets	17	texture	partial:inpaint	car01_low_ch	the wrecked cars of Stage 5's streets (Car06, car05_low: 25 renderers, drawn white): 79% of the first image known, the missing band inpainted
+sharedassets119.assets	21	texture	partial:partial-of:sharedassets119.assets:17	car01_low_ch	their specular colour map (1024, 32% known): its known blocks, the rest the diffuse above
+sharedassets119.assets	29	texture	sharedassets47.assets:9	rock	Stage 5's rock piles (part0 x9, header not known, drawn white): the readable rock_d (sharedassets47:9)
+sharedassets119.assets	18	texture	sharedassets47.assets:10	rock_normals	their normal map: rock_d's rock_n
+sharedassets119.assets	20	texture	color:303030	rock_RGB	their specular map: low
+sharedassets119.assets	32	texture	sharedassets51.assets:10	rock_wall	Stage 5's rock walls (part1/part2 x26, 0% known, drawn white): the readable C1-2rockAD (sharedassets51:10)
+sharedassets119.assets	45	texture	sharedassets51.assets:12	rock_wall_N	their normal map: C1-2rockAN
+sharedassets119.assets	30	texture	color:303030	rock_wall_RGB	their specular map: low
+sharedassets119.assets	41	texture	partial@1024x12+76:sharedassets55.assets:60	b_417_Diffuse	Stage 5 building b_417 (level118 part2, drawn white): its known rows (12%), the rest the readable building atlas b_403_1_Diffuse (sharedassets55:60)
+sharedassets119.assets	44	texture	sharedassets55.assets:60	b_417_2_Diffuse	the same building's part0 (0% known): b_403_1_Diffuse
+sharedassets119.assets	28	texture	sharedassets55.assets:60	b_417_3_Diffuse	the same building's part1 (1% known): b_403_1_Diffuse
+sharedassets119.assets	27	texture	color:303030	b_417_RGB	the building's specular maps: low
+sharedassets119.assets	35	texture	color:303030	b_417_2_RGB	the same
+sharedassets119.assets	36	texture	color:303030	b_417_3_RGB	the same
+sharedassets119.assets	39	texture	partial@512x12+68:inpaint	pop_cans	the soda cans of Stage 5's street (pop_cans_01..03, drawn white): 30% known (the mocha label band), inpainted
+sharedassets119.assets	42	texture	color:303030	pop_cans_RGB	their specular map: low
+sharedassets101.assets	13	texture	sharedassets3.assets:25	gd004011	Stage 5's falling debris blocks (bdg02, Object001-003: 10 renderers, 0% known, drawn white): the readable Wreckage (sharedassets3:25)
+sharedassets101.assets	11	texture	partial:color:8080FF80	gd004011_N	their normal map: 82% known, flat elsewhere
+sharedassets101.assets	26	texture	color:303030	gd004011_RGB	their specular map (14% known): low
+sharedassets101.assets	24	texture	partial@512x12+76:color:8CB4C0	b_436__Diffuse	the windows of Stage 5's brick and office buildings (b436: 35 renderers, Tree Bumped Shader, drawn white): its known rows (15%), elsewhere the pale cyan of the cabinet video's reflecting panes
+sharedassets101.assets	15	texture	partial:color:8080FF80	pillar_N	the s491 pillars' normal map: 47% known, flat elsewhere
+sharedassets24.assets	56	texture	partial:color:303030	pillar_S	their specular map: 25% known, low elsewhere (a null map read white)

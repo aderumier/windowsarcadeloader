@@ -8,3 +8,6 @@ level129	1949	8	0000000000000000d8b35dbfffffff3ec78f49c3213ce64200000000	0000000
 level129	5260	112	b76904c3b8e5984200000000c78f49c3213ce64200000000	c78f49c3213ce6c200000000b76904c3b8e598c200000000	the same, Triangle2's TweenPosition
 level129	1096	8	0000000000000000d8b35d3fffffff3e88114843cd86e94200000000	00000000000000000000003fd7b35d3fbaca0343b8e598c200000000	the same, Triangle3
 level129	2215	112	baca0343b8e598420000000088114843cd86e94200000000	88114843cd86e9c200000000baca0343b8e598c200000000	the same, Triangle3's TweenPosition
+sharedassets101.assets	6	56	0000000015000000	00000000e9030000	Stage 5's car body material cam_01_03_diffuse: its _BumpMap (the Camaro's cam_Exterior_n, on UVs its stand-in mesh does not have) -> 1001, the DB9's normal map (lost-objects.tsv)
+sharedassets101.assets	6	164	0000000019000000	00000000ea030000	the same, its _MainTex (cam_Exterior_d) -> 1002, the DB9's texture repainted yellow
+sharedassets101.assets	6	204	0000000014000000	00000000ea030000	the same, its _SpecCMap (cam_Exterior_s, lost) -> 1002
