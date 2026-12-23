@@ -1,0 +1,84 @@
+# Monster Retsuden Oreca Battle (Konami, 2020 Asian English release, game code KEP, model MKD): a
+# card battle game on a portrait screen. Monster cards (QR codes) shown to the cabinet's camera
+# summon the team; the winner's monster is printed as a new card. Its code is arkkep.dll (ARK
+# engine, which loads game.dll, Direct3D 9): wal-avs-boot.exe runs it (the dump's
+# monster-retsuden-oreca-battle.windowsloader names modules\arkkep.dll). The payload is the P4IO
+# board (lever, two buttons), the card printer (CPUSBXPKM.dll: the cards saved in printer\ of
+# the run directory) and the camera's QR decoder: the card binder (card, F4) shows the printed
+# cards and a new card of any monster.
+# Override values in userprofiles/konami/monster-retsuden-oreca-battle.yaml.
+system: konami
+name: Monster Retsuden Oreca Battle
+
+# the card printer library arkkep.dll imports (its MUsbPrIf.dll missing from the dump): the
+# payload's (kep.rs)
+payload_install: [modules/CPUSBXPKM.dll]
+
+# the camera (DirectShow) off: the binder's card goes to the QR decoder
+args: [-nocam]
+
+env:
+  # the e-Amusement services from the payload's fake server (the boot's network check)
+  WAL_KONAMI_EASRV: "1"
+  # an external e-Amusement server's services URL instead (empty: the payload's fake one)
+  WAL_KONAMI_SERVICES: ""
+  # free play (set at each start; "0": coins)
+  WAL_KONAMI_FREEPLAY: "1"
+  # free play is the test menu's PLAY FEE: 32-38, Free Play with 0-6 cards printed out (33: one,
+  # the winner's monster, as a coin play)
+  WAL_KONAMI_FREEPLAY_FEE: "33"
+  # the card printer's media (2: the cards it prints; 3: "Invalid ink ribbon")
+  WAL_KONAMI_KEP_MEDIA: "2"
+  # a borderless 9:16 window centered on the screen (its 1080x1920 picture)
+  WAL_WINDOW_POPUP: "1"
+  WAL_D3D9_ASPECT: "9:16"
+  WAL_WINDOW_SIZE: aspect
+  WAL_HIDE_CURSOR: "1"
+  # the PC keyboard / pads through DirectInput: only the board drives it
+  WAL_DINPUT_DISABLE: "1"
+
+# The game's own options, for the GUI's Options tab (its env variables above).
+options:
+  - title: Game
+    options:
+      - key: WAL_KONAMI_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Free play (the test menu's PLAY FEE: Free Play, the winner's card printed). Off: coins
+          buy credits.
+      - key: WAL_KONAMI_FREEPLAY_FEE
+        label: Cards printed in free play
+        kind: number
+        min: 32
+        max: 38
+        description: >-
+          The free play's PLAY FEE: 32 no card printed, 33 one (the winner's monster), up to 38:
+          six.
+      - key: WAL_KONAMI_EASRV
+        label: e-Amusement server
+        kind: bool
+        description: >-
+          The game's e-Amusement services from the loader's own server. Off: the dump's server
+          address (Konami's, gone).
+      - key: WAL_KONAMI_SERVICES
+        label: External e-Amusement server
+        kind: text
+        description: >-
+          An external e-Amusement server's services URL (e.g. http://192.168.1.10:8083/), used
+          instead of the loader's own. Empty: the loader's server (when on).
+
+# the lever on the d-pad / left stick, the two big buttons b1 (left) and b2 (right); start shows
+# the binder's card to the camera
+controls:
+  up: Lever up
+  down: Lever down
+  left: Lever left
+  right: Lever right
+  b1: Left button
+  b2: Right button
+  start: Card binder (show the card)
+  coin: Coin
+  service: Service
+  test: Test
+  card: Card binder

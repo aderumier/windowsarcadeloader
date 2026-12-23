@@ -116,3 +116,12 @@ EXPORTS
     ; Cooper's 9: inpout32.dll (stdcall)
     Inp32 = coopers9_inp32@4
     Out32 = coopers9_out32@8
+    ; Monster Retsuden Oreca Battle's card printer library, CPUSBXPKM.dll (kep.rs, stdcall)
+    CPUXInit=cpux_init@0
+    CPUXSearchPrinters=cpux_search_printers@16
+    CPU9CheckPrinter=cpu9_check_printer@8
+    CPU9CheckPaperRemain=cpu9_check_paper_remain@8
+    CPU9GetFWInfo=cpu9_get_fw_info@8
+    CPU9GetMediaType=cpu9_get_media_type@8
+    CPU9GetTotalPrintCount=cpu9_get_total_print_count@8
+    CPUASendImagePrint=cpua_send_image_print@28

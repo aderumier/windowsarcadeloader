@@ -381,7 +381,7 @@ fn hex(b: &[u8]) -> String {
 }
 
 /// A 24-bit picture (the printer's rows, bottom-up as a bitmap's) to a BMP file.
-fn write_bmp24(path: &str, w: u32, h: u32, data: &[u8]) -> std::io::Result<()> {
+pub fn write_bmp24(path: &str, w: u32, h: u32, data: &[u8]) -> std::io::Result<()> {
     let row = (w * 3) as usize;
     let stride = row.div_ceil(4) * 4;
     let mut out = Vec::with_capacity(54 + stride * h as usize);

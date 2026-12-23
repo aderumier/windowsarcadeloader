@@ -318,6 +318,7 @@
 - {game: mocap-sports, exe: ims.exe, size: 2080788, md5: 8eb03ccaa884128f6c0e7fabfee1c8b6}
 - {game: monopoly-arcade, exe: game, size: 9426976, md5: c5f00ba695d741f265fe067bdc50fbe6}
 - {game: monster-eye-5d, exe: MonsterEye.exe, size: 11630080, md5: a952328ce21ae1bdb515f65917e250e0}
+- {game: monster-retsuden-oreca-battle, exe: modules/arkkep.dll, size: 998544, md5: 36a0255d706fb78d39922d6d306bce94}
 - {game: monsterous, exe: PX.exe, size: 194664, md5: 68e5dfd24171a6a62d86465cbf87d4ec}
 - {game: motogp, exe: game, size: 22093860, md5: a60c3796dcdecd0ebd52273b4142c9ef}
 - {game: mushiking-battle-gacchu-guts, exe: mk4expRingR.exe, size: 3212800, md5: 51d839fa60680b6191168f6ef6be43f8}

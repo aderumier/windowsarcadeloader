@@ -50,6 +50,10 @@
 //! Steel Chronicle Victroopers (`sc.rs`) is `arkkgg.dll`, run by `wal-avs-boot.exe`: its
 //! `lib_acio.dll`'s `libacio.dll` (the HBHI board: two flight sticks, card reader).
 //!
+//! Monster Retsuden Oreca Battle (`kep.rs`) is `arkkep.dll`, run by `wal-avs-boot.exe`: its P4IO
+//! board (`kep_io.rs`), its card printer (this DLL as `CPUSBXPKM.dll`), its camera's QR decoder
+//! and the card binder (`kep_cards.rs`, `kep_binder.rs`, `kep_art.rs`).
+//!
 //! Hello! Pop'n Music (`hpm.rs`) is `popn.dll`, run by `wal-avs-boot.exe`: its `libacio.dll`
 //! (the HBHI board: two players' start and four buttons).
 //!
@@ -143,6 +147,16 @@ mod kbt;
 mod ig2;
 #[cfg(target_arch = "x86")]
 mod ims;
+#[cfg(target_arch = "x86")]
+mod kep;
+#[cfg(target_arch = "x86")]
+mod kep_art;
+#[cfg(target_arch = "x86")]
+mod kep_binder;
+#[cfg(target_arch = "x86")]
+mod kep_cards;
+#[cfg(target_arch = "x86")]
+mod kep_io;
 #[cfg(target_arch = "x86")]
 mod le3;
 #[cfg(target_arch = "x86")]
@@ -263,6 +277,11 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         // Steel Chronicle Victroopers: the common payload starts when arkkgg.dll loads gamekgg.dll
         if sc::ark_module() != 0 {
             sc::init(module);
+            return TRUE;
+        }
+        // Monster Retsuden Oreca Battle: the common payload starts when arkkep.dll loads game.dll
+        if kep::ark_module() != 0 {
+            kep::init(module);
             return TRUE;
         }
         // Road Fighters 3D: the game is jgt.dll (the common hooks go there), run by wal-avs-boot
