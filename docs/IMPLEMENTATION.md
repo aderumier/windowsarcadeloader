@@ -8538,7 +8538,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
   - the 23 lost shaders that 358 readable materials use: an unlit version of the base texture
     for the game's lit surface shaders (alpha-tested where the name says cutout, hair or
     tree), Unity's particle shaders, alpha blending for UI pictures, water and glass, Unity's
-    skybox. Names come from `mainData`'s ScriptMapper; for the 6 unnamed ones, the template
+    skybox (its colour as `texture * primary double`, not the `+-` signed add of Unity's own:
+    under Wine's fixed-function path that drew the sky black where its faces' alpha is 0, the
+    clouds of Stage 5's and the Stage 4-1 hall's dusk skies). Names come from `mainData`'s ScriptMapper; for the 6 unnamed ones, the template
     is chosen from their materials' properties;
   - the 235 materials that renderers reference there (112 particle systems, 143 meshes): they
     are lost with their textures, so their stand-in draws nothing. Without a material, Unity
@@ -8840,7 +8842,11 @@ is not on the image. The playable copy is rebuilt from what is readable:
     without tint or fade, opaque). Bloom is off in the factory (it was not the cause).
     Debug: `WAL_MONSTEREYE_FX_OFF=bloom,glare,fog,...` turns `DeluxeEffect` parameter sets off
     and logs bloom/glare/fog/god ray/tone mapping every 5 s; `WAL_MONSTEREYE_HIDE_SHADER=<text>,...`
-    disables the renderers whose shader name holds a text (bisecting what draws a glow).
+    disables the renderers whose shader name holds a text (bisecting what draws a glow);
+    `WAL_MONSTEREYE_NO_POSTFX=1` disables `DeluxeEffect` and the image effect classes in
+    `WAL_MONSTEREYE_FX_CLASSES_OFF=a,b`, `WAL_MONSTEREYE_MAGENTA=1` clears the cameras to magenta,
+    `WAL_MONSTEREYE_NO_FOG=1` turns the scene's fog off (with the debug probe, which logs the
+    skybox material and the fog).
   - *Unbound textures* (`lost-objects.tsv`, `retarget.tsv`, `LightmapIndexes()`): a texture a
     shader samples with nothing bound reads black under Wine, stale video memory on native
     Windows. Lost reflection cube maps (9, 247 materials) get a copy of the readable Blurry Cube

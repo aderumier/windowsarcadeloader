@@ -841,21 +841,27 @@ fn no_postfx() {
     let Some(m) = wal_payload_common::mono::mono() else { return };
     let ue = m.image("UnityEngine");
     let (obj, beh) = (m.class(ue, "UnityEngine", "Object"), m.class(ue, "UnityEngine", "Behaviour"));
-    let fx = m.class(m.image("Assembly-CSharp"), "", "DeluxeEffect");
-    if fx.is_null() {
-        return;
-    }
-    let mut args = [m.type_object(fx)];
-    let Some(all) = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args) else { return };
-    if all.is_null() {
-        return;
-    }
-    let n = unsafe { *all.cast::<u8>().add(12).cast::<u32>() } as usize;
-    for i in 0..n {
-        let e = unsafe { *all.cast::<u8>().add(16).cast::<*mut std::ffi::c_void>().add(i) };
-        let mut off = false;
-        let mut a = [(&mut off as *mut bool).cast()];
-        m.invoke(m.method(beh, "set_enabled", 1), e, &mut a);
+    // DeluxeEffect, and the classes WAL_MONSTEREYE_FX_CLASSES_OFF names (image effects)
+    let extra = std::env::var("WAL_MONSTEREYE_FX_CLASSES_OFF").unwrap_or_default();
+    let mut classes = vec!["DeluxeEffect".to_string()];
+    classes.extend(extra.split(',').map(|c| c.trim().to_string()).filter(|c| !c.is_empty()));
+    for class in &classes {
+        let fx = m.class(m.image("Assembly-CSharp"), "", class);
+        if fx.is_null() {
+            continue;
+        }
+        let mut args = [m.type_object(fx)];
+        let Some(all) = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args) else { continue };
+        if all.is_null() {
+            continue;
+        }
+        let n = unsafe { *all.cast::<u8>().add(12).cast::<u32>() } as usize;
+        for i in 0..n {
+            let e = unsafe { *all.cast::<u8>().add(16).cast::<*mut std::ffi::c_void>().add(i) };
+            let mut off = false;
+            let mut a = [(&mut off as *mut bool).cast()];
+            m.invoke(m.method(beh, "set_enabled", 1), e, &mut a);
+        }
     }
     // debug: the cameras cleared to magenta (nothing drawn there) instead of their sky
     if std::env::var("WAL_MONSTEREYE_MAGENTA").is_ok_and(|v| v.trim() == "1") {
@@ -1196,6 +1202,32 @@ fn scene_probe() {
                 log!("monstereye probe:   {c:5} ({v:4} visible) {k}");
             }
         }
+    }
+    // the sky and fog the scene's triggers set
+    {
+        let rs = m.class(ue, "UnityEngine", "RenderSettings");
+        if std::env::var("WAL_MONSTEREYE_NO_FOG").is_ok_and(|v| v.trim() == "1") {
+            let mut off = false;
+            let mut a = [(&mut off as *mut bool).cast()];
+            m.invoke(m.method(rs, "set_fog", 1), std::ptr::null_mut(), &mut a);
+        }
+        let fc = call(rs, "get_fogColor", std::ptr::null_mut());
+        let fogc = if fc.is_null() { [0f32; 4] } else { unsafe { *fc.cast::<u8>().add(8).cast::<[f32; 4]>() } };
+        let mode = int(call(rs, "get_fogMode", std::ptr::null_mut()));
+        log!("monstereye probe: fog mode {mode} colour {fogc:?}");
+        let sky = call(rs, "get_skybox", std::ptr::null_mut());
+        let shader = if sky.is_null() { "-".to_string() } else {
+            let s = call(m.class(ue, "UnityEngine", "Material"), "get_shader", sky);
+            if s.is_null() { "<no shader>".into() } else { text(call(obj, "get_name", s)) }
+        };
+        log!(
+            "monstereye probe: skybox '{}' shader '{shader}' fog {} density {} start {} end {}",
+            if sky.is_null() { "-".into() } else { text(call(obj, "get_name", sky)) },
+            int(call(rs, "get_fog", std::ptr::null_mut())) & 0xff,
+            float(call(rs, "get_fogDensity", std::ptr::null_mut())),
+            float(call(rs, "get_fogStartDistance", std::ptr::null_mut())),
+            float(call(rs, "get_fogEndDistance", std::ptr::null_mut())),
+        );
     }
     // WAL_MONSTEREYE_PROBE_NAMES: the world positions of the objects with these names
     if let Ok(names) = std::env::var("WAL_MONSTEREYE_PROBE_NAMES") {

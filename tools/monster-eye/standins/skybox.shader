@@ -15,11 +15,11 @@ SubShader {
  ZWrite Off
  Fog { Mode Off }
  Color [_Tint]
- Pass { SetTexture [_FrontTex] { combine texture +- primary, texture * primary } }
- Pass { SetTexture [_BackTex] { combine texture +- primary, texture * primary } }
- Pass { SetTexture [_LeftTex] { combine texture +- primary, texture * primary } }
- Pass { SetTexture [_RightTex] { combine texture +- primary, texture * primary } }
- Pass { SetTexture [_UpTex] { combine texture +- primary, texture * primary } }
- Pass { SetTexture [_DownTex] { combine texture +- primary, texture * primary } }
+ Pass { SetTexture [_FrontTex] { combine texture * primary double, texture * primary } }
+ Pass { SetTexture [_BackTex] { combine texture * primary double, texture * primary } }
+ Pass { SetTexture [_LeftTex] { combine texture * primary double, texture * primary } }
+ Pass { SetTexture [_RightTex] { combine texture * primary double, texture * primary } }
+ Pass { SetTexture [_UpTex] { combine texture * primary double, texture * primary } }
+ Pass { SetTexture [_DownTex] { combine texture * primary double, texture * primary } }
 }
 }
