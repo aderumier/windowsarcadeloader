@@ -8614,47 +8614,60 @@ is not on the image. The playable copy is rebuilt from what is readable:
   - *HUD* (lost): the health bars, scores and sights are NGUI sprites from the encrypted
     atlases. The common crosshair option (`WAL_CROSSHAIR`, on) draws each gun's aim over the
     Direct3D 9 picture.
-  - *The heroes* (lost, rebuilt as textured mannequins: `lost-objects.tsv` sharedassets2 rows,
-    `BodyMesh()`, `HairMesh()`, `SheetTexture()`): Jack, Betty and Bruce's body, face and hair
-    meshes, their materials and every texture but Jack_Diffuse are in encrypted sharedassets2
-    (no partial decode); the Doctor (Stage 5's ending) is whole in encrypted sharedassets103.
-    Their skeletons, face rigs (`<name>Face:` markers, eyes, nose) and 250 animation clips are
-    readable in the levels, so the stand-ins move with the scenes. The only readable copies:
-    Jack_Diffuse (2048, sharedassets61) and Stage 3's punch QTE first person arms
-    (sharedassets61: Jack's left arm with its sleeve, watch and glove, on Jack_Diffuse, Betty's
-    right arm, its texture lost). The face meshes (`*Face:jntBipHeadPoint`) and Bruce's hat
-    and sunglasses have no copy. Each body (`body:<scene>:<object>:<options>`) is a mannequin
-    over the skeleton (rounded segments per bone, a head ball facing the face rig's nose
-    marker) with UVs by `layout`: `jack` maps the parts onto Jack_Diffuse's own atlas (the
-    striped vest round the torso, the trousers, the boots, the half face mirrored round the
-    head); `sheet` onto a generated 4x4 sheet of colours taken from a cabinet video (Betty: a
-    striped purple camisole, dark shorts, bare arms and legs; Bruce: a yellow shirt fading to
-    teal, olive shorts, a straw hat, `hat=1`). `arm=` grafts the readable arm in place of the
-    mannequin's: posed on the body's skeleton through its own bones by name, mirrored for the
-    other side (a Biped side's bone frame is the other's with local z negated), its shoulder
-    end left out (the first person rig holds its shoulders elsewhere: a flared collar);
-    `armuv=keep` keeps Jack's real UVs, Betty's take her skin. The hair meshes become a cap
-    over the head ball and Betty's ponytail and locks over their bones (`hair:`). The lost
-    character materials are `lit:<texture>@0.55` (the readable ones' tint; untinted drew twice
-    too bright). The faces (`face:<hero>` rows, `MonsterEyeFaces.cs`, data in
-    `hero-faces.tsv`) are head meshes made from each face rig: a cranium bent through the
-    rig's 51 markers, nose, eyes and jaw at rest (radial basis on directions), skinned to the
-    markers and the jaw, so the game's own face clips move the mouth, the brows and the
-    blinks; eyeballs under the eye joints, ears, Betty's sunglasses up on her head
-    (`glasses=up`) and Bruce's on his eyes (on `jntSunGlassRoot`), the hair caps cut at a
-    hairline round the face (`hairline=front,side,back`), Bruce's hat and short hair on the
-    head mesh. Jack's face is his readable atlas (a thin plate spline from the landmarks in
-    `hero-faces.tsv`). Betty's and Bruce's faces are painted at build time from frames of a
-    cabinet video (`photo` rows: time, landmarks, levels, masks), never stored in the repo:
-    `MONSTEREYE_VIDEO=/path/me2.mp4 tools/monster-eye/build.sh <game> <partials>` (ffmpeg and
-    ffprobe; the video's duration must match the `video duration` row). Each frame's affine
-    camera is fitted on its landmarks (plus a spline residual), each face texel takes the
-    frames' colours by how squarely they saw it, and the mirror side for what they did not.
-    The painted cells are kept in the game folder as `faces/Betty.png` and `faces/Bruce.png`
-    (256x256), which later builds read without the video; without either, their face cells
-    are plain skin. `mono MonsterEyeRebuild.exe --faces
-    <game> <tools folder> <out>` writes the head meshes as OBJ and the painted cells as PPM.
-    Not rebuilt: the real body shapes, Jack's backpack, the Doctor.
+  - *The heroes* (lost, rebuilt: `lost-objects.tsv` sharedassets2 rows, `BodyMesh()`,
+    `HairMesh()`, `MonsterEyeHeroes.cs`, data in `hero-bodies.tsv`): Jack, Betty and Bruce's
+    body, face and hair meshes, their materials and every texture but Jack_Diffuse are in
+    encrypted sharedassets2 (no partial decode); the Doctor (Stage 5's ending) is whole in
+    encrypted sharedassets103. Their skeletons, face rigs (`<name>Face:` markers, eyes, nose)
+    and 250 animation clips are readable in the levels, so the stand-ins move with the scenes.
+    The only readable copies: Jack_Diffuse (2048, sharedassets61) and Stage 3's punch QTE first
+    person arms (sharedassets61: Jack's left arm with its sleeve, watch and glove, on
+    Jack_Diffuse, Betty's right arm, its texture lost). The face meshes
+    (`*Face:jntBipHeadPoint`) and Bruce's hat and sunglasses have no copy, nor has any other
+    readable file a hero surface (the NPCs of sharedassets31 are other people on a 21-bone
+    rig). Each body (`body:<scene>:<object>:<options>`, `shape=<hero>`) is lofted over the
+    scene skeleton (`LoftBody()`): a torso of superellipse sections along pelvis, spines and
+    neck (the `torso` row: half widths, front and back depths at crotch, hips, waist, chest,
+    shoulders, shoulder tops and neck, in head-to-pelvis units; `bust`, `pecs`, `belly`), legs
+    and arms as tubes through their joints (`limbs` row: radii), shoes, Bruce's hands and
+    fingers, Jack's open shirt collar (`collar` row); rings skinned between their bones (Bruce's
+    calves and forearms are not renderer bones: the nearest one), the shoulders blended into the
+    clavicles and upper arms. `arm=` grafts the readable arm on a short stub: posed on the
+    body's skeleton through its own bones by name, mirrored for the other side (a Biped side's
+    bone frame is the other's with local z negated); `armuv=keep` keeps Jack's real UVs.
+    Textures `hero:<hero>[:<file>:<id>]` are painted by region (torso, arm, leg, shoe, hand,
+    collar, neck, face cells) from the `colours` row and the cabinet video: Jack's white shirt,
+    pinstriped dark vest with buttons and pockets, the bag strap across, belt, dark trousers,
+    boots and gloves (his texture 4096x2048: Jack_Diffuse decoded on the left for the grafted
+    arm and his face, `wide=1`, `hero-faces.tsv` `wide=2`); Betty's plum ribbed camisole with a
+    lace top edge and straps, dark shorts, knee boots; Bruce's yellow shirt open on the chest
+    with a palm print, camo cargo shorts, sandals, his straw hat woven (`hat=1`). Hair is strand
+    cards (`hair` row: `style=swept` Jack, `ponytail` Betty with her three hair chains,
+    `chaincards`, lengths, droop, sweep, fringe): ribbons rooted over the scalp above the
+    hairline in three layers, kept out of the head, on an alpha-tested strands texture
+    (`strands:<base>/<light>/<dark>`, its mips keep the strands' alpha) through the cutout
+    stand-in shader (`shaded:179:...`, Cull Off); Bruce's short hair stays on his head mesh.
+    The faces (`face:<hero>` rows, `MonsterEyeFaces.cs`, data in `hero-faces.tsv`) are head
+    meshes made from each face rig: a cranium bent through the rig's 51 markers, nose, eyes and
+    jaw at rest (radial basis on directions; `smooth=` leaves markers out of the shape: Betty's
+    eyelid and cheek markers dug creases without the lost mesh), skinned to the markers and the
+    jaw, so the game's own face clips move the mouth, the brows and the blinks; eyeballs under
+    the eye joints, ears, Betty's sunglasses up on her head (`glasses=up`) and Bruce's on his
+    eyes (on `jntSunGlassRoot`), Bruce's hat and short hair on the head mesh. Jack's face is
+    his readable atlas (a thin plate spline from the landmarks in `hero-faces.tsv`). Betty's
+    and Bruce's faces are painted at build time from frames of a cabinet video (`photo` rows:
+    time, landmarks, levels, masks), never stored in the repo: `MONSTEREYE_VIDEO=/path/me2.mp4
+    tools/monster-eye/build.sh <game> <partials>` (ffmpeg and ffprobe; the video's duration
+    must match the `video duration` row). Each frame's affine camera is fitted on its landmarks
+    (plus a spline residual), each face texel takes the frames' colours by how squarely they
+    saw it, and the mirror side for what they did not. The painted cells (512x512, the `uv
+    cell range=` of the head they cover) are kept in the game folder as `faces/Betty-512.png`
+    and `faces/Bruce-512.png`, which later builds read without the video; without either,
+    their face cells are plain skin. `mono MonsterEyeRebuild.exe --faces <game> <tools folder>
+    <out>` writes the head meshes as OBJ and the painted cells as PPM, `--face <game> <tools
+    folder> <hero>` lists the face markers and their UVs, `--bones <game> <scene> <object>
+    <mesh>` a renderer's bones; `MONSTEREYE_PREVIEW=<folder>` writes every hero mesh as OBJ and
+    texture as PPM. Not rebuilt: the real body meshes, Jack's backpack, the Doctor.
   - *Recovered objects* (rebuild, `recovered-objects.tsv`, `build.sh`'s partials folder): a
     separate analysis of the disk image (no key: a dictionary of observed 16-byte blocks)
     made partial decodes of 25 encrypted asset files, each with a mask of its known blocks.

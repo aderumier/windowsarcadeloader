@@ -192,7 +192,8 @@ public static partial class MonsterEyeRebuild
         void Fit()
         {
             var values = new List<double>();
-            foreach (var n in SkinMarkers.OrderBy(n => n, StringComparer.Ordinal))
+            var smooth = Opt.ContainsKey("smooth") ? Opt["smooth"].Split(',') : new string[0];
+            foreach (var n in SkinMarkers.Where(n => !smooth.Contains(n)).OrderBy(n => n, StringComparer.Ordinal))
             {
                 var d = Sub(L[n], C); double l = Len(d); d = Scale(d, 1 / l);
                 dirs.Add(d); values.Add(Math.Log(l / Base(d)));
@@ -285,6 +286,7 @@ public static partial class MonsterEyeRebuild
         public double[] Ball;                // atlas: the eyeball picture (x, y, radius to the eye's side, px)
         public double[] Ear;                 // atlas: the ear picture (x, y, px per unit)
         public double Mirror;                // atlas: the face's middle column (px)
+        public double Wide = 1;              // atlas: the texture this many atlases wide (the atlas at its left)
 
         public static FaceUv Get(Face f)
         {
@@ -301,6 +303,7 @@ public static partial class MonsterEyeRebuild
             if (o.ContainsKey("ball")) uv.Ball = Nums(o["ball"]);
             if (o.ContainsKey("ear")) uv.Ear = Nums(o["ear"]);
             if (o.ContainsKey("mirror")) uv.Mirror = Num(o["mirror"]);
+            if (o.ContainsKey("wide")) uv.Wide = Num(o["wide"]);
             var src = new List<double[]>(); var px = new List<double>(); var py = new List<double>();
             foreach (var kv in o.Where(kv => kv.Key.StartsWith("@") || f.L.ContainsKey(kv.Key)))
             {
@@ -537,6 +540,8 @@ public static partial class MonsterEyeRebuild
         }
         worldNormals = worldNormals.Select(n => { double l = Len(n); return l > 0 ? Scale(n, 1 / l) : f.Z; }).ToList();
         var normals = worldNormals.Select(n => new[] { Dot(n, f.X), Dot(n, f.Y), Dot(n, f.Z) }).ToList();
+        // `wide=`: the atlas is the left part of a wider texture (Jack's: his painted sheet beside it)
+        if (uv.Wide != 1) uvs = uvs.Select(t => new[] { (float)(t[0] / uv.Wide), t[1] }).ToList();
         if (FacePreview != null) WriteObj(Path.Combine(FacePreview, hero + ".obj"), verts, normals, uvs, tris);
         var bones = rig.Bones;
         var worlds = bones.Select(rig.World).ToList();
@@ -572,7 +577,7 @@ public static partial class MonsterEyeRebuild
     static byte[] FacePhoto(string hero, int size, int[] skin)
     {
         string dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DataDir)), "faces");
-        string png = Path.Combine(dir, hero + ".png");
+        string png = Path.Combine(dir, hero + (size == 256 ? "" : "-" + size) + ".png");
         if (File.Exists(png))
             using (var b = new System.Drawing.Bitmap(png))
                 if (b.Width == size && b.Height == size)

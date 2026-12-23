@@ -1,0 +1,24 @@
+# Monster Eye 5D: the heroes' bodies, clothes and hair (MonsterEyeHeroes.cs; docs/IMPLEMENTATION.md, Monster Eye 5D, *The heroes*).
+# Their meshes and textures are lost (encrypted sharedassets2): the bodies are lofted over the scenes' skeletons,
+# after the cabinet videos (Jack: white shirt, grey pinstriped vest, the blue bag's strap; Betty: a plum ribbed
+# camisole, dark shorts, knee boots; Bruce: an open yellow shirt with a palm print, camouflage cargo shorts, sandals).
+# Lengths in units of the pelvis to head distance (U, about 0.6 m), the hair's in eye distances.
+# hero	key	fields
+#   torso	w=,f=,b=: half width, front and back depth at the crotch, hip, waist, chest, shoulder (w: from the
+#	upper arms' joints), shoulder top, neck; bust= pecs= belly=: the front's bumps
+#   limbs	arm=: shoulder, mid upper arm, elbow, mid forearm, wrist radii; leg=: hip, mid thigh, knee, calf, ankle; neck=
+#   collar	r= height= open=: a shirt collar round the neck's foot (Jack), open over `open` radians at the front
+#   colours	RRGGBB per painted part (HeroPaint), photo=1: the face cell from the cabinet video (FacePhoto)
+#   hair	style=swept|ponytail n= layers= len=front,side,back width= droop= crown= sweep= chains= ponytail= chaincards=
+Jack	torso	w=0.27,0.29,0.235,0.265,0,0.19,0.09	f=0.14,0.155,0.155,0.175,0.13,0.095,0.09	b=0.17,0.18,0.15,0.165,0.13,0.10,0.09	pecs=0.02
+Jack	limbs	arm=0.09,0.068,0.055,0.058,0.042	leg=0.14,0.118,0.085,0.09,0.055	neck=0.085
+Jack	collar	r=0.1	height=0.11	open=0.6
+Jack	colours	skin=A6755F	shirt=8C899F	vest=2E2E35	pinstripe=5C5C6E	button=141416	strap=2C3062	strapedge=4A5088	trousers=1E1C20	belt=121012	buckle=6A6A70	boot=141316	glove=141416
+Jack	hair	style=swept	n=260	layers=3	len=1.7,1.6,1.9	width=0.6	droop=0.7	frontdroop=0.35	lift=0.4	jitter=0.5	crown=-0.35,2.4,-1.4	sweep=1.0,-0.2,0.45
+Betty	torso	w=0.27,0.30,0.195,0.215,0,0.17,0.08	f=0.125,0.145,0.125,0.14,0.105,0.08,0.08	b=0.18,0.2,0.12,0.13,0.105,0.085,0.08	bust=0.085
+Betty	limbs	arm=0.06,0.06,0.047,0.05,0.036	leg=0.14,0.115,0.08,0.088,0.05	neck=0.075
+Betty	colours	skin=E8C0AA	top=6A3A6C	lace=8C5A8C	shorts=2C2834	boot=221E22	glasses=181616	hair=8E7448	photo=1
+Betty	hair	style=ponytail	n=260	layers=3	len=3.6,2.0,2.0	width=0.6	droop=0.5	chains=hair01,hair02,hair03	ponytail=hair01	chaincards=12	fringe=1.0,-0.55,0.15	lift=0.15
+Bruce	torso	w=0.29,0.31,0.27,0.30,0,0.21,0.10	f=0.16,0.18,0.20,0.205,0.15,0.11,0.10	b=0.18,0.19,0.165,0.18,0.15,0.115,0.10	pecs=0.04	belly=0.035
+Bruce	limbs	arm=0.09,0.085,0.065,0.072,0.05	leg=0.15,0.128,0.092,0.1,0.06	neck=0.1
+Bruce	colours	skin=B87C5A	shirt=D8AE3E	print=5C9CA4	frond=2F5A3A	printlight=A8D8E0	camo=5E7048	camo2=3E4E36	camo3=8E9A6A	sandal=6A4A2A	sole=3A2A1E	glasses=141414	band=2A2420	hat=D6C68E	hair=3A2C22	photo=1

@@ -1605,8 +1605,15 @@ public static partial class MonsterEyeRebuild
         var neckAt = pos[neck >= 0 ? neck : head];
         Func<double[], double> torsoT = v => Dot(Sub(v, pos[pelvis]), Sub(neckAt, pos[pelvis])) / Dot(Sub(neckAt, pos[pelvis]), Sub(neckAt, pos[pelvis]));
         bool arms = opt.ContainsKey("arm");
+        // `wide=1`: the texture is a readable atlas (left) beside the painted sheet (right)
+        bool wide = opt.ContainsKey("wide");
+        Func<float[], float[]> sheetUv = uv => wide ? new[] { 0.5f + uv[0] / 2, uv[1] } : uv;
         var walk = new Stack<long>();
-        walk.Push(bones[pelvis]);
+        if (opt.ContainsKey("shape"))
+            // `shape=<hero>`: the lofted body of hero-bodies.tsv (MonsterEyeHeroes.cs)
+            LoftBody(rig, opt["shape"], arms, new MeshLists { V = verts, N = normals, UV = uvs, T = tris, BI = skinIndex, BW = skinWeight }, sheetUv);
+        else
+            walk.Push(bones[pelvis]);
         while (walk.Count > 0)
         {
             long t = walk.Pop();
@@ -1723,7 +1730,8 @@ public static partial class MonsterEyeRebuild
                     }
                     verts.Add(p);
                     normals.Add(Len(n) > 0 ? Scale(n, 1 / Len(n)) : new double[] { 0, 1, 0 });
-                    uvs.Add(keepUv ? source.UV[i] : PartUv(layout, "hand", 0, 0.5));
+                    uvs.Add(keepUv ? (wide ? new[] { source.UV[i][0] / 2, source.UV[i][1] } : source.UV[i])
+                        : opt.ContainsKey("shape") ? sheetUv(RegionUv("neck", 0, 0.5)) : PartUv(layout, "hand", 0, 0.5));
                     skinIndex.Add(source.BoneIndex[i].Select((k, j) => source.Weight[i][j] > 0 ? target[k] : 0).ToArray());
                     skinWeight.Add(source.Weight[i]);
                 }
@@ -1780,8 +1788,15 @@ public static partial class MonsterEyeRebuild
         if (headBone < 0) headBone = 0;
         var verts = new List<double[]>(); var normals = new List<double[]>(); var uvs = new List<float[]>(); var tris = new List<int>();
         var skinIndex = new List<int[]>(); var skinWeight = new List<float[]>();
+        bool cards = faceHero != null && BodyRow(faceHero, "hair").Count > 0;
         if (faceHero != null)
-            FaceCap(Face.Get(folder, faceHero), headBone, verts, normals, uvs, tris, skinIndex, skinWeight);
+            FaceCap(Face.Get(folder, faceHero), headBone, verts, normals, uvs, tris, skinIndex, skinWeight, cards ? StrandCapUv : null);
+        if (cards)
+        {
+            // strand cards (MonsterEyeHeroes.cs, hero-bodies.tsv), the hair bones' locks among them
+            HairCards(Face.Get(folder, faceHero), faceHero, rig, new MeshLists { V = verts, N = normals, UV = uvs, T = tris, BI = skinIndex, BW = skinWeight }, headBone);
+            return SkinnedMeshBytes(folder, name, bones, worlds, rendererWorld, verts, normals, uvs, skinIndex, skinWeight, tris, objectName + " " + scene, height);
+        }
         else
         {
             // the cap: a ball a little larger than the head's, cut below a line from the brow to the nape
@@ -1914,6 +1929,7 @@ public static partial class MonsterEyeRebuild
         aabb(m);
         m.Int(BitConverter.ToInt32(tail, tail.Length - 4));
         Console.WriteLine("{0}: {1} vertices over {2} bones ({3} m tall, {4})", name, verts.Count, bones.Count, height.ToString("0.00"), what);
+        if (HeroPreview != null) WriteObj(Path.Combine(HeroPreview, name + ".obj"), verts, normals, uvs, tris);
         return m.Bytes();
     }
 
@@ -1953,6 +1969,10 @@ public static partial class MonsterEyeRebuild
             return SkyTexture(name, standIn.Substring(4));
         if (standIn.StartsWith("sheet:"))
             return SheetTexture(name, standIn.Substring(6));
+        if (standIn.StartsWith("hero:"))
+            return HeroTexture(folder, name, standIn.Substring(5));
+        if (standIn.StartsWith("strands:"))
+            return StrandTexture(name, standIn.Substring(8));
         if (standIn.StartsWith("uv:"))
             return UvTexture(name, standIn.Substring(3));
         if (standIn.StartsWith("leaves:"))
@@ -2694,6 +2714,10 @@ public static partial class MonsterEyeRebuild
         }
         if (args.Length == 4 && args[0] == "--faces")
             return FacePreviews(args[1], args[2], args[3]);
+        if (args.Length == 4 && args[0] == "--face")
+            return DumpFace(args[1], args[2], args[3]);
+        if (args.Length == 5 && args[0] == "--bones")
+            return DumpBones(args[1], args[2], args[3], long.Parse(args[4]));
         if (args.Length != 6 && args.Length != 8)
         {
             Console.Error.WriteLine("usage: MonsterEyeRebuild <game folder> <monoscripts.tsv> <shaders folder> <lost-objects.tsv> <standins folder> <damaged-objects.tsv> [<recovered-objects.tsv> <partials folder>]");
