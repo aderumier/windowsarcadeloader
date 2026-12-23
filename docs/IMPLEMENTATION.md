@@ -8889,8 +8889,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
     to 15 s, biting (`_FlockAttackPlayer`, the boids' S_Bite / S_Gnaw attacks), started by the
     lap camera's `_ActiveCombatPath` events. The boids' clip is a `still:600` row: a clip whose
     curves are on a child no object has, so it lasts without moving the boid (the Flock steers
-    its rigidbody). The 04-4 claw loop's camera looks 4.5 m lower than first drawn, level as
-    on the cabinet (the deck's ceiling filled half the screen). The loop itself was right: it
+    its rigidbody). The 04-4 claw loop's camera keeps its upward look: aimed 4.5 m lower (level,
+    as on the cabinet) it showed mostly floor and the claws' rings at the screen's top edge or
+    above it, so claw 3 could not be broken and the loop never ended. The loop itself was right: it
     repeats (`07_GoTo04-4_battle_LoopAtk`) until claw 3's groups (Wp1's group_3, then Wp2's
     group_4 by `loopcounter`) are broken (`14_WP_broken_Claw3` sets `outloopcondition`), and
     each pass swipes at the players. The lap also starts twelve single bats (Path5_04_Bat01-12,
