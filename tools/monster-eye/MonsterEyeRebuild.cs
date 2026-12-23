@@ -449,7 +449,7 @@ public static partial class MonsterEyeRebuild
             // the materials' shader: a path ID no file references (max + 1 was a lost mesh's ID
             // in sharedassets25 and 125: MeshFilters linked their renderers into a shader, a crash)
             const long hidden = int.MaxValue, lit = int.MaxValue - 1, sky = int.MaxValue - 2;
-            int litMaterials = 0, skyMaterials = 0;
+            int litMaterials = 0, skyMaterials = 0, shadedMaterials = 0;
             // a sky material's faces (path IDs below its shader's), in m_TexEnvs' order (by name)
             string[] faces = { "back", "down", "front", "left", "right", "up" };
             int shaders = 0, materials = 0, textures = 0, meshes = 0;
@@ -493,6 +493,21 @@ public static partial class MonsterEyeRebuild
                         .Int(0).Int(1).Str("_Color").Float(grey).Float(grey).Float(grey).Float(1).Bytes();
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
                     litMaterials++;
+                }
+                else if (c[2] == "material" && c[3].StartsWith("shaded:"))
+                {
+                    // Material: name, a shader of this file (a stand-in shader row), keywords, render
+                    // queue, _MainTex (a texture of this file), _Cutoff, _Color
+                    // (`shaded:<shader path id>:<texture path id>:<RRGGBB colour>:<cutoff>`: the
+                    // lost foliage materials, on their readable sibling's shader and tint)
+                    var s_ = c[3].Substring(7).Split(':');
+                    var rgb = Rgb(s_[2]);
+                    var data = new Writer().Str(c[4].Length > 0 ? c[4] : "Lost").Int(0).Int(int.Parse(s_[0])).Int(0).Int(-1)
+                        .Int(1).Str("_MainTex").Int(0).Int(int.Parse(s_[1])).Float(1).Float(1).Float(0).Float(0)
+                        .Int(1).Str("_Cutoff").Float(F(s_[3]))
+                        .Int(1).Str("_Color").Float(rgb[0] / 255f).Float(rgb[1] / 255f).Float(rgb[2] / 255f).Float(1).Bytes();
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
+                    shadedMaterials++;
                 }
                 else if (c[2] == "cubemap")
                 {
@@ -569,7 +584,8 @@ public static partial class MonsterEyeRebuild
                 file.Objects.Add(new SerializedFile.Obj { PathId = lit, TypeId = ShaderClass, ClassId = ShaderClass, Data = shader(name, template("surface", name)) });
                 materials += litMaterials;
             }
-            if (materials - litMaterials - skyMaterials > 0)
+            materials += shadedMaterials;
+            if (materials - litMaterials - skyMaterials - shadedMaterials > 0)
             {
                 const string name = "Hidden/MonsterEye/Lost material";
                 file.Objects.Add(new SerializedFile.Obj { PathId = hidden, TypeId = ShaderClass, ClassId = ShaderClass, Data = shader(name, template("invisible", name)) });
@@ -1910,7 +1926,8 @@ public static partial class MonsterEyeRebuild
         return d.Skip(at).ToArray();
     }
 
-    /// A lost texture's stand-in: `dot` (DotTexture), `smoke` (SmokeTexture), `color:RRGGBB` (a plain opaque colour) or
+    /// A lost texture's stand-in: `dot` (DotTexture), `smoke` (SmokeTexture), `uv:` (UvTexture), `leaves:`
+    /// (LeavesTexture), `color:RRGGBB` (a plain opaque colour), `color:RRGGBBAA` or
     /// `<file>:<path id>`, a readable copy of the same picture (its data, under the lost name).
     static byte[] StandInTexture(string folder, string standIn, string name)
     {
@@ -1922,14 +1939,20 @@ public static partial class MonsterEyeRebuild
             return SkyTexture(name, standIn.Substring(4));
         if (standIn.StartsWith("sheet:"))
             return SheetTexture(name, standIn.Substring(6));
+        if (standIn.StartsWith("uv:"))
+            return UvTexture(name, standIn.Substring(3));
+        if (standIn.StartsWith("leaves:"))
+            return LeavesTexture(name, standIn.Substring(7));
         if (standIn.StartsWith("color:"))
         {
-            int rgb = Convert.ToInt32(standIn.Substring(6), 16);
+            // RRGGBB, or RRGGBBAA (a flat normal map: 8080FF80, x and y in alpha and green)
+            string hex = standIn.Substring(6);
+            uint rgba = Convert.ToUInt32(hex.Length == 8 ? hex : hex + "FF", 16);
             const int size = 8;
             var pixels = new byte[size * size * 4];
             for (int i = 0; i < pixels.Length; i += 4)
             {
-                pixels[i] = (byte)(rgb >> 16); pixels[i + 1] = (byte)(rgb >> 8); pixels[i + 2] = (byte)rgb; pixels[i + 3] = 255;
+                pixels[i] = (byte)(rgba >> 24); pixels[i + 1] = (byte)(rgba >> 16); pixels[i + 2] = (byte)(rgba >> 8); pixels[i + 3] = (byte)rgba;
             }
             return Texture(name, size, pixels, 0);
         }
@@ -2068,6 +2091,191 @@ public static partial class MonsterEyeRebuild
                 pixels[i + 3] = (byte)Math.Round(255 * 0.08 * a);
             }
         return Texture(name, size, pixels, 1);
+    }
+
+    /// Hashed value noise in [0, 1] (bilinear, smooth-stepped) and its 4-octave sum, for the
+    /// generated textures below: (x, y) in noise cells, `seed` a different field.
+    static double ValueNoise(double x, double y, int seed)
+    {
+        Func<int, int, double> hash = (i, j) =>
+        {
+            uint h = (uint)(i * 374761393 + j * 668265263 + seed * 1274126177);
+            h = (h ^ (h >> 13)) * 1274126177;
+            return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0;
+        };
+        int x0 = (int)Math.Floor(x), y0 = (int)Math.Floor(y);
+        double u = x - x0, v = y - y0;
+        u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+        return hash(x0, y0) * (1 - u) * (1 - v) + hash(x0 + 1, y0) * u * (1 - v)
+            + hash(x0, y0 + 1) * (1 - u) * v + hash(x0 + 1, y0 + 1) * u * v;
+    }
+
+    static double Fbm(double x, double y, int seed)
+    {
+        double sum = 0, amp = 0.5, total = 0;
+        for (int o = 0; o < 4; o++, amp *= 0.5, x *= 2.03, y *= 2.03)
+        {
+            sum += amp * ValueNoise(x, y, seed + o);
+            total += amp;
+        }
+        return sum / total;
+    }
+
+    static int[] Rgb(string hex)
+    {
+        int c = Convert.ToInt32(hex, 16);
+        return new[] { c >> 16 & 255, c >> 8 & 255, c & 255 };
+    }
+
+    /// A lost atlas's stand-in drawn by UV regions (`uv:<size>:<base RRGGBB>;<u0>,<v0>,<u1>,<v1>=<pattern>;...`,
+    /// v up as the meshes' UVs, later regions over earlier ones; a region with r<radius> after
+    /// its rectangle: only the disc of that radius around (u0, v1), a parasol's quarter canopy).
+    /// Patterns: `RRGGBB` (plain), `noise:A/B/<cells per UV unit>` (stone, wood: a smooth mix of
+    /// two colours), `grass:A/B/<cells>` (the smooth mix speckled pixel by pixel: blades and
+    /// leaves seen from above), `checker:A/B/<cells>` (a check of two colours, squares of
+    /// 1/<cells> UV), `stripes:A/B/<cells>` (diagonal bands). The lost prop atlas of the
+    /// cafe chairs, tables, red-checkered parasols, planters and kiosk (sharedassets27:47).
+    static byte[] UvTexture(string name, string spec)
+    {
+        var parts = spec.Split(';');
+        var head = parts[0].Split(':');
+        int size = int.Parse(head[0]);
+        var pixels = new byte[size * size * 4];
+        var base_ = Rgb(head[1]);
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = (byte)base_[0]; pixels[i + 1] = (byte)base_[1]; pixels[i + 2] = (byte)base_[2]; pixels[i + 3] = 255;
+        }
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        int seed = 0;
+        foreach (string region in parts.Skip(1))
+        {
+            seed++;
+            int eq = region.IndexOf('=');
+            var rect = region.Substring(0, eq).Split(',');
+            double u0 = double.Parse(rect[0], inv), v0 = double.Parse(rect[1], inv), u1 = double.Parse(rect[2], inv);
+            double v1 = double.Parse(rect[3], inv), radius = rect.Length > 4 ? double.Parse(rect[4].Substring(1), inv) : 0;
+            var pattern = region.Substring(eq + 1).Split(':');
+            var args = pattern.Length > 1 ? pattern[1].Split('/') : new[] { pattern[0] };
+            var a = Rgb(args[0]);
+            var b = args.Length > 1 ? Rgb(args[1]) : a;
+            double cells = args.Length > 2 ? double.Parse(args[2], inv) : 1;
+            for (int y = (int)Math.Floor(v0 * size); y < Math.Ceiling(v1 * size); y++)
+                for (int x = (int)Math.Floor(u0 * size); x < Math.Ceiling(u1 * size); x++)
+                {
+                    if (x < 0 || y < 0 || x >= size || y >= size)
+                        continue;
+                    double u = (x + 0.5) / size, v = (y + 0.5) / size;
+                    if (radius > 0 && (u - u0) * (u - u0) + (v - v1) * (v - v1) > radius * radius)
+                        continue;
+                    double t;
+                    switch (pattern[0])
+                    {
+                        case "noise": t = Fbm(u * cells, v * cells, seed * 16); break;
+                        case "grass":
+                            t = 0.45 * Fbm(u * cells, v * cells, seed * 16) + 0.55 * ValueNoise(x * 0.9, y * 0.9, seed * 16 + 8);
+                            t = t * t * (3 - 2 * t);
+                            break;
+                        case "checker": t = ((int)Math.Floor((u - u0) * cells) + (int)Math.Floor((v1 - v) * cells)) & 1; break;
+                        case "stripes": t = (int)Math.Floor((u + v) * cells) & 1; break;
+                        default: t = 0; break;
+                    }
+                    int i = (y * size + x) * 4;
+                    for (int k = 0; k < 3; k++)
+                        pixels[i + k] = (byte)Math.Round(a[k] + (b[k] - a[k]) * t);
+                }
+        }
+        return Texture(name, size, pixels, 0);
+    }
+
+    /// A lost foliage atlas's stand-in, alpha-tested (`leaves:<size>:<dark RRGGBB>/<light RRGGBB>:<patches per UV unit>/<cover>;<u0>,<v0>,<u1>,<v1>;...`):
+    /// small overlapping leaves of greens between the two colours in ivy patches over the
+    /// texture (the vines' strips: smooth noise over 1 - <cover>, the strips' planes otherwise
+    /// drew as solid green walls), and in each rectangle a shrub's side view, full (a card of
+    /// the planters' crossed-card bushes, L4_TreeB001: its foot at v0, a ragged dome to v1).
+    /// The lost texture of the Stage 4-1 bushes and vines (sharedassets26:64).
+    static byte[] LeavesTexture(string name, string spec)
+    {
+        var parts = spec.Split(';');
+        var head = parts[0].Split(':');
+        int size = int.Parse(head[0]);
+        var colours = head[1].Split('/');
+        int[] dark = Rgb(colours[0]), light = Rgb(colours[1]);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var patches = head[2].Split('/');
+        double patchCells = double.Parse(patches[0], inv), cover = double.Parse(patches[1], inv);
+        var bushes = parts.Skip(1).Select(r => r.Split(',').Select(s => double.Parse(s, inv)).ToArray()).ToList();
+        var pixels = new byte[size * size * 4];
+        Func<int, int, int, double> hash = (i, j, k) =>
+        {
+            uint h = (uint)(i * 374761393 + j * 668265263 + k * 1274126177 + 977);
+            h = (h ^ (h >> 13)) * 1274126177;
+            return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0;
+        };
+        // the bush rectangle a point is on (-1: none), and whether it is in the shrub's ragged
+        // dome there (full width at the foot)
+        Func<double, double, int> rectAt = (u, v) =>
+            bushes.FindIndex(r => u >= r[0] && u <= r[2] && v >= r[1] && v <= r[3]);
+        Func<int, double, double, bool> inDome = (b, u, v) =>
+        {
+            var r = bushes[b];
+            double s = (u - r[0]) / (r[2] - r[0]) * 2 - 1, t = (v - r[1]) / (r[3] - r[1]);
+            double edge = Math.Sqrt(Math.Max(0, 1 - s * s)) * (0.78 + 0.22 * Fbm(s * 3 + 7, 0.5, 31 + b));
+            return t < 0.2 + 0.75 * edge && Math.Abs(s) < 0.94;
+        };
+        // leaves: per cell of `cell` pixels, `per` leaves (ellipses, a random angle and shade);
+        // a pixel takes the last leaf over it (the cells and leaves in a fixed order). On a
+        // bush's rectangle only the leaves centred in its dome, off it only the leaves centred
+        // off every rectangle: the shrub's outline made of whole leaves, the cards' edges clean.
+        const int cell = 8, per = 3;
+        const double length = 6.0, width = 2.6;
+        int grid = size / cell;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double shade = -1, best = -1;
+                int here = rectAt((x + 0.5) / size, (y + 0.5) / size);
+                int cx = x / cell, cy = y / cell;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        for (int k = 0; k < per; k++)
+                        {
+                            int gx = ((cx + dx) % grid + grid) % grid, gy = ((cy + dy) % grid + grid) % grid;
+                            double lx = (cx + dx + hash(gx, gy, k * 4)) * cell, ly = (cy + dy + hash(gx, gy, k * 4 + 1)) * cell;
+                            int on = rectAt(lx / size, ly / size);
+                            if (on != here || on >= 0 && !inDome(on, lx / size, ly / size)
+                                || on < 0 && Fbm(lx / size * patchCells, ly / size * patchCells, 41) < 1 - cover)
+                                continue;
+                            double ang = hash(gx, gy, k * 4 + 2) * Math.PI;
+                            double px = x + 0.5 - lx, py = y + 0.5 - ly;
+                            double along = px * Math.Cos(ang) + py * Math.Sin(ang), across = -px * Math.Sin(ang) + py * Math.Cos(ang);
+                            double r = along * along / (length * length) + across * across / (width * width);
+                            double order = hash(gx, gy, k * 4 + 3);
+                            if (r < 1 && order > best)
+                            {
+                                best = order;
+                                // lighter at the leaf's middle rib, a random shade per leaf
+                                shade = Math.Min(1, 0.15 + 0.85 * order * (0.8 + 0.2 * (1 - Math.Abs(across) / width)));
+                                if (on >= 0)
+                                {
+                                    // a shrub: darker inside, toward its foot
+                                    var b = bushes[on];
+                                    shade *= 0.5 + 0.5 * (ly / size - b[1]) / (b[3] - b[1]);
+                                }
+                            }
+                        }
+                int i = (y * size + x) * 4;
+                if (shade < 0)
+                {
+                    // the colour of the leaves around (bilinear filtering at the cut's edge)
+                    pixels[i] = (byte)dark[0]; pixels[i + 1] = (byte)dark[1]; pixels[i + 2] = (byte)dark[2];
+                    continue;
+                }
+                for (int k = 0; k < 3; k++)
+                    pixels[i + k] = (byte)Math.Round(dark[k] + (light[k] - dark[k]) * shade);
+                pixels[i + 3] = 255;
+            }
+        return Texture(name, size, pixels, 0);
     }
 
     static byte[] Texture(string name, int size, byte[] pixels, int wrap)
