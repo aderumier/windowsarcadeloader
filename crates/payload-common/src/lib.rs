@@ -332,6 +332,8 @@ pub fn start(name: &'static str) {
             drive::init_drives();
             // before the X11 driver starts (its first window or screen query)
             desktop::unmanaged();
+            // native Windows: the screen's real size, not the one display scaling makes up
+            desktop::dpi_aware();
             crash::dump_threads_at();
             #[cfg(target_arch = "x86_64")]
             crash::hw_breaks();

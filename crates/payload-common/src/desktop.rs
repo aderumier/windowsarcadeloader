@@ -1075,3 +1075,36 @@ mod unity_placeholder_tests {
         assert!(!crate::window::unity_first_window(&name_a, 180, 135));
     }
 }
+
+/// Native Windows: the game marked DPI aware (per monitor, else system), before its first
+/// window. A game without the manifest entry (Unity 4: Monster Eye 5D) sees a display scaled
+/// to 150% as a smaller screen (1920x1200 as 1280x800): its window, sized from
+/// `GetSystemMetrics`, covered two thirds of the screen. `WAL_DPI_AWARE=0`: left as it is.
+pub fn dpi_aware() {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress, LoadLibraryA};
+    if crate::registry::under_wine() || std::env::var("WAL_DPI_AWARE").is_ok_and(|v| v.trim() == "0") {
+        return;
+    }
+    unsafe {
+        let mut user32 = GetModuleHandleA(c"user32.dll".as_ptr().cast());
+        if user32.is_null() {
+            user32 = LoadLibraryA(c"user32.dll".as_ptr().cast());
+        }
+        if user32.is_null() {
+            return;
+        }
+        // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (Windows 10 1703)
+        if let Some(f) = GetProcAddress(user32, c"SetProcessDpiAwarenessContext".as_ptr().cast()) {
+            let f: unsafe extern "system" fn(isize) -> i32 = std::mem::transmute(f);
+            if f(-4) != 0 {
+                log!("desktop: DPI aware (per monitor)");
+                return;
+            }
+        }
+        if let Some(f) = GetProcAddress(user32, c"SetProcessDPIAware".as_ptr().cast()) {
+            let f: unsafe extern "system" fn() -> i32 = std::mem::transmute(f);
+            let ok = f() != 0;
+            log!("desktop: DPI aware (system) {}", if ok { "set" } else { "not set" });
+        }
+    }
+}

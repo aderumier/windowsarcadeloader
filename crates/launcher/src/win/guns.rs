@@ -323,7 +323,7 @@ pub fn start(
         }
     } else {
         let mut mice = 0;
-        let read: Vec<&Device> = all
+        let mut read: Vec<&Device> = all
             .iter()
             .filter(|d| {
                 let take = d.gun || (use_mice && (max_mice == 0 || mice < max_mice));
@@ -331,6 +331,9 @@ pub fn start(
                 take
             })
             .collect();
+        // without a priority list: the guns first, then the mice (as on Linux), each in the
+        // system's order (stable)
+        read.sort_by_key(|d| !d.gun);
         let keyed: Vec<_> = read.iter().enumerate().map(|(i, d)| players::Device { key: i, guid: d.id.clone(), path: None }).collect();
         for i in players::order(&keyed, priority, &[]).into_iter().take(MAX_PLAYERS) {
             let d = read[i];
