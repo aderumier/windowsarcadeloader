@@ -8943,7 +8943,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
   - *Stage 3* (cabinet video 8:45-15:30; camera clips in the stand-in sharedassets126, cut 07's
     scene clips in sharedassets67): Cut01's shot 6-2 (the train carried on for 2.3 s); Cut02's
     camera (the rhino beetle on the train: it started the boss and the boulders, without it the
-    cut ended at once; like every rebuilt camera clip it holds the battle cameras' 40° field of
+    cut ended at once; it rides the last wagon, where the boulders' paths end at their attack,
+    and turns from the beetle to the three boulders' centre from 10.3 to 12 s, at most 62° up:
+    they fall almost straight down, their rings off screen when it looked elsewhere; like every rebuilt camera clip it holds the battle cameras' 40° field of
     view: without it the camera kept Cut01's second shot's 7.6° zoom when the opening was skipped,
     the beetle filling the screen); Cut03-2's punch QTE (`S3_C03-2_QTE01`, success and failure branches
     with their `_QTEHurt`); Cut05's first clip (sharedassets126:8, 3 s: the stag beetle's
