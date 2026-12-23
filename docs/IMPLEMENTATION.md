@@ -8760,6 +8760,22 @@ is not on the image. The playable copy is rebuilt from what is readable:
     with their attacks, the camera on the car turning to the attacker); Cut08's first shot;
     Cut09's first clip (5.47 s, where `Trigger_Camera3_09_battle` sets the beetles' paths when
     `cam3_09_battle_1` starts). Headless auto-aim: the stage plays to the end.
+  - *Stage 5's 300X boss* (cuts 09, 13, 15, 16): its mesh (sharedassets101:34) was lost, the
+    boss invisible (its weak points alone on the picture). The boss has three copies of one rig
+    and mesh, 100X, 150X and 300X: the same vertices, the bind poses 1.5 and 3 times the
+    100X's (every entry but the bottom row). The stand-in (lost-objects.tsv kind `mesh`,
+    `scaled:sharedassets102.assets:30*2`, `ScaledMesh()`) is the 150X mesh with its bind poses
+    doubled. Its own body clips (sharedassets101) were lost too: `copy:<file>:<path id>*2`
+    rows of lost-clips.tsv (`ScaledClip()`) write cut 04's 150X clips at twice their size
+    (positions and their slopes; the 300X rig is the 150X's doubled) into sharedassets109.
+    Cut09 (the helicopter fight's first part, video 38:46-39:50): its boss path was lost; the
+    rebuilt one keeps the boss on the camera's look (the bitten, clawed or tail bone 30-38 m
+    ahead in an attack, 55-70 m between them, the head toward the camera, the feet not below
+    the street), its six attacks (`cut09_atk01_bite`, `02_tail`, `03_claw`, `04_claw`,
+    `05_bite`, `06_bite` with their `V_cut09_*` attacks) open in the camera's slow-downs
+    (`_SetGamePlaySpeed` at 6.48, 19.5, 31.5, 35, 44.33 s, the bullet time of
+    `cut09_atk03_claw_slowmotion` at 28.67 s), in clip time (a slow-down slows the clips).
+    The fighters' and helicopter's paths (sharedassets109:15-21) are not rebuilt.
   - *Stage 4-1 boss loop* (`tools/monster-eye/patches.tsv`, `Patches()`, the last rebuild step:
     bytes of readable objects, each row checked against the old bytes): cut 22's camera loops
     44 -> 36 s for the final attack, `Trigger01_If_Final_Atk_Faild_TryAgain` should rewind the

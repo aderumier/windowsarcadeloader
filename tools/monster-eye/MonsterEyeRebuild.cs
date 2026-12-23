@@ -507,6 +507,11 @@ public static class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = TextureClass, ClassId = TextureClass, Data = StandInTexture(folder, c[3], c[4]) });
                     textures++;
                 }
+                else if (c[2] == "mesh" && c[3].StartsWith("scaled:"))
+                {
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = ScaledMesh(folder, c[3].Substring(7), c[4]) });
+                    meshes++;
+                }
                 else if (c[2] == "mesh" && c[3].StartsWith("body:"))
                 {
                     string[] at = c[3].Split(':');
@@ -569,12 +574,93 @@ public static class MonsterEyeRebuild
             {
                 long id = long.Parse(c[1]);
                 file.Objects.RemoveAll(o => o.PathId == id);
-                file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = AnimationClipClass, ClassId = AnimationClipClass, Data = PathClip(file, c[2], c[3], c.Length > 4 ? c[4] : "") });
+                var data = c[3].StartsWith("copy:")
+                    ? ScaledClip(folder, c[3].Substring(5), c[2], c.Length > 4 ? c[4] : "")
+                    : PathClip(file, c[2], c[3], c.Length > 4 ? c[4] : "");
+                file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = AnimationClipClass, ClassId = AnimationClipClass, Data = data });
             }
             file.Objects.Sort((a, b) => a.PathId.CompareTo(b.PathId));
             Replace(path, p => File.WriteAllBytes(p, file.Write()));
             Console.WriteLine("{0}: {1} path clips", group.Key, group.Count());
         }
+    }
+
+    /// A readable object's bytes: `spec` is `<file>:<path id>*<scale>`; the scale parsed out.
+    static byte[] ReadableObject(string folder, string spec, short classId, out float scale)
+    {
+        int star = spec.IndexOf('*'), colon = spec.IndexOf(':');
+        if (star < 0 || colon < 0 || colon > star)
+            throw new InvalidDataException(spec + ": not <file>:<path id>*<scale>");
+        scale = F(spec.Substring(star + 1));
+        long from = long.Parse(spec.Substring(colon + 1, star - colon - 1));
+        var objects = SerializedFile.Read(Path.Combine(folder, spec.Substring(0, colon))).Objects.Where(o => o.PathId == from).ToList();
+        if (objects.Count != 1 || objects[0].ClassId != classId)
+            throw new InvalidDataException(spec + ": not one object of class " + classId + " (" + string.Join(", ", objects.Select(o => o.ClassId + "/" + o.TypeId)) + ")");
+        return objects[0].Data;
+    }
+
+    /// A readable legacy clip under another name, its position curves (values and slopes)
+    /// scaled: a body clip of a smaller copy of a monster's rig on the bigger one (Stage 5's
+    /// 150X boss clips on the 300X boss, whose own were lost). Rotations, scales, float curves
+    /// and events stay the source's.
+    static byte[] ScaledClip(string folder, string spec, string name, string events)
+    {
+        if (events.Trim().Length > 0)
+            throw new InvalidDataException(name + ": a copied clip keeps its source's events");
+        float scale;
+        var d = ReadableObject(folder, spec, AnimationClipClass, out scale);
+        int p = 0;
+        Func<int> i32 = () => { int v = BitConverter.ToInt32(d, p); p += 4; return v; };
+        Action str = () => { int n = i32(); p += (n + 3) / 4 * 4; };
+        str();
+        int body = p;
+        p += 4 + 4;   // m_AnimationType, m_Compressed, m_UseHighQualityCurve, align
+        for (int c = 0, n = i32(); c < n; c++) { int keys = i32(); p += keys * 13 * 4 + 8; str(); }
+        if (i32() != 0)
+            throw new InvalidDataException(spec + ": compressed rotation curves");
+        var copy = (byte[])d.Clone();
+        for (int c = 0, n = i32(); c < n; c++)
+        {
+            int keys = i32();
+            for (int k = 0; k < keys; k++, p += 40)
+                for (int f = 1; f < 10; f++)
+                    Array.Copy(BitConverter.GetBytes(BitConverter.ToSingle(d, p + 4 * f) * scale), 0, copy, p + 4 * f, 4);
+            p += 8; str();
+        }
+        return new Writer().Str(name).Raw(copy.Skip(body).ToArray()).Bytes();
+    }
+
+    /// A lost skinned mesh's stand-in: a readable mesh with the same vertices for a smaller copy
+    /// of the rig, its bind poses scaled (the boss's 100X, 150X and 300X meshes differ only so:
+    /// 150X's are 1.5 times 100X's, every entry but the bottom row).
+    static byte[] ScaledMesh(string folder, string spec, string name)
+    {
+        float scale;
+        var d = ReadableObject(folder, spec, MeshClass, out scale);
+        int p = 0;
+        Func<int> i32 = () => { int v = BitConverter.ToInt32(d, p); p += 4; return v; };
+        { int n = i32(); p += (n + 3) / 4 * 4; }
+        int body = p;
+        int subMeshes = i32();
+        p += subMeshes * 44;   // m_SubMeshes: first byte, index count, topology, first vertex, vertex count, AABB
+        for (int list = 0; list < 4; list++)   // m_Shapes: vertices, shapes, channels, full weights
+            if (i32() != 0)
+                throw new InvalidDataException(spec + ": blend shapes");
+        var copy = (byte[])d.Clone();
+        int bones = i32();
+        for (int b = 0; b < bones; b++, p += 64)
+        {
+            var m = Enumerable.Range(0, 16).Select(i => BitConverter.ToSingle(d, p + 4 * i)).ToArray();
+            // the bottom row (0 0 0 1): the last of each column (column-major) or the last four
+            bool columns = m[3] == 0 && m[7] == 0 && m[11] == 0 && m[15] == 1;
+            bool rows = m[12] == 0 && m[13] == 0 && m[14] == 0 && m[15] == 1;
+            if (!columns && !rows)
+                throw new InvalidDataException(spec + ": bind pose " + b + " not affine");
+            for (int i = 0; i < 16; i++)
+                if (columns ? i % 4 != 3 : i < 12)
+                    Array.Copy(BitConverter.GetBytes(m[i] * scale), 0, copy, p + 4 * i, 4);
+        }
+        return new Writer().Str(name).Raw(copy.Skip(body).ToArray()).Bytes();
     }
 
     static float F(string v) { return float.Parse(v, System.Globalization.CultureInfo.InvariantCulture); }
