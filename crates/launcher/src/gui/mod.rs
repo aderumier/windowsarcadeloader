@@ -308,7 +308,7 @@ impl App {
         #[cfg(windows)]
         let runtimes = {
             let dir = profiles.first().map_or_else(|| root.join("runtimes"), |(_, p)| p.path(std::path::Path::new("runtimes")));
-            runtimes::RuntimesWindow::new(dir, &profiles.iter().map(|(_, p)| p).collect::<Vec<_>>(), &ctx)
+            runtimes::RuntimesWindow::new(dir, &profiles.iter().map(|(_, p)| p).collect::<Vec<_>>())
         };
         drop(profiles);
         games.sort_by_key(|g| g.name.to_lowercase());

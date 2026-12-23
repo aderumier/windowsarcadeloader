@@ -1,7 +1,8 @@
 //! The runtimes window (Windows): the DLLs of the games' winetricks verbs that Windows lacks
 //! (`win/runtimes.rs`), downloaded from Microsoft into the loader's `runtimes` folder when the
-//! GUI starts, as the Linux GUI sets up its Wine prefixes: one progress bar per verb and
-//! architecture. A game started before the end fetches what it needs itself.
+//! GUI starts and the user accepts, as the Linux GUI sets up its Wine prefixes: one progress bar
+//! per verb and architecture. A game started before the end (or after a refusal) fetches what
+//! it needs itself.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -33,11 +34,13 @@ pub struct RuntimesWindow {
     items: Vec<(String, &'static str, State)>,
     errors: Vec<String>,
     rx: Option<Receiver<Msg>>,
+    /// Missing runtimes listed, the download not accepted yet (or refused: "Not now").
+    asking: bool,
 }
 
 impl RuntimesWindow {
-    /// The verbs of every profile whose DLLs the folder lacks: opened, their download started.
-    pub fn new(dir: PathBuf, profiles: &[&Profile], ctx: &egui::Context) -> RuntimesWindow {
+    /// The verbs of every profile whose DLLs the folder lacks: opened, asking whether to download them.
+    pub fn new(dir: PathBuf, profiles: &[&Profile]) -> RuntimesWindow {
         // XInput 1.1-1.3: many games import it (Wine has it built in), listed in no profile
         // and LAV Filters, the DirectShow videos of every game
         let always = ["xinput".to_string(), "xact".to_string(), runtimes::LAVFILTERS.to_string()];
@@ -56,11 +59,7 @@ impl RuntimesWindow {
             .filter(|(v, a)| !installed.done(v, a))
             .map(|(v, a)| (v, a, State::Pending))
             .collect();
-        let mut window = RuntimesWindow { open: !items.is_empty(), dir, items, errors: Vec::new(), rx: None };
-        if !window.items.is_empty() {
-            window.start(ctx);
-        }
-        window
+        RuntimesWindow { open: !items.is_empty(), asking: !items.is_empty(), dir, items, errors: Vec::new(), rx: None }
     }
 
     pub fn busy(&self) -> bool {
@@ -117,6 +116,7 @@ impl RuntimesWindow {
             return;
         }
         let mut open = self.open;
+        let mut close = false;
         egui::Window::new("Game runtimes").open(&mut open).default_width(460.0).show(ctx, |ui| {
             ui.label(format!(
                 "DLLs the games use that Windows lacks (DirectX D3DX, Visual C++ 2010-2013, LAV Filters for videos...), downloaded from \
@@ -125,6 +125,25 @@ impl RuntimesWindow {
             ));
             if self.items.is_empty() {
                 ui.label("All the games' runtimes are there.");
+                return;
+            }
+            if self.asking {
+                ui.label(format!("{} runtimes are missing:", self.items.len()));
+                egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                    for (verb, arch, _) in &self.items {
+                        ui.label(format!("{verb} ({arch})"));
+                    }
+                });
+                ui.label("Download them now? Otherwise a game downloads the ones it needs when it starts.");
+                ui.horizontal(|ui| {
+                    if ui.button("Download").clicked() {
+                        self.asking = false;
+                        self.start(ctx);
+                    }
+                    if ui.button("Not now").clicked() {
+                        close = true;
+                    }
+                });
                 return;
             }
             let done = self.items.iter().filter(|i| matches!(i.2, State::Done | State::Failed)).count();
@@ -155,6 +174,6 @@ impl RuntimesWindow {
                 self.start(ctx);
             }
         });
-        self.open = open;
+        self.open = open && !close;
     }
 }

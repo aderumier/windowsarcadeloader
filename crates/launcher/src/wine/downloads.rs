@@ -161,6 +161,13 @@ pub fn sha256_file(file: &Path) -> Result<String> {
     Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// `cmd` without a console window on Windows (curl.exe from the GUI opened one per download).
+fn hidden(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(cmd, crate::wine::CREATE_NO_WINDOW);
+    cmd
+}
+
 /// `download`'s file in winetricks' cache: checked, else downloaded (then from the Internet
 /// Archive).
 pub fn fetch(download: &Download) -> Result<PathBuf> {
@@ -179,10 +186,10 @@ pub fn fetch_to(download: &Download, cache: &Path) -> Result<PathBuf> {
     let archived = format!("https://web.archive.org/web/2000/{}", download.url);
     for url in [download.url, archived.as_str()] {
         eprintln!("downloading {url}");
-        let curl = Command::new("curl").args(["-fL", "--retry", "3", "-o"]).arg(&part).arg(url).status();
+        let curl = hidden(Command::new("curl").args(["-fL", "--retry", "3", "-o"]).arg(&part).arg(url)).status();
         let ok = match curl {
             Ok(s) => s.success(),
-            Err(_) => Command::new("wget").arg("-O").arg(&part).arg(url).status().context("running curl / wget")?.success(),
+            Err(_) => hidden(Command::new("wget").arg("-O").arg(&part).arg(url)).status().context("running curl / wget")?.success(),
         };
         if ok {
             let sum = sha256_file(&part)?;

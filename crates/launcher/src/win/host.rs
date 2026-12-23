@@ -397,7 +397,9 @@ impl Wine {
         if arg == "-k" {
             self.job.terminate();
         }
-        Ok(Command::new("cmd").args(["/c", "exit", "0"]).status()?)
+        let mut cmd = Command::new("cmd");
+        std::os::windows::process::CommandExt::creation_flags(cmd.args(["/c", "exit", "0"]), CREATE_NO_WINDOW);
+        Ok(cmd.status()?)
     }
 
     /// No Wine prefix on Windows: only the folder of the run directories made.
