@@ -27,6 +27,10 @@ md5 = { package = "md-5", version = "0.10" }
 # the .NET 1.1 installer's netfx.msi (win/dotnet11.rs; on Linux the full Windows package's runtimes)
 msi = "0.11"
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# runtime downloads (wine/downloads.rs) in Rust, no curl / wget: rustls with ring (aws-lc, ureq's
+# default provider, is a cmake build), Mozilla's roots built in
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 
 [target.'cfg(unix)'.dependencies]
 evdev = "0.13"

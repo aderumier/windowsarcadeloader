@@ -4,7 +4,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 use sha2::{Digest, Sha256};
@@ -161,11 +160,40 @@ pub fn sha256_file(file: &Path) -> Result<String> {
     Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// `cmd` without a console window on Windows (curl.exe from the GUI opened one per download).
-fn hidden(cmd: &mut Command) -> &mut Command {
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(cmd, crate::wine::CREATE_NO_WINDOW);
-    cmd
+/// `url` into `part`, in Rust (no curl / wget: absent from Windows before 10 1803, and
+/// curl.exe from the GUI opened a console per download): redirects followed, 3 tries.
+// ring's provider: deprecated only for lacking post-quantum key exchange (the files are
+// checksummed anyway)
+#[allow(deprecated)]
+fn http_get(url: &str, part: &Path) -> Result<()> {
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+        .root_certs(ureq::tls::RootCerts::WebPki)
+        .build();
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .tls_config(tls)
+        .timeout_connect(Some(std::time::Duration::from_secs(30)))
+        .timeout_recv_body(Some(std::time::Duration::from_secs(60)))
+        .build()
+        .into();
+    let mut last = None;
+    for attempt in 1..=3 {
+        let result = (|| -> Result<()> {
+            let mut response = agent.get(url).call()?;
+            let mut out = fs::File::create(part).with_context(|| format!("creating {}", part.display()))?;
+            std::io::copy(&mut response.body_mut().as_reader(), &mut out)?;
+            Ok(())
+        })();
+        match result {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                eprintln!("{url}: try {attempt}: {e:#}");
+                last = Some(e);
+            }
+        }
+    }
+    Err(last.unwrap())
 }
 
 /// `download`'s file in winetricks' cache: checked, else downloaded (then from the Internet
@@ -186,12 +214,7 @@ pub fn fetch_to(download: &Download, cache: &Path) -> Result<PathBuf> {
     let archived = format!("https://web.archive.org/web/2000/{}", download.url);
     for url in [download.url, archived.as_str()] {
         eprintln!("downloading {url}");
-        let curl = hidden(Command::new("curl").args(["-fL", "--retry", "3", "-o"]).arg(&part).arg(url)).status();
-        let ok = match curl {
-            Ok(s) => s.success(),
-            Err(_) => hidden(Command::new("wget").arg("-O").arg(&part).arg(url)).status().context("running curl / wget")?.success(),
-        };
-        if ok {
+        if http_get(url, &part).is_ok() {
             let sum = sha256_file(&part)?;
             if sum == download.sha256 {
                 fs::rename(&part, &file)?;
