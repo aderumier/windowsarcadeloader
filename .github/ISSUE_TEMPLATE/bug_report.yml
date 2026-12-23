@@ -26,7 +26,7 @@ body:
     attributes:
       label: Loader version
       description: The content of the `openarcadeloader/VERSION` file, or the release you downloaded
-      placeholder: "v0.28"
+      placeholder: "v0.30"
     validations:
       required: true
   - type: input
@@ -35,6 +35,30 @@ body:
       label: Game
       description: Game name and system (or "none" if the issue is not about a game)
       placeholder: "Initial D Arcade Stage 8 (RingEdge)"
+    validations:
+      required: true
+  - type: dropdown
+    id: controllers
+    attributes:
+      label: Controllers used
+      description: Every type of controller connected while the issue happens
+      multiple: true
+      options:
+        - Gamepad
+        - Keyboard
+        - Mouse
+        - Lightgun
+        - Touchpad / touchscreen
+        - Wheel
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: controller-models
+    attributes:
+      label: Controller models
+      description: Brand and model of each controller (and its mode, e.g. XInput or DirectInput, if it has one)
+      placeholder: "Xbox Series controller, Sinden Lightgun, Logitech G29, 8BitDo Ultimate (XInput)..."
     validations:
       required: true
   - type: textarea
