@@ -8786,6 +8786,18 @@ is not on the image. The playable copy is rebuilt from what is readable:
     right hand (WP1, WP2 by T13) and the fall (clip 29, T26), whose end ends the cut. The
     cameras look at the boss's head (or thumb), the boss turned to face the camera; the
     16 mice, fighters, tanks and flying objects of the cut are not rebuilt.
+    Cut04 (the car through the parking garage, the 150X boss outside it, video 36:03-36:50): its
+    five battle cameras after `cam5_04-1` (sharedassets104:8-12) and the boss path (27) were
+    lost, so the cut ended after 2 s. The boss's body clips (S5_C04_Boss150X_*) move it around
+    the garage by themselves and chain end to start, so the path stays at the cut's origin.
+    The cameras ride a ring around the garage's core (x -13..16, z -4..6) from `cam5_04-1`'s end
+    (-14, 11.4, 11.5) to `cam5_05_battle`'s start (23.8, 13.8, 0.5), level with the boss's
+    head (both circle the same way), looking between its head and spine (pitch -15..20 deg);
+    their events drive the cut's triggers: claw 2 (`09`), the loop camera's claw 3 each pass
+    (`10`, its counter shows group_3 then group_4) and `05`'s counter to `execute` once both
+    broke, the bite (`11`), then 04-6. Cameras with a compressed rotation curve (like
+    `cam5_04-1`) are read with Unity's packed quaternions (3 flag bits, 9/10-bit components).
+    The bats' paths are not rebuilt.
   - *Stage 4-1 boss loop* (`tools/monster-eye/patches.tsv`, `Patches()`, the last rebuild step:
     bytes of readable objects, each row checked against the old bytes): cut 22's camera loops
     44 -> 36 s for the final attack, `Trigger01_If_Final_Atk_Faild_TryAgain` should rewind the
