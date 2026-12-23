@@ -1,6 +1,6 @@
 # Monster Eye 5D: objects of encrypted asset files that readable files reference, and their
 # stand-ins (MonsterEyeRebuild replaces each listed file with them; docs/IMPLEMENTATION.md).
-# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, smoke, sky:<face>, uv:<UV regions> (UvTexture()), leaves:<shrub cards> (LeavesTexture()), color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object> or scaled:<file>:<path id>*<bind pose scale>, for a material invisible, sky, lit:<texture path id> or shaded:<shader path id>:<texture path id>:<RRGGBB tint>:<cutoff>, for a cubemap <file>:<path id> of a readable one, for an NGUI atlas hud: the sprites MonsterEyeHud.cs's HudCatalogue() draws, for an NGUI font <system font family>:<bold or regular>:<pixel size>:<files whose labels give its characters>)	shader or texture name	why
+# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, smoke, sky:<face>, uv:<UV regions> (UvTexture()), leaves:<shrub cards> (LeavesTexture()), color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object>, heli:<scene>:<renderer object>:<part> (HelicopterMesh()) or scaled:<file>:<path id>*<bind pose scale>, for a material invisible, sky, lit:<texture path id> or shaded:<shader path id>:<texture path id>:<RRGGBB tint>:<cutoff>, for a cubemap <file>:<path id> of a readable one, for an NGUI atlas hud: the sprites MonsterEyeHud.cs's HudCatalogue() draws, for an NGUI font <system font family>:<bold or regular>:<pixel size>:<files whose labels give its characters>)	shader or texture name	why
 sharedassets2.assets	2	material	invisible		lost material of 434 ParticleSystemRenderer
 sharedassets2.assets	3	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets2.assets	4	material	invisible		lost material of 30 ParticleSystemRenderer
@@ -224,8 +224,10 @@ sharedassets103.assets	2	material	invisible		lost material of 20 ParticleSystemR
 sharedassets103.assets	3	material	invisible		lost material of 10 SkinnedMeshRenderer
 sharedassets103.assets	4	material	invisible		lost material of 20 SkinnedMeshRenderer
 sharedassets103.assets	5	material	invisible		lost material of 5 SkinnedMeshRenderer
-sharedassets103.assets	6	material	invisible		lost material of 29 SkinnedMeshRenderer
-sharedassets103.assets	7	material	invisible		lost material of 11 SkinnedMeshRenderer
+sharedassets103.assets	6	material	lit:1001@0.55	helicopter	lost material of the red rescue helicopter (29 SkinnedMeshRenderers, all helicopter parts: body helic01 1, rotors helic01 and helic01 2): lit, its generated atlas 1001 (grey 0.55, the readable character materials' tint)
+sharedassets103.assets	1001	texture	uv:64:B81E1E;0.5,0,0.75,1=5A5A60;0.75,0,1,1=262628	helicopter_d	the helicopter's paint (no texture survives): the cabinet video's red where the generated meshes' UVs are below u 0.5, the rotor blades' grey (0.5-0.75), the skids' and mast's near black (0.75-1)
+sharedassets103.assets	1002	texture	color:1A222C	helicopter_glass_d	the helicopter's windows: dark blue-grey
+sharedassets103.assets	7	material	lit:1002@0.55	helicopter_glass	lost material of the helicopter's helic02 (11 SkinnedMeshRenderers, only helic02): its generated windows, lit dark
 sharedassets103.assets	8	material	invisible		lost material of 11 SkinnedMeshRenderer
 sharedassets103.assets	9	material	invisible		lost material of 5 MeshRenderer
 sharedassets104.assets	2	material	invisible		lost material of 15 MeshRenderer, 1 SkinnedMeshRenderer
@@ -234,7 +236,8 @@ sharedassets109.assets	3	material	invisible		lost material of 5 MeshRenderer
 sharedassets113.assets	2	material	invisible		lost material of 13 ParticleSystemRenderer, 52 MeshRenderer
 sharedassets113.assets	3	material	invisible		lost material of 8 ParticleSystemRenderer
 sharedassets113.assets	4	material	invisible		lost material of 6 ParticleSystemRenderer
-sharedassets113.assets	5	material	invisible		lost material of 4 SkinnedMeshRenderer
+sharedassets113.assets	5	material	lit:1001@0.55	helicopter	lost material of 4 SkinnedMeshRenderers: Cut13's helicopters' bodies and main rotors (Path5_13_Helicopter_03/04, the tank's): as sharedassets103:6
+sharedassets113.assets	1001	texture	uv:64:B81E1E;0.5,0,0.75,1=5A5A60;0.75,0,1,1=262628	helicopter_d	as sharedassets103:1001, for material 5
 sharedassets113.assets	6	material	invisible		lost material of 34 MeshRenderer
 sharedassets116.assets	2	material	invisible		lost material of 6 ParticleSystemRenderer
 sharedassets116.assets	3	material	invisible		lost material of 3 SkinnedMeshRenderer
@@ -359,6 +362,10 @@ sharedassets103.assets	28	mesh	car:sharedassets5.assets:30:belt=0.92:cabin=-0.75
 sharedassets104.assets	7	mesh	car:sharedassets5.assets:30:belt=0.92:cabin=-0.75,1.3:fit=-6.148,6.148,-1.473:bind=0.393696,-1.3942310,0.0001275,0.0578542:bones=6:submeshes=3	CamaroCar_Mod	the same for Cut04's car (S5_C04_Car, 6 bones, the body on Car_Bone_Bady; its interior and tyre sub-meshes one degenerate triangle each)
 sharedassets103.assets	33	mesh	partialmesh:sharedassets101.assets:40	cam_glass	Cut03's copy of the car's windscreen and lights: the partial decode's whole sharedassets101:40 (same bind pose)
 sharedassets103.assets	41	mesh	partialmesh:sharedassets101.assets:43	tire_stop	Cut03's copy of the car's brake callipers: the partial decode's whole sharedassets101:43 (same bind poses)
+sharedassets103.assets	36	mesh	heli:level109:helic01 1:body	helicopter_body	Stage 5's red rescue helicopter (Cut03, 07-10, 13, 15, 17, 18), lost (no partial decode, no readable helicopter): a generated Black Hawk-like stand-in, the body (helic01 1, on Bone001): fuselage, engine hump, tail boom, fin, stabiliser, skids; fitted to Cut10's rest pose of its bones (level109), bind poses from it
+sharedassets103.assets	32	mesh	heli:level109:helic02:glass	helicopter_glass	Stage 5's red rescue helicopter (Cut03, 07-10, 13, 15, 17, 18), lost (no partial decode, no readable helicopter): a generated Black Hawk-like stand-in, its windows (helic02, on Bone001, material 7); fitted to Cut10's rest pose of its bones (level109), bind poses from it
+sharedassets103.assets	40	mesh	heli:level109:helic01 2:rotor	helicopter_rotor	Stage 5's red rescue helicopter (Cut03, 07-10, 13, 15, 17, 18), lost (no partial decode, no readable helicopter): a generated Black Hawk-like stand-in, the main rotor (helic01 2, on Bone002, spun by the cutscene clips round its local x); fitted to Cut10's rest pose of its bones (level109), bind poses from it
+sharedassets103.assets	27	mesh	heli:level109:helic01:tailrotor	helicopter_tailrotor	Stage 5's red rescue helicopter (Cut03, 07-10, 13, 15, 17, 18), lost (no partial decode, no readable helicopter): a generated Black Hawk-like stand-in, the tail rotor (helic01, on Bone003); fitted to Cut10's rest pose of its bones (level109), bind poses from it
 sharedassets101.assets	1001	texture	sharedassets5.assets:20	cht_car_db9_01_N	the car body's normal map (patches.tsv points material 101:6 cam_01_03_diffuse at it): the DB9's
 sharedassets101.assets	1002	texture	recolor:sharedassets5.assets:21:736929:sharedassets101.assets:25	cam_db9_yellow	the car body's paint (patches.tsv: 101:6's _MainTex and _SpecCMap): the DB9's texture, its blue-violet paint in the Camaro's yellow (cam_Exterior_d's median paint) with cam_Exterior_d's grime
 sharedassets101.assets	12	texture	color:505050	cam_Exterior_Srgb	the car body's specular map (8% known, on the Camaro's UVs): even, mid gloss (a null map read white: full reflection)

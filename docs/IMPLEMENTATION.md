@@ -8947,6 +8947,24 @@ is not on the image. The playable copy is rebuilt from what is readable:
     but the reflecting windows' b_4in1_008_02 (`A0A0A0`: low drew them black), normal maps flat.
     Still lost: the Stage 5 buildings whose material is lost too (b438, b443, b405, b_430_5,
     g_debris: invisible), the car's interior (no mesh draws it).
+  - *Stage 5's helicopter* (`lost-objects.tsv` `heli:` rows, `MonsterEyeHelicopter.cs`): the
+    heroes' red rescue helicopter (Cut03, 07-10, 13, 15, 17, 18: the rooftop pick-up, the QTE
+    below it, Cut09's wingman, Cut13's two) lost all its meshes (sharedassets103:27, 32, 36, 40,
+    no partial decode, no readable helicopter in any file) and materials (103:6, 7, 113:5): it
+    was invisible. Each copy has five SkinnedMeshRenderers of one bone each under a `Helicopter`
+    node: `helic01 1` (Bone001, the body), `helic02` (Bone001, its own material: the windows),
+    `helic01 2` (Bone002, 1.5 above Bone001: the main rotor, spun round its local x by the
+    readable cutscene clips, sharedassets110:5), `helic01` (Bone003, 9.07 behind and 0.3 aside:
+    the tail rotor, spun round its local x, sideways) and `helic03` (no mesh). `HelicopterMesh()`
+    generates a rough Black Hawk, the cabinet video's kind (40:20-40:45), in Bone001's frame (+x
+    the tail, skids 1.5 below): a superellipse-lofted cabin and tail boom, an engine hump, a
+    swept fin and stabiliser, skids, the windscreen and cabin windows (`glass`, the cabin's loft
+    pushed out), four-blade main (7.4 m) and tail (1.55 m) rotors round their bones' hubs; placed
+    by Cut10's rest pose (level109), bind poses from it, so every scene's copy draws it on its
+    bones. Its materials are lit: an `uv:` atlas (the paint red below u 0.5, the blades grey, the
+    skids and mast near black) and dark blue-grey windows. Still lost: the rotor clips of Cut07,
+    09 and 13's helicopters (sharedassets107:55, 57) and Cut03's (sharedassets103:71, 82): their
+    rotors stand still (Cut08, 10, 17 and 18's clips are readable and spin them).
   - *Native Windows: DXVK*: on Windows' own Direct3D 9 (NVIDIA) the game's TMD terrain shaders
     drew blinking green, magenta and white specks over Stage 3's hills and the aquarium's sea
     bed (Unity's Diffuse on the same meshes, or forward rendering, were clean: the TMD programs'
