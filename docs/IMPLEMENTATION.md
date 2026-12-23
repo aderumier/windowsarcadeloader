@@ -8690,8 +8690,19 @@ is not on the image. The playable copy is rebuilt from what is readable:
       props' atlas s_4in1_004 (a red-brown stands in).
   - *Stage 4-1 losses*: 86 of its 355 monster path clips are in sharedassets82 (cut 5), 83
     (cut 6) and 87 (cut 10), encrypted with no partial decode and not duplicated elsewhere:
-    those monsters never come (`CombatPath: Cant active path`). Hurt camera shakes whose
+    those monsters never came (`CombatPath: Cant active path`). Hurt camera shakes whose
     pattern is in sharedassets2, 11 or 37 are lost too.
+  - *Reconstructed path clips* (`tools/monster-eye/lost-clips.tsv`, `LostClips()`): cut 6's 17
+    rats (the escalators: over the mezzanine railing above the first escalator, across the
+    mezzanine, then up the second escalator behind the camera) follow a cabinet's play, timed
+    on its subtitles against `cam4-1_06_battle` (game speed 1.2), over level97/98's floors
+    (ground -1.1, mezzanine 3.8, upper 8.6) and escalator lanes. Each row is a legacy
+    AnimationClip on the path object's root (position keys, monotone slopes; the rotation
+    along the path, the model's forward +z, or toward a point: the camera where a rat stops to
+    bite) and the readable cut 9 paths' events: `_PlayAnimation` of the rat's own MoveRun /
+    Wait02 (sharedassets80) and `_AttackPlayer` `F_JumpBite L_1P,1,0` / `R_2P,0,1` 4.5 m before
+    the camera (a 0.6 s delay). Debug: `WAL_MONSTEREYE_CUT=Cut06` jumps to a cut once the
+    stage plays (`StageManager.JumpCut`).
   - *Darker scenes* (slot 322, `pins.tsv`): the stages' `SceneEnter` triggers are
     `DeluxEffectTriggerAction`s (64 bytes, the guess there was `Bouyancy`); they apply the
     scene's post-effect preset (`Resources/Common/DeluxeEffectPrefebListData`, by camera and

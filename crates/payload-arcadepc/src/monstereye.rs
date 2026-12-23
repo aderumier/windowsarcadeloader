@@ -204,6 +204,9 @@ extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
     if let Ok(hide) = std::env::var("WAL_MONSTEREYE_HIDE_SHADER") {
         hide_shader(&hide);
     }
+    if let Ok(cut) = std::env::var("WAL_MONSTEREYE_CUT") {
+        jump_cut(cut.trim());
+    }
     let (c1, c2) = (COIN[0].load(Ordering::Relaxed), COIN[1].load(Ordering::Relaxed));
     unsafe {
         if !p1.is_null() {
@@ -676,6 +679,38 @@ fn fx_off(list: &str) {
         if log_now {
             log!("{line}");
         }
+    }
+}
+
+/// Debug (`WAL_MONSTEREYE_CUT=Cut06`): once the stage plays, `StageManager.JumpCut` to that cut
+/// of it (tried every half second until the game takes it: in game only, not in its intro).
+fn jump_cut(cut: &str) {
+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if DONE.load(Ordering::Relaxed) || cut.is_empty() {
+        return;
+    }
+    {
+        let mut last = LAST.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < Duration::from_millis(500)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let acs = m.image("Assembly-CSharp");
+    let holder = m.class_of_type_name(acs, "SingletonClass`1[[StageManager, Assembly-CSharp]]");
+    let at = m.static_addr(holder, m.field(holder, "s_singleton"));
+    let stages = if at.is_null() { std::ptr::null_mut() } else { unsafe { *at.cast::<*mut std::ffi::c_void>() } };
+    if stages.is_null() {
+        return;
+    }
+    let class = m.class(acs, "", "StageManager");
+    let mut args = [m.string(cut)];
+    let done = m.invoke(m.method(class, "JumpCut", 1), stages, &mut args).filter(|o| !o.is_null());
+    if done.is_some_and(|o| unsafe { *o.cast::<u8>().add(wal_payload_common::mono::BOXED) } != 0) {
+        DONE.store(true, Ordering::Relaxed);
+        log!("monstereye: jumped to {cut}");
     }
 }
 

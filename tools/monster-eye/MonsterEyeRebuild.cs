@@ -544,6 +544,202 @@ public static class MonsterEyeRebuild
         }
     }
 
+    // ---- lost path clips: a monster's path (CombatPath's animation) written from a table ----
+
+    const short AnimationClipClass = 74;
+
+    /// The rows of lost-clips.tsv written as AnimationClips into their encrypted asset files'
+    /// stand-ins (beside LostFiles()' objects, before RecoveredObjects()): a lost cut's monsters
+    /// then walk the paths reconstructed from the cabinet's video instead of failing to start.
+    static void LostClips(string folder, string table)
+    {
+        if (!File.Exists(table))
+            return;
+        var rows = File.ReadAllLines(table).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t'));
+        foreach (var group in rows.GroupBy(c => c[0]))
+        {
+            string path = Path.Combine(folder, group.Key);
+            SerializedFile file = null;
+            try { file = SerializedFile.Read(path); } catch (InvalidDataException) { }
+            if (file != null && file.UserInfo != StandInMarker)
+                throw new InvalidDataException(path + ": readable, not replaced by stand-ins");
+            if (file == null)
+                file = new SerializedFile { DataAlign = 16, UserInfo = StandInMarker };
+            foreach (var c in group)
+            {
+                long id = long.Parse(c[1]);
+                file.Objects.RemoveAll(o => o.PathId == id);
+                file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = AnimationClipClass, ClassId = AnimationClipClass, Data = PathClip(file, c[2], c[3], c.Length > 4 ? c[4] : "") });
+            }
+            file.Objects.Sort((a, b) => a.PathId.CompareTo(b.PathId));
+            Replace(path, p => File.WriteAllBytes(p, file.Write()));
+            Console.WriteLine("{0}: {1} path clips", group.Key, group.Count());
+        }
+    }
+
+    static float F(string v) { return float.Parse(v, System.Globalization.CultureInfo.InvariantCulture); }
+
+    static float[] Floats(string v) { return v.Split(',').Select(F).ToArray(); }
+
+    /// A clip's slope at each key (one component): the centred difference, zero at an extremum
+    /// and clamped to three times the smaller side (Fritsch-Carlson: no overshoot past a key,
+    /// a monster holding still between two equal keys stays still).
+    static float[] Slopes(float[] t, float[] v)
+    {
+        int n = t.Length;
+        var m = new float[n];
+        for (int i = 1; i < n - 1; i++)
+        {
+            float a = (v[i] - v[i - 1]) / (t[i] - t[i - 1]), b = (v[i + 1] - v[i]) / (t[i + 1] - t[i]);
+            if (a * b <= 0)
+                continue;
+            float s = (v[i + 1] - v[i - 1]) / (t[i + 1] - t[i - 1]);
+            m[i] = Math.Sign(s) * Math.Min(Math.Abs(s), 3 * Math.Min(Math.Abs(a), Math.Abs(b)));
+        }
+        return m;
+    }
+
+    /// Quaternion.LookRotation(forward, up) of Unity (x, y, z, w).
+    static float[] LookRotation(double[] f)
+    {
+        double[] z = Scale(f, 1 / Len(f)), x = Cross(new double[] { 0, 1, 0 }, z);
+        if (Len(x) < 1e-6)
+            x = new double[] { 1, 0, 0 };
+        x = Scale(x, 1 / Len(x));
+        double[] y = Cross(z, x);
+        double m00 = x[0], m11 = y[1], m22 = z[2], tr = m00 + m11 + m22;
+        double qx, qy, qz, qw;
+        if (tr > 0) { double s = Math.Sqrt(tr + 1) * 2; qw = s / 4; qx = (y[2] - z[1]) / s; qy = (z[0] - x[2]) / s; qz = (x[1] - y[0]) / s; }
+        else if (m00 > m11 && m00 > m22) { double s = Math.Sqrt(1 + m00 - m11 - m22) * 2; qw = (y[2] - z[1]) / s; qx = s / 4; qy = (y[0] + x[1]) / s; qz = (z[0] + x[2]) / s; }
+        else if (m11 > m22) { double s = Math.Sqrt(1 + m11 - m00 - m22) * 2; qw = (z[0] - x[2]) / s; qx = (y[0] + x[1]) / s; qy = s / 4; qz = (z[1] + y[2]) / s; }
+        else { double s = Math.Sqrt(1 + m22 - m00 - m11) * 2; qw = (x[1] - y[0]) / s; qx = (z[0] + x[2]) / s; qy = (z[1] + y[2]) / s; qz = s / 4; }
+        return new[] { (float)qx, (float)qy, (float)qz, (float)qw };
+    }
+
+    /// An AnimationClip (Unity 4.6, legacy) moving its object's root: `keys` are
+    /// `time:x,y,z` (world, the path objects sit at the origin), `time:x,y,z>x,y,z` facing that
+    /// point (turned about the vertical only) instead of along the path, `;` between keys; the
+    /// rotation follows the path (the model's forward +z, as the readable paths turn it).
+    /// `events` are `time|function|string|float|<file>:<path id>` (object, may be empty), `;`
+    /// between them: the monster's own animations (_PlayAnimation) and attacks (_AttackPlayer).
+    static byte[] PathClip(SerializedFile file, string name, string keys, string events)
+    {
+        var ks = keys.Split(';').Select(k => k.Trim()).Where(k => k.Length > 0).ToArray();
+        int n = ks.Length;
+        if (n < 2)
+            throw new InvalidDataException(name + ": a path clip needs two keys");
+        var t = new float[n];
+        var pos = new float[3][];
+        for (int c = 0; c < 3; c++) pos[c] = new float[n];
+        var face = new double[n][];
+        for (int i = 0; i < n; i++)
+        {
+            int colon = ks[i].IndexOf(':');
+            t[i] = F(ks[i].Substring(0, colon));
+            string[] parts = ks[i].Substring(colon + 1).Split('>');
+            var p = Floats(parts[0]);
+            for (int c = 0; c < 3; c++) pos[c][i] = p[c];
+            if (parts.Length > 1)
+            {
+                var f = Floats(parts[1]);
+                face[i] = new double[] { f[0] - p[0], 0, f[2] - p[2] };
+            }
+            if (i > 0 && t[i] <= t[i - 1])
+                throw new InvalidDataException(name + ": key times not increasing");
+        }
+        // the rotation at each key: toward its face point, else along the path there (the
+        // centred difference), else the key before's (holding still)
+        var rot = new float[4][];
+        for (int c = 0; c < 4; c++) rot[c] = new float[n];
+        float[] last = null;
+        for (int i = 0; i < n; i++)
+        {
+            double[] d = face[i];
+            if (d == null)
+            {
+                int a = Math.Max(0, i - 1), b = Math.Min(n - 1, i + 1);
+                d = new double[] { pos[0][b] - pos[0][a], pos[1][b] - pos[1][a], pos[2][b] - pos[2][a] };
+            }
+            float[] q = Len(d) > 1e-3 ? LookRotation(d) : (last ?? new float[] { 0, 0, 0, 1 });
+            if (last != null && q[0] * last[0] + q[1] * last[1] + q[2] * last[2] + q[3] * last[3] < 0)
+                q = q.Select(v => -v).ToArray();
+            for (int c = 0; c < 4; c++) rot[c][i] = q[c];
+            last = q;
+        }
+        var ps = pos.Select(v => Slopes(t, v)).ToArray();
+        var rs = rot.Select(v => Slopes(t, v)).ToArray();
+        var w = new Writer().Str(name).Int(1).Bool(false).Bool(true).Align();
+        // m_RotationCurves: one quaternion curve on the root
+        w.Int(1).Int(n);
+        for (int i = 0; i < n; i++)
+        {
+            w.Float(t[i]);
+            for (int c = 0; c < 4; c++) w.Float(rot[c][i]);
+            for (int s = 0; s < 2; s++)
+                for (int c = 0; c < 4; c++) w.Float(rs[c][i]);
+        }
+        w.Int(2).Int(2).Str("");
+        // m_CompressedRotationCurves, then m_PositionCurves: one vector curve on the root
+        w.Int(0).Int(1).Int(n);
+        for (int i = 0; i < n; i++)
+        {
+            w.Float(t[i]);
+            for (int c = 0; c < 3; c++) w.Float(pos[c][i]);
+            for (int s = 0; s < 2; s++)
+                for (int c = 0; c < 3; c++) w.Float(ps[c][i]);
+        }
+        w.Int(2).Int(2).Str("");
+        // m_ScaleCurves, m_FloatCurves, m_PPtrCurves; m_SampleRate, m_WrapMode, m_Bounds
+        w.Int(0).Int(0).Int(0).Float(60).Int(0);
+        for (int i = 0; i < 6; i++) w.Float(0);
+        // m_MuscleClipSize, m_MuscleClip: a legacy clip's empty one (as the readable paths')
+        Action xform = () => { for (int i = 0; i < 7; i++) w.Float(0); for (int i = 0; i < 5; i++) w.Float(1); };
+        Action<int> zeros = k => { for (int i = 0; i < k; i++) w.Float(0); };
+        w.Int(0);
+        xform(); zeros(8);
+        w.Int(4);
+        for (int g = 0; g < 4; g++) { xform(); zeros(2); }
+        for (int h = 0; h < 2; h++) { xform(); w.Int(20); zeros(20); zeros(4); }
+        w.Int(52); zeros(52);
+        for (int x = 0; x < 5; x++) xform();
+        zeros(4);
+        // m_Clip (streamed, dense, constant, binding: empty)
+        w.Int(0).Int(0).Int(0).Int(0).Float(0).Float(0).Int(0).Int(0).Int(0);
+        // start, stop, orientation offset, level, cycle offset, average angular speed
+        w.Float(0).Float(1).Float(0).Float(0).Float(0).Float(0);
+        w.Int(134);
+        for (int i = 0; i < 134; i++) w.Int(-1);
+        w.Int(0);
+        // mirror, loop time, loop blends (4), keep original orientation, position Y (set), XZ, height from feet
+        foreach (bool b in new[] { false, false, false, false, false, false, false, true, false, false }) w.Bool(b);
+        w.Align();
+        // m_ClipBindingConstant (generic bindings, PPtr curve mapping)
+        w.Int(0).Int(0);
+        var evs = events.Split(';').Select(e => e.Trim()).Where(e => e.Length > 0).ToArray();
+        w.Int(evs.Length);
+        foreach (var e in evs)
+        {
+            string[] f = e.Split('|');
+            if (f.Length != 5)
+                throw new InvalidDataException(name + ": event " + e);
+            int fileId = 0, pathId = 0;
+            if (f[4].Length > 0)
+            {
+                int colon = f[4].LastIndexOf(':');
+                string other = f[4].Substring(0, colon);
+                fileId = file.Externals.FindIndex(x => x.Path == other) + 1;
+                if (fileId == 0)
+                {
+                    file.Externals.Add(new SerializedFile.External { Guid = new byte[16], Type = 0, Path = other });
+                    fileId = file.Externals.Count;
+                }
+                pathId = int.Parse(f[4].Substring(colon + 1));
+            }
+            w.Float(F(f[0])).Str(f[1]).Str(f[2]).Int(fileId).Int(pathId).Float(F(f[3])).Int(0).Int(0);
+        }
+        return w.Bytes();
+    }
+
     // ---- invented bodies: a lost character mesh replaced by a mannequin over its skeleton ----
 
     /// A 4x4 matrix, row-major (as Unity serializes Matrix4x4f: e00 e01 e02 e03 e10 ...).
@@ -1405,6 +1601,7 @@ public static class MonsterEyeRebuild
         Replace(Path.Combine(data, "level111"), p => EmptyScene(empty, p, "Cut12"));
         Replace(Path.Combine(data, "level113"), p => EmptyScene(empty, p, "Cut14"));
         LostFiles(data, args[3], args[4]);
+        LostClips(data, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[3])), "lost-clips.tsv"));
         if (args.Length == 8)
             RecoveredObjects(data, args[6], args[7]);
         EmptyFiles(data);
