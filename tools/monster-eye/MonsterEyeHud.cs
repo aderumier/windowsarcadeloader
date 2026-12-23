@@ -39,12 +39,34 @@ public static partial class MonsterEyeRebuild
 
     static readonly Dictionary<string, FontFamily> families = new Dictionary<string, FontFamily>();
 
-    /// A system font family through fontconfig; the generic sans serif when it is not installed.
+    static System.Drawing.Text.PrivateFontCollection loaderFonts;
+
+    /// A font family from the loader's fonts folder (MONSTEREYE_FONTS, build.sh: `<loader>/runtimes/fonts`,
+    /// any .ttf/.otf/.ttc there), else a system font through fontconfig; the generic sans serif when
+    /// neither has it.
     static FontFamily Family(string name)
     {
         FontFamily f;
         if (families.TryGetValue(name, out f))
             return f;
+        if (loaderFonts == null)
+        {
+            loaderFonts = new System.Drawing.Text.PrivateFontCollection();
+            string dir = Environment.GetEnvironmentVariable("MONSTEREYE_FONTS");
+            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+                foreach (string file in Directory.GetFiles(dir).OrderBy(x => x))
+                {
+                    string ext = Path.GetExtension(file).ToLowerInvariant();
+                    if (ext == ".ttf" || ext == ".otf" || ext == ".ttc")
+                        loaderFonts.AddFontFile(file);
+                }
+        }
+        f = loaderFonts.Families.FirstOrDefault(x => x.Name == name);
+        if (f != null)
+        {
+            families[name] = f;
+            return f;
+        }
         try { f = new FontFamily(name); }
         catch (ArgumentException)
         {

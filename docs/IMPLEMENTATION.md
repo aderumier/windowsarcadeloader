@@ -8673,8 +8673,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
     START` / `CREDIT` / `FREE PLAY`, the stage results' titles (CHINATOWN, OCEAN PARK, FOREST
     TRAIN, CENTRAL STATION, ADAM CITY), SCORE / EVENT RANK / TOTAL / RANK plates and S/A/B/C
     ranks. Fonts: DejaVu Sans Bold (Latin, digits) and Noto Sans CJK TC (the Traditional Chinese
-    labels; subtitles keep their readable font), found through fontconfig: the build machine
-    needs both. A sprite not in the catalogue stays transparent (each atlas's first sprite,
+    labels; subtitles keep their readable font), read from the loader's `runtimes/fonts`
+    (build.sh's `MONSTEREYE_FONTS`: any .ttf/.otf/.ttc there, e.g. `DejaVuSans-Bold.ttf` and
+    `NotoSansCJK-Bold.ttc`; not in the repo), else through fontconfig. A sprite not in the catalogue stays transparent (each atlas's first sprite,
     `Lost`).
     Slot 481 was `WeaknessHitframeWaitForHUDTracker` (a guess by GameObject names): its 42
     field-less components are `TimeLineSetVisibleAllBehavior`, the targets of the UI timelines'
