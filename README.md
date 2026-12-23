@@ -760,4 +760,4 @@ Batocera's generator passes `controllers.guns.borderssize`,
 `bordersmode`) from system config. `hidden` disables the frame and `force` enables it;
 auto activates only for a gun game with a detected Sinden. Optional overrides are
 `wal_sinden_border`, `wal_sinden_border_size`, and `wal_sinden_border_color`.
-`tools/batocera/install.sh` also updates the generator when installing into an RGS tree.
+`tools/batocera/install-openarcadeloader.sh` also updates the generator when installing into an RGS tree.

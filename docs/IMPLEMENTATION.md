@@ -10880,20 +10880,25 @@ payload is loaded by `wal-loader` (no driver DLL imported).
 
 ### 6.4 Batocera integration
 
-A configgen generator (`windows-arcade-loader`, kept in the rgs Batocera tree, not in this
-repository) runs `arcade-loader run <rom> --root <emulator dir> --profile <es options>`:
+A configgen generator (`openarcadeloader`, `tools/batocera/openArcadeLoaderGenerator.py`,
+installed in the rgs Batocera tree) runs `arcade-loader run <rom> --root <emulator dir> --profile <es options>`
+(the Windows loader's games in Wine, the Linux loader's natively):
 
-* Emulator directory `/userdata/system/rgs/emulators/windows-arcade-loader`:
-  `arcade-loader`, `payloads/`, `systemprofiles/`, `launcher.yaml` (machine layer:
-  `runners_dir: /userdata/system/wine/custom`, `runner: GE-Proton11-10-x86_64`,
-  `payloads_dir: payloads`; template in `tools/batocera/launcher.yaml`). The Wine prefixes are
-  created there. `tools/batocera/install.sh [DEST]` copies a build (and the profiles) into it.
+* Emulator directory `/userdata/system/rgs/emulators/openarcadeloader`:
+  `arcade-loader`, `payloads/`, `systemprofiles/`, `linuxloader/`, `launcher.yaml` (machine
+  layer: `runners_dir: /userdata/system/wine/custom`, the runner, `payloads_dir: payloads`;
+  template in `tools/batocera/launcher-openarcadeloader.yaml`), `userprofiles/`, and
+  `wine-prefix/`: the prefixes, created there, each unpacked from its archive
+  (`<prefix>.tar.gz` + `.version`) at its games' first start.
+  `tools/batocera/install-openarcadeloader.sh [DEST]` copies a build, the profiles and the
+  checkout's newer prefix archives into it. (Until 2026-12 the Windows loader alone was the
+  `windows-arcade-loader` emulator, removed.)
 * The GE-Proton runner (with the runner hotfixes) is copied to
   `/userdata/system/wine/custom/GE-Proton11-10-x86_64`: Batocera's own Wine builds lack them.
 * Roms: the dump directory's `<gameid>.windowsloader` file (ES extension `.windowsloader`), or
   the dump as a `.squashfs` image: configgen mounts it with a writable overlay
   (`writesToRom`, kept in `/userdata/saves/<system>/<image>`) and hands the mounted directory.
-* ES options (`es_features_windowsarcadeloader.cfg`): rotation (`reshade`), renderer (`dxvk`),
+* ES options (`es_features_openarcadeloader.cfg`): rotation (`reshade`), renderer (`dxvk`),
   mouse as gun (`input.guns_mouse`), keyboard (`input.keyboard_enabled`), keep aspect ratio
   (`env.WAL_KEEP_ASPECT_RATIO`), crosshairs (`env.WAL_CROSSHAIR`, the common crosshair option),
   free play (`env.WAL_FREEPLAY`, §6.6).

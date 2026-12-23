@@ -42,8 +42,8 @@ _logger = logging.getLogger(__name__)
 # Layout of the emulator directory:
 #   arcade-loader, payloads/ (wal_*.dll, wal-loader.exe), systemprofiles/, linuxloader/
 #   (linuxloader, linuxloader.so, linuxloader64, ...), launcher.yaml (machine settings:
-#   runners_dir, payloads_dir, the Linux loader's library path), wine-prefix/ and
-#   userprofiles/ (shared with windows-arcade-loader's: links)
+#   runners_dir, payloads_dir, the Linux loader's library path), wine-prefix/ (the prefixes
+#   and their archives), userprofiles/
 # The Wine runner (GE-Proton with the loader's hotfixes) is in /userdata/system/wine/custom.
 #
 # The GUI (applications menu, arcade-loader-gui) comes through here too, with the rom

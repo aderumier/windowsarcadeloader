@@ -9,13 +9,14 @@ import unittest
 
 class SindenOptions(unittest.TestCase):
     def generate(self, settings, guns=()):
-        source = Path(__file__).with_name('windowsArcadeLoaderGenerator.py').read_text()
+        source = Path(__file__).with_name('openArcadeLoaderGenerator.py').read_text()
         tree = ast.parse(source)
         tree.body = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             namespace = dict(
-                Generator=object, HotkeysContext=dict, Controller=object, json=json,
+                Generator=object, HotkeysContext=dict, Controller=object, json=json, Path=Path,
+                USER_DECORATIONS=root / 'decorations',
                 WAL_DIR=root, WAL_CONFIG=root, configure_emulator=lambda _: False,
                 mkdir_if_not_exists=lambda _: None, os=SimpleNamespace(chdir=lambda _: None),
                 generate_sdl_game_controller_config=lambda _: '',
@@ -24,8 +25,8 @@ class SindenOptions(unittest.TestCase):
                 _logger=SimpleNamespace(debug=lambda *_: None),
             )
             exec(compile(ast.unparse(tree), '<generator>', 'exec', flags=__import__('__future__').annotations.compiler_flag), namespace)
-            self.generator = namespace['WindowsArcadeLoaderGenerator']()
-            self.generator.generate(SimpleNamespace(config=settings), 'game.windowsloader', [], {}, guns, {}, {})
+            self.generator = namespace['OpenArcadeLoaderGenerator']()
+            self.generator.generate(SimpleNamespace(config=settings, name='typex'), 'game.windowsloader', [], {}, guns, {}, {})
             return (root / 'es-options.yaml').read_text()
 
     def test_system_settings_are_passed(self):
