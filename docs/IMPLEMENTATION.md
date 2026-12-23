@@ -5220,6 +5220,59 @@ payload starts then, with gamekgg.dll as the game module (arkkgg's own lookups, 
 - **Flow (headless tests).** Touch → e-AMUSEMENT PASS (SKIP: guest) → story → "Charge Your STE"
   (1-5 credits, touch) → ... (not driven further headless).
 
+#### Monster Retsuden Oreca Battle (KEP, MKD)
+
+Monster Retsuden Oreca Battle (game code KEP, model `MKD:J:A:A:2020091000`, the Asian English
+release, Direct3D 9, a 1080x1920 portrait picture) is `modules/arkkep.dll` (the `.windowsloader`),
+run by `wal-avs-boot.exe` (AVS2 2.16.7); arkkep loads `game.dll`, the game, and the common payload
+starts then (`kep.rs`). A card battle game: monster cards (QR codes, 40 bytes) shown to the
+cabinet's camera summon the team, the winner's monster is printed as a new card.
+
+- **Boot.** `prop/eamuse-config.xml` has no `/ea3/soft`: wal-avs-boot takes the soft id from
+  `prop/bootstrap.xml` (`<security_code>` G?MKDJAA, `<release_code>`). The nvram is AVS's block
+  file system (`conf/nvram`), not plain files: wal-avs-boot copies `bootstrap.xml`'s `<default>`
+  files in with `avs_fs_copy` when missing (`/dev/nvram/coin.xml` otherwise: a fatal ea3-pos
+  error).
+- **Free play.** The e-Amusement credit system's `coin.xml` `<freeplay>` and the test menu's
+  `testmode-v.xml` `coinOptions/freeplay` (CRC-32 in `testmode-v.crc`) are set, but the game
+  starts on its PLAY FEE (`coin_value`): 32-38 are Free Play with 0-6 cards printed out.
+  `WAL_KONAMI_FREEPLAY_FEE` (33: the winner's card) is written there with free play on (off: 1
+  coin 1 credit when it was a free play fee). All edits go through AVS (copied out to
+  `/wal-nvram.tmp`, edited, copied back).
+- **P4IO** (`kep_io.rs`): found with SetupDi (`{8B7250A5-4F61-46C9-843A-E66806476A20}`, hooked on
+  arkkep: `\\.\P4IO`); `AA cmd seq len` packets (0x01 its version, "KEP"); `DeviceIoControl`
+  0x801 the 16-byte inputs: lever up / right bits 0, 1, down / left bits 8, 9 (the test menu's
+  INPUT CHECK), left / right buttons bits 2, 10, coin 24 (and the coin counter, bytes 12-13
+  big-endian), service 25, test 28.
+- **Printer.** arkkep imports CPUSBXPKM.dll (its MUsbPrIf.dll missing: error 126): the payload is
+  installed under that name (`payload_install`, 8 stdcall exports in `libacio.def`): one printer
+  ("KEP001"), 500 cards left, media type 2 (`WAL_KONAMI_KEP_MEDIA`; 3: "Invalid ink ribbon"). A
+  printed card (1072x712, a quarter turned) is saved as `printer\card-NNNN.bmp` in the run
+  directory, the job callback called (stdcall, 5 arguments).
+- **Camera.** `-nocam` (Camera Error 5-1504-0000 otherwise); arkkep's QR decoder (libzxing.dll,
+  cdecl `Decode(w, h, bgr)` every frame while a scan screen is up, `GetData(buf)`) is hooked: true
+  once per scan, then the card's 40 bytes.
+- **Cards** (`kep_cards.rs`). Monster cards are scrambled (type 6) with a checksum: the payload
+  calls the game's own functions (game.dll, `thiscall` on its card database at rva 0xc46704):
+  `make(code, card, -1, 0, 0)` (rva 0x2e0c0, a fresh level 1 card of the monster) and
+  `encode(card, out)` (rva 0x2f300, as printed). The game's QR writer (rva 0x1670d0) is hooked:
+  the data of each printed card is saved beside its picture (`card-NNNN.qr`, hex). The monster
+  list is `data/card/chd.bin` (LZSS, Okumura's 4096-byte ring; Shift-JIS CSV: code, Japanese name,
+  card number `OBnn-nnn`, stars): 785 cards. Player cards (`PLAYERID`) exist in the code but the
+  game printed none in a whole game and refused a made one: not offered.
+- **Binder** (`kep_binder.rs`, `kep_art.rs`): `card` (F4) opens it over the picture: the printed
+  cards (upright), then the monsters by series; the stick moves, start shows the card (the game
+  reads it on its scan screens: "Scan your leader card!", "Scan your next monster!"), b1 / b2 the
+  tabs, the game gets no buttons while it is open. The monsters' pictures are their archives'
+  art (`data/afp/01monsters/afp_c<code>.ifs`, Konami IFS: a big-endian header, a kbin manifest,
+  the images in `tex` named by the MD5 of their name, LZ77, DXT5 with 16-bit words byte swapped):
+  `C<code>_pic_a` (bosses `C<code>_pic`) and the English name, a picture only (`C<code>_name`).
+  690 of the 785 cards have art in this dump.
+- **Display.** A borderless 9:16 window centered on the screen (`WAL_D3D9_ASPECT=9:16`,
+  `WAL_WINDOW_SIZE=aspect`). The English text needs no Japanese locale.
+- **e-Amusement.** The fake server (`WAL_KONAMI_EASRV`): the game boots online
+  (`boot_status 2,0,0`).
+
 #### Silent Scope: Bone Eater (NDD), Widescreen Edition
 
 Silent Scope: Bone Eater (game code NDD, 64-bit, Direct3D 11) runs as its community Widescreen
@@ -8545,7 +8598,10 @@ is not on the image. The playable copy is rebuilt from what is readable:
   - *Stage choice* (payload): the stage select's screen is lost (its NGUI atlases and fonts
     are in encrypted sharedassets129..131: black). `UISelectStageLogic.ChooseStageRandomly`,
     run when its countdown ends, enters `WAL_MONSTEREYE_STAGE` (`Enter(n)`: 1-1 1, 1-2 2,
-    3 4, 4-1 5, 5 6; `random` the game's own). The profile's default is 4-1.
+    3 4, 4-1 5, 5 6; `random` the game's own). The profile's default is 4-1. Stage 5
+    (Adam City) is offered from the start: `SelectStage.CanPlayStage` (for Stage 5: the four
+    others played and not itself) is replaced by `!HasPlayedStage(n)` for every stage;
+    `WAL_MONSTEREYE_STAGE5=0` keeps the cabinet's rule.
   - *Damaged objects* (rebuild, `damaged-objects.tsv`): readable files hold some objects
     with encrypted blocks: sharedassets70's AnimationClips 76..79 and sharedassets88's 8
     (`s4-1_12-1_Jack`) made Unity throw `length_error` in Stage 4-1's ninth cut. They are
@@ -12125,6 +12181,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump, a Linux
 | `hello-popn-music` | Hello! Pop'n Music | konami | works (user: 100%), e-Amusement cards for both players (loader's server) | `PMU/popn.dll` run by `wal-avs-boot.exe` (§6.3h, 30 MB heaps); `libacio.dll` replaced: HBHI board (2 players: OK, red, blue, yellow, green), a card reader per player (PIN typed); kbt.dll answered; DirectInput joystick config refused; e-AMUSEMENT option set with the server (`game` module as Asphyxia's plugin) |
 | `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | `game/launch.dll` run by `wal-avs-boot.exe` (§6.3h); `libacio.dll` replaced: I36G cabinet and gun boards, gun aim (COM1), card reader; fake e-Amusement server (cards: touch, PIN typed by the reader; player data), or offline (boot error taken as non-fatal); free play set in the dump; 3D (line-interleaved) still on by default, START toggles |
 | `steel-chronicle-victroopers` | Steel Chronicle Victroopers | konami | works (user: 100%), two flight sticks, touch screen (mouse or gun), e-Amusement cards (loader's server) | `arkkgg.dll` run by `wal-avs-boot.exe` (§6.3h, AVS2 2.16.7), `gamekgg.dll` the game; `libacio.dll` replaced: HBHI board (two flight sticks), card reader; touch screen (TwTouchDriver), LCD (COM1), TTC fonts split per face for Wine's GDI+, Japanese locale, settings marked calibrated, fake e-Amusement server (`WAL_KONAMI_EASRV`) |
+| `monster-retsuden-oreca-battle` | Monster Retsuden Oreca Battle | konami | headless (2026-12-23): boot online, free play, battles, cards printed, card binder (printed cards and new monster cards scanned) | `modules/arkkep.dll` run by `wal-avs-boot.exe` (§6.3h, AVS2 2.16.7), `game.dll` the game; P4IO (lever, two buttons), card printer (CPUSBXPKM.dll), the camera's QR decoder fed by the card binder (monster art from the game's IFS archives), free play through the PLAY FEE, nvram defaults copied through AVS, fake e-Amusement server |
 | `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | the edition's `game/BoneEater.exe` (§6.3h, a spice2x runtime: one 16:9 picture), the payload as its `dxva2.dll`: `../user` prepared (NVRAM mounts, full range gun calibration, free play), keys / gun (cursor) / scope key messages from the virtual sticks, real keyboard, mouse buttons and pads hidden, TTC fonts split per face |
 | `road-fighters-3d` | Road Fighters 3D | konami | works (headless tests: attract, race, test menu) | `jgt.dll` run by `wal-avs-boot.exe` (§6.3h): AVS and e-Amusement booted from `prop/`, the cabinet's `kbt.dll`/`kld.dll` loaded; `libacio.dll` replaced: HBHI board (switches, H-pattern lever with a sequential gear, coins, security plug), card reader (workflow API); `libacioEx.dll` loads the payload: HGTH board (wheel and pedals, motor torque as force feedback); C: the only drive, wined3d |
 | `contra-evolution` | Contra: Evolution | konami | works (user: 100%) | `AMContra.exe` (§6.3h), `libacio.dll` replaced (its MSVC-named imports, never called): controls on a fake DirectInput keyboard from the virtual sticks (the game's key table), coins from the COM1 control panel, clock reported set, GB2312 text (code page 936) |

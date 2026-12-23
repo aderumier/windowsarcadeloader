@@ -201,6 +201,9 @@ extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
         if let Some(stage) = std::env::var("WAL_MONSTEREYE_STAGE").ok().and_then(|v| stage_number(&v)) {
             choose_stage(stage);
         }
+        if !std::env::var("WAL_MONSTEREYE_STAGE5").is_ok_and(|v| v.trim() == "0") {
+            unlock_stage5();
+        }
     });
     crate::monstereye_hud::update();
     free_play();
@@ -607,6 +610,35 @@ extern "C" fn choose_stage_at_timeout(this: *mut std::ffi::c_void) {
     let mut args = [(&mut stage as *mut i32).cast()];
     let ok = m.invoke(ENTER.load(Ordering::Relaxed) as *mut _, this, &mut args).is_some();
     log!("monstereye: stage select timed out, stage {stage} entered ({ok})");
+}
+
+// Stage 5 (Adam City) is only offered once the four others are played (`SelectStage.CanPlayStage`).
+// Unlocked from the start by default: `CanPlayStage` replaced, every stage choosable until played
+// (`HasPlayedStage`); `WAL_MONSTEREYE_STAGE5=0` keeps the cabinet's rule.
+static HAS_PLAYED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+extern "C" fn can_play_stage(stage: i32) -> i32 {
+    let Some(m) = wal_payload_common::mono::mono() else { return 1 };
+    let mut value = stage;
+    let mut args = [(&mut value as *mut i32).cast()];
+    let played = m
+        .invoke(HAS_PLAYED.load(Ordering::Relaxed) as *mut _, std::ptr::null_mut(), &mut args)
+        .filter(|o| !o.is_null())
+        .is_some_and(|o| unsafe { *o.cast::<u8>().add(8) } != 0);
+    (!played) as i32
+}
+
+fn unlock_stage5() {
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let class = m.class(m.image("Assembly-CSharp"), "", "SelectStage");
+    let (can, has) = (m.method(class, "CanPlayStage", 1), m.method(class, "HasPlayedStage", 1));
+    if can.is_null() || has.is_null() {
+        log!("monstereye: SelectStage's CanPlayStage/HasPlayedStage not found");
+        return;
+    }
+    HAS_PLAYED.store(has as usize, Ordering::Relaxed);
+    let ok = m.replace(can, can_play_stage as *const () as usize);
+    log!("monstereye: stage 5 choosable from the start ({ok})");
 }
 
 fn choose_stage(stage: i32) {
