@@ -8642,6 +8642,20 @@ is not on the image. The playable copy is rebuilt from what is readable:
     gets a 64x64 RGBA32 soft white dot (`DotTexture`, premultiplied: right for the additive and
     the alpha-blended effect shaders), the effect's own colours and motion kept. Character and
     building textures are left out (a dot on a body).
+  - *Stage 3 factory steam* (user: white balls over the tanks): the factory's steam is dozens of
+    additive low-resolution emitters (`EF_Smoke_09_add+20_LowRes`, `EF_Smoke_09_LowRes`, layer
+    30, drawn at half size and merged by `DeluxeEffect`'s `LowResParticleMerge`), the fire
+    bursts `EF_fire_02_LowRes`. Their dot textures summed to white. The four smoke textures
+    (`EF_Smoke_04/05/09`, `Smoke04`) get `smoke` (`SmokeTexture`: a grey cloudy puff, alpha
+    at most 8 %), `EF_fire_02` a copy of the readable `Ef_fire_03` (orange fire). The lost
+    `Hunter Particles/Additive +20 Low Res` and `+30` shaders are copies of the readable
+    `Additive Low Res` / `Additive +20` (their soft-particle depth fade; queue +0 / +20), the
+    lost shader sharedassets2:169 (57 particle materials: factory steam `Smoke05`, stones,
+    paper, water splashes) `particles-alpha-blended` instead of `transparent` (which drew them
+    without tint or fade, opaque). Bloom is off in the factory (it was not the cause).
+    Debug: `WAL_MONSTEREYE_FX_OFF=bloom,glare,fog,...` turns `DeluxeEffect` parameter sets off
+    and logs bloom/glare/fog/god ray/tone mapping every 5 s; `WAL_MONSTEREYE_HIDE_SHADER=<text>,...`
+    disables the renderers whose shader name holds a text (bisecting what draws a glow).
   - *Unbound textures* (`lost-objects.tsv`, `retarget.tsv`, `LightmapIndexes()`): a texture a
     shader samples with nothing bound reads black under Wine, stale video memory on native
     Windows. Lost reflection cube maps (9, 247 materials) get a copy of the readable Blurry Cube

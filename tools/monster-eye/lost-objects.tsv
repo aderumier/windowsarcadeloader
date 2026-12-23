@@ -1,6 +1,6 @@
 # Monster Eye 5D: objects of encrypted asset files that readable files reference, and their
 # stand-ins (MonsterEyeRebuild replaces each listed file with them; docs/IMPLEMENTATION.md).
-# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, sky:<face>, color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object>, for a material invisible, sky or lit:<texture path id>, for a cubemap <file>:<path id> of a readable one)	shader or texture name	why
+# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, smoke, sky:<face>, color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object>, for a material invisible, sky or lit:<texture path id>, for a cubemap <file>:<path id> of a readable one)	shader or texture name	why
 sharedassets2.assets	2	material	invisible		lost material of 434 ParticleSystemRenderer
 sharedassets2.assets	3	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets2.assets	4	material	invisible		lost material of 30 ParticleSystemRenderer
@@ -46,7 +46,7 @@ sharedassets2.assets	44	material	invisible		lost material of 104 MeshRenderer
 sharedassets2.assets	45	material	invisible		lost material of 107 MeshRenderer, 2 SkinnedMeshRenderer
 sharedassets2.assets	46	material	invisible		lost material of 2 MeshRenderer
 sharedassets2.assets	168	shader	particles-additive	Lost/sharedassets2.assets 168	its 76 materials are effect trails and rings with _TintColor (Ef_trail, Ef_Ring)
-sharedassets2.assets	169	shader	transparent	Lost/sharedassets2.assets 169	its 46 materials are effect water (Ef_water, _BaseColor, _Foam, Gerstner waves)
+sharedassets2.assets	169	shader	particles-alpha-blended	Lost/sharedassets2.assets 169	its 57 materials are particle effects with _TintColor (factory steam Smoke05, stones, paper, water splashes; 4 water meshes): the transparent stand-in drew them without tint or the particles' fade, opaque white steam in Stage 3's factory
 sharedassets2.assets	170	shader	particles-alpha-blended	Lost/sharedassets2.assets 170	its materials are Default-Particle
 sharedassets2.assets	171	shader	sharedassets54.assets:412	HunterGeneral/TMDShader (No Alpha Cutoff)	name from mainData's ScriptMapper; 3 materials use it; the game's NM SC S RF CS (default caustic map: no caustics) compiled: every feature but the emissive map
 sharedassets2.assets	172	shader	surface	Hunter Special/Human Shader	name from mainData's ScriptMapper; 5 materials use it
@@ -115,7 +115,7 @@ sharedassets24.assets	39	material	invisible		lost material of 35 MeshRenderer, 2
 sharedassets24.assets	40	material	invisible		lost material of 307 MeshRenderer
 sharedassets24.assets	41	material	invisible		lost material of 232 MeshRenderer, 10 SkinnedMeshRenderer
 sharedassets24.assets	95	shader	surface	HunterGeneral/TMDShader SC S RF	name from mainData's ScriptMapper; 2 materials use it
-sharedassets24.assets	96	shader	particles-additive	Hunter Particles/Additive +20 Low Res	name from mainData's ScriptMapper; 1 materials use it
+sharedassets24.assets	96	shader	sharedassets14.assets:41	Hunter Particles/Additive +20 Low Res	name from mainData's ScriptMapper; 1 materials use it; the game's Additive Low Res compiled (queue Transparent, not +20): its soft-particle depth fade thins the steam against the tanks (the fixed-function stand-in drew Stage 3's factory steam at full strength, white under bloom)
 sharedassets25.assets	2	material	invisible		lost material of 92 ParticleSystemRenderer
 sharedassets26.assets	3	material	invisible		lost material of 69 ParticleSystemRenderer
 sharedassets26.assets	4	material	invisible		lost material of 2 ParticleSystemRenderer
@@ -200,7 +200,7 @@ sharedassets37.assets	3	material	invisible		lost material of 215 SkinnedMeshRend
 sharedassets43.assets	2	material	invisible		lost material of 61 ParticleSystemRenderer
 sharedassets43.assets	3	material	invisible		lost material of 18 ParticleSystemRenderer
 sharedassets43.assets	4	material	invisible		lost material of 24 ParticleSystemRenderer
-sharedassets43.assets	7	shader	particles-additive	Hunter Particles/Additive +30	name from mainData's ScriptMapper; 6 materials use it
+sharedassets43.assets	7	shader	sharedassets5.assets:33	Hunter Particles/Additive +30	name from mainData's ScriptMapper; 6 materials use it; the game's Additive +20 compiled (queue +20, not +30), with its soft-particle depth fade
 sharedassets74.assets	2	material	invisible		lost material of 4 MeshRenderer
 sharedassets74.assets	3	material	invisible		lost material of 22 MeshRenderer
 sharedassets75.assets	2	material	invisible		lost material of 1 MeshRenderer
@@ -262,7 +262,7 @@ sharedassets131.assets	3	material	invisible		lost material of 8 ParticleSystemRe
 sharedassets2.assets	47	texture	dot	Default-Particle	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets2.assets	56	texture	dot	EF_Radiation_11_top	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets2.assets	62	texture	dot	Ef_Radiation_04	lost effect texture (its materials' name): null, its particles were white squares
-sharedassets2.assets	88	texture	dot	EF_Smoke_09	lost effect texture (its materials' name): null, its particles were white squares
+sharedassets2.assets	88	texture	smoke	EF_Smoke_09	lost smoke texture (its materials' name): null drew white squares, the dot glowing white balls under the additive smoke shaders
 sharedassets2.assets	117	texture	dot	Ef_trail_04_add	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets2.assets	121	texture	dot	EF_Radiation_18_top	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets2.assets	125	texture	dot	Ef_circle_04	lost effect texture (its materials' name): null, its particles were white squares
@@ -281,12 +281,12 @@ sharedassets24.assets	64	texture	dot	Explosion_Fireball_add_P	lost effect textur
 sharedassets24.assets	65	texture	dot	Ef_bubble_01_2x2	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets24.assets	70	texture	dot	EF_Shape_02	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets24.assets	74	texture	dot	Fireworks_Tail	lost effect texture (its materials' name): null, its particles were white squares
-sharedassets26.assets	61	texture	dot	EF_fire_02	lost effect texture (its materials' name): null, its particles were white squares
-sharedassets26.assets	65	texture	dot	EF_Smoke_04	lost effect texture (its materials' name): null, its particles were white squares
-sharedassets26.assets	74	texture	dot	Smoke04	lost effect texture (its materials' name): null, its particles were white squares
+sharedassets26.assets	61	texture	sharedassets14.assets:19	EF_fire_02	lost fire texture (its materials' name): the readable Ef_fire_03 (orange fire); the white dot drew Stage 3's low-res fire bursts as white balls, bloom spread them
+sharedassets26.assets	65	texture	smoke	EF_Smoke_04	lost smoke texture (its materials' name): null drew white squares, the dot glowing white balls under the additive smoke shaders
+sharedassets26.assets	74	texture	smoke	Smoke04	lost smoke texture (its materials' name): null drew white squares, the dot glowing white balls under the additive smoke shaders
 sharedassets26.assets	80	texture	dot	Ef_water_05	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets26.assets	84	texture	dot	Ef_Billboard_light_yellow	lost effect texture (its materials' name): null, its particles were white squares
-sharedassets26.assets	90	texture	dot	EF_Smoke_05	lost effect texture (its materials' name): null, its particles were white squares
+sharedassets26.assets	90	texture	smoke	EF_Smoke_05	lost smoke texture (its materials' name): null drew white squares, the dot glowing white balls under the additive smoke shaders
 sharedassets27.assets	82	texture	dot	Ef_trail_11	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets15.assets	4	texture	color:8C8A82	TourBus_Diff	lost texture of the tour bus: a grey
 sharedassets16.assets	24	texture	color:2F1A17	ScorpionBossPincer	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)

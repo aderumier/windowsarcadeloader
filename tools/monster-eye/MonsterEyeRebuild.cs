@@ -868,12 +868,14 @@ public static class MonsterEyeRebuild
         return d.Skip(at).ToArray();
     }
 
-    /// A lost texture's stand-in: `dot` (DotTexture), `color:RRGGBB` (a plain opaque colour) or
+    /// A lost texture's stand-in: `dot` (DotTexture), `smoke` (SmokeTexture), `color:RRGGBB` (a plain opaque colour) or
     /// `<file>:<path id>`, a readable copy of the same picture (its data, under the lost name).
     static byte[] StandInTexture(string folder, string standIn, string name)
     {
         if (standIn == "dot")
             return DotTexture(name);
+        if (standIn == "smoke")
+            return SmokeTexture(name);
         if (standIn.StartsWith("sky:"))
             return SkyTexture(name, standIn.Substring(4));
         if (standIn.StartsWith("color:"))
@@ -982,6 +984,44 @@ public static class MonsterEyeRebuild
                 byte v = (byte)Math.Round(255 * a * a);
                 int i = (y * size + x) * 4;
                 pixels[i] = pixels[i + 1] = pixels[i + 2] = pixels[i + 3] = v;
+            }
+        return Texture(name, size, pixels, 1);
+    }
+
+    /// A lost smoke texture's stand-in: a grey cloudy puff, thin at its edge (RGBA32 128x128, the
+    /// colour a plain grey, the alpha at most 8 %: dozens of additive low-res steam emitters sum
+    /// it in Stage 3's factory, where the dot drew white balls).
+    static byte[] SmokeTexture(string name)
+    {
+        const int size = 128;
+        var pixels = new byte[size * size * 4];
+        Func<int, int, double> hash = (x, y) =>
+        {
+            uint h = (uint)((x & 15) * 374761393 + (y & 15) * 668265263);
+            h = (h ^ (h >> 13)) * 1274126177;
+            return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0;
+        };
+        Func<double, double, double> noise = (x, y) =>
+        {
+            int x0 = (int)Math.Floor(x), y0 = (int)Math.Floor(y);
+            double u = x - x0, v = y - y0;
+            u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+            return hash(x0, y0) * (1 - u) * (1 - v) + hash(x0 + 1, y0) * u * (1 - v)
+                + hash(x0, y0 + 1) * (1 - u) * v + hash(x0 + 1, y0 + 1) * u * v;
+        };
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1;
+                double fall = Math.Max(0, 1 - Math.Sqrt(dx * dx + dy * dy));
+                double n = 0, amp = 0.5, f = 4.0 / size;
+                for (int o = 0; o < 4; o++, amp *= 0.5, f *= 2)
+                    n += amp * noise(x * f + o * 3.1, y * f + o * 1.7);
+                double a = fall * fall * (3 - 2 * fall) * Math.Max(0, Math.Min(1, 0.25 + n * 1.1));
+                int i = (y * size + x) * 4;
+                byte g = (byte)Math.Round(140 + 40 * n);
+                pixels[i] = pixels[i + 1] = pixels[i + 2] = g;
+                pixels[i + 3] = (byte)Math.Round(255 * 0.08 * a);
             }
         return Texture(name, size, pixels, 1);
     }

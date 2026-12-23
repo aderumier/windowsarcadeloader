@@ -198,6 +198,12 @@ extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
     if std::env::var("WAL_MONSTEREYE_NO_POSTFX").is_ok_and(|v| v.trim() == "1") {
         no_postfx();
     }
+    if let Ok(off) = std::env::var("WAL_MONSTEREYE_FX_OFF") {
+        fx_off(&off);
+    }
+    if let Ok(hide) = std::env::var("WAL_MONSTEREYE_HIDE_SHADER") {
+        hide_shader(&hide);
+    }
     let (c1, c2) = (COIN[0].load(Ordering::Relaxed), COIN[1].load(Ordering::Relaxed));
     unsafe {
         if !p1.is_null() {
@@ -600,6 +606,144 @@ fn choose_stage(stage: i32) {
 // (active or not found) and every camera (position, culling mask, clip planes, clear flags).
 
 /// Debug: the cameras' DeluxeEffect (the post-processing chain) disabled, every second.
+/// Debug (`WAL_MONSTEREYE_FX_OFF=bloom,glare,...`): the named `DeluxeEffect` parameter sets
+/// (`<name>Param`) turned off in every camera's effect, every second; every 5 s the bloom, glare,
+/// fog and god ray settings are logged.
+fn fx_off(list: &str) {
+    static LAST: Mutex<Option<(std::time::Instant, u32)>> = Mutex::new(None);
+    let log_now;
+    {
+        let mut last = LAST.lock().unwrap();
+        if last.is_some_and(|(t, _)| t.elapsed() < Duration::from_secs(1)) {
+            return;
+        }
+        let n = last.map_or(0, |(_, n)| n + 1);
+        *last = Some((std::time::Instant::now(), n));
+        log_now = n % 5 == 0;
+    }
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let ue = m.image("UnityEngine");
+    let obj = m.class(ue, "UnityEngine", "Object");
+    let fx = m.class(m.image("Assembly-CSharp"), "", "DeluxeEffect");
+    if fx.is_null() {
+        return;
+    }
+    let mut args = [m.type_object(fx)];
+    let Some(all) = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args) else { return };
+    if all.is_null() {
+        return;
+    }
+    let names = ["bloom", "glare", "fog", "godRay", "colorDodge", "colorCorrection", "toneMapping", "hexagonBlur", "radialBlur", "chromaticAberration"];
+    let floats: &[(&str, &[&str])] = &[
+        ("bloom", &["threshold", "intensity", "blurSpread"]),
+        ("glare", &["threshold", "intensity", "attenuation", "threshold2", "intensity2"]),
+        ("fog", &["factor", "heightFactor", "start", "end", "strength", "baseHeight"]),
+        ("godRay", &["length", "exposure"]),
+        ("toneMapping", &["key", "key2", "white"]),
+    ];
+    let n = unsafe { *all.cast::<u8>().add(12).cast::<u32>() } as usize;
+    for i in 0..n {
+        let e = unsafe { *all.cast::<u8>().add(16).cast::<*mut std::ffi::c_void>().add(i) };
+        let mut line = format!("monstereye: fx {i}:");
+        for name in names {
+            let f = m.field(fx, &format!("{name}Param"));
+            if f.is_null() {
+                continue;
+            }
+            let param = unsafe { *e.cast::<u8>().add(m.offset(f)).cast::<*mut std::ffi::c_void>() };
+            if param.is_null() {
+                continue;
+            }
+            let cls = m.class_of(param);
+            let en = m.field(cls, "enabled");
+            if en.is_null() {
+                continue;
+            }
+            let at = unsafe { param.cast::<u8>().add(m.offset(en)) };
+            if list.split(',').any(|x| x.trim() == name) {
+                unsafe { *at = 0 };
+            }
+            line += &format!(" {name}={}", unsafe { *at });
+            for (_, fields) in floats.iter().filter(|(n, _)| *n == name) {
+                for fl in fields.iter() {
+                    let ff = m.field(cls, fl);
+                    if !ff.is_null() {
+                        line += &format!(" {fl}={:.3}", unsafe { *param.cast::<u8>().add(m.offset(ff)).cast::<f32>() });
+                    }
+                }
+            }
+        }
+        if log_now {
+            log!("{line}");
+        }
+    }
+}
+
+/// Debug (`WAL_MONSTEREYE_HIDE_SHADER=<text>,<text>`): every second, the renderers with a
+/// material whose shader name holds one of the texts are disabled (finding what draws a glow).
+fn hide_shader(list: &str) {
+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let ue = m.image("UnityEngine");
+    let (obj, rend) = (m.class(ue, "UnityEngine", "Object"), m.class(ue, "UnityEngine", "Renderer"));
+    let (mat, shader) = (m.class(ue, "UnityEngine", "Material"), m.class(ue, "UnityEngine", "Shader"));
+    let mono_str = |s: *mut std::ffi::c_void| -> String {
+        if s.is_null() {
+            return String::new();
+        }
+        let len = unsafe { *s.cast::<u8>().add(8).cast::<i32>() }.max(0) as usize;
+        let chars = unsafe { std::slice::from_raw_parts(s.cast::<u8>().add(12).cast::<u16>(), len) };
+        String::from_utf16_lossy(chars)
+    };
+    let mut args = [m.type_object(rend)];
+    let Some(all) = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args) else { return };
+    if all.is_null() {
+        return;
+    }
+    let texts: Vec<&str> = list.split(',').map(str::trim).filter(|t| !t.is_empty()).collect();
+    let n = unsafe { *all.cast::<u8>().add(12).cast::<u32>() } as usize;
+    let mut hidden = 0;
+    for i in 0..n {
+        let r = unsafe { *all.cast::<u8>().add(16).cast::<*mut std::ffi::c_void>().add(i) };
+        let Some(mats) = m.invoke(m.method(rend, "get_sharedMaterials", 0), r, &mut []) else { continue };
+        if mats.is_null() {
+            continue;
+        }
+        let k = unsafe { *mats.cast::<u8>().add(12).cast::<u32>() } as usize;
+        let hit = (0..k).any(|j| {
+            let ma = unsafe { *mats.cast::<u8>().add(16).cast::<*mut std::ffi::c_void>().add(j) };
+            if ma.is_null() {
+                return false;
+            }
+            let Some(sh) = m.invoke(m.method(mat, "get_shader", 0), ma, &mut []) else { return false };
+            if sh.is_null() {
+                return false;
+            }
+            let Some(name) = m.invoke(m.method(obj, "get_name", 0), sh, &mut []) else { return false };
+            let name = mono_str(name);
+            texts.iter().any(|t| name.contains(t))
+        });
+        if hit {
+            let mut off = false;
+            let mut a = [(&mut off as *mut bool).cast()];
+            m.invoke(m.method(rend, "set_enabled", 1), r, &mut a);
+            hidden += 1;
+        }
+    }
+    let _ = shader;
+    static LOGGED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+    if LOGGED.swap(hidden, Ordering::Relaxed) != hidden {
+        log!("monstereye: hide shader {list}: {hidden} of {n} renderers");
+    }
+}
+
 fn no_postfx() {
     static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
     {
