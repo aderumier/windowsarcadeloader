@@ -50,6 +50,9 @@
 //!   speakers, its level).
 //! - Hot Wheels: Victory Lap (Unity 6, IL2CPP, 64-bit): the same steering board, on the game's
 //!   RS-232 library (`rs232.rs`: `RS_232_DLL.dll`); its webcam pictures off (`victorylap.rs`).
+//! - Disney Speedstorm Arcade (Unity 6, IL2CPP, 64-bit): the same framework in a PC mode
+//!   (`speedstorm.rs`): the cabinet's boards off, Rewired's actions by name answered from the
+//!   virtual stick, the coins credited.
 //!
 //! - Drakon: Realm Keepers (Unity 2021.3, IL2CPP, 64-bit): two turrets. `drakon.rs` replaces
 //!   its input code (the turrets' aim and triggers, the cabinet's keyboard keys) through
@@ -86,6 +89,10 @@ mod screen;
 mod pqmt;
 mod rs232;
 mod sixense;
+#[cfg(target_pointer_width = "64")]
+mod speedstorm;
+#[cfg(target_pointer_width = "64")]
+mod speedstorm_binder;
 mod steering;
 mod stick_keys;
 mod tombraider;
@@ -128,6 +135,11 @@ enum Native {
     /// Full brake, the nitro button (Need for Speed Heat Takedown).
     Brake,
     Nitro,
+    /// The handbrake (drift) and takedown buttons (Disney Speedstorm Arcade).
+    Drift,
+    Takedown,
+    /// The next racer card scanned (Disney Speedstorm Arcade).
+    Card,
     /// The player's joystick and attack button (Rampage).
     StickUp,
     StickDown,
@@ -161,6 +173,9 @@ const NATIVES: &[(&str, Native)] = &[
     ("boost", Native::Boost),
     ("brake", Native::Brake),
     ("nitro", Native::Nitro),
+    ("drift", Native::Drift),
+    ("takedown", Native::Takedown),
+    ("card", Native::Card),
     ("coin", Native::Coin),
     ("operator", Native::Operator),
     ("up", Native::Up),
@@ -292,6 +307,10 @@ pub extern "system" fn DllMain(_module: HINSTANCE, reason: u32, _reserved: *mut 
     }
     if reason == DLL_PROCESS_ATTACH {
         wal_payload_common::start("adrenaline");
+        // Disney Speedstorm Arcade (IL2CPP): its cabinet's devices off, its input answered,
+        // from the game's own start (a thread waiting for its GameAssembly.dll)
+        #[cfg(target_pointer_width = "64")]
+        speedstorm::start();
         // the profile's code patches (WAL_PATCHES)
         wal_payload_common::patches::apply();
         // Unity 2017: the player is UnityPlayer.dll; Unity 4.2: the executable

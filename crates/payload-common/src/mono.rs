@@ -500,7 +500,7 @@ fn trampoline(code: *mut u8) -> Option<(usize, usize)> {
         return None;
     }
     let bytes = unsafe { std::slice::from_raw_parts(code, 32) };
-    let Some(len) = prologue_length(bytes, 14) else {
+    let Some(len) = prologue_length_in(bytes, 14, true) else {
         crate::log!("detour: unknown prologue {:02x?}", &bytes[..16]);
         return None;
     };
@@ -509,8 +509,24 @@ fn trampoline(code: *mut u8) -> Option<(usize, usize)> {
     if t.is_null() {
         return None;
     }
-    // the original's first instructions; jmp [rip + 0]; the rest of the method
-    let mut c = bytes[..len].to_vec();
+    // the original's first instructions (`cmp byte [rip + disp32], imm8` made absolute:
+    // push rax; mov rax, address; cmp byte [rax], imm8; pop rax: the flags are the cmp's);
+    // jmp [rip + 0]; the rest of the method
+    let mut c = Vec::with_capacity(len + 32);
+    let mut at = 0;
+    while at < len {
+        let n = prologue_length_in(&bytes[at..], 1, true)?;
+        if bytes[at] == 0x80 && bytes[at + 1] == 0x3D {
+            let disp = i32::from_le_bytes(bytes[at + 2..at + 6].try_into().unwrap());
+            let address = (code as usize + at + 7).wrapping_add_signed(disp as isize);
+            c.extend_from_slice(&[0x50, 0x48, 0xB8]);
+            c.extend_from_slice(&(address as u64).to_le_bytes());
+            c.extend_from_slice(&[0x80, 0x38, bytes[at + 6], 0x58]);
+        } else {
+            c.extend_from_slice(&bytes[at..at + n]);
+        }
+        at += n;
+    }
     c.extend_from_slice(&[0xFF, 0x25, 0, 0, 0, 0]);
     c.extend_from_slice(&(code as u64 + len as u64).to_le_bytes());
     unsafe { std::ptr::copy_nonoverlapping(c.as_ptr(), t, c.len()) };
@@ -663,10 +679,18 @@ pub fn hook_at(code: *mut u8, prefix: usize, postfix: usize, args: usize, stack_
 /// disp8], reg / imm32; `None` otherwise.
 #[cfg(target_arch = "x86_64")]
 fn prologue_length(code: &[u8], at_least: usize) -> Option<usize> {
+    prologue_length_in(code, at_least, false)
+}
+
+/// [`prologue_length`]; with `rip`, also `cmp byte [rip + disp32], imm8` (IL2CPP's class
+/// initialisation check at the start of its methods), which [`trampoline`] relocates.
+#[cfg(target_arch = "x86_64")]
+fn prologue_length_in(code: &[u8], at_least: usize, rip: bool) -> Option<usize> {
     let mut i = 0;
     while i < at_least {
         let c = &code[i..];
         let n = match c {
+            [0x80, 0x3D, _, _, _, _, _, ..] if rip => 7,
             [0x50..=0x57, ..] => 1,
             [0x40 | 0x41, 0x50..=0x57, ..] => 2,
             // lea rbp, [rsp + disp8 / disp32]
@@ -736,6 +760,82 @@ pub unsafe fn write<T: Copy>(base: *mut u8, offset: usize, value: T) {
 /// The protections tried to write a method's IL, in order: `PAGE_EXECUTE_READWRITE`,
 /// `PAGE_READWRITE`, `PAGE_WRITECOPY`.
 const IL_PROTECTIONS: [u32; 3] = [0x40, 0x04, 0x08];
+
+#[cfg(all(test, target_arch = "x86_64"))]
+mod trampoline_tests {
+    use super::{prologue_length, prologue_length_in, trampoline};
+
+    /// Prologues the hooks took before IL2CPP's `cmp byte [rip + disp32], imm8` was known (the
+    /// Mono games'): same length, and a trampoline holding the same bytes, then the jump back.
+    const OLD: &[&[u8]] = &[
+        &[
+            0x55, 0x48, 0x8B, 0xEC, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x89, 0x75, 0xF8, 0x48, 0x89,
+            0x7D, 0xF0,
+        ],
+        &[
+            0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0x48, 0x8B, 0xF1, 0x48, 0x8B,
+            0xC2, 0x90,
+        ],
+        &[
+            0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xF9, 0x90,
+            0x90, 0x90,
+        ],
+    ];
+
+    fn padded(code: &[u8]) -> Vec<u8> {
+        let mut v = code.to_vec();
+        v.resize(64, 0xCC);
+        v
+    }
+
+    #[test]
+    fn old_prologues_unchanged() {
+        for code in OLD {
+            let code = padded(code);
+            let len = prologue_length(&code, 14).expect("an old prologue");
+            assert_eq!(prologue_length_in(&code, 14, true), Some(len));
+            let (t, n) = trampoline(code.as_ptr() as *mut u8).expect("a trampoline");
+            assert_eq!(n, len);
+            let made = unsafe { std::slice::from_raw_parts(t as *const u8, len + 14) };
+            assert_eq!(
+                &made[..len],
+                &code[..len],
+                "the original's bytes, as they were"
+            );
+            assert_eq!(&made[len..len + 6], &[0xFF, 0x25, 0, 0, 0, 0]);
+            assert_eq!(
+                u64::from_le_bytes(made[len + 6..len + 14].try_into().unwrap()),
+                code.as_ptr() as u64 + len as u64
+            );
+        }
+    }
+
+    #[test]
+    fn rip_compare_only_in_trampolines() {
+        // Speedstorm's: push rbx; sub rsp, 0x20; cmp byte [rip + 0x43b9851], 0; mov rbx, rcx
+        let code = padded(&[
+            0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x80, 0x3D, 0x51, 0x98, 0x3B, 0x04, 0x00, 0x48,
+            0x8B, 0xD9,
+        ]);
+        assert_eq!(
+            prologue_length(&code, 14),
+            None,
+            "the other hooks: as before"
+        );
+        assert_eq!(prologue_length_in(&code, 14, true), Some(16));
+        let (t, n) = trampoline(code.as_ptr() as *mut u8).expect("a trampoline");
+        assert_eq!(n, 16);
+        let made = unsafe { std::slice::from_raw_parts(t as *const u8, 40) };
+        let target = code.as_ptr() as u64 + 13 + 0x043B_9851;
+        let mut want = vec![0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x50, 0x48, 0xB8];
+        want.extend_from_slice(&target.to_le_bytes());
+        want.extend_from_slice(&[
+            0x80, 0x38, 0x00, 0x58, 0x48, 0x8B, 0xD9, 0xFF, 0x25, 0, 0, 0, 0,
+        ]);
+        want.extend_from_slice(&(code.as_ptr() as u64 + 16).to_le_bytes());
+        assert_eq!(&made[..want.len()], &want[..]);
+    }
+}
 
 #[cfg(test)]
 mod il_protection_tests {
