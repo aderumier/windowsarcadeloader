@@ -8688,7 +8688,7 @@ is not on the image. The playable copy is rebuilt from what is readable:
       partly known, left out; Ef_Die_Puffer stands in, `retarget.tsv`).
     - sharedassets27 (partial): Sunny1 Skybox's six faces (a generated sky stands in), the cafe
       props' atlas s_4in1_004 (a red-brown stands in).
-  - *Stage 4-1 losses*: 86 of its 355 monster path clips are in sharedassets82 (cut 5), 83
+  - *Stage 4-1 losses*: 86 of its 355 monster path clips are in sharedassets82 (cut 5, with its camera clip), 83
     (cut 6) and 87 (cut 10), encrypted with no partial decode and not duplicated elsewhere:
     those monsters never came (`CombatPath: Cant active path`). Hurt camera shakes whose
     pattern is in sharedassets2, 11 or 37 are lost too.
@@ -8708,8 +8708,27 @@ is not on the image. The playable copy is rebuilt from what is readable:
     toward it, so each clip brings a fly in from one side to hover 7-9 m away, bobbing, and
     starts its `F_AtkBump` (`FlyAttack` then dashes it at the camera) after 3.6-4.4 s, as the
     cabinet's flies came ("The flies are coming!"); the cut's three rats fall off below the
-    camera at its start (world keys, `Sound/drop` at 0.97). Debug: `WAL_MONSTEREYE_CUT=Cut06`
-    jumps to a cut once the stage plays (`StageManager.JumpCut`).
+    camera at its start (world keys, `Sound/drop` at 0.97). Cut 5 (the hall after the
+    entrance: the rat swarm and the first leader fight) lost its camera clip too (`Do Not Find
+    Any Camera Clip in Cut05`: the cut was skipped), so all 31 clips are rebuilt: the camera
+    (`cam4-1_05_battle`, keys `x,y,z>>look point`) walks in through the entrance, past the left
+    planters, round the central block to 33,81 facing the leader's way in, loops 26.5-30.9
+    (`Trigger04_Cameraloop`, as the scene's `CameraChangePathTriggerAction`s want) until the
+    leader dies (`Trigger05`: 31), then rises to the escalator foot where cut 6's camera starts.
+    Its events start the paths (each handed its clip: an event object without a file is the
+    clip's own file), set game speed 1.2 and play the cut's lines where the cabinet says them.
+    The 29 rats start from their saved spots (the scene keeps a path at its clip's first key)
+    and run straight at the camera to bite 3.4 m short; the leader's clip follows cut 3's
+    readable fight (sharedassets80 path4-1_03_mouse_L_01: hold 8 m before the camera, lunge,
+    attack, jump back) laid out on the times the scene's `CombatPathSwitchPathTriggerAction`s
+    jump to: intro 0-15 into phase 1's loop 17-23.9 (claw, weak points 1-2 through
+    `Trigger22_showWP1st`'s counter), bridges at 15 (weak points 1-2 broken) and 24 (6-7
+    broken) into the loop at 25 shared by phases 2 and 3 (bite, V attack, weak points 6-7 then
+    4-5). A clip's events are written in time order: Unity fires a legacy clip's events from a
+    sorted list, one listed after a later one never fires (only a crossfade's replay did).
+    Debug: `WAL_MONSTEREYE_CUT=Cut06` jumps to a cut once the stage plays
+    (`StageManager.JumpCut`); `WAL_MONSTEREYE_PROBE=<name>,...` logs those game objects every
+    second (position, Animation clip and playing, disabled behaviours).
   - *Darker scenes* (slot 322, `pins.tsv`): the stages' `SceneEnter` triggers are
     `DeluxEffectTriggerAction`s (64 bytes, the guess there was `Bouyancy`); they apply the
     scene's post-effect preset (`Resources/Common/DeluxeEffectPrefebListData`, by camera and

@@ -618,9 +618,11 @@ public static class MonsterEyeRebuild
 
     /// An AnimationClip (Unity 4.6, legacy) moving its object's root: `keys` are
     /// `time:x,y,z` (world, the path objects sit at the origin), `time:x,y,z>x,y,z` facing that
-    /// point (turned about the vertical only) instead of along the path, `;` between keys; the
+    /// point (turned about the vertical only) instead of along the path, `time:x,y,z>>x,y,z`
+    /// looking at it (a camera's clip: pitched too), `;` between keys; the
     /// rotation follows the path (the model's forward +z, as the readable paths turn it).
-    /// `events` are `time|function|string|float|<file>:<path id>` (object, may be empty), `;`
+    /// `events` are `time|function|string|float|<file>:<path id>` (object, may be empty; no file:
+    /// this clip's own file, as a camera clip hands its paths their clips), `;`
     /// between them: the monster's own animations (_PlayAnimation) and attacks (_AttackPlayer).
     static byte[] PathClip(SerializedFile file, string name, string keys, string events)
     {
@@ -639,7 +641,12 @@ public static class MonsterEyeRebuild
             string[] parts = ks[i].Substring(colon + 1).Split('>');
             var p = Floats(parts[0]);
             for (int c = 0; c < 3; c++) pos[c][i] = p[c];
-            if (parts.Length > 1)
+            if (parts.Length == 3 && parts[1].Length == 0)
+            {
+                var f = Floats(parts[2]);
+                face[i] = new double[] { f[0] - p[0], f[1] - p[1], f[2] - p[2] };
+            }
+            else if (parts.Length > 1)
             {
                 var f = Floats(parts[1]);
                 face[i] = new double[] { f[0] - p[0], 0, f[2] - p[2] };
@@ -715,7 +722,9 @@ public static class MonsterEyeRebuild
         w.Align();
         // m_ClipBindingConstant (generic bindings, PPtr curve mapping)
         w.Int(0).Int(0);
-        var evs = events.Split(';').Select(e => e.Trim()).Where(e => e.Length > 0).ToArray();
+        // in time order (stable): Unity fires a legacy clip's events from a sorted list, an
+        // event listed after a later one is skipped
+        var evs = events.Split(';').Select(e => e.Trim()).Where(e => e.Length > 0).OrderBy(e => F(e.Split('|')[0])).ToArray();
         w.Int(evs.Length);
         foreach (var e in evs)
         {
@@ -727,8 +736,8 @@ public static class MonsterEyeRebuild
             {
                 int colon = f[4].LastIndexOf(':');
                 string other = f[4].Substring(0, colon);
-                fileId = file.Externals.FindIndex(x => x.Path == other) + 1;
-                if (fileId == 0)
+                fileId = other.Length == 0 ? 0 : file.Externals.FindIndex(x => x.Path == other) + 1;
+                if (fileId == 0 && other.Length > 0)
                 {
                     file.Externals.Add(new SerializedFile.External { Guid = new byte[16], Type = 0, Path = other });
                     fileId = file.Externals.Count;

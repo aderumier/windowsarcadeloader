@@ -207,6 +207,9 @@ extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
     if let Ok(cut) = std::env::var("WAL_MONSTEREYE_CUT") {
         jump_cut(cut.trim());
     }
+    if let Ok(names) = std::env::var("WAL_MONSTEREYE_PROBE") {
+        object_probe(&names);
+    }
     let (c1, c2) = (COIN[0].load(Ordering::Relaxed), COIN[1].load(Ordering::Relaxed));
     unsafe {
         if !p1.is_null() {
@@ -826,6 +829,81 @@ fn no_postfx() {
             m.invoke(m.method(cam, "set_backgroundColor", 1), c, &mut a);
         }
     }
+}
+
+/// Debug (`WAL_MONSTEREYE_PROBE=name,name`): every second the named game objects (found by
+/// name, active ones only), their world position, their Animation's clip and whether it plays,
+/// and every behaviour on them that is disabled: a rebuilt path checked while it runs.
+fn object_probe(names: &str) {
+    use std::ffi::c_void;
+    type P = *mut c_void;
+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap();
+        if last.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let ue = m.image("UnityEngine");
+    let (go, tr, anim, obj, beh) = (
+        m.class(ue, "UnityEngine", "GameObject"),
+        m.class(ue, "UnityEngine", "Transform"),
+        m.class(ue, "UnityEngine", "Animation"),
+        m.class(ue, "UnityEngine", "Object"),
+        m.class(ue, "UnityEngine", "Behaviour"),
+    );
+    let call = |class: P, name: &str, this: P| -> P {
+        m.invoke(m.method(class, name, 0), this, &mut []).unwrap_or(std::ptr::null_mut())
+    };
+    let unboxed = |o: P| unsafe { o.cast::<u8>().add(8) };
+    let text = |o: P| -> String {
+        if o.is_null() {
+            return "-".into();
+        }
+        unsafe {
+            let n = *o.cast::<u8>().add(8).cast::<i32>();
+            String::from_utf16_lossy(std::slice::from_raw_parts(o.cast::<u8>().add(12).cast::<u16>(), n.max(0) as usize))
+        }
+    };
+    let mut line = String::new();
+    for name in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+        let mut args = [m.string(name)];
+        let found = m.invoke(m.method(go, "Find", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+        if found.is_null() {
+            line += &format!(" {name}=absent");
+            continue;
+        }
+        let t = call(go, "get_transform", found);
+        let p = call(tr, "get_position", t);
+        let (x, y, z) = if p.is_null() { (f32::NAN, f32::NAN, f32::NAN) } else {
+            let v = unboxed(p).cast::<f32>();
+            unsafe { (*v, *v.add(1), *v.add(2)) }
+        };
+        let an = call(go, "get_animation", found);
+        let (clip, playing) = if an.is_null() { ("-".to_string(), 0) } else {
+            let c = call(anim, "get_clip", an);
+            let pl = call(anim, "get_isPlaying", an);
+            (if c.is_null() { "null".into() } else { text(call(obj, "get_name", c)) }, if pl.is_null() { -1 } else { unsafe { *unboxed(pl) as i32 } })
+        };
+        let mut b = [m.type_object(beh)];
+        let all = m.invoke(m.method(go, "GetComponents", 1), found, &mut b).unwrap_or(std::ptr::null_mut());
+        let mut off = String::new();
+        if !all.is_null() {
+            let n = unsafe { *all.cast::<u8>().add(12).cast::<u32>() } as usize;
+            for i in 0..n {
+                let c = unsafe { *all.cast::<u8>().add(16).cast::<P>().add(i) };
+                let e = call(beh, "get_enabled", c);
+                if !e.is_null() && unsafe { *unboxed(e) } == 0 {
+                    let ty = call(obj, "ToString", c);
+                    off += &format!("{}/", text(ty));
+                }
+            }
+        }
+        line += &format!(" {name}=({x:.1},{y:.1},{z:.1}) clip {clip} playing {playing} off [{off}]");
+    }
+    log!("monstereye probe:{line}");
 }
 
 fn scene_probe() {
