@@ -9,8 +9,9 @@
 //!   macro one): the collections of one USB device (its parent device node) are read as one.
 //! * Guns: Windows has no udev tags: the known lightguns' USB ids (Sinden, Gun4IR, Ultimarc
 //!   AimTrak), else a product name naming a gun. Players 1, 2... in Windows' device order.
-//! * Mice fill the remaining players, a keyboard's mouse collection (the device's first
-//!   interface is a keyboard) after the real mice. The GUI's priority list
+//! * Mice fill the remaining players. A keyboard's mouse collection (the device's first
+//!   interface is a keyboard: a Razer BlackWidow's macro one) is no player's pointer (only
+//!   `input.mouse_wrap` reads it with the other mice). The GUI's priority list
 //!   (`userprofiles/pointers.yaml`, `players.rs`) goes first.
 //! * Relative motion moves a position over a virtual screen of
 //!   `input.mouse_screen` pixels. A device reporting absolute positions (a gun in mouse mode)
@@ -253,8 +254,12 @@ fn devices() -> Vec<Device> {
     for (device, mut list) in groups {
         list.sort_by_key(|c| c.interface);
         let first = list[0].interface;
-        let keyboard = keyboards.iter().any(|k| k.device == device && k.interface < first);
         let path = list[0].path.clone();
+        // the same USB device, or the same USB ids when Windows does not tell the parent
+        let ids = usb_ids(&path);
+        let keyboard = keyboards
+            .iter()
+            .any(|k| k.interface < first && (k.device == device || (ids.is_some() && usb_ids(&k.path) == ids)));
         let name = list.iter().find_map(|c| product_name(&c.path)).unwrap_or_else(|| "mouse".into());
         let gun = list.iter().any(|c| is_gun(&c.path, &name));
         let id = usb_ids(&path).map_or_else(|| device.clone(), |(v, p)| format!("{v:04x}:{p:04x}"));
@@ -323,8 +328,10 @@ pub fn start(
         }
     } else {
         let mut mice = 0;
+        // a keyboard's mouse collection (macros, never moves) is no player's pointer
         let mut read: Vec<&Device> = all
             .iter()
+            .filter(|d| d.gun || !d.keyboard)
             .filter(|d| {
                 let take = d.gun || (use_mice && (max_mice == 0 || mice < max_mice));
                 mice += (take && !d.gun) as usize;

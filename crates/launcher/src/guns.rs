@@ -15,7 +15,7 @@
 //!   mouse is its TrackPoint.
 //! * One pointer per physical mouse: the mouse nodes of one USB device (a Razer Viper V4 Pro
 //!   has more than one) are read as one. A keyboard's mouse node (its USB device's first
-//!   interface is a keyboard: a Razer BlackWidow's macro node) comes after the real mice.
+//!   interface is a keyboard: a Razer BlackWidow's macro node) is no player's pointer.
 //! * The GUI's priority list (`userprofiles/pointers.yaml`, `players.rs`) goes first: its
 //!   connected devices take P1, P2... in its order.
 //!
@@ -218,9 +218,10 @@ pub fn start(
         })
         .collect();
     // plugged-in (USB) mice before the built-in pointers (touchpad, TrackPoint): with
-    // `guns_mice: 1` on a laptop, the external mouse aims; keyboards' mouse nodes last
+    // `guns_mice: 1` on a laptop, the external mouse aims
     mice.sort_by_key(|(keyboard, not_usb, event, _)| (*keyboard, *not_usb, *event));
-    let mice = mice.into_iter().map(|(.., f)| f).take(if max_mice == 0 { usize::MAX } else { max_mice });
+    // a keyboard's mouse node (macros, never moves) is no player's pointer
+    let mice = mice.into_iter().filter(|(keyboard, ..)| !keyboard).map(|(.., f)| f).take(if max_mice == 0 { usize::MAX } else { max_mice });
     let guns = guns.into_iter().map(|(p, d)| Found { id: usb_id(&p), nodes: vec![(p, d)], is_gun: true });
     let mut found: Vec<Option<Found>> = guns.chain(mice).map(Some).collect();
 

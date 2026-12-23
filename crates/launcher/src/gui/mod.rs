@@ -2169,7 +2169,7 @@ impl App {
     fn pointers_ui(&mut self, ui: &mut egui::Ui) {
         ui.strong("Lightguns and mice");
         ui.label(
-            "By default the lightguns first, then the mice, a keyboard's mouse part last, in device order. \
+            "By default the lightguns first, then the mice, in device order (a keyboard's mouse part is left out). \
              The connected devices of this list go first, in its order: P1, P2... the others follow. \
              Two identical devices (same USB id) take their entries in device order.",
         );
