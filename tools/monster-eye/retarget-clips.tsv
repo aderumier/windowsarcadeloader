@@ -1,0 +1,101 @@
+# Monster Eye 5D: the Stage 1-1 scorpion boss's 85 lost body clips (its Animation component's
+# list, sharedassets11 and 16), retargeted from the medium scorpion's readable clips
+# (sharedassets3), the same skeleton at a seventh of the size (MonsterEyeRebuild RetargetClips()).
+# Bone names: ScorpionMedium/@Root/ScorpionMediumX -> ScorpionBoss/ScorpionBossHub001/ScorpionBossX.
+rename	@Root	ScorpionBossHub001
+rename	ScorpionMediumPalmBone001	ScorpionBossLPalmBone001
+rename	ScorpionMediumPalmBone002	ScorpionBossLPalmBone002
+rename	ScorpionMediumPalmBone001 1	ScorpionBossRPalmBone001
+rename	ScorpionMediumPalmBone002 1	ScorpionBossRPalmBone002
+prefix	ScorpionMedium	ScorpionBoss
+drop	Platform
+move	ScorpionMedium
+move	ScorpionMedium/@Root
+# clip	file	path id	name	source*scale	speed	wrap	why (who plays it; no reader: a guess for the lost
+# cut paths' _PlayAnimation events). Scale: the boss's spine, head, tail, collarbones and hips
+# sit 6.93 times as far from their parents as the medium's. Wrap 2 loop, 8 clamp forever.
+clip	sharedassets16.assets	121	Walk_16_121	sharedassets3.assets:131*6.93	1	2	no reader
+clip	sharedassets16.assets	108	Run_16_108	sharedassets3.assets:130*6.93	1	2	no reader
+clip	sharedassets16.assets	118	Idle_16_118	sharedassets3.assets:137*6.93	1	2	no reader
+clip	sharedassets16.assets	101	Threaten1_16_101	sharedassets3.assets:147*6.93	1	-	no reader
+clip	sharedassets16.assets	102	Threaten2_16_102	sharedassets3.assets:125*6.93	1	-	no reader
+clip	sharedassets16.assets	125	AttackRightClaw_16_125	sharedassets3.assets:124*6.93	1	-	no reader (a sound at 0 s)
+clip	sharedassets16.assets	113	AttackLeftClaw_16_113	sharedassets3.assets:144*6.93	1	-	no reader (a sound at 1 s)
+clip	sharedassets16.assets	116	Flinch1_16_116	sharedassets3.assets:139*6.93	1	-	no reader
+clip	sharedassets16.assets	115	Threaten1_16_115	sharedassets3.assets:147*6.93	1	-	no reader (a sound at 1.5 s)
+clip	sharedassets16.assets	111	Flinch2_16_111	sharedassets3.assets:127*6.93	1	-	no reader
+clip	sharedassets11.assets	79	Jump_11_79	sharedassets3.assets:133*6.93	1	-	no reader
+clip	sharedassets16.assets	107	Land_16_107	sharedassets3.assets:142*6.93	1	-	no reader
+clip	sharedassets11.assets	75	CrawlOverCar_11_75	sharedassets3.assets:128*6.93	0.45	-	no reader (sounds at 2 and 4 s: a long clip)
+clip	sharedassets11.assets	95	AttackDualClaws_11_95	sharedassets3.assets:145*6.93	1	-	the bite: cut33_Bite, Bite01, Bite02 attack; Cut21's BossBreakThrough
+clip	sharedassets11.assets	82	Idle_11_82	sharedassets3.assets:137*6.93	1	2	the boss's idle (CombatObject, every cut but Cut34)
+clip	sharedassets11.assets	83	ChargeDualClaws_11_83	sharedassets3.assets:138*6.93	1	8	no reader
+clip	sharedassets16.assets	104	ChargeLeftClaw_16_104	sharedassets3.assets:140*6.93	1	8	no reader
+clip	sharedassets11.assets	81	Flinch2_11_81	sharedassets3.assets:127*6.93	1	-	cut33_BClaws, Bite, Bite01, Jump attack failed (weak point broken)
+clip	sharedassets11.assets	86	AttackStinger_11_86	sharedassets3.assets:143*6.93	1	-	no reader
+clip	sharedassets11.assets	74	Threaten2_11_74	sharedassets3.assets:125*6.93	0.7	-	no reader (sounds at 0.5 and 2.5 s)
+clip	sharedassets16.assets	114	AirLoop_16_114	sharedassets3.assets:141*6.93	1	2	no reader
+clip	sharedassets16.assets	112	AttackDualClaws_16_112	sharedassets3.assets:145*6.93	1	-	no reader
+clip	sharedassets16.assets	105	QTE1M_RickshawCrash_16_105	sharedassets3.assets:129*6.93	0.8	-	no reader (a sound at 2 s)
+clip	sharedassets16.assets	127	JumpForever_16_127	sharedassets3.assets:146*6.93	1	8	no reader
+clip	sharedassets16.assets	110	Flinch1_16_110	sharedassets3.assets:139*6.93	0.8	-	cut24_TopTail01 and cut33_Bite05 middle weak point broken
+clip	sharedassets16.assets	120	CrawlOverCar_16_120	sharedassets3.assets:128*6.93	1	-	no reader (a sound at 2 s)
+clip	sharedassets11.assets	87	Flinch1_11_87	sharedassets3.assets:139*6.93	1	-	no reader
+clip	sharedassets11.assets	80	AttackRightClaw_11_80	sharedassets3.assets:124*6.93	1	-	no reader
+clip	sharedassets16.assets	106	Idle_16_106	sharedassets3.assets:137*6.93	1	2	no reader
+clip	sharedassets11.assets	77	AttackLeftClaw_11_77	sharedassets3.assets:144*6.93	1	-	no reader
+clip	sharedassets16.assets	141	Walk_16_141	sharedassets3.assets:131*6.93	1	2	no reader
+clip	sharedassets16.assets	140	Run_16_140	sharedassets3.assets:130*6.93	1	2	no reader
+clip	sharedassets11.assets	85	Flinch2_11_85	sharedassets3.assets:127*6.93	1	-	no reader
+clip	sharedassets16.assets	117	ChargeRightClaw_16_117	sharedassets3.assets:126*6.93	1	8	no reader
+clip	sharedassets16.assets	103	AttackStinger_16_103	sharedassets3.assets:143*6.93	1	-	no reader
+clip	sharedassets11.assets	76	AttackDualClaws_11_76	sharedassets3.assets:145*6.93	1	-	no reader
+clip	sharedassets11.assets	84	JumpUpWHangtime_11_84	sharedassets3.assets:132*6.93	1	-	cut33_Jump attack; Cut33's boss jump
+clip	sharedassets11.assets	78	Jump_11_78	sharedassets3.assets:133*6.93	1	-	no reader
+clip	sharedassets16.assets	109	Land_16_109	sharedassets3.assets:142*6.93	1	-	no reader
+clip	sharedassets16.assets	124	Threaten1_16_124	sharedassets3.assets:147*6.93	1	-	no reader
+clip	sharedassets16.assets	123	Flinch1_16_123	sharedassets3.assets:139*6.93	1	-	no reader
+clip	sharedassets11.assets	93	Idle_11_93	sharedassets3.assets:137*6.93	1	2	no reader
+clip	sharedassets16.assets	119	Walk_16_119	sharedassets3.assets:131*6.93	1	2	no reader
+clip	sharedassets16.assets	133	Flinch2_16_133	sharedassets3.assets:127*6.93	1	-	cut33_Bite02 attack failed
+clip	sharedassets16.assets	122	ChargeStinger_16_122	sharedassets3.assets:134*6.93	1	8	no reader
+clip	sharedassets16.assets	128	Flinch1_16_128	sharedassets3.assets:139*6.93	1	-	cut33_WeakAttack attack failed
+clip	sharedassets11.assets	89	JumpUpWHangtime_11_89	sharedassets3.assets:132*6.93	1	-	no reader
+clip	sharedassets11.assets	96	AttackRightClaw_11_96	sharedassets3.assets:124*6.93	1	-	no reader
+clip	sharedassets11.assets	99	Flinch2_11_99	sharedassets3.assets:127*6.93	1	-	cut21_1_RHand weak point broken
+clip	sharedassets16.assets	145	Flinch2_16_145	sharedassets3.assets:127*6.93	1	-	cut21_1_RHand attack failed
+clip	sharedassets11.assets	102	AirLoop_11_102	sharedassets3.assets:141*6.93	1	2	no reader
+clip	sharedassets11.assets	100	Flinch2_11_100	sharedassets3.assets:127*6.93	0.8	-	no reader
+clip	sharedassets16.assets	152	Flinch1_16_152	sharedassets3.assets:139*6.93	1	-	cut21_1_Sting attack failed
+clip	sharedassets16.assets	153	Run_16_153	sharedassets3.assets:130*6.93	1	2	Cut21's last trigger (Do Next Cut): the boss runs off
+clip	sharedassets11.assets	101	Land_11_101	sharedassets3.assets:142*6.93	1	-	no reader
+clip	sharedassets16.assets	131	AttackRightClaw_16_131	sharedassets3.assets:124*6.93	1	-	cut24_TopRHand01 attack
+clip	sharedassets16.assets	138	Flinch2_16_138	sharedassets3.assets:127*6.93	1	-	cut24_TopRHand01 attack failed
+clip	sharedassets16.assets	143	AttackLeftClaw_16_143	sharedassets3.assets:144*6.93	1	-	cut24_TopLHand01 attack (the Animation's default clip)
+clip	sharedassets16.assets	147	Flinch1_16_147	sharedassets3.assets:139*6.93	1	-	cut24_TopLHand01 attack failed
+clip	sharedassets16.assets	149	AttackStinger_16_149	sharedassets3.assets:143*6.93	1	-	cut24_TopTail02 attack
+clip	sharedassets16.assets	151	Flinch2_16_151	sharedassets3.assets:127*6.93	1	-	cut24_TopTail02 attack failed
+clip	sharedassets11.assets	92	Die_11_92	sharedassets3.assets:135*6.93	1	8	onDie of every cut; Cut34's idle
+clip	sharedassets11.assets	90	Threaten1_11_90	sharedassets3.assets:147*6.93	1	2	Cut21 at 15.06 s (LoopStart)
+clip	sharedassets11.assets	94	Threaten2_11_94	sharedassets3.assets:125*6.93	1	-	no reader
+clip	sharedassets16.assets	134	Flinch2_16_134	sharedassets3.assets:127*6.93	1	-	right weak point broken (cut24_TopTail01/02, cut33_Bite05); cut33_DashAtk attack failed
+clip	sharedassets16.assets	139	Flinch1_16_139	sharedassets3.assets:139*6.93	1	-	left weak point broken (cut24_TopTail01/02, cut33_Bite05, cut33_Attack01, cut26_Attack01-2); cut33_LHand attack failed
+clip	sharedassets11.assets	88	Flinch2_11_88	sharedassets3.assets:127*6.93	0.5	-	Cut34's entry (the dying boss), before its Die idle
+clip	sharedassets16.assets	137	AttackDualClaws_16_137	sharedassets3.assets:145*6.93	1	-	cut33_WeakAttack attack
+clip	sharedassets16.assets	144	Idle_16_144	sharedassets3.assets:137*6.93	1	2	no reader
+clip	sharedassets16.assets	135	Walk_16_135	sharedassets3.assets:131*6.93	1	2	no reader
+clip	sharedassets16.assets	136	Threaten1_16_136	sharedassets3.assets:147*6.93	1	-	no reader
+clip	sharedassets16.assets	130	Run_16_130	sharedassets3.assets:130*6.93	1	2	no reader
+clip	sharedassets16.assets	142	AttackRightClaw_16_142	sharedassets3.assets:124*6.93	1	-	cut26_Attack01 attack (Cut26 path at 8 s, hit 1 s later)
+clip	sharedassets16.assets	146	Flinch1_16_146	sharedassets3.assets:139*6.93	1	-	cut26_Attack01 weak point broken
+clip	sharedassets16.assets	148	Walk_16_148	sharedassets3.assets:131*6.93	1	2	cut26_Attack01 attack failed, then the idle (Cancel_Leave_Loop)
+clip	sharedassets16.assets	150	ChargeStinger_16_150	sharedassets3.assets:134*6.93	1	8	Cut26 path at 12.33 s: the idle before cut26_Attack02 (its weak point shown at 11.8 s)
+clip	sharedassets16.assets	154	AttackStinger_16_154	sharedassets3.assets:143*6.93	1	-	cut26_Attack02 attack (Cut26 path at 15.5 s, hit 0.6 s later)
+clip	sharedassets16.assets	155	Flinch2_16_155	sharedassets3.assets:127*6.93	1	-	cut26_Attack02 weak point broken
+clip	sharedassets16.assets	156	Flinch1_16_156	sharedassets3.assets:139*6.93	1	-	cut26_Attack02 attack failed (Cancel_Leave_Loop)
+clip	sharedassets16.assets	157	Idle_16_157	sharedassets3.assets:137*6.93	1	2	Cut26's idle
+clip	sharedassets11.assets	91	Idle_11_91	sharedassets3.assets:137*6.93	0.8	2	no reader
+clip	sharedassets16.assets	158	Threaten1_16_158	sharedassets3.assets:147*6.93	1	2	Cut26 attack 1 loop idle (wait02)
+clip	sharedassets16.assets	159	ChargeRightClaw_16_159	sharedassets3.assets:126*6.93	1	8	Cut26 attack 1 loop idle (wait03)
+clip	sharedassets16.assets	160	Threaten2_16_160	sharedassets3.assets:125*6.93	1	2	Cut26 attack 2 loop idle (wait02)
+clip	sharedassets16.assets	161	ChargeStinger_16_161	sharedassets3.assets:134*6.93	1	8	Cut26 attack 2 loop idle (wait03)

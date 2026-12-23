@@ -8833,6 +8833,30 @@ is not on the image. The playable copy is rebuilt from what is readable:
     and bites or claws (`A_AtkBite L/R`, `A_AtkClaw L/R`) 2.6 m away, 2-2.5 s after its start.
     The helicopter's path (sharedassets107:2, started at 49 s on the roof) flies it in from 90 m to hover ahead of the camera for Cut08's boarding.
     *Stage 5's opening cutscenes* (Cut01, Cut03): eight of Cut01's nine camera shots (sharedassets101:49-57, the drive into the city: the street from above, the three heroes in the car, debris, the street after the QTE) and six of Cut03's seven (sharedassets103:53-58, from cam5_03-0-1's end down the street and up the parking tower's ramp to cam5_04-1's start) were lost, so the stage opened on the QTE alone and Cut03 cut straight to the garage. They are rebuilt as short camera moves framed on the cabinet video (34:14-34:51). The car and the heroes keep their bind pose (their clips are lost too).
+  - *Stage 1-1's scorpion boss* (cuts 21, 24-25, 26, 30, 31, 32, 33, 34): its 85 body clips
+    (the Animation of `model/ScorpionBoss`, level123 and every cut's copy: sharedassets11:74-102,
+    sharedassets16:101-161) were lost, the boss frozen in its bind pose. The medium scorpion's
+    23 readable clips (sharedassets3:124-147) are the same skeleton a seventh of the size (the
+    spine, head, tail and collarbones 6.93 times as far from their parents, local rotations
+    within a few degrees: same bone axes) with the boss's hips bone `ScorpionBossHub001` for
+    the medium's `@Root` and no leg platforms. `tools/monster-eye/retarget-clips.tsv`
+    (`RetargetClips()`, after `LostClips()`) writes each lost clip from one of them: rotation
+    curves renamed (`rename`, `prefix` rows), the platforms dropped, position curves kept on the
+    root and hips only (`move` rows) and scaled by 6.93, the other bones on their own bind
+    positions, scale curves (1 +- 2 %) dropped; a speed (key times divided) and a wrap mode
+    (idles loop, charges clamp) per row. The game plays a boss clip from a PPtr
+    (`CombatAttack`, `CombatObjectAnimationInterruptTriggerAction`, `_PlayAnimation`) but finds
+    its state by name (`Animation[clip.name]`, `CombatObject.GetInitAnimationState`), so every
+    clip has its own name (`<source>_<file>_<path id>`). The roles come from the clips'
+    readers: the idle (`CombatObject.m_idleAnimationClip`, 11:82), each `CombatAttack`'s attack
+    (claws, stinger, bite: `cut24_TopRHand01` -> AttackRightClaw...) and failed clip and the
+    weak points' interrupts (left -> Flinch1, right -> Flinch2, middle -> Flinch1 slowed), onDie
+    (11:92 Die, clamped), Cut21's run-off (16:153) and loop start, Cut26's idles and attack
+    loops (`_SetIdleAnimation` 16:150 the stinger charge); 51 clips have no readable reader
+    (the lost cut paths' `_PlayAnimation` events): they get a spread of walk, run, idle,
+    threaten, charge, attack, jump and flinch clips for those paths to choose from.
+    The forward kinematics of the clips on the boss's bind pose stand, walk, strike, jump and
+    collapse like the medium scorpion.
   - *Stage 4-1 boss loop* (`tools/monster-eye/patches.tsv`, `Patches()`, the last rebuild step:
     bytes of readable objects, each row checked against the old bytes): cut 22's camera loops
     44 -> 36 s for the final attack, `Trigger01_If_Final_Atk_Faild_TryAgain` should rewind the

@@ -788,6 +788,133 @@ public static class MonsterEyeRebuild
         return new Writer().Str(name).Raw(copy.Skip(body).ToArray()).Bytes();
     }
 
+
+    // ---- retargeted clips: a lost rig's body clips made from a smaller look-alike rig's ----
+
+    /// retarget-clips.tsv: lost legacy clips of a monster's own rig (Stage 1-1's scorpion boss,
+    /// all 85 lost with sharedassets11 and 16) written from the readable clips of a look-alike
+    /// rig (the medium scorpion's, sharedassets3): `rename` rows map bone names (a path
+    /// component, exact), `prefix` rows the rest of the names' prefix, `drop` rows drop the
+    /// bones whose name holds the text (the medium's leg platforms, which the boss lacks),
+    /// `move` rows the bones whose position curves are kept (scaled by the clip row's scale:
+    /// the root and the hips); the other bones keep their own bind positions, scale and float
+    /// curves are dropped. `clip` rows: file, path id, name (unique: the game finds a clip's
+    /// state by its name), `<file>:<path id>*<scale>` of the source, speed (key times divided
+    /// by it), wrap mode (`-`: the source's), why.
+    static void RetargetClips(string folder, string table)
+    {
+        if (!File.Exists(table))
+            return;
+        var rows = File.ReadAllLines(table).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t')).ToList();
+        var renames = rows.Where(c => c[0] == "rename").ToDictionary(c => c[1], c => c[2]);
+        var prefixes = rows.Where(c => c[0] == "prefix").Select(c => new[] { c[1], c[2] }).ToList();
+        var drops = rows.Where(c => c[0] == "drop").Select(c => c[1]).ToList();
+        var moves = new HashSet<string>(rows.Where(c => c[0] == "move").Select(c => c[1]));
+        Func<string, string> map = path =>
+        {
+            if (path.Split('/').Any(b => drops.Any(d => b.Contains(d))))
+                return null;
+            return string.Join("/", path.Split('/').Select(b =>
+            {
+                string to;
+                if (renames.TryGetValue(b, out to))
+                    return to;
+                foreach (var p in prefixes)
+                    if (b.StartsWith(p[0], StringComparison.Ordinal))
+                        return p[1] + b.Substring(p[0].Length);
+                return b;
+            }));
+        };
+        foreach (var group in rows.Where(c => c[0] == "clip").GroupBy(c => c[1]))
+        {
+            string path = Path.Combine(folder, group.Key);
+            SerializedFile file = null;
+            try { file = SerializedFile.Read(path); } catch (InvalidDataException) { }
+            if (file != null && file.UserInfo != StandInMarker)
+                throw new InvalidDataException(path + ": readable, not replaced by stand-ins");
+            if (file == null)
+                file = new SerializedFile { DataAlign = 16, UserInfo = StandInMarker };
+            var names = new HashSet<string>();
+            foreach (var c in group)
+            {
+                long id = long.Parse(c[2]);
+                if (file.Objects.Any(o => o.PathId == id))
+                    throw new InvalidDataException(group.Key + " " + id + ": already written (lost-clips.tsv?)");
+                if (!names.Add(c[3]))
+                    throw new InvalidDataException(group.Key + " " + c[3] + ": two clips of one name");
+                var data = RetargetedClip(folder, c[4], c[3], F(c[5]), c[6] == "-" ? (int?)null : int.Parse(c[6]), map, moves);
+                file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = AnimationClipClass, ClassId = AnimationClipClass, Data = data });
+            }
+            file.Objects.Sort((a, b) => a.PathId.CompareTo(b.PathId));
+            Replace(path, p => File.WriteAllBytes(p, file.Write()));
+            Console.WriteLine("{0}: {1} retargeted clips", group.Key, group.Count());
+        }
+    }
+
+    /// One retargeted clip (RetargetClips): the source's rotation curves on the mapped bones,
+    /// its position curves on the `moves` bones scaled, its bounds scaled; the rest of the clip
+    /// (sample rate, the empty muscle clip, events) the source's.
+    static byte[] RetargetedClip(string folder, string spec, string name, float speed, int? wrap, Func<string, string> map, HashSet<string> moves)
+    {
+        float scale;
+        var d = ReadableObject(folder, spec, AnimationClipClass, out scale);
+        int p = 0;
+        Func<int> i32 = () => { int v = BitConverter.ToInt32(d, p); p += 4; return v; };
+        Func<float> f32 = () => { float v = BitConverter.ToSingle(d, p); p += 4; return v; };
+        Func<string> str = () => { int n = i32(); string s = Encoding.UTF8.GetString(d, p, n); p += (n + 3) / 4 * 4; return s; };
+        str();
+        int type = i32();
+        bool highQuality = d[p + 1] != 0;
+        p += 4;
+        var w = new Writer().Str(name).Int(type).Bool(false).Bool(highQuality).Align();
+        // a curve list of `width`-float values: keys (time, value, in slope, out slope), pre and
+        // post infinity, path; written back when its bone maps (scaled when `scaled`)
+        Func<int, Func<string, bool>, List<byte[]>> curves = (width, keep) =>
+        {
+            var list = new List<byte[]>();
+            for (int c = 0, n = i32(); c < n; c++)
+            {
+                int keys = i32();
+                var k = new float[keys, 1 + 3 * width];
+                for (int i = 0; i < keys; i++)
+                    for (int f = 0; f < 1 + 3 * width; f++)
+                        k[i, f] = f32();
+                int pre = i32(), post = i32();
+                string from = str(), to = map(from);
+                if (to == null || !keep(from))
+                    continue;
+                bool scaled = width == 3 && moves.Contains(from);
+                var cw = new Writer().Int(keys);
+                for (int i = 0; i < keys; i++)
+                {
+                    cw.Float(k[i, 0] / speed);
+                    for (int f = 1; f < 1 + 3 * width; f++)
+                        cw.Float(k[i, f] * (scaled ? scale : 1) * (f > width ? speed : 1));
+                }
+                list.Add(cw.Int(pre).Int(post).Str(to).Bytes());
+            }
+            return list;
+        };
+        var rotations = curves(4, b => true);
+        if (i32() != 0)
+            throw new InvalidDataException(spec + ": compressed rotation curves");
+        var positions = curves(3, moves.Contains);
+        curves(3, b => false);   // scales
+        if (i32() != 0 || i32() != 0)
+            throw new InvalidDataException(spec + ": float or PPtr curves");
+        w.Int(rotations.Count);
+        rotations.ForEach(c => w.Raw(c));
+        w.Int(0).Int(positions.Count);
+        positions.ForEach(c => w.Raw(c));
+        w.Int(0).Int(0).Int(0);
+        // m_SampleRate, m_WrapMode, m_Bounds (centre, extent), then the source's rest
+        var tail = d.Skip(p).ToArray();
+        if (wrap.HasValue)
+            Array.Copy(BitConverter.GetBytes(wrap.Value), 0, tail, 4, 4);
+        for (int f = 0; f < 6; f++)
+            Array.Copy(BitConverter.GetBytes(BitConverter.ToSingle(tail, 8 + 4 * f) * scale), 0, tail, 8 + 4 * f, 4);
+        return w.Raw(tail).Bytes();
+    }
     /// A lost skinned mesh's stand-in: a readable mesh with the same vertices for a smaller copy
     /// of the rig, its bind poses scaled (the boss's 100X, 150X and 300X meshes differ only so:
     /// 150X's are 1.5 times 100X's, every entry but the bottom row).
@@ -1891,6 +2018,7 @@ public static class MonsterEyeRebuild
         Replace(Path.Combine(data, "level113"), p => EmptyScene(empty, p, "Cut14"));
         LostFiles(data, args[3], args[4]);
         LostClips(data, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[3])), "lost-clips.tsv"));
+        RetargetClips(data, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[3])), "retarget-clips.tsv"));
         if (args.Length == 8)
             RecoveredObjects(data, args[6], args[7]);
         EmptyFiles(data);
