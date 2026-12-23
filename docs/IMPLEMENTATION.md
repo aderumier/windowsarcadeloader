@@ -8798,6 +8798,11 @@ is not on the image. The playable copy is rebuilt from what is readable:
     broke, the bite (`11`), then 04-6. Cameras with a compressed rotation curve (like
     `cam5_04-1`) are read with Unity's packed quaternions (3 flag bits, 9/10-bit components).
     The bats' paths are not rebuilt.
+    Cut07 (the garage's stairwell, video 38:00-38:20): its 50 small mice's paths
+    (sharedassets107:5-54) were lost, the stairwell empty. `cam5_07_battle` (readable) starts
+    each by `_ActiveCombatPath` (S_44's clip twice: the first kept); each rebuilt mouse runs in
+    (MoveRun) from 9 m along the camera's look at its attack time, 1.7 m under the camera,
+    and bites or claws (`A_AtkBite L/R`, `A_AtkClaw L/R`) 2.6 m away, 2-2.5 s after its start.
   - *Stage 4-1 boss loop* (`tools/monster-eye/patches.tsv`, `Patches()`, the last rebuild step:
     bytes of readable objects, each row checked against the old bytes): cut 22's camera loops
     44 -> 36 s for the final attack, `Trigger01_If_Final_Atk_Faild_TryAgain` should rewind the
