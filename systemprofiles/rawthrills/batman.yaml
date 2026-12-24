@@ -7,6 +7,9 @@ name: Batman
 env:
   WAL_RAWTHRILLS_GAME: batman
   WINE_LARGE_ADDRESS_AWARE: "1"
+  # 1360x768 always among the display modes: on a screen without it (CRT Emudriver) the game
+  # took the first wider one met before it and drew in its top left corner
+  WAL_DXGI_ADD_MODE: 1360x768
 
 tricks: [d3dcompiler_43, d3dx10_43, d3dx11_43]
 

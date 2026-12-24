@@ -65,7 +65,51 @@ pub fn init() {
     let split = native_split();
     if (desktop_override().is_some() || max_modes().is_some() || crate::screenshot::borderless() || frame_period().is_some() || trace() || split) && !HOOKED.swap(true, Ordering::AcqRel) {
         std::thread::spawn(hook_factory);
+    } else if added_mode().is_some() {
+        // the modes' list alone, the swap chains left as they are
+        std::thread::spawn(|| {
+            if let Some(factory) = new_factory() {
+                hook_mode_list(factory);
+                let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(*(*(factory as *const *const usize)).add(2)) };
+                unsafe { release(factory) };
+            }
+        });
     }
+}
+
+/// `WAL_DXGI_ADD_MODE` (`<width>x<height>`): a display mode the outputs list to the game when
+/// they lack it, at its rank by size, progressive at 60 Hz. Batman takes the first mode wider
+/// than its 1360x768 met before the exact one (a screen without 1360x768: CRT Emudriver), made
+/// its buffers that large (1600x900) and drew its picture in their top left corner.
+fn added_mode() -> Option<(u32, u32)> {
+    static MODE: std::sync::OnceLock<Option<(u32, u32)>> = std::sync::OnceLock::new();
+    *MODE.get_or_init(|| {
+        let v = std::env::var("WAL_DXGI_ADD_MODE").ok()?;
+        let (w, h) = v.trim().split_once(['x', 'X'])?;
+        Some((w.trim().parse().ok()?, h.trim().parse().ok()?)).filter(|&(w, h)| w > 0 && h > 0)
+    })
+}
+
+/// `modes` with `(w, h)` progressive at 60 Hz at its rank by size, when only other rates or
+/// interlaced ones of it are there (a copy of the list's first mode, its format kept).
+fn with_mode(modes: &[ModeDesc], (w, h): (u32, u32)) -> Vec<ModeDesc> {
+    // DXGI_MODE_SCANLINE_ORDER_INTERLACED_UPPER / LOWER_FIELD_FIRST
+    let interlaced = |m: &ModeDesc| m[5] == 2 || m[5] == 3;
+    if modes.is_empty() || modes.iter().any(|m| m[0] == w && m[1] == h && !interlaced(m)) {
+        return modes.to_vec();
+    }
+    let mut mode = modes[0];
+    mode[0] = w;
+    mode[1] = h;
+    mode[2] = 60;
+    mode[3] = 1;
+    // progressive, no scaling named
+    mode[5] = 1;
+    mode[6] = 0;
+    let at = modes.iter().position(|m| (m[0], m[1]) > (w, h)).unwrap_or(modes.len());
+    let mut out = modes.to_vec();
+    out.insert(at, mode);
+    out
 }
 
 /// A split screen instance on native Windows: the outputs' gamma calls answered (their
@@ -109,7 +153,7 @@ static MODE_LIST: AtomicUsize = AtomicUsize::new(0);
 /// output's modes into a table of 256 with no bound (0x62f5b8 in the satellite, 0x580b58 in the
 /// center): a Windows 11 PC's monitor listing more (one per refresh rate) wrote past the table,
 /// over its count, the satellite crashed at start (access violation at 0x62f5e3).
-fn hook_mode_list(factory: P, max: usize) {
+fn hook_mode_list(factory: P) {
     let vt = |o: P, i: usize| unsafe { *(*(o as *const *const usize)).add(i) };
     let mut adapter: P = std::ptr::null_mut();
     let enum_adapters: unsafe extern "system" fn(P, u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(vt(factory, 7)) };
@@ -121,7 +165,12 @@ fn hook_mode_list(factory: P, max: usize) {
     let enum_outputs: unsafe extern "system" fn(P, u32, *mut P) -> HRESULT = unsafe { std::mem::transmute(vt(adapter, 7)) };
     if unsafe { enum_outputs(adapter, 0, &mut output) } >= 0 && !output.is_null() {
         hook_slot(output, 8, mode_list as *const () as usize, &MODE_LIST);
-        log!("dxgi size: display modes listed {max} at most");
+        if let Some(max) = max_modes() {
+            log!("dxgi size: display modes listed {max} at most");
+        }
+        if let Some((w, h)) = added_mode() {
+            log!("dxgi size: {w}x{h} listed among the display modes");
+        }
         let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(vt(output, 2)) };
         unsafe { release(output) };
     } else {
@@ -156,7 +205,6 @@ fn capped_modes(modes: &[ModeDesc], max: usize) -> Vec<ModeDesc> {
 
 unsafe extern "system" fn mode_list(output: P, format: u32, flags: u32, count: *mut u32, desc: *mut ModeDesc) -> HRESULT {
     let orig: unsafe extern "system" fn(P, u32, u32, *mut u32, *mut ModeDesc) -> HRESULT = unsafe { std::mem::transmute(MODE_LIST.load(Ordering::Relaxed)) };
-    let Some(max) = max_modes() else { return unsafe { orig(output, format, flags, count, desc) } };
     if count.is_null() {
         return unsafe { orig(output, format, flags, count, desc) };
     }
@@ -172,11 +220,22 @@ unsafe extern "system" fn mode_list(output: P, format: u32, flags: u32, count: *
         return hr;
     }
     all.truncate(n as usize);
-    let modes = capped_modes(&all, max);
+    let mut modes = match max_modes() {
+        Some(max) => capped_modes(&all, max),
+        None => all.clone(),
+    };
     if modes.len() < all.len() {
         static LOGGED: AtomicBool = AtomicBool::new(false);
         if !LOGGED.swap(true, Ordering::Relaxed) {
             log!("dxgi size: {} display modes (format {format}) -> {} given to the game", all.len(), modes.len());
+        }
+    }
+    if let Some(size) = added_mode() {
+        let before = modes.len();
+        modes = with_mode(&modes, size);
+        static LOGGED: AtomicBool = AtomicBool::new(false);
+        if !LOGGED.swap(true, Ordering::Relaxed) {
+            log!("dxgi size: {}x{} {} (format {format}, {before} modes)", size.0, size.1, if modes.len() > before { "added to the display modes" } else { "already among the display modes" });
         }
     }
     if desc.is_null() {
@@ -195,7 +254,21 @@ unsafe extern "system" fn mode_list(output: P, format: u32, flags: u32, count: *
 
 #[cfg(test)]
 mod mode_cap_tests {
-    use super::capped_modes;
+    use super::{capped_modes, with_mode};
+
+    #[test]
+    fn added_mode_at_its_rank() {
+        let modes = vec![mode(1280, 720, 60), mode(1600, 900, 60), mode(1920, 1080, 60)];
+        let added = with_mode(&modes, (1360, 768));
+        assert_eq!(added.len(), 4);
+        assert_eq!(added[1][..4], [1360, 768, 60, 1]);
+        assert_eq!(added[1][5], 1);
+        // present progressive: kept; interlaced only: added
+        assert_eq!(with_mode(&added, (1360, 768)), added);
+        let mut interlaced = mode(1360, 768, 60);
+        interlaced[5] = 2;
+        assert_eq!(with_mode(&[interlaced], (1360, 768)).len(), 2);
+    }
 
     fn mode(w: u32, h: u32, hz: u32) -> [u32; 7] {
         [w, h, hz * 1000, 1000, 28, 0, 0]
@@ -331,7 +404,8 @@ mod hook_once_tests {
     }
 }
 
-fn hook_factory() {
+/// A DXGI factory, once the game loaded dxgi.dll.
+fn new_factory() -> Option<P> {
     // pinned once loaded: a game loading it only to look at the adapters (ReRave's Unity 3.5,
     // a Direct3D 9 game) unloaded it under the factory's creation here (a crash in its freed code)
     let dxgi = loop {
@@ -343,14 +417,19 @@ fn hook_factory() {
     };
     let Some(create) = (unsafe { GetProcAddress(dxgi, c"CreateDXGIFactory1".as_ptr().cast()) }) else {
         log!("dxgi size: CreateDXGIFactory1 not found");
-        return;
+        return None;
     };
     let create: unsafe extern "system" fn(*const GUID, *mut P) -> HRESULT = unsafe { std::mem::transmute(create) };
     let mut factory: P = std::ptr::null_mut();
     if unsafe { create(&IID_FACTORY1, &mut factory) } < 0 || factory.is_null() {
         log!("dxgi size: no factory");
-        return;
+        return None;
     }
+    Some(factory)
+}
+
+fn hook_factory() {
+    let Some(factory) = new_factory() else { return };
     // IDXGIFactory::CreateSwapChain (D3D11CreateDeviceAndSwapChain's too), IDXGIFactory2::
     // CreateSwapChainForHwnd (the same vtable in DXVK's factory)
     hook_slot(factory, 10, create_swap_chain as *const () as usize, &CREATE_SWAP_CHAIN);
@@ -358,8 +437,8 @@ fn hook_factory() {
     if native_split() {
         hook_gamma(factory);
     }
-    if let Some(max) = max_modes() {
-        hook_mode_list(factory, max);
+    if max_modes().is_some() || added_mode().is_some() {
+        hook_mode_list(factory);
     }
     let release: unsafe extern "system" fn(P) -> u32 = unsafe { std::mem::transmute(*(*(factory as *const *const usize)).add(2)) };
     unsafe { release(factory) };
