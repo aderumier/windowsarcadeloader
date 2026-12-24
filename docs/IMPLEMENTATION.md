@@ -9035,9 +9035,12 @@ is not on the image. The playable copy is rebuilt from what is readable:
     generates a rough Black Hawk, the cabinet video's kind (40:20-40:45), in Bone001's frame (+x
     the tail, skids 1.5 below): a superellipse-lofted cabin and tail boom, an engine hump, a
     swept fin and stabiliser, skids, the windscreen and cabin windows (`glass`, the cabin's loft
-    pushed out), four-blade main (7.4 m) and tail (1.55 m) rotors round their bones' hubs; placed
+    pushed out), the cabin's sliding doors open on both sides with its inside behind them (walls
+    facing in, a bulkhead at each end, a bench: Cut15's rescue QTE films Bruce at the door and
+    the two heroes inside, 41:43-41:58, where the closed hull drew flat red planes), a white band
+    under the doors, four-blade main (7.4 m) and tail (1.55 m) rotors round their bones' hubs; placed
     by Cut10's rest pose (level109), bind poses from it, so every scene's copy draws it on its
-    bones. Its materials are lit: an `uv:` atlas (the paint red below u 0.5, the blades grey, the
+    bones. Its materials are lit: an `uv:` atlas (the paint red below u 0.5, the cabin's inside grey below 0.1, the band white 0.4-0.5, the blades grey, the
     skids and mast near black) and dark blue-grey windows. The lost rotor clips of Cut07, 09 and
     13's helicopters (sharedassets107:55, 57) and Cut03's (sharedassets103:71, 82) are each Cut10's
     readable rotor loop (sharedassets110:5, 1.33 s) without its `Bone001` curves

@@ -229,7 +229,7 @@ sharedassets103.assets	3	material	invisible		lost material of 10 SkinnedMeshRend
 sharedassets103.assets	4	material	invisible		lost material of 20 SkinnedMeshRenderer
 sharedassets103.assets	5	material	invisible		lost material of 5 SkinnedMeshRenderer
 sharedassets103.assets	6	material	lit:1001@0.55	helicopter	lost material of the red rescue helicopter (29 SkinnedMeshRenderers, all helicopter parts: body helic01 1, rotors helic01 and helic01 2): lit, its generated atlas 1001 (grey 0.55, the readable character materials' tint)
-sharedassets103.assets	1001	texture	uv:64:B81E1E;0.5,0,0.75,1=5A5A60;0.75,0,1,1=262628	helicopter_d	the helicopter's paint (no texture survives): the cabinet video's red where the generated meshes' UVs are below u 0.5, the rotor blades' grey (0.5-0.75), the skids' and mast's near black (0.75-1)
+sharedassets103.assets	1001	texture	uv:64:B81E1E;0,0,0.1,1=4A4A50;0.4,0,0.5,1=DCD8D0;0.5,0,0.75,1=5A5A60;0.75,0,1,1=262628	helicopter_d	the helicopter's paint (no texture survives): the cabinet video's red where the generated meshes' UVs are below u 0.5, the rotor blades' grey (0.5-0.75), the skids' and mast's near black (0.75-1)
 sharedassets103.assets	1002	texture	color:1A222C	helicopter_glass_d	the helicopter's windows: dark blue-grey
 sharedassets103.assets	7	material	lit:1002@0.55	helicopter_glass	lost material of the helicopter's helic02 (11 SkinnedMeshRenderers, only helic02): its generated windows, lit dark
 sharedassets103.assets	8	material	invisible		lost material of 11 SkinnedMeshRenderer
@@ -242,7 +242,7 @@ sharedassets113.assets	2	material	invisible		lost material of 13 ParticleSystemR
 sharedassets113.assets	3	material	invisible		lost material of 8 ParticleSystemRenderer
 sharedassets113.assets	4	material	invisible		lost material of 6 ParticleSystemRenderer
 sharedassets113.assets	5	material	lit:1001@0.55	helicopter	lost material of 4 SkinnedMeshRenderers: Cut13's helicopters' bodies and main rotors (Path5_13_Helicopter_03/04, the tank's): as sharedassets103:6
-sharedassets113.assets	1001	texture	uv:64:B81E1E;0.5,0,0.75,1=5A5A60;0.75,0,1,1=262628	helicopter_d	as sharedassets103:1001, for material 5
+sharedassets113.assets	1001	texture	uv:64:B81E1E;0,0,0.1,1=4A4A50;0.4,0,0.5,1=DCD8D0;0.5,0,0.75,1=5A5A60;0.75,0,1,1=262628	helicopter_d	as sharedassets103:1001, for material 5
 sharedassets113.assets	6	material	lit:1002@0.8	b_4in1_facades	lost material of 34 MeshRenderers: the walls of four Adam City buildings (part0 of b418, b419: Stage 5 Cut01's street, only their windows drew, seen through; b429, b429a, b429b, b430: the red-brick buildings round the car park and Cut05-18), a 4-in-1 facade atlas (one quadrant each); lit, the sibling atlas b_4in1_008_01_diffuse (its red brick bottom left, b429's quadrant), grey 0.8
 sharedassets113.assets	1002	texture	partial:partial-of:sharedassets27.assets:24	b_4in1_facades	the facades' atlas: b_4in1_008_01_diffuse as rebuilt from the partial decode (sharedassets27:24)
 sharedassets113.assets	15	mesh	scaled:sharedassets120.assets:95*1	BrokenwallD	lost wall rubble mesh of the car park (Stage 5 Cut04-06, Cut13: Parking tower/Docorators, Wreckage material, invisible): its readable sibling BrokenwallC

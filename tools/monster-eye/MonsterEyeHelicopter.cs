@@ -8,12 +8,14 @@
 // main rotor's hub 1.5 above its origin, the tail rotor's 9.07 behind it: Bone002 and
 // Bone003's rest positions, skids 1.5 below), placed by the bones' rest pose in <scene>, each
 // part on the renderer's one bone (the scene's SkinnedMeshRenderer of the lost mesh):
-// - `body` (helic01 1, Bone001): fuselage, engine hump, tail boom, fin, stabiliser, skids;
+// - `body` (helic01 1, Bone001): fuselage (its sliding doors open on both sides, a white band
+//   below them), the cabin's inside (walls, bulkheads, a bench), engine hump, tail boom, fin,
+//   stabiliser, skids;
 // - `glass` (helic02, Bone001, its own material): windscreen and cabin windows;
 // - `rotor` (helic01 2, Bone002): mast, hub and four blades round Bone002's local x (the
 //   cutscene clips spin it round that axis);
 // - `tailrotor` (helic01, Bone003): hub and four blades round Bone003's local x (sideways).
-// UVs: the body's paint u < 0.5, the rotors' grey 0.5-0.75, the skids' and mast's dark 0.75-1
+// UVs: the cabin's inside u < 0.1, the white band 0.4-0.5, the body's paint u < 0.5, the rotors' grey 0.5-0.75, the skids' and mast's dark 0.75-1
 // (the `uv:` texture of the body material, sharedassets103:6, gives the colours).
 using System;
 using System.Collections.Generic;
@@ -45,8 +47,9 @@ public static partial class MonsterEyeRebuild
 
         /// a closed hull of cross sections along x (each `x, half width, bottom, top`, a
         /// superellipse of exponent `e`), capped at both ends; only the faces whose angle (0 the
-        /// side +z, pi/2 the top) and station pass `keep` when given, pushed out by `offset`
-        public void Loft(double[][] st, double e, float u, int sides = 28, Func<double, double, bool> keep = null, double offset = 0)
+        /// side +z, pi/2 the top) and station pass `keep` when given, pushed out by `offset`;
+        /// `inside` faces it inward (the cabin's walls seen through its open doors)
+        public void Loft(double[][] st, double e, float u, int sides = 28, Func<double, double, bool> keep = null, double offset = 0, bool inside = false)
         {
             int first = V.Count;
             Func<double, double> pw = s => Math.Sign(s) * Math.Pow(Math.Abs(s), 2 / e);
@@ -59,7 +62,7 @@ public static partial class MonsterEyeRebuild
                     var n = new[] { 0.0, Math.Sign(s) * Math.Pow(Math.Abs(s), 2 - 2 / e) / ry, Math.Sign(c) * Math.Pow(Math.Abs(c), 2 - 2 / e) / st[i][1] };
                     n = Scale(n, 1 / Math.Max(1e-9, Len(n)));
                     var p = new[] { st[i][0], cy + ry * pw(s), st[i][1] * pw(c) };
-                    Vertex(Add(p, Scale(n, offset)), n, u);
+                    Vertex(Add(p, Scale(n, offset)), inside ? Scale(n, -1) : n, u);
                 }
             for (int i = 0; i + 1 < st.Length; i++)
                 for (int j = 0; j < sides; j++)
@@ -79,6 +82,22 @@ public static partial class MonsterEyeRebuild
                 for (int j = 0; j <= sides; j++) Vertex(V[first + i * (sides + 1) + j], dir, u);
                 for (int j = 0; j < sides; j++) Tri(centre, ring + j, ring + j + 1, dir);
             }
+        }
+
+        /// a flat cross section of the loft's superellipse (`x, half width, bottom, top`) shrunk
+        /// by `inset`, facing along x's `dir` (the cabin's bulkheads)
+        public void Section(double[] st, double e, double inset, double dir, float u, int sides = 28)
+        {
+            Func<double, double> pw = s => Math.Sign(s) * Math.Pow(Math.Abs(s), 2 / e);
+            var n = new double[] { dir, 0, 0 };
+            double cy = (st[2] + st[3]) / 2, ry = (st[3] - st[2]) / 2 - inset, hw = st[1] - inset;
+            int centre = Vertex(new[] { st[0], cy, 0 }, n, u), ring = V.Count;
+            for (int j = 0; j <= sides; j++)
+            {
+                double a = 2 * Math.PI * j / sides;
+                Vertex(new[] { st[0], cy + ry * pw(Math.Sin(a)), hw * pw(Math.Cos(a)) }, n, u);
+            }
+            for (int j = 0; j < sides; j++) Tri(centre, ring + j, ring + j + 1, n);
         }
 
         /// a hexahedron from its 8 corners (bottom face 0-3, top 4-7, same order), flat faces
@@ -181,11 +200,21 @@ public static partial class MonsterEyeRebuild
         if (body == 0) throw new InvalidDataException(scene + " " + obj + ": no Bone001");
         var bodyWorld = rig.World(body);
         var h = new HeliParts();
-        const float paint = 0.25f, grey = 0.625f, dark = 0.875f;
+        const float paint = 0.25f, grey = 0.625f, dark = 0.875f, inner = 0.05f, white = 0.45f;
+        // the cabin's sliding doors, open on both sides (the video's rescue: Bruce leaning out,
+        // Cut15's camera at the door, 41:43-41:58): no hull there, the cabin's inside seen
+        Func<double, double, bool> door = (a, x) => x > -0.9 && x < 1.3 && Math.Sin(a) > -0.8 && Math.Sin(a) < 0.72;
         var up = new double[] { 0, 1, 0 }; var side = new double[] { 0, 0, 1 }; var back = new double[] { 1, 0, 0 };
         if (part == "body")
         {
-            h.Loft(HeliCabin, 2.6, paint);
+            h.Loft(HeliCabin, 2.6, paint, 28, (a, x) => !door(a, x));
+            // a white band along the lower hull, under the doors
+            h.Loft(HeliCabin, 2.6, white, 28, (a, x) => x > -4.4 && x < 2.6 && Math.Sin(a) > -0.62 && Math.Sin(a) < -0.4 && !door(a, x), 0.01);
+            // the cabin's inside: walls, floor and roof facing in, a bulkhead at each end, a bench
+            h.Loft(HeliCabin, 2.6, inner, 28, (a, x) => x > -2.7 && x < 2.3, -0.06, true);
+            h.Section(HeliCabin[4], 2.6, 0.06, 1, inner);
+            h.Section(HeliCabin[6], 2.6, 0.06, -1, inner);
+            h.Box(new[] { 2.0, -0.62, 0.0 }, back, side, new[] { 0.22, 0.95, 0.14 }, dark);
             h.Loft(HeliBoom, 2.2, paint, 16);
             // the engine hump over the cabin, under the mast
             h.Loft(new[] { new[] { -1.6, 0.30, 0.70, 0.95 }, new[] { -1.1, 0.70, 0.70, 1.22 }, new[] { 1.6, 0.72, 0.70, 1.25 }, new[] { 2.8, 0.45, 0.70, 1.05 }, new[] { 3.4, 0.15, 0.75, 0.90 } }, 3, paint, 16);
@@ -214,7 +243,7 @@ public static partial class MonsterEyeRebuild
                 double s = Math.Sin(a);
                 return x < -3.0 && x > -4.95 && s > (x < -4.4 ? -0.05 : 0.15)
                     || x > -2.6 && x < -1.4 && s > 0.05 && s < 0.65            // the cockpit's doors
-                    || x > -0.9 && x < 1.1 && s > 0.1 && s < 0.6 && Math.Abs(Math.Cos(a)) > 0.75;   // the cabin's
+                    || x > 1.45 && x < 2.1 && s > 0.1 && s < 0.6 && Math.Abs(Math.Cos(a)) > 0.75;   // the cabin's, behind the doors
             }, 0.04);
         }
         else if (part == "rotor")
