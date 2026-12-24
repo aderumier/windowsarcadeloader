@@ -780,6 +780,16 @@ public static partial class MonsterEyeRebuild
             throw new InvalidDataException(name + ": a copied clip keeps its source's events");
         // "-<path>" after the spec: that object's curves dropped (Cut10's helicopter clip spins
         // the rotors but also holds the body bone where Cut10's copy stands)
+        // "+<path clip keys>" at the end: that path clip's curves added, the copy's own looped
+        // over its length (Cut03's helicopter flies a path, its rotors spinning)
+        string extra = null;
+        int plus = spec.IndexOf('+');
+        if (plus >= 0) { extra = spec.Substring(plus + 1); spec = spec.Substring(0, plus); }
+        // "@x,y,z,yaw" after the scale: the clip's @Root turned by yaw (degrees) and moved there
+        // (a boss body clip of another cut placed where this cut's boss stands)
+        double[] place = null;
+        int atSign = spec.IndexOf('@');
+        if (atSign >= 0) { place = Floats(spec.Substring(atSign + 1)).Select(v => (double)v).ToArray(); spec = spec.Substring(0, atSign); }
         string drop = null;
         int minus = spec.IndexOf('-');
         if (minus >= 0) { drop = spec.Substring(minus + 1); spec = spec.Substring(0, minus); }
@@ -805,11 +815,135 @@ public static partial class MonsterEyeRebuild
                     Array.Copy(BitConverter.GetBytes(BitConverter.ToSingle(d, p + 4 * f) * scale), 0, copy, p + 4 * f, 4);
             p += 8; str();
         }
-        return new Writer().Str(name).Raw(copy.Skip(body).ToArray()).Bytes();
+        var data = copy.Skip(body).ToArray();
+        if (place != null)
+            data = PlaceRoot(data, "@Root", place);
+        if (extra != null)
+            data = AddCurves(data, PathClip(null, name, extra, "").Skip(4 + (System.Text.Encoding.UTF8.GetByteCount(name) + 3) / 4 * 4).ToArray());
+        return new Writer().Str(name).Raw(data).Bytes();
+    }
+
+    /// The curve lists of a clip's data (after its name): rotation curves (13 floats a key) and
+    /// position curves (10), each entry's bytes, and where the rest starts.
+    static void ClipCurves(byte[] d, out List<byte[]> rots, out List<byte[]> poss, out int rest)
+    {
+        int p = 8;
+        Func<int> i32 = () => { int v = BitConverter.ToInt32(d, p); p += 4; return v; };
+        Func<int, List<byte[]>> list = floats =>
+        {
+            var l = new List<byte[]>();
+            for (int c = 0, n = i32(); c < n; c++)
+            {
+                int start = p, keys = i32();
+                p += keys * floats * 4 + 8;
+                int len = i32(); p += (len + 3) / 4 * 4;
+                l.Add(d.Skip(start).Take(p - start).ToArray());
+            }
+            return l;
+        };
+        rots = list(13);
+        if (i32() != 0)
+            throw new InvalidDataException("compressed rotation curves");
+        poss = list(10);
+        rest = p;
+    }
+
+    static string CurvePath(byte[] e, int floats)
+    {
+        int keys = BitConverter.ToInt32(e, 0), at = 4 + keys * floats * 4 + 8;
+        return System.Text.Encoding.UTF8.GetString(e, at + 4, BitConverter.ToInt32(e, at));
+    }
+
+    static float CurveEnd(byte[] e, int floats)
+    {
+        return BitConverter.ToSingle(e, 4 + (BitConverter.ToInt32(e, 0) - 1) * floats * 4);
+    }
+
+    static byte[] JoinClip(byte[] d, List<byte[]> rots, List<byte[]> poss, int rest)
+    {
+        var o = new List<byte>(d.Take(8));
+        o.AddRange(BitConverter.GetBytes(rots.Count)); foreach (var e in rots) o.AddRange(e);
+        o.AddRange(BitConverter.GetBytes(0));
+        o.AddRange(BitConverter.GetBytes(poss.Count)); foreach (var e in poss) o.AddRange(e);
+        o.AddRange(d.Skip(rest));
+        return o.ToArray();
+    }
+
+    /// A curve entry's keys repeated (time + k * its length) until they cover `until`.
+    static byte[] LoopCurve(byte[] e, int floats, float until)
+    {
+        int keys = BitConverter.ToInt32(e, 0);
+        float len = CurveEnd(e, floats);
+        if (keys < 2 || len <= 0 || len >= until)
+            return e;
+        int reps = (int)Math.Ceiling(until / len);
+        var o = new List<byte>(BitConverter.GetBytes(1 + (keys - 1) * reps));
+        for (int r = 0; r < reps; r++)
+            for (int k = r == 0 ? 0 : 1; k < keys; k++)
+            {
+                var key = e.Skip(4 + k * floats * 4).Take(floats * 4).ToArray();
+                Array.Copy(BitConverter.GetBytes(BitConverter.ToSingle(key, 0) + r * len), 0, key, 0, 4);
+                o.AddRange(key);
+            }
+        o.AddRange(e.Skip(4 + keys * floats * 4));
+        return o.ToArray();
+    }
+
+    /// A clip's data with another's curves added, its own looped over the other's length.
+    static byte[] AddCurves(byte[] d, byte[] extra)
+    {
+        List<byte[]> ra, pa, rb, pb; int resta, restb;
+        ClipCurves(d, out ra, out pa, out resta);
+        ClipCurves(extra, out rb, out pb, out restb);
+        float until = Math.Max(rb.Max(e => CurveEnd(e, 13)), pb.Max(e => CurveEnd(e, 10)));
+        var rots = ra.Select(e => LoopCurve(e, 13, until)).Concat(rb).ToList();
+        var poss = pa.Select(e => LoopCurve(e, 10, until)).Concat(pb).ToList();
+        return JoinClip(d, rots, poss, resta);
+    }
+
+    /// A clip's data with one object's curves turned by yaw degrees about y and moved by x, y, z.
+    static byte[] PlaceRoot(byte[] d, string path, double[] place)
+    {
+        List<byte[]> rots, poss; int rest;
+        ClipCurves(d, out rots, out poss, out rest);
+        double h = place[3] * Math.PI / 180;
+        float qy = (float)Math.Sin(h / 2), qw = (float)Math.Cos(h / 2), cs = (float)Math.Cos(h), sn = (float)Math.Sin(h);
+        bool found = false;
+        foreach (var e in rots.Where(e => CurvePath(e, 13) == path))
+        {
+            found = true;
+            int keys = BitConverter.ToInt32(e, 0);
+            for (int k = 0; k < keys; k++)
+                for (int part = 0; part < 3; part++)   // value, in slope, out slope: q' = yaw * q
+                {
+                    int at = 4 + k * 52 + 4 + part * 16;
+                    float x = BitConverter.ToSingle(e, at), y = BitConverter.ToSingle(e, at + 4), z = BitConverter.ToSingle(e, at + 8), w = BitConverter.ToSingle(e, at + 12);
+                    var q = new[] { qw * x + qy * z, qw * y + qy * w, qw * z - qy * x, qw * w - qy * y };
+                    for (int c = 0; c < 4; c++) Array.Copy(BitConverter.GetBytes(q[c]), 0, e, at + 4 * c, 4);
+                }
+        }
+        foreach (var e in poss.Where(e => CurvePath(e, 10) == path))
+        {
+            found = true;
+            int keys = BitConverter.ToInt32(e, 0);
+            for (int k = 0; k < keys; k++)
+                for (int part = 0; part < 3; part++)   // value (moved), in and out slopes (turned)
+                {
+                    int at = 4 + k * 40 + 4 + part * 12;
+                    float x = BitConverter.ToSingle(e, at), y = BitConverter.ToSingle(e, at + 4), z = BitConverter.ToSingle(e, at + 8);
+                    var v = new[] { cs * x + sn * z, y, -sn * x + cs * z };
+                    if (part == 0) { v[0] += (float)place[0]; v[1] += (float)place[1]; v[2] += (float)place[2]; }
+                    for (int c = 0; c < 3; c++) Array.Copy(BitConverter.GetBytes(v[c]), 0, e, at + 4 * c, 4);
+                }
+        }
+        if (!found)
+            throw new InvalidDataException(path + ": no such curve to place");
+        return JoinClip(d, rots, poss, rest);
     }
 
 
     /// A readable clip (its data after the name) without one object's rotation and position curves.
+
     static byte[] DropClipPath(byte[] d, string path)
     {
         int p = 0;
