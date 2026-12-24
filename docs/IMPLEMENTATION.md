@@ -9205,8 +9205,12 @@ is not on the image. The playable copy is rebuilt from what is readable:
     Cut07 (the garage's stairwell, video 38:00-38:20): its 50 small mice's paths
     (sharedassets107:5-54) were lost, the stairwell empty. `cam5_07_battle` (readable) starts
     each by `_ActiveCombatPath`; each rebuilt mouse runs in
-    (MoveRun) from 9 m along the camera's look at its attack time, 1.7 m under the camera,
-    and bites or claws (`A_AtkBite L/R`, `A_AtkClaw L/R`) 2.6 m away, 2-2.5 s after its start.
+    (MoveRun) along the camera's look at its attack time and bites or claws (`A_AtkBite L/R`,
+    `A_AtkClaw L/R`) 2.6 m away, 2-2.5 s after its start. Its keys stand on the floor and
+    steps under them (level119's meshes, the parking tower and its stairwell), its start
+    pulled in from 9 m (or moved sideways) until its run to the bite follows the floor in view
+    with no wall in between (at a fixed 1.7 m under the camera, the mice on the stairs came out
+    of the walls and ran in the air).
     The helicopter's path (sharedassets107:2, started at 49 s on the roof) flies it in from 90 m to hover ahead of the camera for Cut08's boarding.
     *Stage 5's opening cutscenes* (Cut01, Cut03): eight of Cut01's nine camera shots (sharedassets101:49-57, the drive into the city: the street from above, the three heroes in the car, debris, the street after the QTE) and six of Cut03's seven (sharedassets103:53-58, from cam5_03-0-1's end down the street and up the parking tower's ramp to cam5_04-1's start) were lost, so the stage opened on the QTE alone and Cut03 cut straight to the garage. They are rebuilt as short camera moves framed on the cabinet video (34:14-34:51). The car and the heroes keep their bind pose (their clips are lost too).
   - *Stage 1-1's scorpion boss* (cuts 21, 24-25, 26, 30, 31, 32, 33, 34): its 85 body clips
