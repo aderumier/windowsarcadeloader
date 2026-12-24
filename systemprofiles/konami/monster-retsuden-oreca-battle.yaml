@@ -14,8 +14,11 @@ name: Monster Retsuden Oreca Battle
 # payload's (kep.rs)
 payload_install: [modules/CPUSBXPKM.dll]
 
-# the camera (DirectShow) off: the binder's card goes to the QR decoder
-args: [-nocam]
+# the camera (DirectShow) off: the binder's card goes to the QR decoder. -mifs: game.dll mounts
+# the monster model archives data\model\model01.ifs..model11a.ifs (imagefs on /a_01../a_11) only
+# with -mifs (or -drm); without it only the loose series 0 models (m00xx) load and every other
+# monster is drawn as the default red soldier, with no skill effects
+args: [-nocam, -mifs]
 
 env:
   # the e-Amusement services from the payload's fake server (the boot's network check)
