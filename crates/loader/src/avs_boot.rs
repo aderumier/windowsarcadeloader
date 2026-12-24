@@ -601,11 +601,16 @@ fn main() {
     }
     // the e-Amusement time server off (no network: the boot would wait for it)
     avs.set(config, "/config/sntp/ea_on", NODE_TYPE_BOOL, 0);
-    // the PC's time zone (the cabinet's is Tokyo's)
+    // the PC's time zone (the cabinet's is Tokyo's), daylight saving time included (the clock
+    // was an hour off in summer)
     let offset = unsafe {
         let mut tz: windows_sys::Win32::System::Time::TIME_ZONE_INFORMATION = std::mem::zeroed();
-        windows_sys::Win32::System::Time::GetTimeZoneInformation(&mut tz);
-        -tz.Bias * 60
+        let bias = match windows_sys::Win32::System::Time::GetTimeZoneInformation(&mut tz) {
+            1 => tz.Bias + tz.StandardBias,
+            2 => tz.Bias + tz.DaylightBias,
+            _ => tz.Bias,
+        };
+        -bias * 60
     };
     avs.set(config, "/config/time/gmt_offset", NODE_TYPE_S32, offset as usize);
     let heap1 = Box::leak(vec![0u8; heap_size].into_boxed_slice());
