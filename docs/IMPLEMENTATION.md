@@ -9135,9 +9135,9 @@ is not on the image. The playable copy is rebuilt from what is readable:
     is rebuilt on its body bone (`on:Car_Bone_Bady|` rows, keys with their rotation after `@`),
     the camera in its front passenger seat (0.75 m above the body bone, the hood and windscreen
     frame at the screen's bottom; the driving cameras look up 7 deg at most). When both claws
-    The lap eases to a stop on the ring's south side at x 12 and the claw loop's car faces east,
-    the boss ahead across the deck: claw 3 sweeps along z -15 from x 17 out to x 40, its rings
-    7-26 m ahead of the camera (fixed, 2 deg down), as on the cabinet (stopped at x 21 and looking
+    The lap eases to a stop on the ring's south side at x 12, 1.5 m south of it (z -13), and the
+    claw loop's car faces east (yaw 98), the boss ahead across the deck: claw 3 sweeps along
+    z -15 from x 17 out to x 40, its rings straight ahead, 7-26 m from the camera (fixed, 2 deg down), as on the cabinet (stopped at x 21 and looking
     at the boss's head, the rings were at the screen's edge; facing the claw's close swing they
     filled the screen). One broken set ends the loop (`14_WP_broken_Claw3` adds to
     `outloopcondition`, `05`'s counter runs `execute` at 1), but all its rings must break while
