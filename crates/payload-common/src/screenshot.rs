@@ -853,6 +853,7 @@ unsafe extern "system" fn create_device_ex(d3d: P, adapter: u32, kind: u32, wind
     let mut fallback = DisplayModeEx::default();
     let mode = unsafe { fullscreen_mode(params, mode, &mut fallback) };
     let hr = unsafe { orig(d3d, adapter, kind, window, flags, params, mode, out) };
+    let hr = unsafe { asked_again("CreateDeviceEx", hr, params, window, || orig(d3d, adapter, kind, window, flags, params, mode, out)) };
     let hr = unsafe { restored_after(hr, asked, |hr| create_device_ex_done(hr, window, flags, params, out)) };
     hr
 }
@@ -1607,6 +1608,79 @@ unsafe extern "system" fn create9(sdk: u32) -> P {
     d3d
 }
 
+const D3DERR_DEVICELOST: u32 = 0x8876_0868;
+const D3DERR_NOTAVAILABLE: u32 = 0x8876_086a;
+
+/// A device refused by native Windows' Direct3D 9 asked again (Wine never refuses them so).
+/// Another program's full screen window in front (a front end come back for a moment):
+/// D3DERR_NOTAVAILABLE, or D3DERR_DEVICELOST for a windowed device (it has no full screen of its
+/// own to lose; Dirty Drivin' then fell back to its small window's size, 680x384, for good): the
+/// game's window put in front, asked again for about a second. D3DERR_DEVICELOST otherwise (the
+/// screen not ready): asked again for up to 10 s (Monster Eye 5D's Unity got it on the box twice
+/// in a row, then fell back to Direct3D 11 for good: its rebuilt shaders are Direct3D 9 only,
+/// a black screen).
+unsafe fn asked_again(what: &str, mut hr: HRESULT, params: P, window: P, mut again: impl FnMut() -> HRESULT) -> HRESULT {
+    let windowed = !params.is_null() && unsafe { *(params as *const u32).add(D3D9_WINDOWED) } != 0;
+    let in_front = |hr: HRESULT| hr as u32 == D3DERR_NOTAVAILABLE || (hr as u32 == D3DERR_DEVICELOST && windowed);
+    if in_front(hr) {
+        let device_window = if params.is_null() { std::ptr::null_mut() } else { unsafe { *(params as *const u32).add(D3D9_HWND).cast::<P>() } };
+        let wnd = if window.is_null() { device_window } else { window };
+        let raised = unsafe { raise_for_device(wnd) };
+        log!("d3d9: {what} refused ({hr:#x}) with another program in front: the game's window {}, asked again", if raised { "put in front" } else { "left there" });
+        for _ in 0..10 {
+            unsafe { wait_handling_sent_messages(100) };
+            hr = again();
+            log!("d3d9: {what} asked again -> {hr:#x}");
+            if !in_front(hr) {
+                break;
+            }
+        }
+    }
+    if hr as u32 == D3DERR_DEVICELOST {
+        log!("d3d9: {what}: device lost, tried again for up to 10 s");
+        for attempt in 1..=40 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            hr = again();
+            if hr as u32 != D3DERR_DEVICELOST {
+                log!("d3d9: {what} after {attempt} more attempt(s): {hr:#x}");
+                break;
+            }
+        }
+    }
+    hr
+}
+
+/// The window's top level window put in front, when this thread owns it (from another thread
+/// it would wait for the window's, which may be waiting for the device).
+unsafe fn raise_for_device(wnd: P) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{BringWindowToTop, GA_ROOT, GetAncestor, GetWindowThreadProcessId, IsWindow, SetForegroundWindow};
+    if wnd.is_null() || unsafe { IsWindow(wnd as _) } == 0 {
+        return false;
+    }
+    let top = unsafe { GetAncestor(wnd as _, GA_ROOT) };
+    let top = if top.is_null() { wnd as _ } else { top };
+    if unsafe { GetWindowThreadProcessId(top, std::ptr::null_mut()) } != unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() } {
+        return false;
+    }
+    unsafe {
+        BringWindowToTop(top);
+        SetForegroundWindow(top);
+    }
+    true
+}
+
+/// `ms` waited, the messages sent to this thread's windows handled meanwhile (the other
+/// program leaves its full screen once it sees it lost the front; the posted ones left).
+unsafe fn wait_handling_sent_messages(ms: u64) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MSG, PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW};
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    while std::time::Instant::now() < end {
+        let mut m: MSG = unsafe { std::mem::zeroed() };
+        unsafe { PeekMessageW(&mut m, std::ptr::null_mut(), 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE) };
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
 unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window: P, flags: u32, params: P, out: *mut P) -> HRESULT {
     let orig: unsafe extern "system" fn(P, u32, u32, P, u32, P, *mut P) -> HRESULT =
         unsafe { std::mem::transmute(ORIG_CREATE_DEVICE.load(Ordering::Relaxed)) };
@@ -1624,21 +1698,7 @@ unsafe extern "system" fn create_device(d3d: P, adapter: u32, kind: u32, window:
         }
     }
     let mut hr = unsafe { orig(d3d, adapter, kind, window, flags, params, out) };
-    // D3DERR_DEVICELOST: native Windows' Direct3D 9 refuses devices for a while (the screen
-    // not ready); tried again for up to 10 s. Monster Eye 5D's Unity got it on the box twice
-    // in a row, then fell back to Direct3D 11 for good: its rebuilt shaders are Direct3D 9
-    // only (black screen). Wine never answers it.
-    if hr as u32 == 0x8876_0868 {
-        log!("d3d9: CreateDevice: device lost, tried again for up to 10 s");
-        for attempt in 1..=40 {
-            std::thread::sleep(std::time::Duration::from_millis(250));
-            hr = unsafe { orig(d3d, adapter, kind, window, flags, params, out) };
-            if hr as u32 != 0x8876_0868 {
-                log!("d3d9: CreateDevice after {attempt} more attempt(s): {hr:#x}");
-                break;
-            }
-        }
-    }
+    hr = unsafe { asked_again("CreateDevice", hr, params, window, || orig(d3d, adapter, kind, window, flags, params, out)) };
     if hr < 0 {
         log!("d3d9: CreateDevice adapter {adapter} type {kind} focus window {window:?} refused {hr:#x}");
         unsafe { log_failure(hr, params, flags) };
