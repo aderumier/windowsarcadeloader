@@ -317,6 +317,8 @@ fn real_main() -> Result<()> {
             }
             // mounted with its overlay for the time of the game
             let saves = load()?.path(&load()?.squashfs_saves);
+            // (a later split screen instance's overlay has no dump file yet)
+            squashfs::share_dump_file(image, &saves, &suffix)?;
             let mount = squashfs::Mount::new(image, &saves, &suffix)?;
             let profile = Profile::load(&mount.dir().to_string_lossy(), args.root.as_deref(), &args.layers)?;
             // Windows: the game runs in the mounted image itself (a writable overlay): no run
