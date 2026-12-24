@@ -778,8 +778,15 @@ public static partial class MonsterEyeRebuild
     {
         if (events.Trim().Length > 0)
             throw new InvalidDataException(name + ": a copied clip keeps its source's events");
+        // "-<path>" after the spec: that object's curves dropped (Cut10's helicopter clip spins
+        // the rotors but also holds the body bone where Cut10's copy stands)
+        string drop = null;
+        int minus = spec.IndexOf('-');
+        if (minus >= 0) { drop = spec.Substring(minus + 1); spec = spec.Substring(0, minus); }
         float scale;
         var d = ReadableObject(folder, spec, AnimationClipClass, out scale);
+        if (drop != null)
+            d = DropClipPath(d, drop);
         int p = 0;
         Func<int> i32 = () => { int v = BitConverter.ToInt32(d, p); p += 4; return v; };
         Action str = () => { int n = i32(); p += (n + 3) / 4 * 4; };
@@ -801,6 +808,41 @@ public static partial class MonsterEyeRebuild
         return new Writer().Str(name).Raw(copy.Skip(body).ToArray()).Bytes();
     }
 
+
+    /// A readable clip (its data after the name) without one object's rotation and position curves.
+    static byte[] DropClipPath(byte[] d, string path)
+    {
+        int p = 0;
+        Func<int> i32 = () => { int v = BitConverter.ToInt32(d, p); p += 4; return v; };
+        Func<string> str = () => { int n = i32(); string v = System.Text.Encoding.UTF8.GetString(d, p, n); p += (n + 3) / 4 * 4; return v; };
+        str();
+        p += 4 + 4;
+        int head = p;
+        var o = new List<byte>(d.Take(head));
+        foreach (int floats in new[] { 13, 0, 10 })
+        {
+            if (floats == 0)
+            {
+                if (i32() != 0)
+                    throw new InvalidDataException(path + ": compressed rotation curves");
+                o.AddRange(BitConverter.GetBytes(0));
+                continue;
+            }
+            var kept = new List<byte[]>();
+            for (int c = 0, n = i32(); c < n; c++)
+            {
+                int start = p, keys = i32();
+                p += keys * floats * 4 + 8;
+                string cp = str();
+                if (cp != path)
+                    kept.Add(d.Skip(start).Take(p - start).ToArray());
+            }
+            o.AddRange(BitConverter.GetBytes(kept.Count));
+            foreach (var k in kept) o.AddRange(k);
+        }
+        o.AddRange(d.Skip(p));
+        return o.ToArray();
+    }
 
     // ---- retargeted clips: a lost rig's body clips made from a smaller look-alike rig's ----
 

@@ -9032,9 +9032,11 @@ is not on the image. The playable copy is rebuilt from what is readable:
     pushed out), four-blade main (7.4 m) and tail (1.55 m) rotors round their bones' hubs; placed
     by Cut10's rest pose (level109), bind poses from it, so every scene's copy draws it on its
     bones. Its materials are lit: an `uv:` atlas (the paint red below u 0.5, the blades grey, the
-    skids and mast near black) and dark blue-grey windows. Still lost: the rotor clips of Cut07,
-    09 and 13's helicopters (sharedassets107:55, 57) and Cut03's (sharedassets103:71, 82): their
-    rotors stand still (Cut08, 10, 17 and 18's clips are readable and spin them).
+    skids and mast near black) and dark blue-grey windows. The lost rotor clips of Cut07, 09 and
+    13's helicopters (sharedassets107:55, 57) and Cut03's (sharedassets103:71, 82) are each Cut10's
+    readable rotor loop (sharedassets110:5, 1.33 s) without its `Bone001` curves
+    (`copy:...*1-Bone001` in lost-clips.tsv): those hold the body where Cut10's copy stands, the
+    rotors' bones (Bone002, Bone003) spin as on Cut08, 10, 17 and 18's readable clips.
   - *Native Windows: DXVK*: on Windows' own Direct3D 9 (NVIDIA) the game's TMD terrain shaders
     drew blinking green, magenta and white specks over Stage 3's hills and the aquarium's sea
     bed (Unity's Diffuse on the same meshes, or forward rendering, were clean: the TMD programs'
