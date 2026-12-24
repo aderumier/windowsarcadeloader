@@ -847,6 +847,8 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     };
     let reshade: &[String] = if use_reshade { &profile.reshade_files } else { &[] };
     wine.setup_d3d(profile.dxvk, reshade)?;
+    #[cfg(windows)]
+    wine.set_windows_dxvk(profile.dxvk && profile.windows_dxvk);
     // Windows: the dump's own DLLs first. A DirectDraw game takes the ddraw.dll its dump ships
     // (dgVoodoo: Direct3D 11, scaled and borderless; DDrawCompat), not Windows' DirectDraw (no
     // scaling, its mode changes refused; Dragon Dance drew to a surface nothing showed). The

@@ -20,6 +20,11 @@ payload_install: [modules/CPUSBXPKM.dll]
 # monster is drawn as the default red soldier, with no skill effects
 args: [-nocam, -mifs]
 
+# native Windows: DXVK (runtimes\x86\dxvk), as under Wine. On Windows' own Direct3D 9 (NVIDIA)
+# the battles' skill effects (dust, beams, sparkles) and floating damage numbers are not drawn
+# (issue #31)
+windows_dxvk: true
+
 env:
   # the e-Amusement services from the payload's fake server (the boot's network check)
   WAL_KONAMI_EASRV: "1"

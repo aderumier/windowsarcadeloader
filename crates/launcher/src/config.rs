@@ -100,6 +100,9 @@ pub struct Profile {
     pub dep_off: bool,
     /// Native Windows: the `OutputAPI` of the game's `dgVoodoo.conf` (next to the executable).
     pub windows_dgvoodoo_output: Option<String>,
+    /// Native Windows: DXVK rather than Windows' own Direct3D, from the runtimes folder when no
+    /// runner has it.
+    pub windows_dxvk: bool,
     pub readonly_sections: BTreeMap<String, Vec<String>>,
     pub gamescope: GamescopeConfig,
     pub files: BTreeMap<String, PathBuf>,

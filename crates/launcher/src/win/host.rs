@@ -51,6 +51,8 @@ pub struct Wine {
     env: Vec<(String, String)>,
     /// `setup_d3d`: DXVK wanted, the DLLs the game folder provides itself (ReShade).
     dxvk: bool,
+    /// `windows_dxvk`: DXVK from the runtimes folder when no runner has it.
+    windows_dxvk: bool,
     game_first: Vec<String>,
     graphics: Graphics,
     /// The game's processes.
@@ -121,6 +123,7 @@ impl Wine {
             dry_run,
             env: Vec::new(),
             dxvk: false,
+            windows_dxvk: false,
             game_first: Vec::new(),
             graphics: Graphics::Wine,
             job,
@@ -480,6 +483,12 @@ impl Wine {
         Ok(())
     }
 
+    /// The profile's `windows_dxvk`: DXVK even when no runner holds it (its release in the
+    /// runtimes folder), for games Windows' own Direct3D draws wrong.
+    pub fn set_windows_dxvk(&mut self, on: bool) {
+        self.windows_dxvk = on;
+    }
+
     pub fn setup_ddraw(&mut self, graphics: Graphics) -> Result<()> {
         self.graphics = graphics;
         Ok(())
@@ -561,7 +570,21 @@ impl Wine {
         let mut out = Vec::new();
         let component = |name: &str| component_in(&self.runner, name, arch).or_else(|| self.dxvk_runner.as_ref().and_then(|r| component_in(r, name, arch)));
         if self.dxvk {
-            match component("dxvk") {
+            // no runner's: DXVK's release from the runtimes folder when the profile wants it
+            let runtime = || {
+                let rt_arch = if pe64 { "x64" } else { "x86" };
+                if self.dry_run || !self.windows_dxvk {
+                    return None;
+                }
+                if self.runtimes.dxvk(rt_arch).is_none() {
+                    eprintln!("runtimes: {} ({rt_arch})", runtimes::DXVK);
+                    if let Err(e) = self.runtimes.install(runtimes::DXVK, rt_arch) {
+                        eprintln!("runtimes: no DXVK, Windows' own Direct3D: {e:#}");
+                    }
+                }
+                self.runtimes.dxvk(rt_arch)
+            };
+            match component("dxvk").or_else(runtime) {
                 Some(dir) => {
                     for (dll, file) in D3D_DLLS.iter().zip(["d3d8.dll", "d3d9.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll"]) {
                         // the game's own (ReShade) wins, as on Linux

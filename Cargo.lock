@@ -3977,6 +3977,7 @@ dependencies = [
  "ctrlc",
  "eframe",
  "evdev",
+ "flate2",
  "libc",
  "liblzma",
  "libm",

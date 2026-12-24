@@ -107,6 +107,11 @@ dep_off: false
 # e.g. d3d12_fl11_0, its OutputAPI line rewritten in the run directory (the dump untouched).
 # Wine keeps the dump's (dgVoodoo on Direct3D 11, DXVK).
 windows_dgvoodoo_output: null
+# Native Windows: d3d8-11/dxgi through DXVK rather than Windows' own Direct3D (a runner's DXVK
+# when the loader has one, else DXVK's release taken into runtimes/<arch>/dxvk), for games
+# Windows' own driver draws wrong (Oreca Battle on NVIDIA: no skill effects, no damage numbers).
+# Wine always uses DXVK (dxvk above).
+windows_dxvk: false
 # <executable, from the dump root>: [PE sections]: the run directory gets a copy of that
 # executable with these sections read-only (their writable flag cleared). Unpacked ("dumped")
 # executables leave .rdata writable, and the C runtime then refuses its floating point setup

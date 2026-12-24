@@ -47,6 +47,17 @@ const LAVFILTERS_ZIP: [Download; 2] = [
     ),
 ];
 
+/// DXVK (zlib license): Direct3D 8-11 on Vulkan, for profiles with `windows_dxvk` (games
+/// Windows' own Direct3D draws wrong), from `runtimes/<arch>/dxvk`: the launcher copies its DLLs
+/// next to the game's executable, nothing installed in Windows.
+pub const DXVK: &str = "dxvk";
+const DXVK_TAR: Download = downloads::dl(
+    "dxvk",
+    "https://github.com/doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz",
+    "18798917339c189a6b310f7f72a52fb85bbffc3b2c947b7934b5d271e522405c",
+);
+const DXVK_FILES: [&str; 5] = ["d3d8.dll", "d3d9.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll"];
+
 /// OpenAL Soft (LGPL), its DLL as `OpenAL32.dll` in the runtimes folder: no oalinst.exe
 /// installed in Windows (Mad Bullets: 0xc0000135 without it).
 const OPENAL_SOFT_ZIP: Download = downloads::dl(
@@ -111,7 +122,7 @@ pub fn local(verb: &str) -> bool {
 }
 
 fn kind(verb: &str) -> Kind {
-    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "openal" | "directplay" | "vcrun2003" | "vcrun2010" | "vcrun2012" | "vcrun2013" | "dotnet11") {
+    if downloads::jun2010_dll(verb) || matches!(verb, "dmusic32" | "xact" | "xinput" | "lavfilters" | "openal" | "directplay" | "dxvk" | "vcrun2003" | "vcrun2010" | "vcrun2012" | "vcrun2013" | "dotnet11") {
         return Kind::Local;
     }
     match verb {
@@ -161,6 +172,12 @@ impl Runtimes {
     pub fn lavfilters(&self, arch: &str) -> Option<PathBuf> {
         let dir = self.dir.join(arch).join(LAVFILTERS);
         (self.done(LAVFILTERS, arch) && dir.join("LAVSplitter.ax").is_file()).then_some(dir)
+    }
+
+    /// DXVK's folder for `arch`, when there.
+    pub fn dxvk(&self, arch: &str) -> Option<PathBuf> {
+        let dir = self.dir.join(arch).join(DXVK);
+        (self.done(DXVK, arch) && dir.join("d3d9.dll").is_file()).then_some(dir)
     }
 
     /// The .NET Framework 1.1's folder (`dotnet11.rs`, 32-bit only), when there, with the
@@ -232,7 +249,7 @@ impl Runtimes {
         // folders of their own: LAV Filters, DirectPlay (Windows' own stub DLLs of the same names
         // stay first in the DLL search; the payload loads these itself)
         let dir = match verb {
-            LAVFILTERS | DIRECTPLAY => self.dir.join(arch).join(verb),
+            LAVFILTERS | DIRECTPLAY | DXVK => self.dir.join(arch).join(verb),
             _ => self.dir.join(arch),
         };
         let files = self.files(verb, arch).with_context(|| format!("runtime {verb} ({arch})"))?;
@@ -320,6 +337,17 @@ impl Runtimes {
                 }
                 out
             }
+            "dxvk" => {
+                let folder = if x64 { "x64" } else { "x32" };
+                tar_gz_files(&self.read(&DXVK_TAR)?)?
+                    .into_iter()
+                    .filter(|(path, _)| {
+                        let mut parts = path.rsplit('/');
+                        let (name, dir) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+                        dir == folder && DXVK_FILES.contains(&name)
+                    })
+                    .collect()
+            }
             "openal" => {
                 let zip = self.read(&OPENAL_SOFT_ZIP)?;
                 let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&zip[..])).context("reading the OpenAL Soft zip")?;
@@ -391,8 +419,42 @@ impl Runtimes {
 pub fn local_verbs() -> Vec<String> {
     let mut verbs: Vec<String> = (24..=43).map(|n| format!("d3dx9_{n}")).chain((33..=43).map(|n| format!("d3dx10_{n}"))).collect();
     verbs.extend(["d3dx11_42", "d3dx11_43", "d3dcompiler_42", "d3dcompiler_43"].map(String::from));
-    verbs.extend(["dmusic32", "xact", "xinput", LAVFILTERS, "openal", DIRECTPLAY, "vcrun2003", "vcrun2010", "vcrun2012", "vcrun2013", "dotnet11"].map(String::from));
+    verbs.extend(["dmusic32", "xact", "xinput", LAVFILTERS, "openal", DIRECTPLAY, DXVK, "vcrun2003", "vcrun2010", "vcrun2012", "vcrun2013", "dotnet11"].map(String::from));
     verbs
+}
+
+/// A `.tar.gz`'s regular files: (path, contents). Plain ustar / GNU headers (DXVK's releases):
+/// GNU long names (`L` entries) read, other entry types skipped.
+fn tar_gz_files(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut tar = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(data), &mut tar).context("reading the .tar.gz")?;
+    let field = |h: &[u8]| String::from_utf8_lossy(&h[..h.iter().position(|&b| b == 0).unwrap_or(h.len())]).into_owned();
+    let mut out = Vec::new();
+    let mut long_name: Option<String> = None;
+    let mut pos = 0;
+    while pos + 512 <= tar.len() {
+        let header = &tar[pos..pos + 512];
+        if header.iter().all(|&b| b == 0) {
+            break;
+        }
+        let size = usize::from_str_radix(field(&header[124..136]).trim(), 8).context("tar entry size")?;
+        let start = pos + 512;
+        let Some(body) = tar.get(start..start + size) else { bail!("tar entry past the end") };
+        let mut name = field(&header[0..100]);
+        if &header[257..262] == b"ustar" {
+            let prefix = field(&header[345..500]);
+            if !prefix.is_empty() {
+                name = format!("{prefix}/{name}");
+            }
+        }
+        match header[156] {
+            b'L' => long_name = Some(field(body)),
+            b'0' | 0 => out.push((long_name.take().unwrap_or(name), body.to_vec())),
+            _ => long_name = None,
+        }
+        pos = start + size.div_ceil(512) * 512;
+    }
+    Ok(out)
 }
 
 /// The system's `mscoreei.dll` in the .NET 1.1 folder's `v4.0.30319` (`dotnet11.rs`), when missing.
@@ -660,6 +722,29 @@ fn vcredist_dlls(installer: &[u8], arch: &str) -> Vec<(String, Vec<u8>)> {
 mod tests {
     use super::*;
 
+    /// A tar header for `name` (`kind`, `size` bytes).
+    fn tar_header(name: &str, kind: u8, size: usize) -> Vec<u8> {
+        let mut h = vec![0u8; 512];
+        h[..name.len()].copy_from_slice(name.as_bytes());
+        h[124..135].copy_from_slice(format!("{size:011o}").as_bytes());
+        h[156] = kind;
+        h[257..263].copy_from_slice(b"ustar\0");
+        h
+    }
+
+    #[test]
+    fn tar_gz_regular_files() {
+        let mut tar = tar_header("dxvk-3.2.1/x32/", b'5', 0);
+        tar.extend(tar_header("dxvk-3.2.1/x32/d3d9.dll", b'0', 3));
+        tar.extend(b"MZ!");
+        tar.extend([0u8; 509]);
+        tar.extend([0u8; 1024]);
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        std::io::Write::write_all(&mut gz, &tar).unwrap();
+        let files = tar_gz_files(&gz.finish().unwrap()).unwrap();
+        assert_eq!(files, vec![("dxvk-3.2.1/x32/d3d9.dll".to_string(), b"MZ!".to_vec())]);
+    }
+
     #[test]
     fn kinds() {
         assert_eq!(kind("d3dcompiler_43"), Kind::Local);
@@ -668,11 +753,12 @@ mod tests {
         assert!(matches!(kind("physx"), Kind::Installer(_)));
         assert_eq!(kind("xinput"), Kind::Local);
         assert_eq!(kind("openal"), Kind::Local);
+        assert_eq!(kind("dxvk"), Kind::Local);
         assert!(openal_entry(false).ends_with("/Win32/soft_oal.dll") && openal_entry(true).ends_with("/Win64/soft_oal.dll"));
         let dlls: Vec<String> = ["xinput1_3.dll", "d3dx9_43.dll", "msvcr90.dll", "kernel32.dll", "xinput1_4.dll", "xaudio2_9.dll"].map(String::from).to_vec();
         assert_eq!(verbs_for_imports(&dlls), ["d3dx9_43", "vcrun2008", "xinput"]);
         assert!(local_verbs().iter().all(|v| local(v)));
-        assert_eq!(local_verbs().len(), 20 + 11 + 4 + 11);
+        assert_eq!(local_verbs().len(), 20 + 11 + 4 + 12);
     }
 
     #[test]
