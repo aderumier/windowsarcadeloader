@@ -9101,12 +9101,26 @@ is not on the image. The playable copy is rebuilt from what is readable:
       to the skyline, the boss out of sight whether it fell or not, and Cut14 brings it back
       from the right onto the second helicopter. Path 47 falls backward off the block; the
       front path (35) falls the same way from 27 s, the longest way to the last camera.
+    - *Cut08's roof*: Cut08 changes Scene02 (level119) for Scene03 (level120), whose parking
+      tower (`Park/Parking tower_2`) is skinned parts on one bone, the tower's east end broken
+      off into rubble (`_13`). Nine of their meshes are lost in sharedassets121, the walls and
+      the roof deck among them, so the helicopter landed and the heroes stood on nothing.
+      `rigid:` rows (`RigidMesh()` in `MonsterEyeStage5.cs`) rebuild `_01`, `_02`, `_04`, `_05`
+      and `_07` from Scene02's intact tower (Outer_3, Outer_1, Inner_1, Inner_0, Inner_3, the
+      same frame: their bounds match the lost renderers', save the broken end). Each keeps the
+      triangles whose centre lies in the lost renderer's bounds, on bone 0 with an identity
+      bind pose, written by the writer the `car:` rows use (`RigidMeshBytes()`). Still lost:
+      `_06` (a roof slab with its own texture; Outer_1's deck shows in its place), `_10` (the
+      west end's wall), `_12` (cracks); `_03` is inactive.
   - *Native Windows: DXVK*: on Windows' own Direct3D 9 (NVIDIA) the game's TMD terrain shaders
     drew blinking green, magenta and white specks over Stage 3's hills and the aquarium's sea
     bed (Unity's Diffuse on the same meshes, or forward rendering, were clean: the TMD programs'
     math through the deferred light buffer); DXVK, as under Wine, draws them right. The launcher
     uses DXVK on Windows when the runner folder holds it: the standalone Monster Eye folder ships
     `wine-runners/<runner>/lib/wine/dxvk/i386-windows` (the runner's), no other install does.
+    A profile with `windows_dxvk: true` gets DXVK on any install: DXVK's release (3.2.1, zlib
+    license) downloaded into `runtimes/<arch>/dxvk` (the full package has it), its DLLs copied
+    next to the executable as the runner's are (Monster Retsuden Oreca Battle, issue #31).
   - *Wanted decodes* (fully encrypted, no partial decode: what a decode of each would bring back,
     the rebuild restoring the whole objects on its own, `recovered-objects.tsv`):
     - sharedassets35: Stage 1-2 cut 06-08's second camera clip, the king crab and small crabs

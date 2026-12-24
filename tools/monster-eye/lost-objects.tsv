@@ -445,3 +445,8 @@ sharedassets101.assets	24	texture	partial@512x12+76:color:8CB4C0	b_436__Diffuse	
 sharedassets101.assets	15	texture	partial:color:8080FF80	pillar_N	the s491 pillars' normal map: 47% known, flat elsewhere
 sharedassets24.assets	56	texture	partial:color:303030	pillar_S	their specular map: 25% known, low elsewhere (a null map read white)
 sharedassets113.assets	24	mesh	scaled:sharedassets120.assets:46*0.4	b_430_5	lost mesh of the chunk of building b430 Stage 5 Cut13's boss throws (path5_13_Ad's b_430_5, the facade atlas sharedassets113:6): b430's readable part0 (sharedassets120:46, same atlas), 0.4 times (7 x 9 x 5 m)
+sharedassets121.assets	8	mesh	rigid:sharedassets120.assets:73:clip=-35.072,-9.928,-23.565,31.186,39.962,23.525	Parking tower_2_01	Scene03 (Cut08-13) parking tower part, lost: Scene02's intact Outer_3 (sharedassets120:73, the same frame) cut to the lost renderer's bounds (the tower's broken east end, Parking tower_2_13's rubble, away), on its one bone; without it the helicopter lands and the heroes stand on nothing in Cut08
+sharedassets121.assets	9	mesh	rigid:sharedassets120.assets:71:clip=-34.032,0.008,-21.314,31.352,35.506,21.132	Parking tower_2_02	the same: Scene02's Outer_1 (sharedassets120:71)
+sharedassets121.assets	11	mesh	rigid:sharedassets120.assets:67:clip=-13.701,-10.115,-4.356,16.709,39.785,6.138	Parking tower_2_04	the same: Scene02's Inner_1 (sharedassets120:67)
+sharedassets121.assets	12	mesh	rigid:sharedassets120.assets:66:clip=-13.141,3.865,-3.831,-3.233,30.129,14.365	Parking tower_2_05	the same: Scene02's Inner_0 (sharedassets120:66)
+sharedassets121.assets	14	mesh	rigid:sharedassets120.assets:69:clip=-13.672,6.19,1.431,-12.118,29.354,4.803	Parking tower_2_07	the same: Scene02's Inner_3 (sharedassets120:69)

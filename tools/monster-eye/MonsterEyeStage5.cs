@@ -341,6 +341,17 @@ public static partial class MonsterEyeRebuild
         double s = (fit[1] - fit[0]) / (x1 - x0);
         Func<float[], float[]> place = p => new[] { (float)((p[0] - (x0 + x1) / 2) * s + (fit[0] + fit[1]) / 2), (float)((p[1] - (y0 + y1) / 2) * s), (float)((p[2] - z0) * s + fit[2]) };
         var pos = src.Pos.Select(place).ToList();
+        var bytes = RigidMeshBytes(folder, name, src, pos, tris, subs, bones, new[] { bind[0], 0, 0, bind[1], 0, bind[0], 0, bind[2], 0, 0, bind[0], bind[3], 0, 0, 0, 1 });
+        Console.WriteLine("{0}: {1} ({2} of {3} triangles: the roof cut away), {4:0.00} times, {5} bones, {6} sub-meshes", name, f[0] + ":" + f[1], tris.Count / 3, src.Tris.Count / 3, s, bones, subs);
+        return bytes;
+    }
+
+    /// Mesh (4.6) bytes of a one-bone (rigid) skinned mesh: `tris` of `src` with positions `pos`, every vertex
+    /// on bone 0, `bind0` its bind pose (row-major) and identity ones for the `bones` - 1 others; `subs`
+    /// sub-meshes, the first the triangles, the others one degenerate triangle (their materials draw nothing).
+    static byte[] RigidMeshBytes(string folder, string name, PlainMesh src, List<float[]> pos, List<int> tris, int subs, int bones, float[] bind0)
+    {
+        var used = tris.Distinct().ToList();
         var min = new double[3]; var max = new double[3];
         for (int a = 0; a < 3; a++) { min[a] = used.Min(i => pos[i][a]); max[a] = used.Max(i => pos[i][a]); }
         Func<Writer, Writer> aabb = w => w.Float((float)((min[0] + max[0]) / 2)).Float((float)((min[1] + max[1]) / 2)).Float((float)((min[2] + max[2]) / 2))
@@ -354,7 +365,7 @@ public static partial class MonsterEyeRebuild
         m.Int(bones);
         for (int b = 0; b < bones; b++)
         {
-            var e = b == 0 ? new[] { bind[0], 0, 0, bind[1], 0, bind[0], 0, bind[2], 0, 0, bind[0], bind[3], 0, 0, 0, 1 } : new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+            var e = b == 0 ? bind0 : new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
             foreach (float v in e) m.Float(v);
         }
         m.Int(bones);
@@ -386,8 +397,41 @@ public static partial class MonsterEyeRebuild
         m.Raw(tail.Take(tail.Length - 28).ToArray());
         aabb(m);
         m.Int(BitConverter.ToInt32(tail, tail.Length - 4));
-        Console.WriteLine("{0}: {1} ({2} of {3} triangles: the roof cut away), {4:0.00} times, {5} bones, {6} sub-meshes", name, f[0] + ":" + f[1], tris.Count / 3, src.Tris.Count / 3, s, bones, subs);
         return m.Bytes();
+    }
+
+    /// A `rigid` mesh row, `<file>:<path id>:clip=<x0>,<y0>,<z0>,<x1>,<y1>,<z1>`: the readable mesh's
+    /// triangles whose centre lies in the box (a lost one-bone skinned mesh's renderer bounds: the
+    /// part of an intact copy of the object that it kept), as a skinned mesh on one bone, identity
+    /// bind pose (Scene03's parking tower: Scene02's intact meshes, its broken end cut away).
+    static byte[] RigidMesh(string folder, string spec, string name)
+    {
+        var f = spec.Split(':');
+        var src = ReadPlainMesh(SerializedFile.Read(Path.Combine(folder, f[0])).Objects.Single(o => o.PathId == long.Parse(f[1]) && o.ClassId == MeshClass).Data, f[0] + ":" + f[1]);
+        var opt = f.Skip(2).Select(o => o.Split('=')).ToDictionary(o => o[0], o => o[1]);
+        var box = Floats(opt["clip"]);
+        var keep = new List<int>();
+        for (int t = 0; t < src.Tris.Count; t += 3)
+        {
+            var c = new double[3];
+            for (int k = 0; k < 3; k++) for (int a = 0; a < 3; a++) c[a] += src.Pos[src.Tris[t + k]][a] / 3;
+            if (Enumerable.Range(0, 3).All(a => c[a] >= box[a] && c[a] <= box[a + 3]))
+                keep.AddRange(src.Tris.Skip(t).Take(3));
+        }
+        if (keep.Count == 0)
+            throw new InvalidDataException(spec + ": no triangle in the box");
+        // only the kept vertices, renumbered
+        var map = new Dictionary<int, int>();
+        var m = new PlainMesh();
+        foreach (int v in keep)
+            if (!map.ContainsKey(v))
+            {
+                map[v] = m.Pos.Count;
+                m.Pos.Add(src.Pos[v]); m.Normal.Add(src.Normal[v]); m.Uv.Add(src.Uv[v] ?? new float[2]); m.Tangent.Add(src.Tangent[v]);
+            }
+        m.Tris.AddRange(keep.Select(v => map[v]));
+        Console.WriteLine("{0}: {1} ({2} of {3} triangles in the box), one bone", name, f[0] + ":" + f[1], keep.Count / 3, src.Tris.Count / 3);
+        return RigidMeshBytes(folder, name, m, m.Pos, m.Tris, 1, 1, new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 });
     }
 
     /// A `partialmesh` row: a whole mesh of a partial decode under another name and path ID.
