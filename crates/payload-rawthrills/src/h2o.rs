@@ -35,8 +35,15 @@
 //! `0x10001` / `0x10002`. SnoCross: handlebar, throttle, brake `adc1..3`, START also the nitro,
 //! snowballs `0x10001`, view `0x10004`.
 //!
-//! Gears: `shiftup` / `shiftdown` move a 4 position lever kept here (gear 1 at start),
-//! `gear1`..`gear4` for a real H shifter.
+//! Gears: a 4 position lever kept here ([`Lever`]: in neutral at the start as on the cabinet,
+//! or in 1st at each race's start with `WAL_RAWTHRILLS_FIRST_GEAR=1`), stepped by `shiftup` /
+//! `shiftdown`, `gear1`..`gear4` for a real H shifter (all released: neutral).
+//!
+//! Lights (SuperCars): the game gives its 16 lights to the board through `SetControl`,
+//! `0x10048` their mask, `0x1004a` one's brightness (its number << 16 | 0..=0xfff; a light never
+//! given one counts at full). A stub at `SetControl`'s start sends them to the network outputs
+//! ([`lights`]): `lamp0..lamp15` (lit at any brightness), `LampView1`... (1 from half the
+//! brightness on) and `brightView1`... (0..=255), in the Lamp Test's order.
 //!
 //! Force feedback: the force board's force `0x402cf0(float -1..1)` (parallel port, absent:
 //! disabled) is replaced, the force goes to the launcher as `FFB_CONSTANT` (-force x 10000).
@@ -47,7 +54,7 @@ use std::time::Duration;
 use wal_payload_common::{log, mapping::ButtonMap};
 use wal_protocol::{Axis, StickState, button};
 
-use crate::common::{FfbSender, KEYPAD_NONE, Site, keypad_key, matches, redirect, set_motor, write};
+use crate::common::{FfbSender, KEYPAD_NONE, Lever, Site, keypad_key, matches, redirect, set_motor, write};
 
 struct Game {
     name: &'static str,
@@ -75,6 +82,11 @@ struct Game {
     analog_max: Option<u32>,
     /// A 4 position gear lever (codes `0x10005..0x10008`).
     gears: bool,
+    /// The game's screen (0xB / 0xC in a race), for the lever's 1st at a race's start.
+    race_screen: Option<usize>,
+    /// Lights given through `SetControl` (`0x10048` / `0x1004a`): each output's light bit and
+    /// names (`Lamp...`, `bright...`), in `lamp0..` order.
+    lights: &'static [(u16, &'static str, &'static str)],
     /// Code pressed with the brake pedal past a third of its travel.
     brake_switch: Option<u32>,
     /// Build fixes: code sites rewritten (checked against their expected bytes too).
@@ -95,6 +107,27 @@ const SUPERCARS: Game = Game {
     analogs: &[(0x10020, Axis::LeftX), (0x10021, Axis::Accel), (0x10022, Axis::Brake)],
     analog_max: Some(4095),
     gears: true,
+    race_screen: Some(0x76f1b4),
+    // Lamp Test: Start 0x1, Keypad 0x2, View1-3 0x4-0x10, Music 0x20, Top Speaker 0x40, Top
+    // 0x80-0x200, Leader 0x400, Seat 0x800, Seatback 0x1000, Pedestal 0x2000-0x8000
+    lights: &[
+        (0x4, "LampView1", "brightView1"),
+        (0x8, "LampView2", "brightView2"),
+        (0x10, "LampView3", "brightView3"),
+        (0x1, "LampStart", "brightStart"),
+        (0x20, "LampTunes", "brightTunes"),
+        (0x80, "LampTop1", "brightTop1"),
+        (0x100, "LampTop2", "brightTop2"),
+        (0x200, "LampTop3", "brightTop3"),
+        (0x400, "LampLeader", "brightLeader"),
+        (0x800, "LampSeat", "brightSeat"),
+        (0x2000, "LampPedestal1", "brightPedestal1"),
+        (0x4000, "LampPedestal2", "brightPedestal2"),
+        (0x8000, "LampPedestal3", "brightPedestal3"),
+        (0x40, "LampTopSpeaker", "brightTopSpeaker"),
+        (0x2, "LampKeypad", "brightKeypad"),
+        (0x1000, "LampSeatback", "brightSeatback"),
+    ],
     brake_switch: Some(0x10010),
     fixes: &[],
 };
@@ -114,6 +147,8 @@ const ALPINE: Game = Game {
     analogs: &[(0x10020, Axis::LeftX), (0x10022, Axis::RightX)],
     analog_max: None,
     gears: false,
+    race_screen: None,
+    lights: &[],
     brake_switch: None,
     fixes: &[],
 };
@@ -203,6 +238,8 @@ const SNOCROSS: Game = Game {
     analogs: &[(0x10020, Axis::LeftX), (0x10021, Axis::Accel), (0x10022, Axis::Brake)],
     analog_max: None,
     gears: false,
+    race_screen: None,
+    lights: &[],
     brake_switch: None,
     fixes: &[
         ((0x76df3d, &[0x90, 0x90]), &[0x75, 0x0d]),
@@ -291,6 +328,55 @@ const BRAKE_SWITCH: i16 = 32767 / 3;
 const POLL: Duration = Duration::from_millis(4);
 
 static MAP: OnceLock<ButtonMap<Native>> = OnceLock::new();
+static GAME: OnceLock<&'static Game> = OnceLock::new();
+
+/// A stub at `SetControl`'s start calling [`lights`] with its code and value (registers and
+/// flags kept), then its own first instructions.
+unsafe fn lights_stub(set_control: Site) -> bool {
+    if !wal_payload_common::outputs::enabled() {
+        return false;
+    }
+    let target = lights as *const () as usize as u32;
+    let stub = |_slots: usize| {
+        // pushfd; pushad; push dword [esp + 44] (value); push dword [esp + 44] (code);
+        // mov eax, lights; call eax; add esp, 8; popad; popfd
+        let mut c = vec![0x9C, 0x60, 0xFF, 0x74, 0x24, 0x2C, 0xFF, 0x74, 0x24, 0x2C, 0xB8];
+        c.extend_from_slice(&target.to_le_bytes());
+        c.extend_from_slice(&[0xFF, 0xD0, 0x83, 0xC4, 0x08, 0x61, 0x9D]);
+        c
+    };
+    unsafe { wal_payload_common::outputs::hook::stub(set_control.0, set_control.1, stub) }.is_some()
+}
+
+/// `SetControl`'s lights: the mask (`0x10048`) and each light's brightness (`0x1004a`).
+unsafe extern "C" fn lights(code: u32, value: u32) {
+    use std::sync::Mutex;
+    use wal_payload_common::outputs;
+    /// The mask, then each light's brightness (0..=0xfff), `None` never given.
+    static STATE: Mutex<(u16, [Option<u16>; 16])> = Mutex::new((0, [None; 16]));
+    if code != 0x10048 && code != 0x1004a {
+        return;
+    }
+    let Some(g) = GAME.get() else { return };
+    let mut state = STATE.lock().unwrap();
+    if code == 0x10048 {
+        state.0 = value as u16;
+    } else {
+        state.1[(value >> 16 & 15) as usize] = Some((value & 0xfff) as u16);
+    }
+    let mut bits = 0u64;
+    for (n, (bit, lamp, bright)) in g.lights.iter().enumerate() {
+        let light = bit.trailing_zeros() as usize;
+        let level = if state.0 & bit != 0 { state.1[light].map_or(255, |b| (b >> 4) as i32) } else { 0 };
+        if level > 0 {
+            bits |= 1 << n;
+        }
+        outputs::set(bright, level);
+        // Leader only goes up to 48 of 255 (the Lamp Test, the demo): lit at any brightness
+        outputs::set(lamp, (level >= if *lamp == "LampLeader" { 1 } else { 128 }) as i32);
+    }
+    outputs::lamps(bits, g.lights.len());
+}
 
 /// Patches the game named by `WAL_RAWTHRILLS_GAME`, if it is an H2O board game.
 pub(crate) fn init(name: &str) -> bool {
@@ -320,6 +406,13 @@ pub(crate) fn init(name: &str) -> bool {
         redirect(ffb.0, motor_force as *const () as usize);
         log!("{}: force feedback from the force board's force", g.name);
     }
+    if !g.lights.is_empty() {
+        let _ = GAME.set(g);
+        match unsafe { lights_stub(g.set_control) } {
+            true => log!("{}: lights (SetControl) to the network outputs", g.name),
+            false => log!("{}: SetControl's lights not hooked", g.name),
+        }
+    }
     let set_control: unsafe extern "C" fn(u32, u32) -> u32 = unsafe { std::mem::transmute(g.set_control.0) };
     let keypad = std::env::var("WAL_RAWTHRILLS_KEYPAD").map_or(true, |v| v != "0");
     std::thread::spawn(move || run(g, set_control, keypad));
@@ -338,14 +431,13 @@ struct Sent {
     /// Switches held, bit n = code 0x10000 + n.
     switches: u32,
     keypad: Option<u32>,
-    gear: Option<usize>,
+    gear: Option<Option<usize>>,
 }
 
 fn run(g: &'static Game, set_control: unsafe extern "C" fn(u32, u32) -> u32, keypad: bool) {
     let map = MAP.get().expect("map set by init");
     let mut sent = Sent::default();
-    let mut gear = 0usize;
-    let (mut up_held, mut down_held) = (false, false);
+    let mut lever = Lever::new(g.name, g.race_screen.filter(|_| g.gears));
     let mut ffb = FfbSender::default();
     loop {
         if let Some((at, scale)) = g.ffb_float {
@@ -354,10 +446,10 @@ fn run(g: &'static Game, set_control: unsafe extern "C" fn(u32, u32) -> u32, key
         ffb.poll();
         let stick = wal_payload_common::input(0);
         let p2 = wal_payload_common::input(1);
-        let (mut switches, mut up, mut down, mut lever) = (0u32, false, false, None);
+        let (mut switches, mut up, mut down, mut held) = (0u32, false, false, None);
         map.for_each_pressed(&stick, |n| match n {
             Native::Switch(code) => match GEARS.iter().position(|gear| *gear == code).filter(|_| g.gears) {
-                Some(i) => lever = Some(i),
+                Some(i) => held = Some(held.map_or(i, |h: usize| h.max(i))),
                 None => switches |= 1 << (code - 0x10000),
             },
             Native::ShiftUp => up = true,
@@ -369,15 +461,8 @@ fn run(g: &'static Game, set_control: unsafe extern "C" fn(u32, u32) -> u32, key
         if let Some(code) = g.brake_switch.filter(|_| stick.axis(Axis::Brake) > BRAKE_SWITCH) {
             switches |= 1 << (code - 0x10000);
         }
-        // sequential shifting, a real H shifter's switches win
-        if up && !up_held {
-            gear = (gear + 1).min(GEARS.len() - 1);
-        }
-        if down && !down_held {
-            gear = gear.saturating_sub(1);
-        }
-        (up_held, down_held) = (up, down);
-        let gear = lever.unwrap_or(gear);
+        // the lever kept here; a real H shifter's gear held wins, all released neutral
+        let gear = lever.update(up, down, held, GEARS.len());
         unsafe {
             for n in 0..SWITCHES {
                 let bit = 1 << n;
@@ -389,7 +474,7 @@ fn run(g: &'static Game, set_control: unsafe extern "C" fn(u32, u32) -> u32, key
             sent.switches = switches;
             if g.gears && sent.gear != Some(gear) {
                 for (i, code) in GEARS.iter().enumerate() {
-                    set_control(*code, (i == gear) as u32);
+                    set_control(*code, (Some(i) == gear) as u32);
                 }
                 sent.gear = Some(gear);
             }

@@ -50,8 +50,9 @@
 //!   the garage's neon colour cycles while the brake is held (TUNES picks the character). The
 //!   brake pedal presses the brake switch past a third of its travel.
 //! * The Fast and the Furious: a 4 position gear lever, the race takes the gear of the switch
-//!   held (`gear1`..`gear4`: a real H shifter); `shiftup` / `shiftdown` move a lever kept here
-//!   (gear 1 at start).
+//!   held, none held neutral ([`Lever`]: in neutral at the start as on the cabinet, or in 1st at
+//!   each race's start with `WAL_RAWTHRILLS_FIRST_GEAR=1`; `shiftup` / `shiftdown` step it,
+//!   `gear1`..`gear4` a real H shifter, all released neutral).
 //! * Drift: the same, 4 positions, or with the game's `-6speed` (setting `0x537fa4` = 0) a 6
 //!   speed gate from switch pairs: `0x1005` / `0x1006` the left / right column, `0x1007` /
 //!   `0x1008` the upper / lower row (1st left up, 2nd right up, 3rd left, 4th right, 5th left
@@ -69,6 +70,12 @@
 //! and pot.)" and the manual calibration. Its motor calls ([`DRIFT_CALIBRATION_MOTOR`]) go to
 //! [`calibration_force`]: the wheel reads the motor's stop while a force pushes it (the force
 //! still goes to the launcher), the player's wheel again at the calibration's final zero force.
+//!
+//! Lamps (The Fast and the Furious, Drift): the board's lamp byte function (`0x486760`, Drift
+//! `0x4d9d40`, cdecl `void(u8 mask)`, sent to the absent board) is replaced: the mask goes to
+//! the network outputs as `lamp0..lamp4` in the Lamp Test's order (View 1, 2, 3, then Tunes and
+//! Start, Drift Start and Music), the profiles' `WAL_OUTPUTS_LAMPS` naming them; Drift's copy of
+//! the mask (`0x45b86be`) is kept.
 //!
 //! Player 2's coin is the second coin slot. The cabinet's keypad (12 keys: 1-9, *, 0, #) is
 //! the PC's numeric keypad (NumLock on): `.` or `*` for *, `+` or Enter for #
@@ -130,7 +137,7 @@ use std::time::Duration;
 use wal_payload_common::{log, mapping::ButtonMap};
 use wal_protocol::{Axis, StickState, button};
 
-use crate::common::{FfbSender, KEYPAD_NONE, Site, keypad_key, matches, motor_force_byte, pedal, redirect, set_motor, set_spring, write};
+use crate::common::{FfbSender, KEYPAD_NONE, Lever, Site, keypad_key, matches, motor_force_byte, pedal, redirect, set_motor, set_spring, write};
 
 /// How the dump sets its IO flags (DirectInput, keyboard, mouse), turned into the board only.
 enum IoFlags {
@@ -146,8 +153,9 @@ enum Gears {
     /// SHIFT shifts up, the developer key Down (`push 0xd0`) made input 0x1006; the game
     /// state (0xB / 0xC in a race).
     Sequential { shift_down_key: Site, game_state: usize },
-    /// The race takes the gear of the gear switch held; `six_speed`: setting, 0 a 6 speed gate.
-    Lever { six_speed: Option<usize> },
+    /// The race takes the gear of the gear switch held; `six_speed`: setting, 0 a 6 speed gate;
+    /// `screen`: the game's screen (0xB / 0xC in a race).
+    Lever { six_speed: Option<usize>, screen: usize },
     /// No gearbox (karts).
     None,
 }
@@ -173,6 +181,9 @@ struct Game {
     brake_pedal_switch: bool,
     /// Wheel motor force function (`cdecl u8(float)`), replaced by [`motor_force_byte`].
     ffb: Option<Site>,
+    /// The board's lamp byte function (`cdecl void(u8)`), replaced by [`board_lamps`]: its
+    /// Lamp Test's bits in `lamp0..` order, the game's copy of the mask kept there.
+    lamps: Option<(Site, [u8; 5], Option<usize>)>,
 }
 
 const SUPERBIKES: Game = Game {
@@ -189,6 +200,7 @@ const SUPERBIKES: Game = Game {
     gears: Gears::Sequential { shift_down_key: (0x45c650, &[0x68, 0xd0, 0x00, 0x00, 0x00]), game_state: 0x57eb88 },
     brake_pedal_switch: true,
     ffb: None,
+    lamps: None,
 };
 
 const FNF: Game = Game {
@@ -202,10 +214,12 @@ const FNF: Game = Game {
     // `mov [0x535994], esi` (esi = 0x700)
     io_flags: IoFlags::Store((0x440240, &[0x89, 0x35, 0x94, 0x59, 0x53, 0x00]), 0x535994),
     brake_type: Some(0x5ab0c4),
-    gears: Gears::Lever { six_speed: None },
+    gears: Gears::Lever { six_speed: None, screen: 0x5ab0ac },
     brake_pedal_switch: false,
     // `mov eax, [port enabled]; test eax, eax; jne`
     ffb: Some((0x46de10, &[0xa1, 0xd4, 0x2e, 0x5b, 0x00, 0x85, 0xc0, 0x75, 0x03])),
+    // Lamp Test: 1 0x80, 2 0x40, 3 0x20 (the view buttons), Tunes 0x08, Start 0x10
+    lamps: Some(((0x486760, &[0x51, 0xa1, 0x28, 0x6b, 0x5b, 0x03, 0x85, 0xc0]), [0x80, 0x40, 0x20, 0x08, 0x10], None)),
 };
 
 const DRIFT: Game = Game {
@@ -220,9 +234,15 @@ const DRIFT: Game = Game {
     // `mov dword [0x56fc1c], 0x1f00`
     io_flags: IoFlags::Imm((0x4553f6, &[0xc7, 0x05, 0x1c, 0xfc, 0x56, 0x00, 0x00, 0x1f, 0x00, 0x00])),
     brake_type: Some(0x537fa0),
-    gears: Gears::Lever { six_speed: Some(0x537fa4) },
+    gears: Gears::Lever { six_speed: Some(0x537fa4), screen: 0x59a3d0 },
     brake_pedal_switch: true,
     ffb: Some((0x48a830, &[0xa1, 0xa4, 0x3c, 0x5a, 0x00, 0x85, 0xc0, 0x75, 0x03])),
+    // Lamp Test: View1 0x80, View2 0x40, View3 0x20, Start 0x08, Music 0x10
+    lamps: Some((
+        (0x4d9d40, &[0x8b, 0x0d, 0xb8, 0x86, 0x5b, 0x04, 0x8a, 0x44, 0x24, 0x04]),
+        [0x80, 0x40, 0x20, 0x08, 0x10],
+        Some(0x45b86be),
+    )),
 };
 
 /// Nicktoons Nitro Racing (2009): a kart, analog gas and brake, no gearbox.
@@ -240,6 +260,7 @@ const NICKTOONS: Game = Game {
     gears: Gears::None,
     brake_pedal_switch: false,
     ffb: Some((0x485010, &[0xa1, 0xc8, 0x57, 0x64, 0x00, 0x85, 0xc0, 0x75, 0x03])),
+    lamps: None,
 };
 
 /// Nicktoons also checks the opened board object directly during boot and every frame.
@@ -381,6 +402,7 @@ pub(crate) fn init() {
         sites.push(shift_down_key);
     }
     sites.extend(g.ffb);
+    sites.extend(g.lamps.map(|(site, ..)| site));
     if g.name == NICKTOONS.name {
         sites.push(NICKTOONS_BOARD_SEND);
         sites.push(NICKTOONS_FEATURE_CHECK);
@@ -414,6 +436,10 @@ pub(crate) fn init() {
     if let Some(ffb) = g.ffb {
         redirect(ffb.0, motor_force_byte as *const () as usize);
         log!("{}: force feedback from the wheel motor force", g.name);
+    }
+    if let Some((site, ..)) = g.lamps {
+        redirect(site.0, board_lamps as *const () as usize);
+        log!("{}: board lamps to the network outputs", g.name);
     }
     if g.name == DRIFT.name {
         let sites = DRIFT_CALIBRATION_MOTOR.map(|site| (site, call(site, DRIFT_MOTOR)));
@@ -460,7 +486,11 @@ unsafe extern "C" fn board_init() -> u32 {
     log!("{}: DIP switches {dips:#04x}, keypad {}", g.name, if keypad { "on the numeric keypad" } else { "off" });
     std::thread::spawn(move || {
         let parse: unsafe extern "C" fn(*mut u8) = unsafe { std::mem::transmute(g.parser.0) };
-        let mut lever = Lever::default();
+        let screen = match g.gears {
+            Gears::Lever { screen, .. } => Some(screen),
+            _ => None,
+        };
+        let mut lever = Lever::new(g.name, screen);
         let mut ffb = FfbSender::default();
         loop {
             ffb.poll();
@@ -477,29 +507,15 @@ unsafe extern "C" fn board_init() -> u32 {
     0
 }
 
-/// The gear lever moved by the shift buttons ([`Gears::Lever`]).
-#[derive(Default)]
-struct Lever {
-    /// Gear, 0 = 1st.
-    gear: usize,
-    up: bool,
-    down: bool,
-}
-
-impl Lever {
-    /// The gear switches held for `gears` (each gear's switches), after the shift buttons'
-    /// presses.
-    fn update(&mut self, up: bool, down: bool, gears: &[u8]) -> u8 {
-        if up && !self.up {
-            self.gear += 1;
-        }
-        if down && !self.down {
-            self.gear = self.gear.saturating_sub(1);
-        }
-        self.gear = self.gear.min(gears.len() - 1);
-        (self.up, self.down) = (up, down);
-        gears[self.gear]
+/// The board's lamp byte (`cdecl`): its Lamp Test's bits sent as `lamp0..lamp4`, the game's
+/// copy of the mask kept (Drift).
+unsafe extern "C" fn board_lamps(mask: u8) {
+    let Some((_, bits, copy)) = game().lamps else { return };
+    if let Some(at) = copy {
+        unsafe { std::ptr::write_volatile(at as *mut u8, mask) };
     }
+    let lamps = bits.iter().enumerate().filter(|(_, bit)| mask & **bit != 0).fold(0u64, |acc, (n, _)| acc | 1 << n);
+    wal_payload_common::outputs::lamps(lamps, bits.len());
 }
 
 /// The board's reports for the player's stick (and player 2's coin), `key` the keypad key.
@@ -524,12 +540,19 @@ fn reports(g: &Game, stick: &StickState, p2: &StickState, key: u8, lever: &mut L
                 if racing { bike |= 0x20 } else { switches |= 0x08 }
             }
         }
-        // a real H shifter's switches win over the lever kept here
-        Gears::Lever { six_speed } if bike & GEAR_SWITCHES == 0 => {
+        // the 6 speed gate: a real shifter's switch pairs as they are
+        Gears::Lever { six_speed: Some(at), .. } if bike & GEAR_SWITCHES != 0 && unsafe { std::ptr::read_volatile(at as *const u32) } == 0 => {}
+        Gears::Lever { six_speed, .. } => {
             let six = six_speed.is_some_and(|at| unsafe { std::ptr::read_volatile(at as *const u32) } == 0);
-            bike |= lever.update(up, down, if six { &LEVER_6 } else { &LEVER_4 });
+            let gears: &[u8] = if six { &LEVER_6 } else { &LEVER_4 };
+            // a real H shifter's gear held (the highest switch), all released neutral
+            let held = (!six).then(|| LEVER_4.iter().rposition(|b| bike & b != 0)).flatten();
+            bike &= !GEAR_SWITCHES;
+            if let Some(gear) = lever.update(up, down, held, gears.len()) {
+                bike |= gears[gear];
+            }
         }
-        Gears::Lever { .. } | Gears::None => {}
+        Gears::None => {}
     }
     if p2.pressed(button::COIN) {
         switches |= 0x04;

@@ -9,6 +9,22 @@ name: The Fast and the Furious
 # its parallel port, played on player 1's wheel (constant force) or gamepad (rumble).
 env:
   WAL_RAWTHRILLS_GAME: fnf
+  # The gear lever in 1st at each race's start ("0": in neutral as on the cabinet, for a real
+  # H shifter whose released gears are neutral).
+  WAL_RAWTHRILLS_FIRST_GEAR: "1"
+  # The board's lamps (network outputs), in its Lamp Test's order.
+  WAL_OUTPUTS_LAMPS: "0:LampView1,1:LampView2,2:LampView3,3:LampTunes,4:LampStart"
+
+options:
+  - title: Controls
+    options:
+      - key: WAL_RAWTHRILLS_FIRST_GEAR
+        label: Start the race in first gear
+        kind: bool
+        description: >-
+          The gear lever in 1st at the game's start and at each race's start (shift up / down
+          only). Off: in neutral at the start as on the cabinet, the 1st from shift up or a real
+          H shifter's gear 1 (all its gears released: neutral).
 
 # The car: wheel = lx, gas = accel, brake = brake (analog), HANDBRAKE = b3, START = start,
 # buttons 1 / 2 / 3 (VIEW...) = b1 / b7 / b8, TUNES = b2, bill acceptor = b4, 4 speed gear

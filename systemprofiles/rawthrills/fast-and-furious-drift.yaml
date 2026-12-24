@@ -12,6 +12,22 @@ env:
   # Screen size 640x480 (the dump's data says 1280x720, its menus are drawn for 640x480 in the
   # corner and the 3D scene over the whole picture): width / height at 0x56fc10.
   WAL_PATCHES: "0x16fc10:80020000E0010000"
+  # The gear lever in 1st at each race's start ("0": in neutral as on the cabinet, for a real
+  # H shifter whose released gears are neutral).
+  WAL_RAWTHRILLS_FIRST_GEAR: "1"
+  # The board's lamps (network outputs), in its Lamp Test's order.
+  WAL_OUTPUTS_LAMPS: "0:LampView1,1:LampView2,2:LampView3,3:LampStart,4:LampTunes"
+
+options:
+  - title: Controls
+    options:
+      - key: WAL_RAWTHRILLS_FIRST_GEAR
+        label: Start the race in first gear
+        kind: bool
+        description: >-
+          The gear lever in 1st at the game's start and at each race's start (shift up / down
+          only). Off: in neutral at the start as on the cabinet, the 1st from shift up or a real
+          H shifter's gear 1 (all its gears released: neutral).
 
 # The car: wheel = lx, gas = accel, BRAKE (a switch) = b3 or the brake pedal past a third of
 # its travel, START = start, buttons 1 / 2 / 3 = b1 / b7 / b8, MUSIC = b2, bill acceptor = b4, gear lever (manual transmission,

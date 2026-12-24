@@ -9,6 +9,20 @@ name: The Fast and the Furious SuperCars
 # force) or gamepad (rumble).
 env:
   WAL_RAWTHRILLS_GAME: supercars
+  # The gear lever in 1st at each race's start ("0": in neutral as on the cabinet, for a real
+  # H shifter whose released gears are neutral).
+  WAL_RAWTHRILLS_FIRST_GEAR: "1"
+
+options:
+  - title: Controls
+    options:
+      - key: WAL_RAWTHRILLS_FIRST_GEAR
+        label: Start the race in first gear
+        kind: bool
+        description: >-
+          The gear lever in 1st at the game's start and at each race's start (shift up / down
+          only). Off: in neutral at the start as on the cabinet, the 1st from shift up or a real
+          H shifter's gear 1 (all its gears released: neutral).
 
 # The car: wheel = lx, gas = accel, brake = brake (analog; past a third of its travel also the
 # digital brake) or b3, START = start, buttons 1 / 2 = b1 / b7, MUSIC = b2, bill

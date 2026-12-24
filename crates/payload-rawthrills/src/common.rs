@@ -128,3 +128,62 @@ impl FfbSender {
         }
     }
 }
+
+/// The 4 (or 6) position gear lever of The Fast and the Furious, its Drift and SuperCars, kept
+/// here: in neutral at the start as on the cabinet; `shiftup` / `shiftdown` step it (from
+/// neutral, `shiftup` gives the 1st), a real H shifter's `gear1`..`gear4` held put it in that
+/// gear, all of them released back in neutral. `WAL_RAWTHRILLS_FIRST_GEAR=1` (a player without
+/// an H shifter): in 1st at the game's start and at each race's start (the game's screen 0xB or
+/// 0xC at `screen`).
+pub(crate) struct Lever {
+    /// Gear (0 = 1st), `None` neutral.
+    gear: Option<usize>,
+    up: bool,
+    down: bool,
+    /// A gear of the H shifter held at the last update.
+    h_held: bool,
+    in_race: bool,
+    /// The 1st asked once at the start (first gear on).
+    start: bool,
+    first_gear: bool,
+    screen: Option<usize>,
+}
+
+impl Lever {
+    pub(crate) fn new(name: &str, screen: Option<usize>) -> Self {
+        let first_gear = std::env::var("WAL_RAWTHRILLS_FIRST_GEAR").is_ok_and(|v| matches!(v.trim(), "1" | "true" | "on"));
+        if screen.is_some() {
+            log!("{name}: gear lever {}", if first_gear { "in 1st at the start and at each race's start" } else { "in neutral at the start" });
+        }
+        Lever { gear: None, up: false, down: false, h_held: false, in_race: true, start: first_gear, first_gear, screen }
+    }
+
+    /// The gear after the shift buttons' presses and the H shifter's gear `held`, `count`
+    /// positions; `None` neutral.
+    pub(crate) fn update(&mut self, up: bool, down: bool, held: Option<usize>, count: usize) -> Option<usize> {
+        let race = self.screen.is_some_and(|at| matches!(unsafe { std::ptr::read_volatile(at as *const u32) }, 0xb | 0xc));
+        let begun = race && !self.in_race;
+        self.in_race = race;
+        if begun {
+            log!("lever: a race begun{}", if self.first_gear { ", the lever in 1st" } else { "" });
+        }
+        if self.first_gear && (std::mem::take(&mut self.start) || begun) {
+            self.gear = Some(0);
+        }
+        if up && !self.up {
+            self.gear = Some(self.gear.map_or(0, |g| g + 1));
+        }
+        if down && !self.down {
+            self.gear = self.gear.map(|g| g.saturating_sub(1));
+        }
+        match held {
+            Some(h) => self.gear = Some(h),
+            None if self.h_held => self.gear = None,
+            None => {}
+        }
+        self.h_held = held.is_some();
+        (self.up, self.down) = (up, down);
+        self.gear = self.gear.map(|g| g.min(count - 1));
+        self.gear
+    }
+}
