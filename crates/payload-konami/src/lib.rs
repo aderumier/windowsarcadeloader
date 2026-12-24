@@ -94,8 +94,9 @@
 //! screen; `ccj_mono.rs`: game settings through Mono), Rainbow Bomber Girl's `winhttp.dll`
 //! (`bbg.rs`; `bbg_system.rs`: its BM-System library; `bbg_io.rs`: its I/O board and touch
 //! screen through Mono, `mono.rs`; `bbg_screen.rs`: its two monitors on one screen), and the
-//! `dxva2.dll` of Silent Scope: Bone Eater's widescreen runtime (`ndd.rs`: its keys, gun and
-//! scope); the modules above are the 32-bit games'. `ark.rs` is the ARK engine games' (Steel
+//! `libacio.dll` of Silent Scope: Bone Eater (`ndd.rs`: BMPU and NDDB boards, projector) and the
+//! `dxva2.dll` of its Widescreen Edition runtime (`ndd_ws.rs`: its keys, gun and scope); the
+//! modules above are the 32-bit games'. `ark.rs` is the ARK engine games' (Steel
 //! Chronicle, Bone Eater) shared fixes.
 
 #![allow(non_snake_case)]
@@ -221,6 +222,14 @@ mod ccj_trackball;
 use wal_payload_common::mono;
 #[cfg(target_arch = "x86_64")]
 mod ndd;
+#[cfg(target_arch = "x86_64")]
+mod ndd_screen;
+#[cfg(target_arch = "x86_64")]
+mod ndd_fit;
+#[cfg(target_arch = "x86_64")]
+mod ndd_text;
+#[cfg(target_arch = "x86_64")]
+mod ndd_ws;
 
 use std::ffi::c_void;
 
@@ -463,7 +472,9 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
     } else if reason == DLL_PROCESS_ATTACH && bsch::detected(module) {
         bsch::init(module);
     } else if reason == DLL_PROCESS_ATTACH && ndd::detected(module) {
-        ndd::init();
+        ndd::init(module);
+    } else if reason == DLL_PROCESS_ATTACH && ndd_ws::detected(module) {
+        ndd_ws::init();
     }
     TRUE
 }

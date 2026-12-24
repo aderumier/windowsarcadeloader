@@ -1,0 +1,68 @@
+# Silent Scope: Bone Eater (Konami, 2014, game code NDD): game/modules/arkndd.dll (AVS2 2.16.3,
+# 64-bit), which loads gamendd.dll (Direct3D 11), run by wal-avs-boot64.exe from game/ (the
+# dump's .windowsloader names the DLL). The payload replaces libacio.dll (BMPU and NDDB boards)
+# and answers the projector (COM2), and shows the cabinet's screens on one of any size: the scene
+# over it all, the portrait screen's menus and HUD centered, the scope's picture on the aim while
+# the scope is held. One player: a sniper rifle (lightgun or mouse), its scope. The community's
+# Widescreen Edition (its own runtime) is silent-scope-bone-eater.yaml.
+# Override values in userprofiles/konami/silent-scope-bone-eater-native.yaml.
+system: konami
+name: "Silent Scope: Bone Eater"
+
+payload_install: [libacio.dll]
+
+# the game's two-display mode: its front LCD composed into the main screen (multiply blend)
+args: [-2Display]
+
+env:
+  # the AVS heap (spice2x's size for arkndd.dll)
+  WAL_KONAMI_AVS_HEAP_MB: "30"
+  # free play (the test menu's COIN OPTIONS, set at each start; "0": coins)
+  WAL_KONAMI_FREEPLAY: "1"
+  # the Japanese version, whose texts the English translation replaces
+  WAL_KONAMI_DEST: "J"
+  # no e-Amusement pass on the reader: Start plays as a guest ("1": a card touched by itself)
+  WAL_KONAMI_CARD_AUTO: "0"
+  # the e-Amusement services from the loader's own server (the boot's network check, 5-2000-0000)
+  WAL_KONAMI_EASRV: "1"
+  # native Windows: the payload sizes the main window to the screen itself and hides the scope's
+  # (fitted by the launcher's defaults, the engine's first 1280x720 swap chain was taken for the
+  # picture: a 16:9 one with bars, the desktop beside)
+  WAL_D3D_BORDERLESS: "0"
+  WAL_WINDOW_SIZE: none
+  # an external e-Amusement server's services URL instead (empty: the loader's)
+  WAL_KONAMI_SERVICES: ""
+
+options:
+  - title: Game
+    options:
+      - key: WAL_KONAMI_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Free play (the test menu's COIN OPTIONS). Off: coins buy credits.
+
+input:
+  # the rifle: a gun or the mouse aims (left stick), its trigger shoots, its second button the
+  # scope
+  guns_enabled: true
+  stick_as_dpad: false
+  gun:
+    BTN_LEFT: b1
+    BTN_RIGHT: b2
+    BTN_MIDDLE: start
+
+controls:
+  lx: Aim (x)
+  ly: Aim (y)
+  b1: Trigger
+  b2: Scope (right sensor)
+  b3: Scope (left sensor)
+  up: Up
+  down: Down
+  left: Left
+  right: Right
+  start: Start
+  coin: Coin
+  service: Service
+  test: Test

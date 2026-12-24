@@ -18,6 +18,24 @@ pub(crate) fn split_font_collections(module: usize) {
     }
 }
 
+/// The same, for every caller: gdiplus.dll's `GdipPrivateAddMemoryFont` detoured (Silent Scope:
+/// Bone Eater loads its game DLL twice, the second copy maybe at the first's address: an import
+/// hook is lost with the first). False when its code could not be detoured.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn split_font_collections_gdiplus() -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+    let name: Vec<u16> = "gdiplus.dll\0".encode_utf16().collect();
+    let gdiplus = unsafe { LoadLibraryW(name.as_ptr()) };
+    let Some(f) = (unsafe { GetProcAddress(gdiplus, c"GdipPrivateAddMemoryFont".as_ptr().cast()) }) else { return false };
+    match wal_payload_common::mono::detour_at(f as *mut u8, add_memory_font as *const () as usize) {
+        Some(trampoline) => {
+            ORIG_ADD_FONT.store(trampoline, Ordering::Relaxed);
+            true
+        }
+        None => false,
+    }
+}
+
 /// `GdipPrivateAddMemoryFont`: the game's fonts are TrueType collections (`.ttc`, three faces
 /// each), which Wine's GDI+ does not parse (no family added: the game then reads an
 /// uninitialized family count and crashes). Each face is added on its own: a copy of the
@@ -102,4 +120,23 @@ pub(crate) fn edit_settings(xml_path: &str, crc_path: &str, edit: impl FnOnce(&m
     }
     let crc = crc32(&bytes);
     std::fs::write(xml_path, &bytes).is_ok() && std::fs::write(crc_path, crc.to_le_bytes()).is_ok()
+}
+
+/// `WAL_KONAMI_ARK_LOG=1`: the ARK engine's own trace (`arkSetLog`: `OutputDebugStringA`
+/// from the game's `ark*.dll`) in the payload log, as `ark: ...` (its entry flow, card,
+/// network steps).
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn trace_log(ark: usize) {
+    if std::env::var("WAL_KONAMI_ARK_LOG").as_deref() != Ok("1") || ark == 0 {
+        return;
+    }
+    unsafe { wal_payload_common::iat::hook_module(ark, "kernel32.dll", "OutputDebugStringA", debug_string as *const () as usize) };
+}
+
+#[cfg(target_arch = "x86_64")]
+unsafe extern "system" fn debug_string(text: *const std::ffi::c_char) {
+    if !text.is_null() {
+        let msg = unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy();
+        wal_payload_common::log!("ark: {}", msg.trim_end());
+    }
 }

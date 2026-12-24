@@ -108,6 +108,14 @@ struct Setup {
 
 static SETUP: OnceLock<Setup> = OnceLock::new();
 
+/// The window whose picture gets the quads (`None`: every swap chain's).
+static WINDOW: OnceLock<fn() -> Option<usize>> = OnceLock::new();
+
+/// Draws the quads in one window's picture only (a game with a second window).
+pub fn only_window(window: fn() -> Option<usize>) {
+    let _ = WINDOW.set(window);
+}
+
 /// Draws `quads()` (the images' quads, in drawing order) over the game's picture each frame.
 pub fn init(images: Vec<Image>, quads: fn() -> Vec<Quad>) {
     if SETUP.set(Setup { images, quads }).is_ok() {
@@ -281,6 +289,13 @@ impl Drop for Resources {
 
 fn overlay(swap: P) {
     let Some(setup) = SETUP.get() else { return };
+    if let Some(window) = WINDOW.get() {
+        // IDXGISwapChain::GetDesc: DXGI_SWAP_CHAIN_DESC, its OutputWindow at 48
+        let mut desc = [0u64; 9];
+        if com!(swap, 12, fn(*mut u64) -> HRESULT, desc.as_mut_ptr()) < 0 || window() != Some(desc[6] as usize) {
+            return;
+        }
+    }
     let quads = (setup.quads)();
     if quads.is_empty() {
         return;

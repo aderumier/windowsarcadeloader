@@ -290,7 +290,7 @@ fn overlay(swap: P) {
 }
 
 /// `WAL_SCREENSHOT`: the back buffer written as a BMP when a screenshot is due.
-pub(crate) fn capture(swap: P) {
+pub fn capture(swap: P) {
     let Some(path) = crate::screenshot::screenshot_due() else { return };
     let mut back: P = std::ptr::null_mut();
     if com!(swap, 9, fn(u32, *const GUID, *mut P) -> HRESULT, 0, &IID_TEXTURE2D, &mut back) < 0 || back.is_null() {

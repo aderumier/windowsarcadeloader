@@ -32,6 +32,21 @@ pub(crate) fn set_compat() {
     COMPAT.store(true, Ordering::Relaxed);
 }
 
+/// Silent Scope Bone Eater's wave reader (`set_touch_uid`, the `req_uid` API): a card counts
+/// when it comes onto the reader (arkndd: new = none seen before), so a card is touched like
+/// Metal Gear Arcade's (`touched`), never left in.
+static TOUCH_UID: AtomicBool = AtomicBool::new(false);
+
+#[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+pub(crate) fn set_touch_uid() {
+    TOUCH_UID.store(true, Ordering::Relaxed);
+}
+
+/// Player 1's card on the `req_uid` reader: touched, or in the slot.
+fn uid_card() -> bool {
+    if TOUCH_UID.load(Ordering::Relaxed) { touched() } else { inserted() }
+}
+
 const TOUCH: std::time::Duration = std::time::Duration::from_secs(2);
 static TOUCHED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 static TOUCH_KEYS_HELD: AtomicBool = AtomicBool::new(false);
@@ -269,7 +284,7 @@ pub extern "C" fn ac_io_icca_req_uid(_device: u32) -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn ac_io_icca_req_uid_isfinished(device: u32, status: *mut u32) -> bool {
     if !status.is_null() {
-        let card = if device == 2 { reader2_card().is_some() } else { inserted() };
+        let card = if device == 2 { reader2_card().is_some() } else { uid_card() };
         unsafe { *status = if card { CARD_PRESENT } else { NO_CARD } };
     }
     true
@@ -409,6 +424,7 @@ pub extern "C" fn ac_io_icca_get_uid_felica(device: u32, out: *mut u8) -> bool {
     }
     let id = match device {
         2 => reader2_card().unwrap_or_default(),
+        _ if TOUCH_UID.load(Ordering::Relaxed) => if touched() { card_id() } else { [0; 8] },
         _ if INSERTED.load(Ordering::Relaxed) => card_id(),
         _ => [0; 8],
     };

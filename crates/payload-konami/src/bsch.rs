@@ -200,6 +200,15 @@ static BMPU: Mutex<[u8; 56]> = Mutex::new([0; 56]);
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ac_io_bmpu_update_control_status_buffer() -> bool {
+    // Silent Scope: Bone Eater's board (`ndd.rs`)
+    if crate::ndd::active() {
+        let (status, inserted) = crate::ndd::bmpu_status();
+        if inserted {
+            COIN_STOCK.fetch_add(1, Ordering::Relaxed);
+        }
+        *BMPU.lock().unwrap() = status;
+        return true;
+    }
     let h = held();
     let mut control = 0u32;
     if h.service {

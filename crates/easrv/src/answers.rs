@@ -70,6 +70,9 @@ pub fn answers(url: &str) -> Vec<(&'static str, Vec<u8>)> {
                             .child(s32("notchcount", 0))
                             .child(s32("supplylimit", 1000000)),
                     )
+                    // the e-Amusement pass usable (days, bemaniutils' answer): Silent Scope
+                    // Bone Eater shows its "pass not usable" screen and never scans otherwise
+                    .child(Node::new("eapass").child(Node::value("valid", Value::U16(365))))
                     .child(Node::new("url").children(
                         ["eapass", "arcadefan", "konaminetdx", "konamiid", "eagate"].map(|n| Node::str(n, "http://localhost")),
                     )),

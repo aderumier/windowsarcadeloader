@@ -267,13 +267,24 @@ const AVS_2_16_7: AvsNames = AvsNames {
     fs_copy: "XCnbrep7000065",
 };
 
+/// AVS2 2.16.3 (Silent Scope: Bone Eater, 64-bit `libavs-win64.dll`; spice2x's table for
+/// 2.16.3.0: 2.16.7's numbers).
+const AVS_2_16_3_64: AvsNames = AvsNames { core: "libavs-win64.dll", ea3: "libavs-win64-ea3.dll", ..AVS_2_16_7 };
+
 impl AvsNames {
     /// The game's AVS build and its core DLL, loaded: AVS2's `avs2-core.dll` when the game
-    /// has it, else `libavs-win32.dll` (its export names tell the build).
+    /// has it, else `libavs-win32.dll` (its export names tell the build), or 64-bit
+    /// `libavs-win64.dll`.
     fn load() -> (&'static AvsNames, HMODULE) {
         let avs2 = unsafe { LoadLibraryA(c"avs2-core.dll".as_ptr().cast()) };
         if !avs2.is_null() {
             return (&AVS_2_17, avs2);
+        }
+        if cfg!(target_arch = "x86_64") {
+            let win64 = unsafe { LoadLibraryA(c"libavs-win64.dll".as_ptr().cast()) };
+            if !win64.is_null() {
+                return (&AVS_2_16_3_64, win64);
+            }
         }
         let m = load("libavs-win32.dll");
         let names = if unsafe { GetProcAddress(m, c"avs_boot".as_ptr().cast()) }.is_some() {

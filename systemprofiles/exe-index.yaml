@@ -450,6 +450,7 @@
 - {game: showdown, exe: Showdown/Showdown.exe, size: 14635520, md5: abd1805f827e92b44e0725836d511a78}
 - {game: silent-hill-the-arcade, exe: KSHG.exe, size: 3022848, md5: 2778219dcaf3d8e09fb197417b17dc1b}
 - {game: silent-scope-bone-eater, exe: game/BoneEater.exe, size: 7382528, md5: 5ae5535fb0ac711351345554ccc2168b}
+- {game: silent-scope-bone-eater-native, exe: game/modules/arkndd.dll, size: 1681040, md5: b71c588065e8e7cb0e00d9e2f928b282}
 - {game: sin, exe: orion/sin/test.exe, size: 200704, md5: 05c42782c4d75e566f3ab4652576a17c}
 - {game: skull-of-shadow, exe: PirateWar.exe, size: 2048, md5: 6ed7706c3fad822a605adedfd2e168c7}
 - {game: skullgirls-2nd-encore, exe: game.exe, size: 4203520, md5: 196bba14ca630f4793c81f9a046bb654}

@@ -8,7 +8,7 @@
 # (lightgun or mouse), its scope button (tap: 2x zoom, hold: 10x).
 # Override values in userprofiles/konami/silent-scope-bone-eater.yaml.
 system: konami
-name: "Silent Scope: Bone Eater"
+name: "Silent Scope: Bone Eater (Widescreen Edition)"
 
 payload_install: [dxva2.dll]
 dll_overrides:

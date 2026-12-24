@@ -61,6 +61,12 @@ pub fn init() {
     log!("codepage: game ANSI conversions use code page {cp}");
 }
 
+/// The ANSI conversions of one module, loaded by the game, use `cp`.
+pub fn install_module(base: usize, cp: u32) {
+    CODEPAGE.store(cp, Ordering::Relaxed);
+    install(base, false);
+}
+
 fn install(base: usize, report_acp: bool) {
     unsafe {
         if let Some(o) = iat::hook_module(base, "kernel32.dll", "MultiByteToWideChar", mb2wc as *const () as usize) {

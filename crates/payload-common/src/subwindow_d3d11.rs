@@ -42,6 +42,17 @@ pub struct Layout {
     pub target_rect: Option<[f32; 4]>,
 }
 
+/// The source's picture cut to a shape (see [`cut`]).
+static CUT: OnceLock<&'static [[f32; 3]]> = OnceLock::new();
+
+/// The source's picture cut around, the main window's one seen there (a scope's opening instead
+/// of its black corners): kept where `a * x + b * y >= c` for each `[a, b, c]` (`a`, `b` of
+/// length 1), `x` and `y` the distances to the nearest left or right edge and top or bottom one,
+/// in heights of the picture. Before the first frame.
+pub fn cut(edges: &'static [[f32; 3]]) {
+    let _ = CUT.set(edges);
+}
+
 static LAYOUT: OnceLock<fn() -> Option<Layout>> = OnceLock::new();
 
 /// The source window's own presentation skipped ([`hide_source`]), and its swap chain once seen.
@@ -150,9 +161,22 @@ V vs_main(uint id : SV_VertexID) {
     return v;
 }
 float4 ps_main(V v) : SV_Target {
-    return float4(image.Sample(linear_clamp, v.uv).rgb, 1);
+    return float4(image.Sample(linear_clamp, v.uv).rgb, cut_alpha(v.uv));
 }
 "#;
+
+/// The shaders' source: `cut_alpha` for the asked shape (its edge two pixels wide), then `SHADER`.
+fn source() -> String {
+    let mut edges = String::new();
+    for [a, b, c] in CUT.get().copied().unwrap_or_default() {
+        edges += &format!("    d = min(d, dot(p, float2({a:?}, {b:?})) - {c:?});\n");
+    }
+    if edges.is_empty() {
+        return format!("float cut_alpha(float2 uv) {{ return 1; }}\n{SHADER}");
+    }
+    let head = "Texture2D cut_image : register(t0);\nfloat cut_alpha(float2 uv) {\n    float w, h;\n    cut_image.GetDimensions(w, h);\n    float2 p = min(uv, 1 - uv) * float2(w / h, 1);\n    float d = 1;\n";
+    format!("{head}{edges}    return saturate(d / (2 * fwidth(uv.y)));\n}}\n{}", SHADER.replace("Texture2D image : register(t0);", "#define image cut_image"))
+}
 
 fn compile(entry: &std::ffi::CStr, target: &std::ffi::CStr) -> Option<Vec<u8>> {
     type Compile = unsafe extern "system" fn(*const u8, usize, *const i8, P, P, *const i8, *const i8, u32, u32, *mut P, *mut P) -> HRESULT;
@@ -160,7 +184,8 @@ fn compile(entry: &std::ffi::CStr, target: &std::ffi::CStr) -> Option<Vec<u8>> {
     let f = unsafe { GetProcAddress(module, c"D3DCompile".as_ptr() as *const u8) }?;
     let compile: Compile = unsafe { std::mem::transmute(f) };
     let (mut code, mut errors): (P, P) = (std::ptr::null_mut(), std::ptr::null_mut());
-    let hr = unsafe { compile(SHADER.as_ptr(), SHADER.len(), std::ptr::null(), std::ptr::null_mut(), std::ptr::null_mut(), entry.as_ptr(), target.as_ptr(), 0, 0, &mut code, &mut errors) };
+    let source = source();
+    let hr = unsafe { compile(source.as_ptr(), source.len(), std::ptr::null(), std::ptr::null_mut(), std::ptr::null_mut(), entry.as_ptr(), target.as_ptr(), 0, 0, &mut code, &mut errors) };
     let blob = |b: P| -> Vec<u8> {
         let ptr = com!(b, 3, fn() -> *const u8);
         let len = com!(b, 4, fn() -> usize);
@@ -207,6 +232,10 @@ impl Resources {
         // D3D11_BLEND_DESC: render target 0 not blended (one, zero), all written
         let mut blend = [0u32; 2 + 8 * 8];
         blend[2..10].copy_from_slice(&[0, 2, 1, 1, 2, 1, 1, 0xF]);
+        if CUT.get().is_some() {
+            // blended by the shape (source alpha, its inverse), the target's alpha kept
+            blend[2..10].copy_from_slice(&[1, 5, 6, 1, 1, 2, 1, 0xF]);
+        }
         // D3D11_SAMPLER_DESC: linear, clamped, comparison never, LOD 0..max
         let max = f32::MAX.to_bits();
         let sampler: [u32; 13] = [0x15, 3, 3, 3, 0, 1, 1, 0, 0, 0, 0, 0, max];
