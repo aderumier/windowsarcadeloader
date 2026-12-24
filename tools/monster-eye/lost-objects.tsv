@@ -428,3 +428,4 @@ sharedassets101.assets	26	texture	color:303030	gd004011_RGB	their specular map (
 sharedassets101.assets	24	texture	partial@512x12+76:color:8CB4C0	b_436__Diffuse	the windows of Stage 5's brick and office buildings (b436: 35 renderers, Tree Bumped Shader, drawn white): its known rows (15%), elsewhere the pale cyan of the cabinet video's reflecting panes
 sharedassets101.assets	15	texture	partial:color:8080FF80	pillar_N	the s491 pillars' normal map: 47% known, flat elsewhere
 sharedassets24.assets	56	texture	partial:color:303030	pillar_S	their specular map: 25% known, low elsewhere (a null map read white)
+sharedassets113.assets	24	mesh	scaled:sharedassets120.assets:46*0.4	b_430_5	lost mesh of the chunk of building b430 Stage 5 Cut13's boss throws (path5_13_Ad's b_430_5, the facade atlas sharedassets113:6): b430's readable part0 (sharedassets120:46, same atlas), 0.4 times (7 x 9 x 5 m)

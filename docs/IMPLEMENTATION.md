@@ -8958,8 +8958,14 @@ is not on the image. The playable copy is rebuilt from what is readable:
     (readable) starts 16 rats, a helicopter and fighter03 whose paths were lost too
     (sharedassets113:58-73, 48, 53): the rats now run down the street ahead of its low camera
     toward the boss (the cabinet video's dark swarm), the helicopter passes over the camera and
-    climbs beside the boss, the fighter streaks across. Still lost: the tank, tour buses and
-    billboard the right hand's break shows.
+    climbs beside the boss, the fighter streaks across. The upper cameras' throws were lost too
+    (sharedassets113:55-57, 37): `cam5_13-7_upidle` (1.5 s) and `cam5_13-8_spit` (0.5 s) now
+    start a tour bus each (`5_13_tourbus`, the readable e402 mesh), `cam5_13-9_hand` a chunk of
+    building b430 (`5_13_Ad`'s b_430_5, its mesh sharedassets113:24 lost: b430's readable part0,
+    sharedassets120:46, on the same facade atlas, 0.4 times) at 2 s and the little helicopter
+    called `5_13_tank` at 5 s, each from where the camera looks to 5 m before it in 2.4-2.6 s,
+    its ring (group_1) open in flight, `V_attack` at arrival; T14 (the right hand broken) takes
+    the first bus, the chunk and the helicopter away.
   - *Stage 5 Cut09's allies* (`lost-clips.tsv`): the readable cam5_09_battle starts a wingman
     helicopter and six fighters whose paths were lost (sharedassets109:15-21). The fighters now
     come from behind the camera, pass it high and fly at the boss, pulling up over it; the
