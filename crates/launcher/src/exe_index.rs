@@ -366,17 +366,28 @@ fn files(dir: &Path, rel: &str, depth: usize, out: &mut Vec<(String, PathBuf, u6
     }
 }
 
-/// The games of a dump folder recognised from their executables: a file whose path ends with a
-/// known executable's (ignoring case), of its size and MD5. Several games with the same
-/// executable (the same engine's player): the one whose marker file is there, none when that
+/// A game recognised in a listing: the dump root (path relative to the listing's root, `/`
+/// separated, empty: the root itself), the game ids (several: variants of one dump), the
+/// executable relative to the dump root and the file's whole path in the listing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Match {
+    prefix: String,
+    games: Vec<String>,
+    exe: String,
+    rel: String,
+}
+
+/// The games of a listing (path relative to its root, `/` separated, and size) recognised from
+/// their executables: a file whose path ends with a known executable's (ignoring case), of its
+/// size and MD5 (`md5` of a path of the listing; `None`: unreadable). Several games with the
+/// same executable (the same engine's player): the one whose marker file is there, none when that
 /// is not one game; variants of one dump (no markers): all of them, for the user to choose.
-pub fn identify(dir: &Path, index: &[Entry]) -> Vec<Found> {
+fn identify_listing(all: &[(String, u64)], mut md5: impl FnMut(&str) -> Option<String>, index: &[Entry]) -> Vec<Match> {
     let sizes: BTreeSet<u64> = index.iter().map(|e| e.size).collect();
-    let mut all = Vec::new();
-    files(dir, "", 8, &mut all);
-    let sizes_by_path: std::collections::HashMap<String, u64> = all.iter().map(|(r, _, s)| (r.to_lowercase(), *s)).collect();
-    let mut found: Vec<Found> = Vec::new();
-    for (rel, path, size) in all {
+    let sizes_by_path: std::collections::HashMap<String, u64> = all.iter().map(|(r, s)| (r.to_lowercase(), *s)).collect();
+    let mut found: Vec<Match> = Vec::new();
+    for (rel, size) in all {
+        let size = *size;
         if !sizes.contains(&size) {
             continue;
         }
@@ -393,12 +404,12 @@ pub fn identify(dir: &Path, index: &[Entry]) -> Vec<Found> {
         if candidates.is_empty() {
             continue;
         }
-        let Ok((md5, _)) = File::open(&path).map(BufReader::new).and_then(md5_of) else { continue };
+        let Some(md5) = md5(rel) else { continue };
         let mut games: Vec<&Entry> = candidates.into_iter().filter(|e| e.md5 == md5).collect();
         games.sort_by(|a, b| a.game.cmp(&b.game));
         games.dedup_by(|a, b| a.game == b.game);
         if games.len() > 1 {
-            // the root's path in `dir`, then each game's marker file
+            // the root's path in the listing, then each game's marker file
             let depth = games[0].exe.split('/').count();
             let parts: Vec<&str> = lower.split('/').collect();
             let prefix = parts[..parts.len() - depth].join("/");
@@ -422,17 +433,52 @@ pub fn identify(dir: &Path, index: &[Entry]) -> Vec<Found> {
         let Some(first) = games.first() else { continue };
         // the dump root: the file's path without the executable's
         let depth = first.exe.split('/').count();
-        let mut root = path.clone();
-        for _ in 0..depth {
-            root.pop();
-        }
-        let exe = rel.split('/').skip(rel.split('/').count() - depth).collect::<Vec<_>>().join("/");
+        let parts: Vec<&str> = rel.split('/').collect();
+        let prefix = parts[..parts.len() - depth].join("/");
+        let exe = parts[parts.len() - depth..].join("/");
         let games: Vec<String> = games.iter().map(|e| e.game.clone()).collect();
-        if !found.iter().any(|f| f.root == root && f.games == games) {
-            found.push(Found { root, games, exe });
+        if !found.iter().any(|f| f.prefix == prefix && f.games == games) {
+            found.push(Match { prefix, games, exe, rel: rel.clone() });
         }
     }
     found
+}
+
+/// The games of a dump folder recognised from their executables (see [`identify_listing`]).
+pub fn identify(dir: &Path, index: &[Entry]) -> Vec<Found> {
+    let mut all = Vec::new();
+    files(dir, "", 8, &mut all);
+    let listing: Vec<(String, u64)> = all.iter().map(|(r, _, s)| (r.clone(), *s)).collect();
+    let paths: std::collections::HashMap<&str, &PathBuf> = all.iter().map(|(r, p, _)| (r.as_str(), p)).collect();
+    let md5 = |rel: &str| File::open(paths[rel]).map(BufReader::new).and_then(md5_of).ok().map(|(m, _)| m);
+    identify_listing(&listing, md5, index)
+        .into_iter()
+        .map(|m| {
+            let root = m.prefix.split('/').filter(|c| !c.is_empty()).fold(dir.to_path_buf(), |p, c| p.join(c));
+            Found { root, games: m.games, exe: m.exe }
+        })
+        .collect()
+}
+
+/// The games of a SquashFS image without a dump file recognised from their executables (read
+/// from the image, not mounted): `(game ids, executable path from the image's root, `/`
+/// separated)` of each. The dump file goes at the image's root, so the path is the whole one.
+pub fn identify_image(image: &Path, index: &[Entry]) -> Result<Vec<(Vec<String>, String)>> {
+    let file = File::open(image).with_context(|| format!("opening {}", image.display()))?;
+    let fs = FilesystemReader::from_reader(BufReader::new(file))
+        .map_err(|e| anyhow::anyhow!("{}: not a SquashFS image ({e})", image.display()))?;
+    let mut listing: Listing = Vec::new();
+    let mut nodes = std::collections::HashMap::new();
+    for n in fs.files() {
+        if let InnerNode::File(f) = &n.inner {
+            let Ok(rel) = n.fullpath.strip_prefix("/") else { continue };
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            listing.push((rel.clone(), f.file_len() as u64));
+            nodes.insert(rel, f);
+        }
+    }
+    let md5 = |rel: &str| nodes.get(rel).and_then(|f| md5_of(fs.file(f).reader()).ok()).map(|(m, _)| m);
+    Ok(identify_listing(&listing, md5, index).into_iter().map(|m| (m.games, m.rel)).collect())
 }
 
 #[cfg(test)]

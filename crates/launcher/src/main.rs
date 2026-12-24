@@ -233,7 +233,7 @@ fn real_main() -> Result<()> {
     // a SquashFS image: its game's profile (read from the image, not mounted)
     let load = || -> Result<Profile> {
         let p = dump()?;
-        let p = if squashfs::is_image(Path::new(p)) { squashfs::game_id(Path::new(p))? } else { p.to_string() };
+        let p = if squashfs::is_image(Path::new(p)) { squashfs::game_id(Path::new(p), &config::profiles_root(args.root.as_deref())?)? } else { p.to_string() };
         Profile::load(&p, args.root.as_deref(), &args.layers)
     };
     match args.command.as_str() {
