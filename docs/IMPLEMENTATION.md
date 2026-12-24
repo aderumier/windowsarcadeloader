@@ -9110,8 +9110,25 @@ is not on the image. The playable copy is rebuilt from what is readable:
       same frame: their bounds match the lost renderers', save the broken end). Each keeps the
       triangles whose centre lies in the lost renderer's bounds, on bone 0 with an identity
       bind pose, written by the writer the `car:` rows use (`RigidMeshBytes()`). Still lost:
-      `_06` (a roof slab with its own texture; Outer_1's deck shows in its place), `_10` (the
-      west end's wall), `_12` (cracks); `_03` is inactive.
+      `_06` (a roof slab with its own texture, 1% of its vertices known; Outer_1's deck shows in
+      its place); `_03` is inactive.
+    - *Scene03's partial meshes* (`holes:` rows, `HoleMesh()` in `MonsterEyeStage5.cs`): most
+      of Scene03's other lost meshes are 56-91% known in the partial decode. A mesh draws
+      without every byte: with its header, tables and tail known, the triangles whose indices
+      and vertices (every stream) are known are kept, the others made degenerate on a known
+      vertex, and a one-bone skinned mesh's vertices all go on bone 0. Known blocks are whole
+      runs of vertices, so what is missing is whole pieces, not noise. Kept: b406s_0 (window
+      frames, 78% of the triangles), b409a_0 and _1 (79%, 59%), b409d_0 (Cut13's falling
+      building, 56%), the road bend g_437 (80%), the tower's west wall `_10` (76%) and cracks
+      `_12` (3%), the debris chunk s491_03 (32%). `set=<offset>:<ints>` gives unknown header
+      fields: b409a_1's vertex count and its first two channels, and `_12`'s skin count, vertex
+      count and streams. Every uncompressed 4.6 mesh ends with a 200-byte tail, so the data
+      size is the object less its header and tail; the channel layout comes from the kit's
+      readable meshes (60 bytes a vertex, or 40 + 20 in two streams for the tower).
+    - *Scene03's emission maps*: b_4in1_008_01's (sharedassets27:57, 17 renderers, 1% known)
+      is black, as null drew white; b_4in1_005_02's (sharedassets119:37, b428) keeps its 20%
+      known blocks, black elsewhere (a 512 DXT5 with mipmaps: the 76-byte header the size
+      leaves).
   - *Native Windows: DXVK*: on Windows' own Direct3D 9 (NVIDIA) the game's TMD terrain shaders
     drew blinking green, magenta and white specks over Stage 3's hills and the aquarium's sea
     bed (Unity's Diffuse on the same meshes, or forward rendering, were clean: the TMD programs'

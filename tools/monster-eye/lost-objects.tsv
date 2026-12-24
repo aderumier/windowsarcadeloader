@@ -450,3 +450,13 @@ sharedassets121.assets	9	mesh	rigid:sharedassets120.assets:71:clip=-34.032,0.008
 sharedassets121.assets	11	mesh	rigid:sharedassets120.assets:67:clip=-13.701,-10.115,-4.356,16.709,39.785,6.138	Parking tower_2_04	the same: Scene02's Inner_1 (sharedassets120:67)
 sharedassets121.assets	12	mesh	rigid:sharedassets120.assets:66:clip=-13.141,3.865,-3.831,-3.233,30.129,14.365	Parking tower_2_05	the same: Scene02's Inner_0 (sharedassets120:66)
 sharedassets121.assets	14	mesh	rigid:sharedassets120.assets:69:clip=-13.672,6.19,1.431,-12.118,29.354,4.803	Parking tower_2_07	the same: Scene02's Inner_3 (sharedassets120:69)
+sharedassets119.assets	48	mesh	holes:sharedassets119.assets:48	b406s_0	Scene03 (Cut08-13) building b406s's part0 (7 copies; part1 readable), lost: the partial decode's mesh, its known triangles (78%); the others degenerate
+sharedassets121.assets	21	mesh	holes:sharedassets121.assets:21	b409a_0	the same for b409a's part0 (3 copies: 79%)
+sharedassets121.assets	22	mesh	holes:sharedassets121.assets:22:set=84784:0,63,25526,6,50331648,50334720:set=84872:0,1531560	b409a_1	the same for b409a's part1, its vertex header unknown: no skin, channels mask 63, 25526 vertices (the data size: the object less its 200-byte tail, 60 bytes each), 6 channels, position and normal as in the kit's other meshes (b409a_0)
+sharedassets121.assets	25	mesh	holes:sharedassets121.assets:25	b409d_0	the same for b409d's part0 (Cut13's falling building: 56%)
+sharedassets121.assets	43	mesh	holes:sharedassets121.assets:43	g_437	Scene03's road bend (bend_road_01, east of the parking tower: 80%)
+sharedassets121.assets	17	mesh	holes:sharedassets121.assets:17	Parking tower_2_10	Scene03's parking tower west wall (one-bone skinned: 76%)
+sharedassets121.assets	19	mesh	holes:sharedassets121.assets:19:set=85532:22184:set=795424:63,22184,6,50331648:set=795472:40,28,887360,20:set=795504:0,0,1331040	Parking tower_2_12	the tower's cracks (g_440cr), its skin count and vertex header unknown: 22184 vertices (the skin array's end, the data size: 40 + 20 bytes each), position as in the tower's other parts
+sharedassets101.assets	39	mesh	holes:sharedassets101.assets:39	s491_03	Scene03's debris chunk s491_03 (8 copies: 32% known)
+sharedassets27.assets	57	texture	color:000000	b_4in1_008_01_E	emission map of b_4in1_008_01 (17 Scene03 renderers b434..., the tower's roof slab), 1% known: null drew white (the walls glowing); black, no lit windows
+sharedassets119.assets	37	texture	partial@512x12+76:color:000000	b_4in1_005_02_E	emission map of b_4in1_005_02 (b428, 5 Scene03 renderers), 20% known, header not (a 512 DXT5 with mipmaps: the 76-byte header the size leaves): its known blocks, black elsewhere

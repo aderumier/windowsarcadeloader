@@ -434,6 +434,97 @@ public static partial class MonsterEyeRebuild
         return RigidMeshBytes(folder, name, m, m.Pos, m.Tris, 1, 1, new float[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 });
     }
 
+    /// A `holes` row, `<file>:<path id>[:set=<byte offset>:<int>,<int>...]...`: a mesh of a partial
+    /// decode with unknown blocks in its vertices or indices. Its header, tables and tail must be
+    /// known (`set` gives fields that are not, as little-endian ints: a vertex count from the data
+    /// size, a channel the kit's meshes share); the triangles whose indices and vertices (every
+    /// stream) are known are kept, the others made degenerate on a known vertex (nothing drawn
+    /// there: a lost building's known 80% rather than nothing). A one-bone skinned mesh's vertices
+    /// all go on bone 0 (its skin array may be unknown too).
+    static byte[] HoleMesh(string spec, string name)
+    {
+        var f = spec.Split(':');
+        Func<int, int, bool> partKnown;
+        var d = PartialObject(f[0], long.Parse(f[1]), out partKnown);
+        if (d == null)
+            throw new InvalidDataException(spec + ": not in the partial decode (build.sh's partials folder)");
+        var kb = new bool[d.Length];
+        for (int i = 0; i < d.Length; i++)
+            kb[i] = partKnown(i, 1);   // the decode's blocks are the file's, not the object's
+        for (int o = 2; o < f.Length; o++)
+        {
+            if (!f[o].StartsWith("set=")) throw new InvalidDataException(spec + ": option " + f[o]);
+            int at0 = int.Parse(f[o].Substring(4));
+            var vals = f[++o].Split(',');
+            for (int v = 0; v < vals.Length; v++)
+            {
+                Array.Copy(BitConverter.GetBytes(int.Parse(vals[v])), 0, d, at0 + 4 * v, 4);
+                for (int j = 0; j < 4; j++) kb[at0 + 4 * v + j] = true;
+            }
+        }
+        Func<int, int, bool> known = (a, n) => { for (int j = a; j < a + n; j++) if (j >= d.Length || !kb[j]) return false; return true; };
+        int at = 0;
+        Func<string, int, int> need = (what, n) => { if (!known(at, n)) throw new InvalidDataException(spec + ": " + what + " not known (at " + at + ")"); int r = at; at += n; return r; };
+        Func<string, int> i32 = what => BitConverter.ToInt32(d, need(what, 4));
+        int nameLength = i32("name"); need("name", (nameLength + 3) / 4 * 4);
+        int body = at;
+        int subs = i32("sub-mesh count");
+        int subAt = need("sub-meshes", subs * 44);
+        for (int i = 0; i < 4; i++) if (i32("blend shapes") != 0) throw new InvalidDataException(spec + ": blend shapes");
+        int bones = i32("bind poses"); need("bind poses", bones * 64);
+        int hashes = i32("bone hashes"); need("bone hashes", hashes * 4 + 4);
+        int flags = need("flags", 8);
+        if (d[flags] != 0) throw new InvalidDataException(spec + ": compressed");
+        int ib = i32("index buffer size"), ibAt = at; at += (ib + 3) / 4 * 4;
+        int skins = i32("skin count"), skinAt = at; at += skins * 32;
+        i32("channels mask");
+        int vertices = i32("vertex count");
+        int channels = i32("channel count"); need("channels", channels * 4);
+        int streams = i32("stream count"), streamAt = need("streams", streams * 12);
+        int dataSize = i32("vertex data size"), dataAt = at; at += (dataSize + 3) / 4 * 4;
+        need("tail", d.Length - at);
+        if (bones == 1)
+            for (int v = 0; v < skins; v++)
+            {
+                for (int k = 0; k < 8; k++) Array.Copy(BitConverter.GetBytes(k == 0 ? 1f : 0f), 0, d, skinAt + 32 * v + 4 * k, 4);
+                for (int j = 0; j < 32; j++) kb[skinAt + 32 * v + j] = true;
+            }
+        var vertexKnown = new bool[vertices];
+        for (int v = 0; v < vertices; v++)
+        {
+            bool k = true;
+            for (int s = 0; s < streams && k; s++)
+            {
+                int offset = BitConverter.ToInt32(d, streamAt + 12 * s + 4), stride = d[streamAt + 12 * s + 8];
+                if (stride != 0) k = known(dataAt + offset + v * stride, stride);
+            }
+            if (bones > 1 && k && skins > 0) k = known(skinAt + 32 * v, 32);
+            vertexKnown[v] = k;
+        }
+        int kept = 0, total = 0;
+        for (int sm = 0; sm < subs; sm++)
+        {
+            int first = BitConverter.ToInt32(d, subAt + 44 * sm) / 2, count = BitConverter.ToInt32(d, subAt + 44 * sm + 4);
+            int topology = BitConverter.ToInt32(d, subAt + 44 * sm + 8), firstVertex = BitConverter.ToInt32(d, subAt + 44 * sm + 12);
+            if (topology != 0) throw new InvalidDataException(spec + ": sub-mesh " + sm + " not triangles");
+            var tri = new List<int>();
+            int anchor = -1;
+            for (int t = first; t < first + count; t += 3)
+            {
+                total++;
+                bool ok = known(ibAt + 2 * t, 6);
+                for (int k = 0; k < 3 && ok; k++) { int v = BitConverter.ToUInt16(d, ibAt + 2 * (t + k)); ok = v < vertices && vertexKnown[v]; }
+                if (ok) { kept++; if (anchor < 0) anchor = BitConverter.ToUInt16(d, ibAt + 2 * t); }
+                else tri.Add(t);
+            }
+            if (anchor < 0) anchor = firstVertex;
+            foreach (int t in tri)
+                for (int k = 0; k < 3; k++) Array.Copy(BitConverter.GetBytes((ushort)anchor), 0, d, ibAt + 2 * (t + k), 2);
+        }
+        Console.WriteLine("{0}: {1} ({2} of {3} triangles known, {4} vertices)", name, f[0] + ":" + f[1], kept, total, vertices);
+        return new Writer().Str(name).Raw(d.Skip(body).ToArray()).Bytes();
+    }
+
     /// A `partialmesh` row: a whole mesh of a partial decode under another name and path ID.
     static byte[] PartialMesh(string spec, string name)
     {
