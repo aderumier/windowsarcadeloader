@@ -188,7 +188,9 @@ fn idle() -> Vec<u8> {
 /// number and its brightness) and the wheel's force feedback (the game's OIS effects made the
 /// board's, `CForceFeedbackEffect_Game232`), played by the launcher:
 /// * `06`: a constant force: two durations (u16, 1/900 s), the force (s16, -10000..10000, the
-///   game's gain applied, > 0 pushing the wheel to the right), sent again while it lasts;
+///   game's gain applied, > 0 pushing the wheel to the left: its operator menu's "Left turn
+///   Test" sends +5000, "Right turn Test" -5000; in a race the car's shocks, away from the
+///   side hit), sent again while it lasts;
 /// * `07`: a vibration: its duration (u16, 1/900 s; 63000, 70 s: until stopped), a second
 ///   time, its strength (s16, -10000..10000) and its frequency (u16, 1/25 Hz).
 ///
@@ -248,7 +250,8 @@ fn effect(kind: u8, data: &[u8]) {
             if ffb_log() {
                 log!("game232: constant force {force} for {d1}/{d2} {data:02X?}");
             }
-            let force = (force as i32).clamp(-output::FFB_MAX, output::FFB_MAX);
+            // FFB_CONSTANT > 0 pushes right
+            let force = (-(force as i32)).clamp(-output::FFB_MAX, output::FFB_MAX);
             let mut c = CONSTANT.lock().unwrap();
             if c.0 != force || c.1.is_none() {
                 send_output(0, output::FFB_CONSTANT, force);
@@ -294,19 +297,26 @@ fn effect(kind: u8, data: &[u8]) {
 
 /// The wheel's centering (`WAL_UNIS_WHEEL_SPRING`, percent, default 50): the game sends none
 /// (its OIS effects are constant forces and vibrations; its `AutoCenter` settings are the car's
-/// steering, not the wheel's), the cabinet's wheel centers on its own. A spring, sent every
-/// second (a launcher connecting late).
+/// steering, not the wheel's), the cabinet's wheel centers on its own. A spring, and a damper
+/// against the wheel's speed (`WAL_UNIS_WHEEL_DAMPER`, percent, default 0: for a light wheel
+/// the spring swings), sent every second (a launcher connecting late).
 fn centering() {
-    static SPRING: OnceLock<i32> = OnceLock::new();
+    static LEVELS: OnceLock<(i32, i32)> = OnceLock::new();
     static SENT: Mutex<Option<Instant>> = Mutex::new(None);
-    let spring = *SPRING.get_or_init(|| {
-        let percent = std::env::var("WAL_UNIS_WHEEL_SPRING").ok().and_then(|v| v.trim().parse::<i32>().ok()).unwrap_or(50);
-        percent.clamp(0, 100) * output::FFB_MAX / 100
+    let (spring, damper) = *LEVELS.get_or_init(|| {
+        let percent = |name: &str, default: i32| {
+            let p = std::env::var(name).ok().and_then(|v| v.trim().parse::<i32>().ok()).unwrap_or(default);
+            p.clamp(0, 100) * output::FFB_MAX / 100
+        };
+        (percent("WAL_UNIS_WHEEL_SPRING", 50), percent("WAL_UNIS_WHEEL_DAMPER", 0))
     });
     let mut sent = SENT.lock().unwrap();
     if sent.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
         *sent = Some(Instant::now());
         send_output(0, output::FFB_SPRING, spring);
+        if damper > 0 {
+            send_output(0, output::FFB_DAMPER, damper);
+        }
     }
 }
 

@@ -34,6 +34,8 @@ env:
   # the wheel's centering spring, percent (the game sends none: the cabinet's wheel centers
   # on its own)
   WAL_UNIS_WHEEL_SPRING: "50"
+  # a damper against the wheel's speed, percent (0: none; for a light wheel the spring swings)
+  WAL_UNIS_WHEEL_DAMPER: "0"
   # 6 processors at most: its 3 network workers per processor fill 20-entry arrays followed by
   # their completion port's handle, overwritten past 6 (16 processors: the workers spun on
   # every core, the loading screen never left)
@@ -82,3 +84,11 @@ options:
         description: >-
           The wheel's centering spring, in percent (0: none). The game sends only
           collisions and vibrations; the cabinet's wheel centers on its own.
+      - key: WAL_UNIS_WHEEL_DAMPER
+        label: Wheel damper
+        kind: number
+        min: 0
+        max: 100
+        description: >-
+          A damper against the wheel's speed, in percent (0: none): raise it if the
+          centering spring makes the wheel swing.
