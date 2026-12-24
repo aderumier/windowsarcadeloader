@@ -462,6 +462,114 @@ public static partial class MonsterEyeRebuild
                 for (int j = 0; j < 4; j++) kb[at0 + 4 * v + j] = true;
             }
         }
+        return HoleBytes(d, kb, spec, name);
+    }
+
+    /// The offsets of a readable (or completed) 4.6 mesh's parts: index buffer, skin, vertex data, bind poses.
+    struct MeshLayout { public int Body, Subs, SubAt, Bones, BindAt, IbAt, Ib, SkinAt, Skins, Vertices, ChanAt, StreamAt, DataAt, DataSize; }
+
+    static MeshLayout LayoutOf(byte[] d)
+    {
+        var l = new MeshLayout();
+        int at = 4 + (BitConverter.ToInt32(d, 0) + 3) / 4 * 4;
+        l.Body = at;
+        l.Subs = BitConverter.ToInt32(d, at); l.SubAt = at + 4; at += 4 + l.Subs * 44 + 16;
+        l.Bones = BitConverter.ToInt32(d, at); l.BindAt = at + 4; at += 4 + 64 * l.Bones;
+        at += 4 + 4 * BitConverter.ToInt32(d, at) + 4 + 8;
+        l.Ib = BitConverter.ToInt32(d, at); l.IbAt = at + 4; at += 4 + (l.Ib + 3) / 4 * 4;
+        l.Skins = BitConverter.ToInt32(d, at); l.SkinAt = at + 4; at += 4 + 32 * l.Skins;
+        l.Vertices = BitConverter.ToInt32(d, at + 4); at += 8;
+        l.ChanAt = at + 4; at += 4 + 4 * BitConverter.ToInt32(d, at);
+        l.StreamAt = at + 4; at += 4 + 12 * BitConverter.ToInt32(d, at);
+        l.DataSize = BitConverter.ToInt32(d, at); l.DataAt = at + 4;
+        return l;
+    }
+
+    /// A `mirror` row, `<file>:<path id>:<from file>:<from path id>:map=<bone>,...:n=<x>,<y>,<z>`: a
+    /// partial mesh whose header is lost but whose vertices are known, the mirror image (x negated)
+    /// of a readable mesh with the same layout (the boss's right foot, of its left): its unknown
+    /// header and tail bytes from the readable one, its bind poses the readable one's mirrored,
+    /// bone i's = diag(n) * from's bone map[i] * diag(-1, 1, 1) (the rig's mirrored bones flip one
+    /// local axis: n, chosen so the bones that share a vertex agree on where it is), its sub-mesh
+    /// bounds its own (the tail's); then the triangles as `holes` rows keep them.
+    static byte[] MirrorMesh(string folder, string spec, string name)
+    {
+        var f = spec.Split(':');
+        Func<int, int, bool> partKnown;
+        var d = PartialObject(f[0], long.Parse(f[1]), out partKnown);
+        var e = SerializedFile.Read(Path.Combine(folder, f[2])).Objects.Single(o => o.PathId == long.Parse(f[3]) && o.ClassId == MeshClass).Data;
+        if (d == null || d.Length != e.Length)
+            throw new InvalidDataException(spec + ": not in the partial decode, or not the readable mesh's size");
+        var opt = f.Skip(4).Select(o => o.Split('=')).ToDictionary(o => o[0], o => o[1]);
+        var map = opt["map"].Split(',').Select(int.Parse).ToArray();
+        var n = Floats(opt["n"]);
+        var l = LayoutOf(e);
+        var kb = new bool[d.Length];
+        for (int i = 0; i < d.Length; i++)
+        {
+            kb[i] = partKnown(i, 1);
+            bool data = (i >= l.IbAt && i < l.IbAt + l.Ib) || (i >= l.SkinAt && i < l.SkinAt + 32 * l.Skins) || (i >= l.DataAt && i < l.DataAt + l.DataSize);
+            if (!kb[i] && !data) { d[i] = e[i]; kb[i] = true; }
+        }
+        if (map.Length != l.Bones) throw new InvalidDataException(spec + ": " + l.Bones + " bones");
+        for (int b = 0; b < l.Bones; b++)
+            for (int r = 0; r < 4; r++)
+                for (int c = 0; c < 4; c++)
+                {
+                    float v = BitConverter.ToSingle(e, l.BindAt + 64 * map[b] + 4 * (4 * r + c)) * (r < 3 ? n[r] : 1) * (c == 0 ? -1 : 1);
+                    Array.Copy(BitConverter.GetBytes(v), 0, d, l.BindAt + 64 * b + 4 * (4 * r + c), 4);
+                }
+        for (int sm = 0; sm < l.Subs; sm++)
+            Array.Copy(d, d.Length - 28, d, l.SubAt + 44 * sm + 20, 24);
+        if (opt.ContainsKey("tris"))
+            MirrorTriangles(d, e, l, kb);
+        return HoleBytes(d, kb, spec, name);
+    }
+
+    /// `tris=from`: the lost index buffer from the readable mesh's triangles, its vertices matched to
+    /// the partial's (position mirrored, normal mirrored, uv: each readable vertex to the nearest
+    /// partial one, one to one, the closest pairs first), the winding reversed (a mirror image).
+    static void MirrorTriangles(byte[] d, byte[] e, MeshLayout l, bool[] kb)
+    {
+        Func<byte[], int, int, float[]> channel = (b, c, v) =>
+        {
+            int s = b[l.ChanAt + 4 * c], off = b[l.ChanAt + 4 * c + 1], dim = b[l.ChanAt + 4 * c + 3];
+            int so = BitConverter.ToInt32(b, l.StreamAt + 12 * s + 4), stride = b[l.StreamAt + 12 * s + 8];
+            return Enumerable.Range(0, dim).Select(k => BitConverter.ToSingle(b, l.DataAt + so + v * stride + off + 4 * k)).ToArray();
+        };
+        int n = l.Vertices;
+        var feat = new Func<byte[], bool, double[][]>((b, mirror) => Enumerable.Range(0, n).Select(v =>
+        {
+            var p = channel(b, 0, v); var nm = channel(b, 1, v); var uv = channel(b, 3, v);
+            float sx = mirror ? -1 : 1;
+            return new double[] { sx * p[0], p[1], p[2], 2 * sx * nm[0], 2 * nm[1], 2 * nm[2], 20 * uv[0], 20 * uv[1] };
+        }).ToArray());
+        var to = feat(d, false); var from = feat(e, true);
+        var pairs = new List<Tuple<double, int, int>>();
+        for (int j = 0; j < n; j++)
+        {
+            var best = Enumerable.Range(0, n).Select(i => Tuple.Create(Math.Sqrt(Enumerable.Range(0, 3).Sum(k => (to[i][k] - from[j][k]) * (to[i][k] - from[j][k])))
+                + Math.Sqrt(Enumerable.Range(3, 3).Sum(k => (to[i][k] - from[j][k]) * (to[i][k] - from[j][k])))
+                + Math.Sqrt(Enumerable.Range(6, 2).Sum(k => (to[i][k] - from[j][k]) * (to[i][k] - from[j][k]))), i, j)).OrderBy(t => t.Item1).Take(6);
+            pairs.AddRange(best);
+        }
+        var map = Enumerable.Repeat(-1, n).ToArray(); var used = new bool[n];
+        foreach (var t in pairs.OrderBy(t => t.Item1))
+            if (map[t.Item3] < 0 && !used[t.Item2]) { map[t.Item3] = t.Item2; used[t.Item2] = true; }
+        if (map.Contains(-1)) throw new InvalidDataException("mirror: vertices left unmatched");
+        for (int t = 0; t < l.Ib / 2; t += 3)
+            for (int k = 0; k < 3; k++)
+            {
+                int src = BitConverter.ToUInt16(e, l.IbAt + 2 * (t + (k == 0 ? 0 : 3 - k)));
+                Array.Copy(BitConverter.GetBytes((ushort)map[src]), 0, d, l.IbAt + 2 * (t + k), 2);
+                kb[l.IbAt + 2 * (t + k)] = kb[l.IbAt + 2 * (t + k) + 1] = true;
+            }
+    }
+
+    /// The triangles of a mesh some of whose blocks are unknown (`kb`), as `holes` rows keep them.
+    static byte[] HoleBytes(byte[] d, bool[] kb, string spec, string name)
+    {
+        var f = spec.Split(':');
         Func<int, int, bool> known = (a, n) => { for (int j = a; j < a + n; j++) if (j >= d.Length || !kb[j]) return false; return true; };
         int at = 0;
         Func<string, int, int> need = (what, n) => { if (!known(at, n)) throw new InvalidDataException(spec + ": " + what + " not known (at " + at + ")"); int r = at; at += n; return r; };

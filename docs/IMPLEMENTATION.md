@@ -9129,6 +9129,18 @@ is not on the image. The playable copy is rebuilt from what is readable:
       count and streams. Every uncompressed 4.6 mesh ends with a 200-byte tail, so the data
       size is the object less its header and tail; the channel layout comes from the kit's
       readable meshes (60 bytes a vertex, or 40 + 20 in two streams for the tower).
+    - *Cut01's right foot* (`mirror:` row, `MirrorMesh()`): the QTE boss's LizardBoss_Foot_04
+      (sharedassets101:27) is lost save its vertices and skin, which the partial decode knows
+      whole; its header and 99% of its index buffer are not. The left foot Foot_03 (101:30)
+      has the same layout and its vertices mirrored in x. It gives the unknown header bytes;
+      the bind poses are its own mirrored, bone i's = diag(1, 1, -1) * Foot_03's bone map[i]
+      * diag(-1, 1, 1), the bones paired by name (R/LLeg...). Of the eight local-axis flips,
+      that one makes the bones sharing a vertex agree on where it is (6 cm median, Foot_03's
+      own 29 cm). Its triangles are Foot_03's, reversed, on the matching vertices (position,
+      normal and uv mirrored, one to one, closest pairs first; 8 of the 10 known triangles
+      found so). The sub-mesh bounds are its own (the tail's).
+    - *The vine planes' texture* (sharedassets26:66, 60 renderers in level99, no partial):
+      the readable vineplane_Diffuse (26:64).
     - *Scene03's emission maps*: b_4in1_008_01's (sharedassets27:57, 17 renderers, 1% known)
       is black, as null drew white; b_4in1_005_02's (sharedassets119:37, b428) keeps its 20%
       known blocks, black elsewhere (a 512 DXT5 with mipmaps: the 76-byte header the size
