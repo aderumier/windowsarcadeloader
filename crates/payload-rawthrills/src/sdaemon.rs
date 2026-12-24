@@ -77,6 +77,12 @@
 //! Start, Drift Start and Music), the profiles' `WAL_OUTPUTS_LAMPS` naming them; Drift's copy of
 //! the mask (`0x45b86be`) is kept.
 //!
+//! Drift's wheel calibration (first boot): `0x457240` widens a channel's range by each sample
+//! (cdecl: value, min and max slots, min / max bytes...); the steering's call (`0x45742c`)
+//! gives no min byte (NULL), which the first sample after the reset writes all the same (an
+//! access violation at `0x457292` once the wheel reads more than 1). A stub at its start gives a
+//! spare byte of ours for a NULL one ([`drift_min_byte`]).
+//!
 //! Player 2's coin is the second coin slot. The cabinet's keypad (12 keys: 1-9, *, 0, #) is
 //! the PC's numeric keypad (NumLock on): `.` or `*` for *, `+` or Enter for #
 //! (`WAL_RAWTHRILLS_KEYPAD=0`: none).
@@ -290,6 +296,18 @@ fn call(site: usize, target: usize) -> [u8; 5] {
     code
 }
 
+/// Drift's calibration sample function: its NULL min byte (4th argument) made a spare byte.
+fn drift_min_byte() {
+    static SPARE: AtomicU8 = AtomicU8::new(0);
+    let spare = (SPARE.as_ptr() as usize as u32).to_le_bytes();
+    // cmp dword [esp + 0x10], 0; jne +8; mov dword [esp + 0x10], spare
+    let stub = |_| [&[0x83, 0x7c, 0x24, 0x10, 0x00, 0x75, 0x08, 0xc7, 0x44, 0x24, 0x10][..], &spare].concat();
+    match unsafe { wal_payload_common::outputs::hook::stub(0x457240, &[0x8b, 0x4c, 0x24, 0x04, 0x33, 0xc0, 0x83, 0xf9, 0x01], stub) } {
+        Some(_) => log!("drift: wheel calibration's missing min byte given"),
+        None => log!("drift: unexpected wheel calibration sample code, left alone"),
+    }
+}
+
 /// The motor force of Drift's calibration: the wheel turns to the stop the force pushes it to
 /// (positive: left).
 unsafe extern "C" fn calibration_force(force: f32) -> u8 {
@@ -442,6 +460,7 @@ pub(crate) fn init() {
         log!("{}: board lamps to the network outputs", g.name);
     }
     if g.name == DRIFT.name {
+        drift_min_byte();
         let sites = DRIFT_CALIBRATION_MOTOR.map(|site| (site, call(site, DRIFT_MOTOR)));
         if sites.iter().all(|(site, code)| unsafe { std::slice::from_raw_parts(*site as *const u8, 5) } == code) {
             for (site, _) in sites {
