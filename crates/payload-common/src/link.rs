@@ -30,6 +30,12 @@
 //!   `net.(first + k - 1)`) has them made the cabinets' PCs both ways (`net.255` a broadcast).
 //!
 //! With loopback addresses each instance binds its own (its binds to every address made its own).
+//!
+//! A cabinet of several processes (Initial D ARCADE STAGE Zero: amdaemon, the game, its store
+//! server) is one cabinet: the first process to start finds the cabinet's role and keeps the
+//! table ([`serve`]), and publishes them in a named shared memory block of the cabinet
+//! (`Local\wal-link-<game>-<port>`); the later ones read them there ([`Shared`]), never looking
+//! for a master themselves.
 
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
@@ -66,6 +72,79 @@ struct Link {
     master: Mutex<Option<[u8; 4]>>,
     /// The cabinets' PCs by number (index 0: cabinet 1, the master), this one's always there.
     table: Mutex<[Option<[u8; 4]>; MAX]>,
+    /// The cabinet's shared block ([`Shared`]): written by the process that found the role, read
+    /// by the others (`follower`).
+    shared: Option<&'static Shared>,
+    follower: bool,
+}
+
+/// The cabinet's role and table shared by its processes (a named file mapping): `0` for none.
+#[repr(C)]
+struct Shared {
+    /// Written once the role was found: the cabinet's number.
+    cabinet: AtomicU32,
+    /// The first table came from the master.
+    ready: AtomicU32,
+    /// The cabinets' PCs (`u32::from_ne_bytes`, 0 none).
+    table: [AtomicU32; MAX],
+}
+
+/// The cabinet's shared block, and whether this process made it (the first of the cabinet).
+fn shared_block(game: &str) -> Option<(&'static Shared, bool)> {
+    use windows_sys::Win32::Foundation::{GetLastError, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Memory::{CreateFileMappingW, FILE_MAP_ALL_ACCESS, MapViewOfFile, PAGE_READWRITE};
+    let port = env("WAL_PORT");
+    let name = format!("Local\\wal-link-{}-{}", game.replace(['\\', '/'], "_"), if port.is_empty() { "0" } else { &port });
+    let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+    let h = unsafe { CreateFileMappingW(INVALID_HANDLE_VALUE, std::ptr::null(), PAGE_READWRITE, 0, size_of::<Shared>() as u32, wide.as_ptr()) };
+    if h.is_null() {
+        return None;
+    }
+    let existed = unsafe { GetLastError() } == 183; // ERROR_ALREADY_EXISTS
+    // kept open for the process' life (the other processes of the cabinet read it)
+    let view = unsafe { MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, size_of::<Shared>()) };
+    if view.Value.is_null() {
+        return None;
+    }
+    Some((unsafe { &*(view.Value as *const Shared) }, !existed))
+}
+
+fn publish(l: &Link) {
+    let Some(sh) = l.shared.filter(|_| !l.follower) else { return };
+    let t = *l.table.lock().unwrap();
+    for (slot, e) in sh.table.iter().zip(t) {
+        slot.store(e.map_or(0, u32::from_ne_bytes), Ordering::Relaxed);
+    }
+    sh.ready.store(READY.load(Ordering::Relaxed) as u32, Ordering::Relaxed);
+    sh.cabinet.store(l.cabinet as u32, Ordering::Release);
+}
+
+/// The role: found by this process, the cabinet's first ([`start`]), or read from the cabinet's
+/// shared block (its role found by another of its processes, waited for 20 s at most).
+fn start_shared() -> Option<Link> {
+    settings(&env(LINK_ENV), &env(CABINET_ENV), &env(MASTER_ENV), &env(ADDRESS_ENV))?;
+    let game = game_id();
+    let Some((sh, first)) = shared_block(&game) else {
+        log!("link: no shared block for the cabinet's processes: this one alone finds its role");
+        return start();
+    };
+    if first {
+        let mut l = start()?;
+        l.shared = Some(sh);
+        publish(&l);
+        return Some(l);
+    }
+    let begun = Instant::now();
+    while sh.cabinet.load(Ordering::Acquire) == 0 && begun.elapsed() < Duration::from_secs(20) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let cabinet = sh.cabinet.load(Ordering::Acquire) as usize;
+    if !(1..=MAX).contains(&cabinet) {
+        log!("link: the cabinet's role not found by its first process within 20 s: alone");
+        return None;
+    }
+    log!("link: cabinet {cabinet}, its role found by the cabinet's first process");
+    Some(Link { cabinet, game, address: None, master: Mutex::new(None), table: Mutex::new([None; MAX]), shared: Some(sh), follower: true })
 }
 
 static LINK: OnceLock<Option<Link>> = OnceLock::new();
@@ -285,16 +364,30 @@ fn start() -> Option<Link> {
         dotted(own),
         master.filter(|_| !is_master).map_or(String::new(), |m| format!(", the master {}", dotted(m)))
     );
-    Some(Link { cabinet, game, address: s.address, master: Mutex::new(if is_master { Some(own) } else { master }), table: Mutex::new(table) })
+    Some(Link {
+        cabinet,
+        game,
+        address: s.address,
+        master: Mutex::new(if is_master { Some(own) } else { master }),
+        table: Mutex::new(table),
+        shared: None,
+        follower: false,
+    })
 }
 
 fn link() -> Option<&'static Link> {
-    LINK.get_or_init(start).as_ref()
+    LINK.get_or_init(start_shared).as_ref()
 }
 
 /// The cabinets' PCs known by now, by number (index 0: cabinet 1).
 fn table() -> [Option<[u8; 4]>; MAX] {
-    link().map_or([None; MAX], |l| *l.table.lock().unwrap())
+    match link() {
+        Some(Link { follower: true, shared: Some(sh), .. }) => {
+            std::array::from_fn(|i| Some(sh.table[i].load(Ordering::Relaxed)).filter(|&a| a != 0).map(u32::to_ne_bytes))
+        }
+        Some(l) => *l.table.lock().unwrap(),
+        None => [None; MAX],
+    }
 }
 
 /// The cabinets' count (the highest number known by now), `0` alone.
@@ -356,6 +449,7 @@ fn serve_master(l: &'static Link) {
     let mut last = Instant::now() - Duration::from_secs(1);
     let mut buf = [0u8; 512];
     loop {
+        publish(l);
         if last.elapsed() >= Duration::from_millis(500) {
             if let Some(a) = &announcer {
                 for to in [[255, 255, 255, 255], [127, 255, 255, 255]] {
@@ -421,6 +515,7 @@ fn serve_cabinet(l: &'static Link) {
     let mut last = Instant::now() - Duration::from_secs(2);
     let mut buf = [0u8; 512];
     loop {
+        publish(l);
         let master = *l.master.lock().unwrap();
         if !warned && !READY.load(Ordering::Relaxed) && started.elapsed() >= Duration::from_secs(10) {
             warned = true;
@@ -1311,6 +1406,19 @@ unsafe extern "system" fn get_adapters_addresses(family: u32, flags: u32, reserv
 /// # Safety
 /// `base` must be a loaded module.
 pub unsafe fn hook_module(base: usize) {
+    unsafe { hook(base, true) }
+}
+
+/// [`hook_module`] for a game whose cards and name the payload answers itself (the ALLS games'
+/// emulated card): its sockets only.
+///
+/// # Safety
+/// `base` must be a loaded module.
+pub unsafe fn hook_sockets(base: usize) {
+    unsafe { hook(base, false) }
+}
+
+unsafe fn hook(base: usize, cards: bool) {
     if !linked() {
         return;
     }
@@ -1328,6 +1436,9 @@ pub unsafe fn hook_module(base: usize) {
     ];
     for dll in ["ws2_32.dll", "wsock32.dll"] {
         for (ordinal, name, f, slot) in hooks {
+            if !cards && matches!(name, "gethostbyname" | "gethostname" | "WSAIoctl") {
+                continue;
+            }
             let by_ordinal = || if ordinal != 0 { unsafe { iat::hook_ordinal(base, dll, ordinal, f) } } else { None };
             if let Some(o) = by_ordinal().or_else(|| unsafe { iat::hook_module(base, dll, name, f) }) {
                 let _ = slot.compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
@@ -1336,6 +1447,9 @@ pub unsafe fn hook_module(base: usize) {
         if let Some(o) = unsafe { iat::hook_module(base, dll, "WSASendTo", wsa_send_to as *const () as usize) } {
             let _ = WSA_SEND_TO.compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
         }
+    }
+    if !cards {
+        return;
     }
     if let Some(o) = unsafe { iat::hook_module(base, "iphlpapi.dll", "GetAdaptersInfo", get_adapters_info as *const () as usize) } {
         let _ = GET_ADAPTERS_INFO.compare_exchange(0, o, Ordering::Relaxed, Ordering::Relaxed);
@@ -1401,11 +1515,24 @@ pub fn hook_module_when_loaded(name: &'static str) {
 /// its table kept ([`serve_master`], [`serve_cabinet`]) and the game executable's sockets made the
 /// link's ([`hook_module`]). The cabinets' count known by now, `0` alone. From `DllMain` too.
 pub fn init() -> usize {
+    if serve() == 0 {
+        return 0;
+    }
+    static HOOKED: AtomicBool = AtomicBool::new(false);
+    if !HOOKED.swap(true, Ordering::Relaxed) {
+        unsafe { hook_module(iat::game_module()) };
+    }
+    count()
+}
+
+/// The cabinet's role found and its table kept (by the cabinet's first process; the others read
+/// them), nothing of the process' sockets taken: a process of the cabinet that only needs its
+/// number (amdaemon). The cabinets' count known by now, `0` alone.
+pub fn serve() -> usize {
     let Some(l) = link() else { return 0 };
     static STARTED: AtomicBool = AtomicBool::new(false);
-    if !STARTED.swap(true, Ordering::Relaxed) {
+    if !l.follower && !STARTED.swap(true, Ordering::Relaxed) {
         std::thread::spawn(move || if l.cabinet == 1 { serve_master(l) } else { serve_cabinet(l) });
-        unsafe { hook_module(iat::game_module()) };
     }
     count()
 }
@@ -1416,11 +1543,15 @@ pub fn wait(timeout: Duration) -> bool {
     if cabinet() == 1 {
         return true;
     }
+    let ready = || match link() {
+        Some(Link { follower: true, shared: Some(sh), .. }) => sh.ready.load(Ordering::Relaxed) != 0,
+        _ => READY.load(Ordering::Relaxed),
+    };
     let start = Instant::now();
-    while !READY.load(Ordering::Relaxed) && start.elapsed() < timeout {
+    while !ready() && start.elapsed() < timeout {
         std::thread::sleep(Duration::from_millis(50));
     }
-    READY.load(Ordering::Relaxed)
+    ready()
 }
 
 #[cfg(test)]

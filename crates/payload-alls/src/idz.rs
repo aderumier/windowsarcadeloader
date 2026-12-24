@@ -501,6 +501,144 @@ pub(crate) fn init() {
     }
 }
 
+/// The game's settings record in the AMEX EEPROM (at 0x1000, its copy at 0x1600, 0x80 bytes:
+/// CRC-32 of the bytes after it, `FDDS`...), the test menu's GAME ASSIGNMENTS: SEAT NUMBER at
+/// +0x33 (0 SINGLE, 1 A1 (LEFT), 2 A2 (RIGHT), 3 B1 ...: the pairs A, B ..).
+const SETTINGS: [usize; 2] = [0x1000, 0x1600];
+const SETTINGS_SIZE: usize = 0x80;
+const SEAT: usize = 0x33;
+
+/// amdaemon's start, before the game reads its settings: linked (`WAL_LINK`), cabinet k's seat
+/// is k (cabinets 1 and 2 the pair A, 3 and 4 B ..: the shop's battle); alone, a seat A1 or A2
+/// (the link's) SINGLE again, the game no longer waiting for its pair (other seats, set in the
+/// test menu, kept). A new backup has no record yet (the game writes it): the seat from the next
+/// start.
+pub(crate) fn seat() {
+    const PATH: &str = "Y:\\amex\\EEPROM.bin";
+    let Ok(mut eeprom) = std::fs::read(PATH) else { return };
+    let linked = crate::netenv::linked_cabinet();
+    let mut changed = false;
+    let mut found = false;
+    for at in SETTINGS {
+        let Some(record) = eeprom.get_mut(at..at + SETTINGS_SIZE) else { continue };
+        if &record[4..8] != b"FDDS" || u32::from_le_bytes(record[..4].try_into().unwrap()) != crate::chuni::crc32(&record[4..]) {
+            continue;
+        }
+        found = true;
+        let seat = match linked {
+            Some(k) => k.min(16) as u8,
+            None if matches!(record[SEAT], 1 | 2) => 0,
+            None => record[SEAT],
+        };
+        if record[SEAT] != seat {
+            record[SEAT] = seat;
+            let crc = crate::chuni::crc32(&record[4..]);
+            record[..4].copy_from_slice(&crc.to_le_bytes());
+            changed = true;
+        }
+    }
+    let name = |s: usize| if s == 0 { "SINGLE".to_string() } else { format!("{}{}", (b'A' + ((s - 1) / 2) as u8) as char, (s - 1) % 2 + 1) };
+    if !found {
+        if let Some(k) = linked {
+            log!("idz: no game settings in the backup yet (the game writes them): seat {} of cabinet {k} from the next start", name(k));
+        }
+        return;
+    }
+    if changed && std::fs::write(PATH, &eeprom).is_ok() {
+        log!("idz: SEAT NUMBER {} in the game's settings", name(eeprom[SETTINGS[0] + SEAT] as usize));
+    }
+}
+
+/// The store network's check of the game and its store server (both versions): their own
+/// address is the card's whose network (address & mask) is the shop's 192.168.158.0, else
+/// 0.0.0.0 (the game: `cmp ecx, 0xC0A89E00`; the store server: `cmp dword [rsp+..], ..`).
+/// Linked, it is the payload's subnet (`WAL_ALLS_SUBNET`): the cabinet's address is put in its
+/// packets and its pair sends to it directly (else ERROR 8402, the store network check failed).
+const STORE_NETWORK: [u8; 4] = [0x00, 0x9e, 0xa8, 0xc0];
+
+/// The executable sections of the module at `base`: (start, size).
+fn code_sections(base: usize) -> Vec<(usize, usize)> {
+    unsafe {
+        let pe = base + std::ptr::read_unaligned((base + 0x3c) as *const u32) as usize;
+        let count = std::ptr::read_unaligned((pe + 6) as *const u16) as usize;
+        let optional = std::ptr::read_unaligned((pe + 20) as *const u16) as usize;
+        let first = pe + 24 + optional;
+        (0..count)
+            .filter_map(|i| {
+                let h = first + i * 40;
+                let size = std::ptr::read_unaligned((h + 8) as *const u32) as usize;
+                let rva = std::ptr::read_unaligned((h + 12) as *const u32) as usize;
+                let flags = std::ptr::read_unaligned((h + 36) as *const u32);
+                (flags & 0x2000_0000 != 0).then_some((base + rva, size))
+            })
+            .collect()
+    }
+}
+
+/// The store network's checks of the module at `base` made the subnet's `net`: how many.
+fn store_network(base: usize, net: [u8; 3]) -> usize {
+    use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
+    let ours = [0x00, net[2], net[1], net[0]];
+    let mut done = 0;
+    for (start, size) in code_sections(base) {
+        let code = unsafe { std::slice::from_raw_parts(start as *const u8, size) };
+        let mut sites = Vec::new();
+        for i in 2..size.saturating_sub(4) {
+            if code[i..i + 4] != STORE_NETWORK {
+                continue;
+            }
+            // cmp ecx, imm32 (81 F9) or cmp dword [rsp+disp32], imm32 (81 BC 24 disp32)
+            let cmp_ecx = code[i - 2..i] == [0x81, 0xf9];
+            let cmp_rsp = i >= 7 && code[i - 7..i - 4] == [0x81, 0xbc, 0x24];
+            if cmp_ecx || cmp_rsp {
+                sites.push(start + i);
+            }
+        }
+        for at in sites {
+            let mut old = 0;
+            unsafe {
+                VirtualProtect(at as _, 4, PAGE_EXECUTE_READWRITE, &mut old);
+                std::ptr::copy_nonoverlapping(ours.as_ptr(), at as *mut u8, 4);
+                VirtualProtect(at as _, 4, old, &mut old);
+            }
+            log!("idz: the store network's check at {:#x} made {}.{}.{}.0", at - base, net[0], net[1], net[2]);
+            done += 1;
+        }
+    }
+    done
+}
+
+/// Linked cabinets (`WAL_LINK`, payload-common `link.rs`), the shop's battle: cabinet k at
+/// host + k - 1 of the subnet (`netenv.rs`: its card, its MAC address, amdaemon's too; cabinet 1
+/// as alone) made the link's PC k both ways, the subnet's broadcasts sent to each PC, the store
+/// network's check the subnet's. The shop has one store server, cabinet 1's (`store_server`:
+/// on the other cabinets it ends at once; each game finds cabinet 1's by its broadcasts).
+pub(crate) fn link(store_server: bool) {
+    let Some(k) = crate::netenv::linked_cabinet() else { return };
+    if store_server && k > 1 {
+        log!("idz: store server of cabinet {k}: the shop's is cabinet 1's, this one ends");
+        unsafe { windows_sys::Win32::System::Threading::TerminateProcess(windows_sys::Win32::System::Threading::GetCurrentProcess(), 0) };
+        return;
+    }
+    let net = crate::netenv::subnet();
+    let first = crate::netenv::first_host();
+    wal_payload_common::link::virtual_net(net, first);
+    let exe = wal_payload_common::iat::game_module();
+    if store_network(exe, net) == 0 {
+        log!("idz: no store network check found (another build?): its own address may be 0.0.0.0");
+    }
+    // after the payload's own socket hooks (udp.rs, allnet.rs): the link's first
+    unsafe { wal_payload_common::link::hook_sockets(exe) };
+    log!(
+        "idz: {}cabinet {k} of the link, at {}.{}.{}.{}",
+        if store_server { "store server, " } else { "" },
+        net[0],
+        net[1],
+        net[2],
+        first.wrapping_add(k as u8 - 1)
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

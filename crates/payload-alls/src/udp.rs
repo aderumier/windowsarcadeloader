@@ -166,7 +166,8 @@ unsafe extern "system" fn recv_from(socket: usize, buf: *mut u8, len: i32, flags
             } else if let Some(origin) = crate::idz::udp_echo_origin(port) {
                 a[2..4].copy_from_slice(&origin.to_be_bytes());
                 a[4..8].copy_from_slice(&crate::netenv::router());
-            } else if !ECHO_ONLY.load(Ordering::Relaxed) {
+            } else if !ECHO_ONLY.load(Ordering::Relaxed) && (a[4..8] == [127, 0, 0, 1] || !wal_payload_common::link::linked()) {
+                // (linked: the other cabinets of one PC are on 127.0.0.x, the link's)
                 a[4..8].copy_from_slice(&crate::netenv::iface());
             }
         }

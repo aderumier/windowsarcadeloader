@@ -182,6 +182,10 @@ fn start() {
             udp::init();
             netenv::init_game();
             allnet::init_redirect();
+            // linked: the shop's store server is cabinet 1's alone
+            if std::env::var("WAL_ALLS_BOARD").is_ok_and(|v| v.trim() == "idz") {
+                idz::link(true);
+            }
         } else if std::env::var("WAL_ALLS_BOARD").is_ok_and(|v| v.trim() == "chuni") {
             chuni_process();
         } else if std::env::var("WAL_ALLS_BOARD").is_ok_and(|v| v.trim() == "cxb") {
@@ -274,6 +278,9 @@ fn start() {
                 allnet::init_title_redirect();
             } else {
                 allnet::init_redirect();
+            }
+            if std::env::var("WAL_ALLS_BOARD").is_ok_and(|v| v.trim() == "idz") {
+                idz::link(false);
             }
         }
     }

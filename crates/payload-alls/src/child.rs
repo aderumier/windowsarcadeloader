@@ -122,7 +122,8 @@ fn peer_from_cabinet(addr: *mut u8, len: *const i32) {
         return;
     }
     let a = unsafe { std::slice::from_raw_parts_mut(addr, 8) };
-    if a[0] == 2 && a[4] == 127 {
+    // (linked: the other cabinets of one PC are on 127.0.0.x, the link's)
+    if a[0] == 2 && a[4] == 127 && (a[4..8] == [127, 0, 0, 1] || !wal_payload_common::link::linked()) {
         a[4..8].copy_from_slice(&crate::netenv::iface());
     }
 }

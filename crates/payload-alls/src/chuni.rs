@@ -241,7 +241,7 @@ fn switches(players: &mut [jvs_board::Switches]) {
 const SETTINGS: [u64; 2] = [0x10F0, 0x1558];
 const SETTINGS_SIZE: usize = 0x468;
 
-fn crc32(data: &[u8]) -> u32 {
+pub(crate) fn crc32(data: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &b in data {
         crc ^= b as u32;

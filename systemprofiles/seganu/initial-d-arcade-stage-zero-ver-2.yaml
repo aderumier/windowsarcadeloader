@@ -98,6 +98,12 @@ env:
   WAL_AIME_READER: "15286"
   # after start, the card touched by itself when the game asks for it
   WAL_ALLS_AUTO_CARD: "1"
+  # cabinets on other PCs (the GUI's Common options), the shop's battle: off, alone. Linked,
+  # cabinet k at .204+k of the subnet (cabinet 1 at .205 as alone), its own MAC address and
+  # board serial number, its seat A1 A2 B1 B2 .. (the test menu's SEAT NUMBER, set at each
+  # start; alone, A1 and A2 go back to SINGLE); the store server is
+  # cabinet 1's (payload idz.rs).
+  WAL_LINK: "0"
 
 options:
   - title: Language
