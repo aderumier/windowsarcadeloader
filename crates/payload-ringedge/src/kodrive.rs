@@ -6,6 +6,13 @@
 //! less one (LINK ID 0 leads the race), `WAL_LINK_CABINETS` (2 to 6) and group A, so the test
 //! menu has nothing to set; its 192.168.99 addresses are the cabinets' PCs (`link::virtual_net`)
 //! and amNetwork gives it its own (`pcp::set_game_link_address`).
+//!
+//! Its videos (`title.sfd`): a frame's three planes are copied into three L8 textures
+//! (`+0x292af0`), the two colour ones half as wide and high (`+0x2928f5`). Their rows were
+//! counted by halves, their width was not: each row copied twice too long, the last one past the
+//! texture (an access violation as the title video opens where the driver keeps textures in the
+//! process's heap, Intel's). The width is halved before the two copies, in place of their loop's
+//! two-byte filler ([`video_planes`]).
 
 use wal_payload_common::{link, log, patches};
 
@@ -17,10 +24,24 @@ const FUNCTIONS: [(usize, [u8; 14]); 3] = [
     (0x4885F0, [0xA1, 0x3C, 0x65, 0xBC, 0x02, 0x8B, 0x48, 0x0C, 0x8A, 0x41, 0x31, 0x24, 0x0F, 0xC3]),
 ];
 
+/// The colour planes' copy: `shr esi, 1; je; mov edi, edi` -> `shr edi, 1` in the filler.
+fn video_planes() {
+    const RVA: usize = 0x292C7A;
+    const WAS: [u8; 6] = [0xD1, 0xEE, 0x74, 0x28, 0x8B, 0xFF];
+    let at = wal_payload_common::iat::game_module() + RVA;
+    if !wal_payload_common::crash::readable(at, WAS.len()) || unsafe { std::slice::from_raw_parts(at as *const u8, WAS.len()) } != WAS {
+        log!("kodrive: unexpected video plane copy code, left alone");
+        return;
+    }
+    patches::apply_list(&format!("{:#x}:D1EF", RVA + 4));
+    log!("kodrive: videos' colour planes copied at their own width");
+}
+
 pub(crate) fn init() {
     if !patches::exe_name().to_ascii_lowercase().starts_with("m-driver_ringwide") {
         return;
     }
+    video_planes();
     if link::init() == 0 {
         return;
     }
