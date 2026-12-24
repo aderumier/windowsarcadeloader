@@ -79,4 +79,19 @@ public static partial class MonsterEyeRebuild
     }
 
     static double Frac(double v) { return v - Math.Floor(v); }
+
+    /// A `moved` row, `<file>:<path id>:<dx>,<dy>,<dz>`: a readable plain mesh (one sub-mesh)
+    /// translated, for a lost mesh whose namesake was modelled in another frame (Scene01's b414:
+    /// its readable window panels b414_0 stand 503.6 m along x in its own frame, sharedassets55's
+    /// panels and walls at the origin).
+    static byte[] MovedMesh(string folder, string spec, string name)
+    {
+        var f = spec.Split(':');
+        var src = ReadPlainMesh(SerializedFile.Read(Path.Combine(folder, f[0])).Objects.Single(o => o.PathId == long.Parse(f[1]) && o.ClassId == MeshClass).Data, f[0] + ":" + f[1]);
+        var d = Floats(f[2]);
+        var verts = src.Pos.Select(p => new double[] { p[0] + d[0], p[1] + d[1], p[2] + d[2] }).ToList();
+        var normals = src.Normal.Select(n => new double[] { n[0], n[1], n[2] }).ToList();
+        var uvs = src.Uv.Select(u => u ?? new float[2]).ToList();
+        return StaticMeshBytes(folder, name, verts, normals, uvs, src.Tris, name + " (" + f[0] + ":" + f[1] + " moved)");
+    }
 }

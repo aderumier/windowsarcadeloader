@@ -9129,6 +9129,16 @@ is not on the image. The playable copy is rebuilt from what is readable:
       count and streams. Every uncompressed 4.6 mesh ends with a 200-byte tail, so the data
       size is the object less its header and tail; the channel layout comes from the kit's
       readable meshes (60 bytes a vertex, or 40 + 20 in two streams for the tower).
+    - *b414's walls* (`moved:` row, `MovedMesh()` in `MonsterEyeHull.cs`): the stand-in for
+      the lost b414_1 (sharedassets119:73, right of Cut02's rat crossing) was its namesake in
+      sharedassets55, but there b414_1 is the window panels and b414_2 the walls, and Scene01's
+      readable panels b414_0 stand 503.6 m along x in their own frame: the copied panels stood
+      500 m away and b414's panels floated over the sky. Now sharedassets55's b414_2 is moved
+      503.6 m along x.
+    - *Cut04's bite rings*: cam5_04-6's event met `14.311_Atk&ShowWp_Bite` (the car grab's
+      generator wrote its 14.3 s into the condition's path), which the game cannot find: the
+      rings on the teeth while the boss holds the car were gone. It meets
+      `/cut04/Trigger/11_Atk&ShowWp_Bite` again.
     - *Cut01's right foot* (`mirror:` row, `MirrorMesh()`): the QTE boss's LizardBoss_Foot_04
       (sharedassets101:27) is lost save its vertices and skin, which the partial decode knows
       whole; its header and 99% of its index buffer are not. The left foot Foot_03 (101:30)

@@ -560,6 +560,11 @@ public static partial class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = HoleMesh(c[3].Substring(6), c[4]) });
                     meshes++;
                 }
+                else if (c[2] == "mesh" && c[3].StartsWith("moved:"))
+                {
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = MovedMesh(folder, c[3].Substring(6), c[4]) });
+                    meshes++;
+                }
                 else if (c[2] == "mesh" && c[3].StartsWith("rigid:"))
                 {
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = RigidMesh(folder, c[3].Substring(6), c[4]) });
