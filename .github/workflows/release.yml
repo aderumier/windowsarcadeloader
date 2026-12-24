@@ -18,8 +18,8 @@
 # - run by hand (Actions tab, "Run workflow"): the archives as the run's artifact only, no
 #   release (<version> = the branch and the commit's short hash)
 # - a push to master changing the dependencies (Cargo.lock, a Cargo.toml, this workflow), and
-#   every Monday (a new stable Rust): the build only, to save the dependencies' cache (and the
-#   Windows runtimes' cache, when it has none). GitHub
+#   every Monday (the caches unused for a week are dropped): the build only, to save the
+#   dependencies' cache (and the Windows runtimes' cache, when it has none). GitHub
 #   gives a tag's run the caches of its own tag and of the default branch only: the tags' runs
 #   restore master's cache and save none (each tag's own was never read again).
 name: release
@@ -81,8 +81,12 @@ jobs:
             libxkbcommon-dev libdrm-dev libgbm-dev libgl-dev libegl-dev libgles-dev libdbus-1-dev libibus-1.0-dev \
             libudev-dev libwayland-dev wayland-protocols libdecor-0-dev libasound2-dev libpulse-dev \
             libpipewire-0.3-dev libjack-jackd2-dev libsndio-dev libusb-1.0-0-dev liburing-dev
-          rustup toolchain install stable --profile minimal
-          rustup default stable
+          # pinned: from 1.101 Rust uses native thread-locals on windows-gnu, and Ubuntu 24.04's
+          # mingw ld (2.41.90) writes a base relocation on each of their section offsets: every
+          # .exe/.dll loaded away from its preferred base has its code corrupted (v0.32: the
+          # launcher crashed at start, issues #15 #31). binutils 2.47 links them right
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
           rustup target add i686-pc-windows-gnu x86_64-pc-windows-gnu
 
       - uses: Swatinem/rust-cache@v2
@@ -131,6 +135,19 @@ jobs:
           # the Windows launcher too (dist/arcade-loader.exe, SDL3 static)
           WINDOWS_LAUNCHER: "1"
         run: ./build.sh
+
+      # 32-bit base relocations in a 64-bit image: thread-local offsets relocated by ld (the Rust
+      # version's comment above), a crash at the first one used
+      - name: Check the Windows binaries' relocations
+        run: |
+          bad=0
+          for f in dist/arcade-loader.exe dist/payloads/*.exe dist/payloads/*.dll; do
+            info=$(x86_64-w64-mingw32-objdump -p "$f")
+            grep -q 'file format pei-x86-64' <<< "$info" || continue
+            n=$(grep -c HIGHLOW <<< "$info" || true)
+            [ "$n" = 0 ] || { echo "$f: $n 32-bit relocations"; bad=1; }
+          done
+          [ "$bad" = 0 ]
 
       - name: Check the launcher's glibc
         run: |
