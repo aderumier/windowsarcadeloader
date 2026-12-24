@@ -3953,17 +3953,18 @@ name = "wal-easrv"
 version = "0.1.0"
 
 [[package]]
+name = "wal-game-translation"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "flate2",
+]
+
+[[package]]
 name = "wal-inject"
 version = "0.1.0"
 dependencies = [
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "wal-jojo-text"
-version = "0.1.0"
-dependencies = [
- "anyhow",
 ]
 
 [[package]]
@@ -4002,13 +4003,6 @@ dependencies = [
  "wal-easrv",
  "wal-inject",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "wal-magicians-text"
-version = "0.1.0"
-dependencies = [
- "anyhow",
 ]
 
 [[package]]
@@ -4223,14 +4217,6 @@ dependencies = [
  "wal-payload-common",
  "wal-protocol",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "wal-pokken-text"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "flate2",
 ]
 
 [[package]]

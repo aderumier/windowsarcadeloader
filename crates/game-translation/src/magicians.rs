@@ -2,8 +2,8 @@
 //! translation.
 //!
 //! ```text
-//! wal-magicians-text export <content dir> <memory.tsv>
-//! wal-magicians-text locres <content dir> <memory.tsv> <Game.locres>
+//! wal-game-translation magicians export <content dir> <memory.tsv>
+//! wal-game-translation magicians locres <content dir> <memory.tsv> <Game.locres>
 //! ```
 //!
 //! The game's texts are keyed `FText`s (an empty namespace, a 32-digit hexadecimal key), found
@@ -18,16 +18,19 @@
 //! namespace its keys, each with the CRC of the source it translates (`FCrc::StrCrc32`: a
 //! translation of another source is ignored) and the translation.
 //!
-//! The translation memory is `wal-jojo-text`'s: one line per Japanese source text, its
+//! The translation memory is `jojo`'s: one line per Japanese source text, its
 //! translation (empty until translated), the text it is for (`namespace:key`, empty: every
 //! text with that source) and, as a comment, the file where it first appears. Tabs, line
 //! feeds, carriage returns and backslashes are escaped (`\t`, `\n`, `\r`, `\\`).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
+
+use crate::tsv::{escape, unescape};
+use crate::ue4::locres::Resource;
 
 /// A keyed text: namespace, key, source.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -132,29 +135,6 @@ fn texts(b: &[u8]) -> Vec<Text> {
     out
 }
 
-fn escape(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n").replace('\r', "\\r")
-}
-
-fn unescape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut it = s.chars();
-    while let Some(c) = it.next() {
-        if c == '\\' {
-            match it.next() {
-                Some('t') => out.push('\t'),
-                Some('n') => out.push('\n'),
-                Some('r') => out.push('\r'),
-                Some(o) => out.push(o),
-                None => out.push('\\'),
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
 /// The cooked files under `dir`.
 fn files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
     for e in fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
@@ -251,65 +231,14 @@ fn export(dir: &Path, tsv: &Path) -> Result<()> {
     Ok(())
 }
 
-/// `FCrc::StrCrc32`: the CRC-32 of each UTF-16 unit taken as 4 little-endian bytes.
-fn str_crc32(s: &str) -> u32 {
-    let mut table = [0u32; 256];
-    for (i, t) in table.iter_mut().enumerate() {
-        let mut c = i as u32;
-        for _ in 0..8 {
-            c = if c & 1 != 0 { 0xEDB88320 ^ (c >> 1) } else { c >> 1 };
-        }
-        *t = c;
-    }
-    let mut crc = !0u32;
-    for unit in s.encode_utf16() {
-        let mut c = unit as u32;
-        for _ in 0..4 {
-            crc = (crc >> 8) ^ table[((crc ^ c) & 0xFF) as usize];
-            c >>= 8;
-        }
-    }
-    !crc
-}
-
-fn put_fstring(out: &mut Vec<u8>, s: &str) {
-    let w: Vec<u16> = s.encode_utf16().collect();
-    if w.is_empty() {
-        out.extend(0i32.to_le_bytes());
-        return;
-    }
-    out.extend((-(w.len() as i32 + 1)).to_le_bytes());
-    for c in w {
-        out.extend(c.to_le_bytes());
-    }
-    out.extend([0, 0]);
-}
-
-/// The first `.locres` layout: namespace count, then per namespace its name, key count and
-/// keys (key, source CRC, translation).
-fn locres(resource: &BTreeMap<String, BTreeMap<String, (String, String)>>) -> Vec<u8> {
-    let mut out = Vec::new();
-    out.extend((resource.len() as u32).to_le_bytes());
-    for (namespace, keys) in resource {
-        put_fstring(&mut out, namespace);
-        out.extend((keys.len() as u32).to_le_bytes());
-        for (key, (source, translation)) in keys {
-            put_fstring(&mut out, key);
-            out.extend(str_crc32(source).to_le_bytes());
-            put_fstring(&mut out, translation);
-        }
-    }
-    out
-}
-
 fn build(dir: &Path, tsv: &Path, out: &Path) -> Result<()> {
     let memory = Memory::read(tsv)?;
-    let mut resource: BTreeMap<String, BTreeMap<String, (String, String)>> = BTreeMap::new();
+    let mut resource = Resource::default();
     let (mut done, mut missing) = (0, 0);
     for (t, file) in scan(dir)? {
         match memory.get(&t) {
             Some(tr) => {
-                resource.entry(t.namespace.clone()).or_default().insert(t.key.clone(), (t.source.clone(), tr.clone()));
+                resource.0.entry(t.namespace.clone()).or_default().insert(t.key.clone(), (t.source.clone(), tr.clone()));
                 done += 1;
             }
             None => {
@@ -323,23 +252,23 @@ fn build(dir: &Path, tsv: &Path, out: &Path) -> Result<()> {
     if let Some(parent) = out.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(out, locres(&resource))?;
+    fs::write(out, resource.write_legacy())?;
     println!("{done} texts translated, {missing} without a translation: {}", out.display());
     Ok(())
 }
 
-fn main() -> Result<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+pub fn run(args: &[&str]) -> Result<()> {
+    match *args {
         ["export", dir, tsv] => export(Path::new(dir), Path::new(tsv)),
         ["locres", dir, tsv, out] => build(Path::new(dir), Path::new(tsv), Path::new(out)),
-        _ => bail!("usage: wal-magicians-text export <content dir> <memory.tsv> | locres <content dir> <memory.tsv> <Game.locres>"),
+        _ => bail!("usage: wal-game-translation magicians export <content dir> <memory.tsv> | locres <content dir> <memory.tsv> <Game.locres>"),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ue4::locres::put_fstring;
 
     #[test]
     fn finds_code_and_property_texts() {
@@ -366,11 +295,5 @@ mod tests {
         assert!(is_key(b"94E3678840FD7938520833BC08FF9F4A"));
         assert!(!is_key(b"94E3678840FD7938520833BC08FF9F4AX"));
         assert!(!is_key(b"94e3678840fd7938520833bc08ff9f4a"));
-    }
-
-    #[test]
-    fn crc_of_utf16_units() {
-        // "A" as the bytes 41 00 00 00
-        assert_eq!(str_crc32("A"), 0x02ECE044);
     }
 }

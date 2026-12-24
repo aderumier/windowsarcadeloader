@@ -1,0 +1,10 @@
+[package]
+name = "wal-game-translation"
+description = "Game translations: export a game's texts to a translation memory, build the translated resources (one module per game)"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+anyhow = "1"
+flate2 = "1"

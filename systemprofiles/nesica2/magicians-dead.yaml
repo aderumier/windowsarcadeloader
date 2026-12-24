@@ -15,7 +15,7 @@ payload_loader: true
 # English (WAL_MAGICIANSDEAD_LANGUAGE): the payload runs the engine in the en culture, where the
 # game has its own English pictures and movies (Content/L10N/en: tutorials, mode select...) but
 # no translation of its texts (Japanese only, test menu included): the engine looks them up in
-# Localization/Game/<culture>/Game.locres, built by wal-magicians-text (crates/magicians-text)
+# Localization/Game/<culture>/Game.locres, built by wal-game-translation magicians (crates/game-translation)
 # from files/magicians-dead/text-en.tsv. Original: the ja culture, the cabinet's Japanese.
 files:
   BppGame/Content/Localization/Game/en/Game.locres: systemprofiles/nesica2/files/magicians-dead/Game.locres

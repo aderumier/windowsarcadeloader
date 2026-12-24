@@ -2,8 +2,8 @@
 //! assets) for translation.
 //!
 //! ```text
-//! wal-jojo-text export <content dir> <memory.tsv>
-//! wal-jojo-text locres <content dir> <memory.tsv> <Game.locres>
+//! wal-game-translation jojo export <content dir> <memory.tsv>
+//! wal-game-translation jojo locres <content dir> <memory.tsv> <Game.locres>
 //! ```
 //!
 //! The game's texts are keyed (namespace, key) `FText`s and string table entries, and the
@@ -18,7 +18,6 @@
 //! carriage returns and backslashes are escaped (`\t`, `\n`, `\r`, `\\`).
 
 mod asset;
-mod locres;
 mod package;
 
 use std::collections::{HashMap, HashSet};
@@ -27,30 +26,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 
+use crate::tsv::{escape, unescape};
+use crate::ue4::locres;
 use asset::Text;
-
-fn escape(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n").replace('\r', "\\r")
-}
-
-fn unescape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut it = s.chars();
-    while let Some(c) = it.next() {
-        if c == '\\' {
-            match it.next() {
-                Some('t') => out.push('\t'),
-                Some('n') => out.push('\n'),
-                Some('r') => out.push('\r'),
-                Some(o) => out.push(o),
-                None => out.push('\\'),
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
 
 /// The files under `dir` with the extension `ext`.
 fn files(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result<()> {
@@ -310,13 +288,12 @@ fn build(dir: &Path, tsv: &Path, out: &Path) -> Result<()> {
     Ok(())
 }
 
-fn main() -> Result<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+pub fn run(args: &[&str]) -> Result<()> {
+    match *args {
         ["export", dir, tsv] => export(Path::new(dir), Path::new(tsv)),
         ["locres", dir, tsv, out] => build(Path::new(dir), Path::new(tsv), Path::new(out)),
         ["adopt", dir, tsv] => adopt(Path::new(dir), Path::new(tsv)),
-        _ => bail!("usage: wal-jojo-text export <content dir> <memory.tsv> | locres <content dir> <memory.tsv> <Game.locres> | adopt <content dir> <memory.tsv>"),
+        _ => bail!("usage: wal-game-translation jojo export <content dir> <memory.tsv> | locres <content dir> <memory.tsv> <Game.locres> | adopt <content dir> <memory.tsv>"),
     }
 }
 

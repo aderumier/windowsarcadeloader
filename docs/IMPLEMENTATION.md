@@ -1614,7 +1614,7 @@ income mode 0x20, and (Million Arthur) HTTP posts 0x1B; later 0x4 game start, 0x
   texts (`FText`s: test menu, boot screen, errors, matching, results...) have no translation:
   the profile's `Localization/Game/en/Game.locres` (UE 4.12's first `.locres` layout: per
   namespace its keys, the source's `FCrc::StrCrc32` and the translation) is built by
-  `wal-magicians-text` (`crates/magicians-text`) from `files/magicians-dead/text-en.tsv`: the
+  `wal-game-translation magicians` (`crates/game-translation`) from `files/magicians-dead/text-en.tsv`: the
   texts of Blueprint code (`EX_TextConst`) and of text properties, keys of 32 hexadecimal
   digits (some with a `_<name>` suffix). The developers' menus, the animation and camera
   tables and layout placeholders are left untranslated.
@@ -2922,7 +2922,7 @@ game imports (bound to HASP exports, rewritten in the import table at attach). T
   tables, labels looked up from the code and the layouts (`resident_tlt.drp`). The dumps
   carry a Spanish fan translation; 24.05's resident archive is Pokkén Tournament DX's tables
   (move lists, ...), without the arcade's Card / System / Tips and many labels: empty
-  message boxes. `wal-pokken-text` (`crates/pokken-text`) exports the strings and rebuilds
+  message boxes. `wal-game-translation pokken` (`crates/game-translation`) exports the strings and rebuilds
   the archives from a translation memory; the English one is installed in the dumps (the
   originals as `*.orig`), 24.05 with the arcade resident archive of 26.02. The game takes 32
   tables at most in that archive (more: nothing drawn).
@@ -2971,8 +2971,8 @@ offline", the test menu's 5-24 / 5-1), the game plays as a guest.
   for.
 - **English.** The game's texts are keyed `FText`s and string table entries, looked up in
   the current culture's `Content/Localization/Game/<culture>/Game.locres`: the US locale
-  (en-US) loads the dump's `en` one, no asset is changed. `wal-jojo-text`
-  (`crates/jojo-text`) exports the Japanese texts to a translation memory and writes the
+  (en-US) loads the dump's `en` one, no asset is changed. `wal-game-translation
+  jojo` (`crates/game-translation`) exports the Japanese texts to a translation memory and writes the
   resource (version 1, `FCrc::StrCrc32` source hashes); titles spelled one text block per
   character are found in the widget trees (a panel's slots, in order) and the English shared
   out over the blocks. The PC port's fan patch (`AJB-ENG-PATCH-ALEXIOR.pak`, 39 replaced

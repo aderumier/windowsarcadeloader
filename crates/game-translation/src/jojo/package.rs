@@ -9,7 +9,7 @@
 
 use anyhow::{Context, Result, bail, ensure};
 
-use crate::asset::{self, Text};
+use super::asset::{self, Text};
 
 struct Reader<'a> {
     b: &'a [u8],

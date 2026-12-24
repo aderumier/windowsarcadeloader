@@ -26,9 +26,7 @@ members = [
     "crates/loader",
     "crates/easrv",
     "crates/namcoes3srv",
-    "crates/pokken-text",
-    "crates/jojo-text",
-    "crates/magicians-text",
+    "crates/game-translation",
 ]
 # Payloads are Windows DLLs: build them with --target i686-pc-windows-gnu, the 64-bit ones
 # (namcoes3) with x86_64-pc-windows-gnu (see build.sh)

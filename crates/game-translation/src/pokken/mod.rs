@@ -1,9 +1,9 @@
 //! Pokken Tournament's texts (`Win32/text/master/*.drp`) for translation.
 //!
 //! ```text
-//! wal-pokken-text export <master dir>... <memory.tsv>
-//! wal-pokken-text import <master dir> <memory.tsv> <out dir>
-//! wal-pokken-text check <master dir>
+//! wal-game-translation pokken export <master dir>... <memory.tsv>
+//! wal-game-translation pokken import <master dir> <memory.tsv> <out dir>
+//! wal-game-translation pokken check <master dir>
 //! ```
 //!
 //! The translation memory has one line per text segment (a run of text between line breaks,
@@ -211,12 +211,11 @@ fn check(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn main() -> Result<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+pub fn run(args: &[&str]) -> Result<()> {
+    match *args {
         ["export", ref dirs @ .., out] if !dirs.is_empty() => export(dirs, Path::new(out)),
         ["import", dir, tsv, out] => import(Path::new(dir), Path::new(tsv), Path::new(out)),
         ["check", dir] => check(Path::new(dir)),
-        _ => bail!("usage: wal-pokken-text export <dir>... <tsv> | import <dir> <tsv> <out dir> | check <dir>"),
+        _ => bail!("usage: wal-game-translation pokken export <dir>... <tsv> | import <dir> <tsv> <out dir> | check <dir>"),
     }
 }

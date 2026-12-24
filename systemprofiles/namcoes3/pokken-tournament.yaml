@@ -1,7 +1,7 @@
 # Pokkén Tournament (Bandai Namco, 2015, Direct3D 11, 64-bit), updates 24.05 (online:
 # Banapassport cards) and 26.02 (offline) - template, override values in
 # userprofiles/namcoes3/pokken-tournament.yaml. English texts: the dump's
-# Win32/text/master/*.drp rebuilt with wal-pokken-text (docs/IMPLEMENTATION.md).
+# Win32/text/master/*.drp rebuilt with wal-game-translation pokken (docs/IMPLEMENTATION.md).
 system: namcoes3
 name: Pokken Tournament
 
