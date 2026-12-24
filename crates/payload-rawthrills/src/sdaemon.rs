@@ -454,6 +454,7 @@ pub(crate) fn init() {
     if let Some(ffb) = g.ffb {
         redirect(ffb.0, motor_force_byte as *const () as usize);
         log!("{}: force feedback from the wheel motor force", g.name);
+        crate::physics_ffb::init(g.name);
     }
     if let Some((site, ..)) = g.lamps {
         redirect(site.0, board_lamps as *const () as usize);

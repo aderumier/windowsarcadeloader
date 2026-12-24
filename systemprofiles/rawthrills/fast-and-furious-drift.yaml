@@ -15,6 +15,15 @@ env:
   # The gear lever in 1st at each race's start ("0": in neutral as on the cabinet, for a real
   # H shifter whose released gears are neutral).
   WAL_RAWTHRILLS_FIRST_GEAR: "1"
+  # Physics force feedback (off: the game's own force alone, a centring of the wheel).
+  WAL_RAWTHRILLS_FFB_PHYSICS: "0"
+  WAL_RAWTHRILLS_FFB_PHYSICS_STEERING: "100"
+  WAL_RAWTHRILLS_FFB_PHYSICS_DRIFT: "100"
+  WAL_RAWTHRILLS_FFB_PHYSICS_ROAD: "100"
+  WAL_RAWTHRILLS_FFB_PHYSICS_ENGINE: "100"
+  WAL_RAWTHRILLS_FFB_PHYSICS_KERBS: "100"
+  WAL_RAWTHRILLS_FFB_PHYSICS_IMPACTS: "100"
+  WAL_RAWTHRILLS_FFB_PHYSICS_GAME: "100"
   # The board's lamps (network outputs), in its Lamp Test's order.
   WAL_OUTPUTS_LAMPS: "0:LampView1,1:LampView2,2:LampView3,3:LampStart,4:LampTunes"
 
@@ -28,6 +37,65 @@ options:
           The gear lever in 1st at the game's start and at each race's start (shift up / down
           only). Off: in neutral at the start as on the cabinet, the 1st from shift up or a real
           H shifter's gear 1 (all its gears released: neutral).
+  - title: Force feedback
+    options:
+      - key: WAL_RAWTHRILLS_FFB_PHYSICS
+        label: Physics force feedback
+        kind: bool
+        description: >-
+          Forces read from the player's car added to the game's own centring: the steering's
+          weight by the speed, slides and counter-steer, the road, kerbs, the engine and gear
+          changes, boosts and nitro, knocks against cars, walls and the track's objects. In the
+          player's race only. Off: the game's own force alone.
+      - key: WAL_RAWTHRILLS_FFB_PHYSICS_STEERING
+        label: "Physics: steering weight"
+        kind: number
+        min: 0
+        max: 200
+        description: >-
+          The steering's weight (a spring and a damper growing with the speed), in percent.
+      - key: WAL_RAWTHRILLS_FFB_PHYSICS_DRIFT
+        label: "Physics: slides"
+        kind: number
+        min: 0
+        max: 200
+        description: >-
+          A slide drawing the wheel towards the counter-steer, in percent.
+      - key: WAL_RAWTHRILLS_FFB_PHYSICS_ROAD
+        label: "Physics: road"
+        kind: number
+        min: 0
+        max: 200
+        description: >-
+          The ground: the asphalt's grain, grass and dirt, in percent.
+      - key: WAL_RAWTHRILLS_FFB_PHYSICS_ENGINE
+        label: "Physics: engine"
+        kind: number
+        min: 0
+        max: 200
+        description: >-
+          The engine's revs, the rev limiter, gear changes, boosts and nitro, in percent.
+      - key: WAL_RAWTHRILLS_FFB_PHYSICS_KERBS
+        label: "Physics: kerbs"
+        kind: number
+        min: 0
+        max: 200
+        description: >-
+          Kerbs, bumps and landings, in percent.
+      - key: WAL_RAWTHRILLS_FFB_PHYSICS_IMPACTS
+        label: "Physics: impacts"
+        kind: number
+        min: 0
+        max: 200
+        description: >-
+          Knocks against cars, walls and the track's objects, in percent.
+      - key: WAL_RAWTHRILLS_FFB_PHYSICS_GAME
+        label: "Physics: game's force"
+        kind: number
+        min: 0
+        max: 200
+        description: >-
+          The game's own centring force, in percent.
 
 # The car: wheel = lx, gas = accel, BRAKE (a switch) = b3 or the brake pedal past a third of
 # its travel, START = start, buttons 1 / 2 / 3 = b1 / b7 / b8, MUSIC = b2, bill acceptor = b4, gear lever (manual transmission,

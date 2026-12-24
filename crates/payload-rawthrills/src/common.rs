@@ -1,7 +1,7 @@
 //! Shared by the Raw Thrills game modules: code patches, pedal bytes, the cabinet keypad read
 //! from the PC's numeric keypad, the wheel motor force sent to the launcher.
 
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use wal_payload_common::{log, send_output};
@@ -71,10 +71,18 @@ pub(crate) fn keypad_key() -> u8 {
 /// The wheel motor's constant force, -10000 (pushing left) ..= 10000 (pushing right).
 static MOTOR: AtomicI32 = AtomicI32::new(0);
 
+/// The game's own motor force (-1..=1, positive pushing left, `f32` bits), for the physics
+/// force feedback.
+pub(crate) static GAME_FORCE: AtomicU32 = AtomicU32::new(0);
+/// The physics force feedback on (`physics_ffb.rs`): its thread sends the forces, the game's
+/// own included, [`FfbSender`] nothing.
+pub(crate) static PHYSICS: AtomicBool = AtomicBool::new(false);
+
 /// Keeps a game's motor force (-1..=1, positive pushing left) for the launcher.
 pub(crate) fn set_motor(force: f32) -> f32 {
     let f = if force.is_nan() { 0.0 } else { force.clamp(-1.0, 1.0) };
     MOTOR.store((-f * output::FFB_MAX as f32) as i32, Ordering::Relaxed);
+    GAME_FORCE.store(f.to_bits(), Ordering::Relaxed);
     f
 }
 
@@ -105,6 +113,9 @@ pub(crate) struct FfbSender {
 
 impl FfbSender {
     pub(crate) fn poll(&mut self) {
+        if PHYSICS.load(Ordering::Relaxed) {
+            return;
+        }
         let value = MOTOR.load(Ordering::Relaxed);
         let due = match self.sent {
             Some((v, at)) => v != value || at.elapsed() > Duration::from_secs(1),

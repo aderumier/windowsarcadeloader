@@ -52,6 +52,8 @@ mod injustice_overlay;
 #[cfg(target_pointer_width = "32")]
 mod guitarhero;
 #[cfg(target_pointer_width = "32")]
+mod physics_ffb;
+#[cfg(target_pointer_width = "32")]
 mod rio;
 #[cfg(target_pointer_width = "32")]
 mod nicktoons_3dnow;

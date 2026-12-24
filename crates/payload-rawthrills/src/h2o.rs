@@ -405,6 +405,7 @@ pub(crate) fn init(name: &str) -> bool {
     if let Some(ffb) = g.ffb {
         redirect(ffb.0, motor_force as *const () as usize);
         log!("{}: force feedback from the force board's force", g.name);
+        crate::physics_ffb::init(g.name);
     }
     if !g.lights.is_empty() {
         let _ = GAME.set(g);
