@@ -9120,7 +9120,11 @@ is not on the image. The playable copy is rebuilt from what is readable:
       runs of vertices, so what is missing is whole pieces, not noise. Kept: b406s_0 (window
       frames, 78% of the triangles), b409a_0 and _1 (79%, 59%), b409d_0 (Cut13's falling
       building, 56%), the road bend g_437 (80%), the tower's west wall `_10` (76%) and cracks
-      `_12` (3%), the debris chunk s491_03 (32%). `set=<offset>:<ints>` gives unknown header
+      `_12` (3%), the debris chunk s491_03 (32%); in Scene01-02 b407_0 and b407c_0 (window
+      frames, 71%, 60%), b425a_0 (82%), b417_2 (47%), the road cracks g424_cr04 and _cr05
+      (19%, 15%). Left lost: b436 (the flowerpots, 22%: fragments), b410a (its header
+      unknown, and it stands across Cut01-02's street: see above), b417_0 (header unknown).
+      `set=<offset>:<ints>` gives unknown header
       fields: b409a_1's vertex count and its first two channels, and `_12`'s skin count, vertex
       count and streams. Every uncompressed 4.6 mesh ends with a 200-byte tail, so the data
       size is the object less its header and tail; the channel layout comes from the kit's

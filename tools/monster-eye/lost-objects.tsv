@@ -460,3 +460,9 @@ sharedassets121.assets	19	mesh	holes:sharedassets121.assets:19:set=85532:22184:s
 sharedassets101.assets	39	mesh	holes:sharedassets101.assets:39	s491_03	Scene03's debris chunk s491_03 (8 copies: 32% known)
 sharedassets27.assets	57	texture	color:000000	b_4in1_008_01_E	emission map of b_4in1_008_01 (17 Scene03 renderers b434..., the tower's roof slab), 1% known: null drew white (the walls glowing); black, no lit windows
 sharedassets119.assets	37	texture	partial@512x12+76:color:000000	b_4in1_005_02_E	emission map of b_4in1_005_02 (b428, 5 Scene03 renderers), 20% known, header not (a 512 DXT5 with mipmaps: the 76-byte header the size leaves): its known blocks, black elsewhere
+sharedassets119.assets	50	mesh	holes:sharedassets119.assets:50	b407_0	Scene01 building b407's part0 (3 copies; part1 readable), lost: the partial decode's known triangles (71%)
+sharedassets119.assets	54	mesh	holes:sharedassets119.assets:54	b407c_0	the same for b407c's part0 (2 copies: 60%)
+sharedassets119.assets	96	mesh	holes:sharedassets119.assets:96	b425a_0	the same for b425a's part0 (82%)
+sharedassets119.assets	78	mesh	holes:sharedassets119.assets:78	b417_2	the same for b417's part2 (2 copies: 47%)
+sharedassets119.assets	127	mesh	holes:sharedassets119.assets:127	g424_cr04	Scene01-02's road cracks g424_cr04 (6 copies): their known triangles (19%)
+sharedassets119.assets	123	mesh	holes:sharedassets119.assets:123	g424_cr05	the same for g424_cr05 (15%)
