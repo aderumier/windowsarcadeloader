@@ -216,6 +216,23 @@ fn off_screen(r: RECT, screen: (i32, i32, i32, i32)) -> bool {
     w > 0 && h > 0 && (r.right <= x || r.left >= x + w || r.bottom <= y || r.top >= y + h)
 }
 
+/// Whether `hwnd` is hidden, or parked wholly outside the virtual screen (Silent Scope: Bone
+/// Eater's scope output: its picture is read by the Widescreen Edition, never shown).
+pub(crate) fn not_shown(hwnd: HWND) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN};
+    if hwnd.is_null() {
+        return false;
+    }
+    if unsafe { IsWindowVisible(hwnd) } == 0 {
+        return true;
+    }
+    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let screen = unsafe {
+        (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN))
+    };
+    (unsafe { GetWindowRect(hwnd, &mut r) } != 0) && off_screen(r, screen)
+}
+
 /// The game's window: a visible top-level window of this process, not a strip.
 pub(crate) fn game_window() -> HWND {
     // (first visible window of the process, first one neither owned nor a dialog: PGA TOUR's
@@ -435,8 +452,6 @@ pub fn black_strips() {
 }
 
 pub fn init() {
-    // Native presentation composes the bezel and game before fitting them inside the frame.
-    if crate::border::config().is_some() { return; }
     // `WAL_ROTATE` draws the bezel around the turned picture itself (rotate_d3d8.rs)
     if crate::rotate::angle().is_some() || crate::rotate_d3d9::screens().is_some() { return; }
     let Ok(path) = std::env::var("WAL_BEZEL") else { return };
@@ -444,6 +459,10 @@ pub fn init() {
     if path.is_empty() || path == "0" {
         return;
     }
+    // Native presentation composes a bezel image and the game before fitting them inside the
+    // Sinden frame; black strips beside a window not covering the screen stay (Silent Scope:
+    // Bone Eater's 16:9 window on a 16:10 screen: the desktop and the taskbar around the frame)
+    if crate::border::config().is_some() && path != "black" { return; }
     if path == "black" {
         // no image: the strips are only painted black
         log!("bezel: black");

@@ -432,6 +432,8 @@ unsafe extern "system" fn load_library_ex_w(name: *const u16, file: P, flags: u3
 struct Largest {
     window: HWND,
     area: i64,
+    /// The scope outputs' windows seen.
+    scopes: Vec<HWND>,
 }
 
 unsafe extern "system" fn largest_window(window: HWND, data: LPARAM) -> i32 {
@@ -445,15 +447,38 @@ unsafe extern "system" fn largest_window(window: HWND, data: LPARAM) -> i32 {
     let n = unsafe { GetWindowTextW(window, title.as_mut_ptr(), title.len() as i32) } as usize;
     // the scope outputs ("Aska MultiDisplay[0]...")
     if String::from_utf16_lossy(&title[..n]).contains("MultiDisplay") {
+        found.scopes.push(window);
         return 1;
     }
     let mut client = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     unsafe { GetClientRect(window, &mut client) };
     let area = (client.right - client.left) as i64 * (client.bottom - client.top) as i64;
     if area > found.area {
-        *found = Largest { window, area };
+        found.window = window;
+        found.area = area;
     }
     1
+}
+
+/// Native Windows: the scope outputs' windows kept behind the others. The Widescreen Edition reads
+/// their pictures and parks them off the screen, but puts them back where they were when their
+/// presents slow down (a cabinet PC's GPU at a round's start, the Sinden frame: "cadence
+/// rollback"); in front of the main window, the scope's 800x480 picture covered the game's
+/// (issue #23, with the Sinden border: the whole picture gone 4:3).
+fn behind(scopes: &[HWND]) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GW_HWNDLAST, GetWindow, HWND_BOTTOM, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowPos,
+    };
+    if wal_payload_common::registry::under_wine() {
+        return;
+    }
+    for &w in scopes {
+        // already the last window: left alone
+        if unsafe { GetWindow(w, GW_HWNDLAST) } == w {
+            continue;
+        }
+        unsafe { SetWindowPos(w, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS) };
+    }
 }
 
 fn input_loop() {
@@ -462,10 +487,12 @@ fn input_loop() {
     let mut scope_down = false;
     let mut tick = 0u32;
     loop {
-        if tick % 250 == 0 {
-            let mut found = Largest { window: std::ptr::null_mut(), area: 0 };
+        // every 0.1 s: a scope window put back in front of the picture hidden at once
+        if tick % 50 == 0 {
+            let mut found = Largest { window: std::ptr::null_mut(), area: 0, scopes: Vec::new() };
             unsafe { EnumWindows(Some(largest_window), &mut found as *mut Largest as LPARAM) };
             MAIN_WINDOW.store(found.window as isize, Ordering::Relaxed);
+            behind(&found.scopes);
         }
         tick = tick.wrapping_add(1);
         let stick = wal_payload_common::input(0);

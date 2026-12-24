@@ -718,6 +718,32 @@ fn draw(r: &Resources, context: P, back: P, (w, h): (f32, f32), quads: &[Quad]) 
     release(rtv);
 }
 
+/// A swap chain whose window is hidden or parked off the screen: no frame drawn in it. Silent
+/// Scope: Bone Eater's Widescreen Edition reads its parked scope output's 800x480 picture for
+/// its lens; framed too, the one saved copy of the back buffer went from one swap chain's size
+/// to the other's at each present (recreated each time, the frame rate halved) and the main
+/// picture went 4:3 in the screen while the scope was used.
+fn not_shown(swap: P) -> bool {
+    let mut desc: SwapChainDesc = unsafe { std::mem::zeroed() };
+    // IDXGISwapChain::GetDesc
+    com!(swap, 12, fn(*mut SwapChainDesc) -> HRESULT, &mut desc) >= 0 && (crate::bezel::not_shown(desc.window as _) || auxiliary(desc.window as _))
+}
+
+/// A window of the game smaller than half the screen each way while a larger one of it is shown
+/// (the scope output back on the screen): the frame belongs to the picture covering the screen.
+fn auxiliary(hwnd: windows_sys::Win32::Foundation::HWND) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, GetWindowRect, SM_CXSCREEN, SM_CYSCREEN};
+    let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    let mut r = windows_sys::Win32::Foundation::RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let small = |r: &windows_sys::Win32::Foundation::RECT| (r.right - r.left) * 2 < sw && (r.bottom - r.top) * 2 < sh;
+    if hwnd.is_null() || unsafe { GetWindowRect(hwnd, &mut r) } == 0 || !small(&r) {
+        return false;
+    }
+    let game = crate::bezel::game_window();
+    let mut g = windows_sys::Win32::Foundation::RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    !game.is_null() && game != hwnd && unsafe { GetWindowRect(game, &mut g) } != 0 && !small(&g)
+}
+
 fn compose(swap: P) {
     // Copy callbacks before calling them: callbacks may initialize another overlay.
     let callbacks = CALLBACKS.lock().unwrap().clone();
@@ -731,7 +757,7 @@ fn compose(swap: P) {
         }
         return;
     }
-    if crate::border::config().is_none() {
+    if crate::border::config().is_none() || not_shown(swap) {
         return;
     }
     with_back(swap, |back, desc, device, context| {
@@ -838,7 +864,7 @@ fn compose(swap: P) {
 }
 
 fn restore(swap: P) {
-    if crate::border::config().is_none() {
+    if crate::border::config().is_none() || not_shown(swap) {
         return;
     }
     with_back(swap, |back, desc, device, context| {
