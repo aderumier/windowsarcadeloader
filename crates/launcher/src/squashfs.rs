@@ -94,6 +94,25 @@ pub fn dump_files_or_recognise(image: &Path, root: &Path) -> Result<Vec<DumpFile
     Ok(vec![DumpFile { id: game.clone(), exe: exe.clone() }])
 }
 
+/// A later split screen instance's overlay (`suffix`, `-2`...) gets the dump files of the first
+/// instance's (written by [`dump_files_or_recognise`]): its mount shows the image and its own
+/// `upper` only. Nothing when the image has its dump file.
+pub fn share_dump_file(image: &Path, saves: &Path, suffix: &str) -> Result<()> {
+    if suffix.is_empty() || !dump_files(image)?.is_empty() {
+        return Ok(());
+    }
+    let (first, own) = (save_dir(image, saves, "").join("upper"), save_dir(image, saves, suffix).join("upper"));
+    let Ok(entries) = std::fs::read_dir(&first) else { return Ok(()) };
+    for e in entries.flatten().filter(|e| e.path().is_file() && e.path().extension().is_some_and(is_dump_ext)) {
+        let dst = own.join(e.file_name());
+        if !dst.exists() {
+            std::fs::create_dir_all(&own).with_context(|| format!("creating {}", own.display()))?;
+            std::fs::copy(e.path(), &dst).with_context(|| format!("writing {}", dst.display()))?;
+        }
+    }
+    Ok(())
+}
+
 /// The dump files in an overlay's `upper` folder (its root only).
 fn overlay_dump_files(upper: &Path) -> Vec<DumpFile> {
     let Ok(entries) = std::fs::read_dir(upper) else { return Vec::new() };
@@ -573,6 +592,13 @@ mod tests {
         let files = dump_files_or_recognise(&win_img, &profiles).unwrap();
         assert_eq!(files, vec![DumpFile { id: "win-game".into(), exe: "Game/bin/Game.exe".into() }]);
         assert!(profiles.join("saves/sys/Win/upper/win-game.windowsloader").is_file());
+
+        // a later split screen instance's overlay gets the file too
+        let saves = profiles.join("saves");
+        share_dump_file(&lin_img, &saves, "-2").unwrap();
+        assert_eq!(std::fs::read_to_string(saves.join("sys/Lin-2/upper/lin-game.linuxloader")).unwrap(), "game\n");
+        // an image with its own dump file: nothing copied
+        share_dump_file(&win_img, &saves, "").unwrap();
 
         // not recognised: nothing written, no game
         assert!(dump_files_or_recognise(&other_img, &profiles).unwrap().is_empty());
