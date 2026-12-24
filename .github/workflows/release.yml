@@ -10,7 +10,7 @@
 #   Windows build in linuxloader/)
 # - open-arcade-loader-win64-full.zip: the same with runtimes/ filled (`arcade-loader
 #   windows-runtimes`: every DirectX / Visual C++ / XACT / XInput / LAV Filters / OpenAL /
-#   DirectPlay / .NET 1.1 runtime the Windows launcher downloads, both architectures): no
+#   DirectPlay / .NET 1.1 / DXVK runtime the Windows launcher downloads, both architectures): no
 #   download at the first start, for offline PCs
 # The Linux loader is the latest release of github.com/openarcadeloader/linuxloader (its
 # linuxloader-linux.tar.gz and linuxloader-win32.zip; linuxloader/VERSION: its tag).
@@ -147,7 +147,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: runtimes-cache
-          key: windows-runtimes-v1
+          key: windows-runtimes-v2
+          # v1 (before DXVK): its downloads kept, only the new runtimes fetched, saved as v2
+          restore-keys: windows-runtimes-v1
 
       - name: Windows runtimes
         run: |
@@ -163,7 +165,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: runtimes-cache
-          key: windows-runtimes-v1
+          key: windows-runtimes-v2
 
       - name: Package
         if: env.PACKAGE == 'true'
