@@ -166,12 +166,12 @@ struct Images {
 }
 
 impl Images {
-    fn new(ctx: egui::Context) -> Images {
+    fn new(ctx: egui::Context, root: PathBuf) -> Images {
         let (requests, todo) = std::sync::mpsc::channel::<PathBuf>();
         let (finished, done) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             for image in todo {
-                let r = squashfs::dump_files(&image).map_err(|e| format!("{e:#}"));
+                let r = squashfs::dump_files_or_recognise(&image, &root).map_err(|e| format!("{e:#}"));
                 if finished.send((image, r)).is_err() {
                     return;
                 }
@@ -303,6 +303,7 @@ impl App {
             }
             Err(e) => status = format!("{e:#}"),
         }
+        let images_worker = Images::new(ctx.clone(), root.clone());
         #[cfg(unix)]
         let prefixes = prefixes::Prefixes::new(&root, &profiles.iter().map(|(id, p)| (id.clone(), p)).collect::<Vec<_>>());
         #[cfg(windows)]
@@ -367,7 +368,7 @@ impl App {
             log: Arc::new(Mutex::new(Vec::new())),
             show_log: false,
             esc_cancel: None,
-            images: Images::new(ctx),
+            images: images_worker,
             calibrations,
             show_wheels: false,
             wizard: None,
@@ -2765,7 +2766,7 @@ fn scan_dir(root: &Path, dir: &Path) -> ScanResult {
     find_dump_files(dir, 4, &mut files);
     for file in &files {
         if file.extension().is_some_and(|e| e.eq_ignore_ascii_case(squashfs::EXT)) {
-            let res = squashfs::dump_files(file).map_err(|e| format!("{e:#}"));
+            let res = squashfs::dump_files_or_recognise(file, root).map_err(|e| format!("{e:#}"));
             match &res {
                 Ok(f) => r.found.extend(f.iter().map(|f| (f.id.to_ascii_lowercase(), file.clone()))),
                 Err(e) => r.errors.push(e.clone()),
