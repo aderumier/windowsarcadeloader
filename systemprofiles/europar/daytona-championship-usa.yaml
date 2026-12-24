@@ -27,6 +27,13 @@ input:
     a: b6
     r2: accel
     l2: brake
+  # An H shifter plugged into a calibrated wheel (its Shifter calibration): gears 1-4 held as
+  # the cabinet's lever, none = neutral.
+  wheel:
+    gear1: up
+    gear2: down
+    gear3: left
+    gear4: right
   keyboard_ramp_ms: 500
   keyboard:
     p1:

@@ -302,7 +302,11 @@ those profiles add `tricks: [d3dcompiler_47]`.
     = -32768 / 32767), gas -> `r2`, brake -> `l2`, clutch -> `+righty` (released 0, pressed
     32767: the gamepad triggers' range, the reference of the games' test menu calibrations), each
     end with a 3 % band giving exactly its value; wheel buttons and hat directions -> the gamepad
-    buttons chosen. The steering is calibrated stop to stop with the wheel's `rotation` (degrees,
+    buttons chosen; an H shifter's buttons (a shifter plugged into the wheel is buttons of the
+    wheel's device, one held per gear) -> `gear1`..`gear7` / `gearr` (`RawKey::Gear`), sources
+    only a profile's `input.wheel` maps (a gamepad has none): held while in gear, none in
+    neutral, as a cabinet's lever (the wizard's last steps, or its gears alone on a calibrated
+    wheel: GUI "Shifter…"). The steering is calibrated stop to stop with the wheel's `rotation` (degrees,
     the model's by default) and narrowed at launch to the game's lock (`input.wheel_lock`, 270):
     full lock that many degrees apart, held beyond, the FFB spring center scaled the same way; the
     rotation is the Linux driver's `range` when it has one (Batocera's lock: used as it is). The

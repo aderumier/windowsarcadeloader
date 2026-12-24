@@ -979,6 +979,31 @@ mod tests {
         assert!(missing.is_empty(), "tricks missing from defaults.yaml prefix_tricks: {missing:#?}");
     }
 
+    /// Every system profile's `input.wheel` table compiles (its shifter gears among its
+    /// sources).
+    #[test]
+    fn wheel_tables_compile() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(SYSTEM_PROFILES);
+        let mut bad = Vec::new();
+        let mut gears = 0;
+        for system in std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()) {
+            for file in std::fs::read_dir(system.path()).unwrap().flatten() {
+                if file.path().extension().is_none_or(|e| e != "yaml") {
+                    continue;
+                }
+                let v = read_yaml(&file.path()).unwrap();
+                let Some(wheel) = v.get("input").and_then(|i| i.get("wheel")) else { continue };
+                let table: MapTable = serde_yaml_ng::from_value(wheel.clone()).unwrap();
+                gears += table.keys().any(|k| k.starts_with("gear")) as usize;
+                if let Err(e) = crate::mapping::compile(&table, crate::mapping::parse_pad_source) {
+                    bad.push(format!("{}: {e:#}", file.path().display()));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+        assert!(gears >= 7, "the H shifter games' gears");
+    }
+
     /// Every verb of the profiles is installed by the launcher (`wine/tricks.rs`): no
     /// winetricks.
     #[test]

@@ -412,6 +412,8 @@ fn pad_label(src: &str) -> String {
         "paddle3" => "Paddle 3".into(),
         "paddle4" => "Paddle 4".into(),
         "touchpad" => "Touchpad".into(),
+        "gearr" => "Shifter reverse".into(),
+        g if g.starts_with("gear") && g.len() == 5 => format!("Shifter gear {}", &g[4..]),
         "leftx" => stick("Left stick", true),
         "lefty" => stick("Left stick", false),
         "rightx" => stick("Right stick", true),

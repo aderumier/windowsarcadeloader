@@ -194,7 +194,11 @@ impl Pedal {
 }
 
 /// The gamepad buttons a wheel button can give, in the GUI calibration's order: (name, label).
-pub const BUTTONS: [(&str, &str); 14] = [
+/// The H shifter's gears follow (`GEARS`): a shifter plugged into the wheel (Logitech's on a
+/// G920 / G29, Thrustmaster's TH8A on its base) is buttons of the wheel's own device, one held
+/// per gear, none in neutral. They give `gear1`..`gear7` and `gearr`, sources of the games'
+/// `input.wheel` tables (a gamepad has none).
+pub const BUTTONS: [(&str, &str); 22] = [
     ("r1", "RB (R1): right paddle / shift up"),
     ("l1", "LB (L1): left paddle / shift down"),
     ("a", "A"),
@@ -209,7 +213,18 @@ pub const BUTTONS: [(&str, &str); 14] = [
     ("dpdown", "D-pad down"),
     ("dpleft", "D-pad left"),
     ("dpright", "D-pad right"),
+    ("gear1", "Gear 1"),
+    ("gear2", "Gear 2"),
+    ("gear3", "Gear 3"),
+    ("gear4", "Gear 4"),
+    ("gear5", "Gear 5"),
+    ("gear6", "Gear 6"),
+    ("gear7", "Gear 7"),
+    ("gearr", "Reverse"),
 ];
+
+/// The index of the first gear in `BUTTONS`.
+pub const GEARS: usize = 14;
 
 impl Calibration {
     /// The gamepad axes a raw axis drives: (axis, its source name, value).
@@ -341,5 +356,11 @@ mod tests {
         assert_eq!(c.buttons_of(RawKey::JoyHat(0), 0x09), vec![(up, 1)]);
         assert_eq!(c.buttons_of(RawKey::JoyHat(0), 0x04), vec![(up, 0)]);
         assert!(c.buttons_of(RawKey::JoyButton(1), 1).is_empty());
+        // the shifter's gears
+        c.buttons.insert("gear1".into(), "button12".into());
+        c.buttons.insert("gearr".into(), "button18".into());
+        assert_eq!(c.buttons_of(RawKey::JoyButton(12), 1), vec![(RawKey::Gear(1), 1)]);
+        assert_eq!(c.buttons_of(RawKey::JoyButton(18), 0), vec![(RawKey::Gear(0), 0)]);
+        assert_eq!(c.named(RawKey::JoyButton(12), 1), vec![("gear1", 1)]);
     }
 }

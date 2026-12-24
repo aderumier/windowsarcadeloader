@@ -1,5 +1,5 @@
 //! Wheel calibration wizard: the steering axis' ends, the pedals' rest and pressed positions,
-//! then the wheel buttons that act as each gamepad button (`wheels.rs`). The axes are found by
+//! then the wheel buttons that act as each gamepad button and the H shifter's gears (`wheels.rs`). The axes are found by
 //! what moves: per axis, the lowest and highest values seen during a step.
 //!
 //! An axis counts only when it moved in the step itself, over several events: on Windows a
@@ -7,7 +7,7 @@
 //! jump to -32768, which looked like a full turn or a pressed pedal (a steering of axis 7
 //! with both ends at -32768, the pedals on its neighbours).
 
-use crate::wheels::{self, BUTTONS, Calibration, Pedal, Steering};
+use crate::wheels::{self, BUTTONS, Calibration, GEARS, Pedal, Steering};
 
 /// Smallest move from rest that counts as the axis being turned or pressed.
 const MOVED: i32 = 8000;
@@ -75,6 +75,15 @@ impl Wizard {
         }
     }
 
+    /// An H shifter's gears only, the rest of the wheel's calibration kept (its gears set again).
+    pub fn shifter(id: u32, name: String, axes: &[i32], mut cal: Calibration) -> Wizard {
+        cal.buttons.retain(|n, _| !BUTTONS[GEARS..].iter().any(|(g, _)| g == n));
+        let mut w = Wizard::new(id, name, axes);
+        w.cal = cal;
+        w.step = Step::Button(GEARS);
+        w
+    }
+
     pub fn instruction(&self) -> String {
         match self.step {
             Step::Start => "Center the wheel and release every pedal, then Next.".into(),
@@ -83,6 +92,8 @@ impl Wizard {
             Step::Gas => "Press the gas pedal fully, then Next or any wheel button (Skip: no gas pedal).".into(),
             Step::Brake => "Press the brake pedal fully, then Next or any wheel button (Skip: no brake pedal).".into(),
             Step::Clutch => "Press the clutch pedal fully, then Next or any wheel button (Skip: no clutch).".into(),
+            Step::Button(GEARS) => "Put the H shifter in gear 1 (Skip: no shifter).".into(),
+            Step::Button(i) if i > GEARS => format!("Put the H shifter in {} (Skip: none).", BUTTONS[i].1.to_ascii_lowercase()),
             Step::Button(i) => format!("Press the wheel button for the gamepad's {} (Skip: none).", BUTTONS[i].1),
             Step::Done => "Done: Save to use this wheel as a gamepad in every game.".into(),
         }
@@ -190,6 +201,8 @@ impl Wizard {
             Step::Start | Step::Done => return,
             // no steering: no right side either
             Step::Left => self.step = Step::Right,
+            // no gear 1: no shifter
+            Step::Button(GEARS) => self.step = Step::Button(BUTTONS.len() - 1),
             _ => {}
         }
         self.advance();
@@ -258,6 +271,42 @@ mod tests {
             w.skip();
         }
         assert_eq!(w.cal.buttons.len(), 2);
+    }
+
+    #[test]
+    fn shifter_gears() {
+        let mut w = Wizard::new(1, "Wheel".into(), &[0]);
+        w.step = Step::Button(GEARS - 1);
+        w.skip();
+        assert_eq!(w.step, Step::Button(GEARS));
+        // gears 1 to 6 and reverse on buttons 12..=18, no 7th gear
+        for b in 12..18 {
+            w.pressed(format!("button{b}"));
+        }
+        assert_eq!(w.step, Step::Button(GEARS + 6));
+        w.skip();
+        w.pressed("button18".into());
+        assert_eq!(w.step, Step::Done);
+        assert_eq!(w.cal.buttons.get("gear1").map(String::as_str), Some("button12"));
+        assert_eq!(w.cal.buttons.get("gear6").map(String::as_str), Some("button17"));
+        assert_eq!(w.cal.buttons.get("gearr").map(String::as_str), Some("button18"));
+        assert!(!w.cal.buttons.contains_key("gear7"));
+
+        // no shifter: one Skip
+        let mut w = Wizard::new(1, "Wheel".into(), &[0]);
+        w.step = Step::Button(GEARS);
+        w.skip();
+        assert_eq!(w.step, Step::Done);
+
+        // the shifter again on a calibrated wheel: its other buttons kept
+        let mut cal = Calibration::default();
+        cal.buttons.insert("r1".into(), "button4".into());
+        cal.buttons.insert("gear1".into(), "button2".into());
+        let mut w = Wizard::shifter(1, "Wheel".into(), &[0], cal);
+        assert_eq!(w.step, Step::Button(GEARS));
+        w.pressed("button12".into());
+        assert_eq!(w.cal.buttons.get("gear1").map(String::as_str), Some("button12"));
+        assert_eq!(w.cal.buttons.get("r1").map(String::as_str), Some("button4"));
     }
 
     #[test]

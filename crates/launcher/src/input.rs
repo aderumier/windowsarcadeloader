@@ -519,6 +519,12 @@ impl<'a> Hub<'a> {
                         state.raw.extend(cal.axis(i as u8, v as i32));
                     }
                 }
+                // an H shifter already in gear (held buttons send no event until released)
+                for i in 0..j.num_buttons().min(256) {
+                    if j.button(i).unwrap_or(false) {
+                        state.raw.extend(cal.buttons_of(RawKey::JoyButton(i as u8), 1));
+                    }
+                }
             }
             Handle::Pad(_) => {}
         }

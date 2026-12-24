@@ -2377,6 +2377,7 @@ impl App {
         ui.add_space(6.0);
         let mut start = None;
         let mut forget = None;
+        let mut shifter = None;
         if self.devices.is_empty() {
             ui.weak("No wheel or joystick connected.");
         }
@@ -2394,6 +2395,16 @@ impl App {
                     let text = if cal.is_some() { "Calibrate again…" } else { "Calibrate…" };
                     if ui.button(text).clicked() {
                         start = Some((*id, d.name.clone(), d.axes.clone()));
+                    }
+                    if let Some(cal) = cal {
+                        let text = if cal.buttons.contains_key("gear1") { "Shifter again…" } else { "Shifter…" };
+                        if ui
+                            .button(text)
+                            .on_hover_text("An H shifter plugged into the wheel: its gears, the rest of the calibration kept.")
+                            .clicked()
+                        {
+                            shifter = Some((*id, d.name.clone(), d.axes.clone(), cal.clone()));
+                        }
                     }
                     if cal.is_some() && ui.button("Forget").clicked() {
                         forget = Some(d.name.clone());
@@ -2421,6 +2432,10 @@ impl App {
         if let Some((id, name, axes)) = start {
             self.capture = None;
             self.wizard = Some(Wizard::new(id, name, &axes));
+        }
+        if let Some((id, name, axes, cal)) = shifter {
+            self.capture = None;
+            self.wizard = Some(Wizard::shifter(id, name, &axes, cal));
         }
         if let Some(n) = forget {
             self.calibrations.remove(&n);

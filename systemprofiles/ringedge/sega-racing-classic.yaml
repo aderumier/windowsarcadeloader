@@ -20,6 +20,13 @@ input:
   gamepad:
     r2: accel
     l2: brake
+  # An H shifter plugged into a calibrated wheel (its Shifter calibration): gears 1-4 held as
+  # the cabinet's lever, none = neutral.
+  wheel:
+    gear1: b1
+    gear2: b2
+    gear3: b3
+    gear4: b4
   keyboard_ramp_ms: 500
   keyboard:
     p1:

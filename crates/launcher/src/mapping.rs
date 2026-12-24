@@ -32,6 +32,8 @@ pub enum RawKey {
     GunOffscreen,
     /// Mouse wheel: 0 = up (away from the player), 1 = down; held a while per notch (guns.rs).
     GunWheel(u8),
+    /// A calibrated wheel's H shifter: gear 1..=7, 0 = reverse (`wheels.rs`).
+    Gear(u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,10 +137,22 @@ fn index(s: &str, prefix: &str) -> Option<u8> {
     s.strip_prefix(prefix)?.parse().ok()
 }
 
-/// Gamepad (SDL positional) source names, with `+`/`-` half axes.
+/// A calibrated wheel's H shifter gear: `gear1`..`gear7`, `gearr` (reverse, 0).
+fn gear(name: &str) -> Option<u8> {
+    match name.strip_prefix("gear")? {
+        "r" => Some(0),
+        n => n.parse().ok().filter(|g| (1..=7).contains(g)),
+    }
+}
+
+/// Gamepad (SDL positional) source names, with `+`/`-` half axes, and a calibrated wheel's
+/// shifter gears (`gear1`, `gearr`).
 pub fn parse_pad_source(name: &str) -> Option<Source> {
     let lower = name.to_ascii_lowercase();
     let (sign, base) = split_sign(&lower);
+    if let Some(g) = gear(base).filter(|_| sign.is_none()) {
+        return Some(Source { key: RawKey::Gear(g), range: Range::Digital(1) });
+    }
     if let Some(b) = pad_button(base).filter(|_| sign.is_none()) {
         return Some(Source { key: RawKey::PadButton(b as i32), range: Range::Digital(1) });
     }

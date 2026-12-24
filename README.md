@@ -17,6 +17,9 @@ launcher ([docs/LINUXLOADER-INTEGRATION.md](docs/LINUXLOADER-INTEGRATION.md), in
   PRO): it is then read as a gamepad with the gamepad's full ranges, its steering over the game's
   lock (`input.wheel_lock`, 270 degrees by default; a wheel its Linux driver locks, as Batocera
   does, is used as it is); each game's Wheel tab maps it, by default as its gamepad mapping.
+  An H shifter plugged into the wheel (its buttons, e.g. Logitech's on a G920 / G29) is
+  calibrated with it, or alone with "Shifter…": its gears drive the H shifter games (Daytona
+  Championship USA, SEGA Racing Classic, Initial D Zero / THE ARCADE), none held = neutral.
   "Players" sets which gamepad is P1, P2...: a priority list (`userprofiles/players.yaml`, by
   SDL GUID) whose connected devices go first, in its order, over the frontend's order; a gamepad
   joins a wheel, always P1.
