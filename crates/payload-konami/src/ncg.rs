@@ -124,6 +124,11 @@ const LETTERS: &[u8; 32] = b"0123456789ABCDEFGHJKLMNPRSTUWXYZ";
 /// 2019-01-29 build).
 const DOLL_CARD: u16 = 0xd011;
 const DOLL_KEY: usize = 0x1e9bc0;
+/// Rival cards: their type and game.dll's key (FUN_10127400 reads them, FUN_10127610 makes them).
+const RIVAL_CARD: u16 = 0x417e;
+const RIVAL_KEY: usize = 0x1ea8a0;
+/// The binder's rival cards' rarity: the rarest of rivalcard_raritydata.csv (every rival has it).
+const RIVAL_RARITY: u32 = 3;
 
 /// A doll card: its card number (8 letters), the doll (dolldata.csv), its level (1-31), its
 /// card background, its outfit (six pieces: dollinitdata.csv's for a fresh doll).
@@ -161,6 +166,26 @@ pub(crate) fn doll_card(card: &Doll) -> Option<Vec<u8>> {
         0,
     ];
     scrambled(w, DOLL_KEY)
+}
+
+/// A rival card (rivalcard_basedata.csv's `rival`) as the game prints it (FUN_10127610): word 0
+/// and word 1 bits 0-9 a card number (the printing doll card's; here `WAL0R0nn`), word 1 bits
+/// 17-28 and word 2 bits 0-11 and word 3 bits 0-3 seven 4-bit values (0: a plain card), word 2
+/// bits 12-21 the rival, 22-25 the rarity, word 4 the checksum and type, word 5 the print time.
+pub(crate) fn rival_card(rival: u32) -> Option<Vec<u8>> {
+    let mut id = 0u64;
+    for (k, ch) in format!("WAL0R0{:02}", rival % 100).bytes().enumerate() {
+        id |= (LETTERS.iter().position(|&l| l == ch).unwrap_or(0) as u64) << (5 * k);
+    }
+    let w = [
+        id as u32 & 0x3fff_ffff,
+        (id >> 30) as u32 & 0x3ff,
+        (rival & 0x3ff) << 12 | (RIVAL_RARITY & 0xf) << 22,
+        0,
+        (RIVAL_CARD as u32) << 16,
+        0,
+    ];
+    scrambled(w, RIVAL_KEY)
 }
 
 /// The card's 24 bytes: the checksum set, XORed with game.dll's key at `key` (FUN_10126e70).

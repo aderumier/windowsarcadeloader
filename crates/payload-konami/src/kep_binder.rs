@@ -45,6 +45,8 @@ enum Kind {
     Monster(Monster),
     /// Otoca D'or: a fresh card of a doll (dolldata.csv).
     Doll(u32),
+    /// Otoca D'or's rival card (rivalcard_basedata.csv's id).
+    Rival(u32),
 }
 
 #[derive(Clone)]
@@ -152,13 +154,58 @@ fn build(monsters: &[Monster]) -> (Vec<Card>, Vec<Tab>) {
 /// Otoca D'or's dolls (dolldata.csv), their names.
 const DOLLS: [(u32, &str); 6] = [(1, "Sunny"), (2, "Rose"), (3, "Ai"), (4, "Lyrica"), (5, "Seina"), (6, "Coco")];
 
-/// Otoca D'or's cards and tabs: printed, then the dolls.
+/// Otoca D'or's rival cards (rivalcard_basedata.csv, ids 1-37): their names in English, their
+/// numbers (series-card).
+const RIVALS: [(&str, &str); 37] = [
+    ("Little Devil Avarita", "R00-01"),
+    ("Angel Prid", "R00-02"),
+    ("Apprentice Witch Acidia", "R00-03"),
+    ("Little Witch Envy", "R00-04"),
+    ("Glico of Candy Land", "R00-05"),
+    ("Sexy Djinn Lacria", "R00-06"),
+    ("Princess Weste", "R00-07"),
+    ("Orihime Chii", "R01-01"),
+    ("Spring Spirit Naru", "R01-02"),
+    ("Mermaid Tia", "R01-03"),
+    ("Pirate Lia", "R01-04"),
+    ("Fairy Ficle", "R01-06"),
+    ("Automaton Aidi", "R01-07"),
+    ("Demon Lord Lucico", "R01-08"),
+    ("Summer Little Witch Envy", "R01-05"),
+    ("Halloween Little Devil Avarita", "R02-01"),
+    ("Vampire Ira", "R02-02"),
+    ("Glico of Wagashi Land", "R02-03"),
+    ("Fortune Teller Candid", "R02-04"),
+    ("Christmas Apprentice Acidia", "R02-05"),
+    ("Ice Queen Flores", "R02-06"),
+    ("Beloved Demon Lord Lucico", "R02-07"),
+    ("Little Demon Lord Lucico", "R00-08"),
+    ("Nurse Angel Prid", "R03-01"),
+    ("Mysterious Candid", "R03-02"),
+    ("Sexy Magician Lacria", "R03-03"),
+    ("Automaton Es", "R03-04"),
+    ("Archangel Mikako", "R03-05"),
+    ("Yomi", "R03-06"),
+    ("Ame", "R03-07"),
+    ("Ai's Shadow", "R03-08"),
+    ("RaV Ira", "R04-01"),
+    ("Weaver Star Chii", "R04-02"),
+    ("Small White Ficle", "R04-03"),
+    ("Easter Queen Weste", "R04-04"),
+    ("Phoenix Sole", "R04-05"),
+    ("Phoenix Luna", "R04-06"),
+];
+
+/// Otoca D'or's cards and tabs: printed, the dolls, the rivals.
 fn build_ncg() -> (Vec<Card>, Vec<Tab>) {
     let mut cards = printed();
     let mut tabs = vec![Tab { name: "Printed".into(), cards: (0..cards.len()).collect() }];
     let first = cards.len();
     cards.extend(DOLLS.iter().map(|&(id, name)| Card { kind: Kind::Doll(id), name: name.into(), info: "Doll card".into(), color: STAR_COLORS[id as usize % 8] }));
     tabs.push(Tab { name: "Dolls".into(), cards: (first..cards.len()).collect() });
+    let first = cards.len();
+    cards.extend(RIVALS.iter().zip(1u32..).map(|(&(name, code), id)| Card { kind: Kind::Rival(id), name: name.into(), info: format!("Rival card {code}"), color: STAR_COLORS[id as usize % 8] }));
+    tabs.push(Tab { name: "Rivals".into(), cards: (first..cards.len()).collect() });
     (cards, tabs)
 }
 
@@ -250,6 +297,7 @@ fn update(state: &mut State) {
             Kind::Printed(name) => std::fs::read_to_string(format!("{name}.qr")).ok().and_then(|s| kep_cards::unhex(&s)),
             Kind::Monster(m) => kep_cards::monster_card(m.code).map(|c| c.to_vec()),
             Kind::Doll(id) => crate::ncg::starter_card(*id),
+            Kind::Rival(id) => crate::ncg::rival_card(*id),
         };
         let text = match data {
             Some(data) => {
@@ -382,7 +430,7 @@ fn picture(state: &mut State, k: usize) -> Option<Arc<Picture>> {
             }
         },
         // (half size; a few kept: 0.76 MB each)
-        Kind::Doll(_) => None,
+        Kind::Doll(_) | Kind::Rival(_) => None,
         Kind::Monster(m) => {
             let p = crate::kep_art::card(m.code, state.cards[k].color, 0.5).map(Arc::new);
             if state.pictures.len() >= 12
@@ -602,6 +650,7 @@ fn detail(c: &mut Canvas, state: &mut State, a: (f32, f32), b: (f32, f32), s: f3
         Kind::Printed(_) => "As printed",
         Kind::Monster(_) => "A new card of this monster",
         Kind::Doll(_) => "A new doll in its first outfit",
+        Kind::Rival(_) => "Shown after the doll card: this rival to play against",
     };
     for line in c.wrap(note, w).into_iter().take(3) {
         c.write(x, y, look::FAINT, &line);
