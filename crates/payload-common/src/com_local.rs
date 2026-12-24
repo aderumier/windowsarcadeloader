@@ -618,6 +618,9 @@ unsafe fn hook_host(iid: *const GUID, object: P) {
     } else {
         return;
     };
+    if slot == 9 {
+        unsafe { keep_peer(object) };
+    }
     let entry = unsafe { (*(object as *const *mut usize)).add(slot) };
     if unsafe { entry.read() } == replacement {
         return;
@@ -685,4 +688,187 @@ unsafe extern "system" fn co_create_instance(clsid: *const GUID, outer: P, ctx: 
         }
     }
     hr
+}
+
+// ------------------------------------------------------------------------------------------
+// DirectPlay's sessions closed before the launcher ends the game
+// ------------------------------------------------------------------------------------------
+// A peer killed leaves its session without a word: the other cabinets notice only at
+// DirectPlay's keep-alive, some 30 s in which their race stands still (Wacky Races: the next
+// cabinet hosts only then). At the launcher's quit (`Message::Quit`) the peers alive are closed
+// first. They are kept from their creation to their last Release (the peer vtable's Release
+// slot), without a reference of their own; their Initialize's handler is wrapped so that none
+// of the game's code runs once it ends (Close calls it: hosting anew, saving, quitting).
+
+const CLSID_DIRECTPLAY8_PEER: u128 = 0x286f484d_375e_4458_a272_b138e2f80a6a;
+static ORIG_PEER_CO_CREATE: AtomicUsize = AtomicUsize::new(0);
+
+/// Linked, the DirectPlay 8 peers the game makes followed, wherever they come from (Wine's own
+/// dpnet too: the runtimes' DirectPlay above is native Windows' only).
+pub fn track_directplay_peers() {
+    // the switch read (not `link::linked`: its master looked for later, by the game's payload)
+    if std::env::var("WAL_LINK").is_ok_and(|v| v.trim() == "1") {
+        crate::late_hooks::hook("ole32.dll", "CoCreateInstance", peer_co_create as *const () as usize, &ORIG_PEER_CO_CREATE);
+    }
+}
+
+unsafe extern "system" fn peer_co_create(clsid: *const GUID, outer: P, ctx: u32, iid: *const GUID, out: *mut P) -> HRESULT {
+    let orig: CoCreateFn = unsafe { std::mem::transmute(ORIG_PEER_CO_CREATE.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(clsid, outer, ctx, iid, out) };
+    if hr < 0 || clsid.is_null() || out.is_null() || unsafe { (*out).is_null() } || !same_guid(unsafe { &*clsid }, CLSID_DIRECTPLAY8_PEER) {
+        return hr;
+    }
+    // the peer interface asked, or found from the object
+    let object = unsafe { *out };
+    if !iid.is_null() && same_guid(unsafe { &*iid }, IID_IDIRECTPLAY8_PEER) {
+        unsafe { keep_peer(object) };
+        return hr;
+    }
+    type QueryFn = unsafe extern "system" fn(P, *const GUID, *mut P) -> HRESULT;
+    let query: QueryFn = unsafe { std::mem::transmute((*(object as *const *const usize)).read()) };
+    let mut peer: P = std::ptr::null_mut();
+    if unsafe { query(object, &GUID::from_u128(IID_IDIRECTPLAY8_PEER), &mut peer) } >= 0 && !peer.is_null() {
+        unsafe { keep_peer(peer) };
+        // kept without a reference of its own
+        let release: RefFn = unsafe { std::mem::transmute((*(peer as *const *const usize)).add(PEER_RELEASE).read()) };
+        unsafe { release(peer) };
+    }
+    hr
+}
+
+/// IDirectPlay8Peer's vtable slots.
+const PEER_ADDREF: usize = 1;
+const PEER_RELEASE: usize = 2;
+const PEER_INITIALIZE: usize = 3;
+const PEER_CLOSE: usize = 24;
+
+static PEERS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+static ORIG_PEER_ADDREF: AtomicUsize = AtomicUsize::new(0);
+static ORIG_PEER_RELEASE: AtomicUsize = AtomicUsize::new(0);
+static ORIG_PEER_INITIALIZE: AtomicUsize = AtomicUsize::new(0);
+static ENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+type RefFn = unsafe extern "system" fn(P) -> u32;
+type HandlerFn = unsafe extern "system" fn(P, u32, P) -> HRESULT;
+type InitializeFn = unsafe extern "system" fn(P, P, Option<HandlerFn>, u32) -> HRESULT;
+
+/// A vtable slot replaced; its original kept in `orig` (once: the vtable is shared).
+unsafe fn patch_slot(object: P, slot: usize, orig: &AtomicUsize, replacement: usize) -> bool {
+    let entry = unsafe { (*(object as *const *mut usize)).add(slot) };
+    if unsafe { entry.read() } == replacement {
+        return true;
+    }
+    use windows_sys::Win32::System::Memory::{PAGE_READWRITE, VirtualProtect};
+    let mut old = 0;
+    if unsafe { VirtualProtect(entry.cast(), size_of::<usize>(), PAGE_READWRITE, &mut old) } == 0 {
+        return false;
+    }
+    unsafe {
+        orig.store(entry.read(), Ordering::Relaxed);
+        entry.write(replacement);
+        VirtualProtect(entry.cast(), size_of::<usize>(), old, &mut old);
+    }
+    true
+}
+
+/// A DirectPlay 8 peer the game made: kept, to be closed at the quit.
+unsafe fn keep_peer(peer: P) {
+    let mut peers = PEERS.lock().unwrap();
+    let hooked = unsafe {
+        patch_slot(peer, PEER_RELEASE, &ORIG_PEER_RELEASE, peer_release as *const () as usize)
+            && patch_slot(peer, PEER_INITIALIZE, &ORIG_PEER_INITIALIZE, peer_initialize as *const () as usize)
+    };
+    if !hooked {
+        log!("com: a DirectPlay peer not followed: its session not closed at the end");
+        return;
+    }
+    ORIG_PEER_ADDREF.store(unsafe { (*(peer as *const *const usize)).add(PEER_ADDREF).read() }, Ordering::Relaxed);
+    if !peers.contains(&(peer as usize)) {
+        peers.push(peer as usize);
+        log!("com: a DirectPlay peer followed: its session closed at the end");
+    }
+}
+
+unsafe extern "system" fn peer_release(this: P) -> u32 {
+    let addref: RefFn = unsafe { std::mem::transmute(ORIG_PEER_ADDREF.load(Ordering::Relaxed)) };
+    let release: RefFn = unsafe { std::mem::transmute(ORIG_PEER_RELEASE.load(Ordering::Relaxed)) };
+    let mut peers = PEERS.lock().unwrap();
+    let Some(at) = peers.iter().position(|&p| p == this as usize) else {
+        drop(peers);
+        return unsafe { release(this) };
+    };
+    // its count read without the last Release: that one made outside the lock, the peer no
+    // longer kept (never closed while it is destroyed)
+    unsafe { addref(this) };
+    if unsafe { release(this) } > 1 {
+        let left = unsafe { release(this) };
+        return left;
+    }
+    peers.swap_remove(at);
+    drop(peers);
+    unsafe { release(this) }
+}
+
+/// The game's message handler and context, wrapped.
+struct GameHandler {
+    context: P,
+    handler: HandlerFn,
+}
+
+unsafe extern "system" fn peer_handler(context: P, id: u32, message: P) -> HRESULT {
+    if ENDING.load(Ordering::Acquire) {
+        return 0; // DPN_OK: a received buffer given back at once
+    }
+    // the session's changes logged (DPN_MSGID_*): when the other cabinets come and go
+    let change = match id {
+        0xffff0007 => Some("a player joined"),
+        0xffff0009 => Some("a player left"),
+        0xffff000d => Some("the host migrated"),
+        0xffff0016 => Some("the session ended"),
+        _ => None,
+    };
+    if let Some(change) = change {
+        log!("com: DirectPlay: {change}");
+    }
+    let game = unsafe { &*(context as *const GameHandler) };
+    unsafe { (game.handler)(game.context, id, message) }
+}
+
+unsafe extern "system" fn peer_initialize(this: P, context: P, handler: Option<HandlerFn>, flags: u32) -> HRESULT {
+    let orig: InitializeFn = unsafe { std::mem::transmute(ORIG_PEER_INITIALIZE.load(Ordering::Relaxed)) };
+    let Some(handler) = handler else { return unsafe { orig(this, context, None, flags) } };
+    // never freed: a few bytes per Initialize
+    let game = Box::into_raw(Box::new(GameHandler { context, handler }));
+    unsafe { orig(this, game.cast(), Some(peer_handler), flags) }
+}
+
+/// The DirectPlay peers alive closed (the game about to be ended): on another thread, waited
+/// for 2 s at most (Close waits for the handlers running, which may wait for a lock of the
+/// game's held elsewhere).
+pub fn close_directplay() {
+    let peers: Vec<usize> = {
+        let peers = PEERS.lock().unwrap();
+        let addref = ORIG_PEER_ADDREF.load(Ordering::Relaxed);
+        if peers.is_empty() || addref == 0 {
+            return;
+        }
+        let addref: RefFn = unsafe { std::mem::transmute(addref) };
+        peers.iter().inspect(|&&p| unsafe { _ = addref(p as P) }).copied().collect()
+    };
+    ENDING.store(true, Ordering::Release);
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for peer in peers {
+            type CloseFn = unsafe extern "system" fn(P, u32) -> HRESULT;
+            let close: CloseFn = unsafe { std::mem::transmute((*(peer as *const *const usize)).add(PEER_CLOSE).read()) };
+            let hr = unsafe { close(peer as P, 0) };
+            log!("com: DirectPlay's session closed before the end ({hr:#x})");
+            let release: RefFn = unsafe { std::mem::transmute(ORIG_PEER_RELEASE.load(Ordering::Relaxed)) };
+            unsafe { release(peer as P) };
+        }
+        let _ = tx.send(());
+    });
+    if rx.recv_timeout(std::time::Duration::from_secs(2)).is_err() {
+        log!("com: DirectPlay's sessions not closed within 2 s");
+    }
 }

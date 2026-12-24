@@ -277,6 +277,10 @@ pub enum Message {
     /// value, sent on change; the launcher's network outputs pass it on (MAMEHooker,
     /// BackForceFeeder).
     Named { name: String, value: i32 },
+    /// Launcher -> game: the game is about to be ended (its exit asked): what must be told
+    /// before it goes (DirectPlay's sessions closed, the other cabinets told at once). Game ->
+    /// launcher: done, it can be ended now.
+    Quit,
 }
 
 /// The touch points a [`Message::Touch`] carries at most.
@@ -288,6 +292,7 @@ const KIND_OUTPUT: u8 = 3;
 const KIND_RELAUNCH: u8 = 4;
 const KIND_TOUCH: u8 = 5;
 const KIND_NAMED: u8 = 6;
+const KIND_QUIT: u8 = 7;
 
 impl Message {
     pub fn encode(&self) -> Vec<u8> {
@@ -311,6 +316,7 @@ impl Message {
                 p.extend_from_slice(name.as_bytes());
                 (KIND_NAMED, p)
             }
+            Message::Quit => (KIND_QUIT, Vec::new()),
         };
         let mut out = Vec::with_capacity(4 + payload.len());
         out.push(kind);
@@ -341,6 +347,7 @@ impl Message {
                 value: i32::from_le_bytes(payload[0..4].try_into().unwrap()),
                 name: String::from_utf8_lossy(&payload[4..]).into_owned(),
             }),
+            KIND_QUIT => Some(Message::Quit),
             _ => None,
         }
     }
@@ -378,6 +385,7 @@ mod tests {
             Message::Hello { version: VERSION, name: "nesica".into() },
             Message::Input(frame),
             Message::Output(Output { player: 1, id: 7, value: -5 }),
+            Message::Quit,
             Message::Relaunch { args: "-skiplogos -s levels\\metro\\metro.map 3 7".into() },
             Message::Touch(vec![(0, 65535), (32768, 100)]),
             Message::Touch(vec![]),

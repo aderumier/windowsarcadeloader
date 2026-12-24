@@ -24,7 +24,13 @@ pub struct Host<'a> {
     /// The game started again at its request ([`wal_protocol::Message::Relaunch`]) with these
     /// words; `None`: the request is not followed (the game's end is its end).
     pub relaunch: Option<Box<dyn Fn(&str) -> Result<Child> + 'a>>,
+    /// The payload told before the game is ended ([`wal_protocol::Message::Quit`], answered
+    /// within [`QUIT_WAIT`]): its DirectPlay sessions closed.
+    pub quit_first: bool,
 }
+
+/// How long the payload's answer to [`wal_protocol::Message::Quit`] is waited for.
+const QUIT_WAIT: Duration = Duration::from_millis(2500);
 
 /// What the session drives the game with.
 pub struct Session<'a, 'p> {
@@ -54,6 +60,8 @@ pub fn drive(s: Session, host: &Host, mut child: Child) -> Result<ExitStatus> {
     let mut killing = false;
     // when the exit was asked, until the game's process group is killed itself
     let mut kill_asked: Option<Instant> = None;
+    // the payload told first, its answer waited for (`Host::quit_first`)
+    let mut quit_asked: Option<Instant> = None;
     let mut last_check = Instant::now();
     let status = loop {
         hub.poll(Duration::from_millis(4));
@@ -106,6 +114,20 @@ pub fn drive(s: Session, host: &Host, mut child: Child) -> Result<ExitStatus> {
             if let Some(n) = net_outputs {
                 n.stopping();
             }
+            if host.quit_first && server.ask_quit() {
+                quit_asked = Some(Instant::now());
+            } else {
+                kill_asked = Some(Instant::now());
+                (host.stop)(&child);
+            }
+        }
+        if let Some(t) = quit_asked
+            && (server.quit_done() || t.elapsed() > QUIT_WAIT)
+        {
+            if !server.quit_done() {
+                eprintln!("launcher: the payload did not answer the quit in time");
+            }
+            quit_asked = None;
             kill_asked = Some(Instant::now());
             (host.stop)(&child);
         }

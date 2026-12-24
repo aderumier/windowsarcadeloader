@@ -308,6 +308,7 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
         kill: Box::new(|child| kill_tree(child, "-KILL")),
         adopt: Box::new(|_| {}),
         relaunch: None,
+        quit_first: false,
     };
     let s = session::Session {
         opts,

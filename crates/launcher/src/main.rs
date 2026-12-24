@@ -1262,6 +1262,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
             }
             Ok(cmd.spawn()?)
         })),
+        quit_first: true,
     };
     let s = session::Session {
         opts,

@@ -343,6 +343,7 @@ pub fn start(name: &'static str) {
             vmr_position::init();
             // after dshow: its CoCreateInstance hook chained under this one
             com_local::init();
+            com_local::track_directplay_peers();
             dsound_speakers::init();
             // native Windows: raw ICMP sockets (AVS's router ping) without administrator rights
             icmp::install_avs();
@@ -438,6 +439,14 @@ fn read_loop(stream: &mut TcpStream) {
             }
             Message::Hello { version, name } => log!("launcher hello: {name} v{version}"),
             Message::Touch(points) => *TOUCHES.lock().unwrap() = points,
+            // the launcher ends the game: what must be told first, then the answer
+            Message::Quit => {
+                log!("launcher: the game is ended");
+                com_local::close_directplay();
+                if let Some(stream) = WRITER.lock().unwrap().as_mut() {
+                    let _ = stream.write_all(&Message::Quit.encode());
+                }
+            }
             Message::Output(_) | Message::Relaunch { .. } | Message::Named { .. } => {}
         }
     }
