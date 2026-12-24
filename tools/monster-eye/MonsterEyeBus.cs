@@ -80,7 +80,7 @@ public static partial class MonsterEyeRebuild
         Func<Writer, Writer> aabb = w => w.Float((float)((min[0] + max[0]) / 2)).Float((float)((min[1] + max[1]) / 2)).Float((float)((min[2] + max[2]) / 2))
             .Float((float)((max[0] - min[0]) / 2)).Float((float)((max[1] - min[1]) / 2)).Float((float)((max[2] - min[2]) / 2));
         // Mesh (4.6), as SkinnedMeshBytes without bind poses, bones or skin
-        var m = new Writer().Str(name).Int(1).Int(0).Int(tris.Count * 2).Int(0).Int(0).Int(verts.Count);
+        var m = new Writer().Str(name).Int(1).Int(0).Int(tris.Count).Int(0).Int(0).Int(verts.Count);
         aabb(m);
         m.Int(0).Int(0).Int(0).Int(0);
         m.Int(0);

@@ -1,22 +1,32 @@
 # Monster Eye 5D: the heroes' faces (MonsterEyeFaces.cs; docs/IMPLEMENTATION.md, Monster Eye 5D, *The heroes*).
-# The face meshes and Betty's and Bruce's textures are lost (encrypted sharedassets2): the heads
+# The face meshes and the face textures but Jack's atlas are lost (encrypted sharedassets2): the heads
 # are made over the face rigs, their textures from frames of a cabinet video (MONSTEREYE_VIDEO).
 # Local unit: the eyes' distance; x to the character's left, y up, z forward, 0 between the eyes.
 # hero	key	fields
 #   rig	<scene> <face renderer object> <its mesh path id> <body object> [centre=x,y,z]
 #	[radii=side,up,down,front,back] [ear=angle,height,out] [glasses=eyes|up] [glassesup=height]
+#	[sigma=radians: the markers' reach] [nosetip=] [nosebridge=] [nosewidth=] [socket=] [lid=] [brow=] [cheek=] [lips=]: the features' sizes
+#	[lipcolour=r,g,b,strength] [hairline=front,side,back heights] [hairlocks=] [caplift=] [lens=half width,half height,thickness] [hatshape=cowboy]
+#	[submeshes=<n>: the renderer's materials, the head on the first]
 #	[eyeball=part of the eyelids' depth] [smooth=<markers>: left out of the head's shape (the eyelids: no sockets without eyeballs)]
 #   uv	atlas size=<px> [wide=<n>: the texture n atlases wide, the atlas at its left] [hole=x,y,half width,half height] [ball=x,y,radius] [ear=x,y,px per unit]
 #	<marker>=px,py and @<angle>,<height>=px,py: the atlas' pixels of the head's places
-#   uv	cell [range=angle from,to,height from,to]: the sheet's face cell, painted by the photo rows
+#   uv	cell [wide=2: the sheet at the texture's right (Jack)] [range=angle from,to,height from,to]: the sheet's face cell, painted by the photo rows
 #   photo	<time s> <marker>=x,y... (the frame's pixels) [weight=] [mirror=] [levels=lo,hi,gamma]
 #	[gain=r,g,b] [sat=] [mask=x0,y0,x1,y1;...] [area=|angle|,height from,to] [match=0..1: its skin to the sheet's]
+#	[flat=0..1: its light evened out] [contrast=: the skin's, the darks kept] [soft=px: the masks' edges]
 video	duration	3513.17	the cabinet video the photo rows are of (1920x1080, 60 fps)
-Jack	rig	level20	JackFace:jntBipHeadPoint	156	Jack_body	hairline=0.5,-0.3,-1.9
-Jack	uv	atlas	size=2048	wide=2	mirror=12	hole=130,240,58,20	ball=352,70,80	ear=370,350,170	LfEye=130,240	FMarker6=12,215	FMarker7=60,200	FMarker8=105,192	FMarker9=175,205	FMarker2=140,125	FMarker16=12,262	NoseTop=12,325	FMarker22=28,345	FMarker23=48,335	FMarker17=50,272	FMarker18=190,300	FMarker24=115,335	FMarker31=150,405	FMarker28=12,362	FMarker30=95,385	FMarker29=60,372	FMarker35=12,380	FMarker38=72,396	FMarker41=12,410	FMarker45=12,445	FMarker48=12,490	FMarker49=60,485	FMarker51=265,475	@1.9,-0.45=370,350	@0,2.0=12,100	@1.2,1.9=150,110	@1.9,1.2=300,200	@2.6,0.5=440,260	@3.1,0=455,320	@0,-2.9=12,590	@1.2,-2.8=230,585	@2.2,-2.0=400,520
-Betty	rig	level20	BettyFace:jntBipHeadPoint	160	Betty_body	glasses=up	smooth=FMarker10,FMarker11,FMarker12,FMarker13,FMarker14,FMarker18,FMarker15,FMarker17,FMarker19,FMarker24,FMarker20,FMarker23	hairline=1.05,-0.9,-2.2
+Jack	rig	level20	JackFace:jntBipHeadPoint	156	Jack_body	hairline=0.6,-0.3,-1.9	hairlocks=0.06	nosetip=0.75	nosewidth=0.17	brow=0.04	lips=0.06	socket=0.1	lid=0.08	lipcolour=168,98,84,0.35
+Jack	uv	cell	wide=2	range=-1.5,1.5,-2.5,1.7
+Jack	photo	1701	RtEye=880.5,304.4	LfEye=959.6,303.2	NoseTop=921,353	FMarker28=923,366.6	FMarker6=919,290	FMarker32=896.7,393	FMarker38=955.6,387.6	FMarker35=926,384.8	FMarker41=927,406	FMarker48=928,442	levels=42,245,1.15	flat=0.8	sat=0.7	soft=14	contrast=0.95	mask=982,268,1110,430;960,388,1110,440;908,170,944,284;850,170,1000,276;800,170,863,440	area=0.62,-2.0,0.5	mirror=0.4
+Betty	rig	level20	BettyFace:jntBipHeadPoint	160	Betty_body	glasses=up	smooth=FMarker10,FMarker11,FMarker12,FMarker13,FMarker14,FMarker18,FMarker15,FMarker17,FMarker19,FMarker24,FMarker20,FMarker23	hairline=1.35,-0.7,-2.2	hairlocks=0.06	socket=0.05	lid=0.06	nosetip=0.42	nosebridge=0.25	nosewidth=0.19	brow=0.01	lips=0.06	cheek=0.02	lipcolour=176,92,84,0.7
 Betty	uv	cell	range=-1.5,1.5,-2.5,1.7
-Betty	photo	268.5	LfEye=668,497	RtEye=467,503	FMarker6=565,468	FMarker3=437,472	FMarker9=708,462	NoseTop=575,605	FMarker21=550,620	FMarker22=602,618	FMarker35=577,664	FMarker41=578,688	FMarker32=522,678	FMarker38=638,675	FMarker48=578,755	levels=15,245,0.9	gain=1.05,0.96,0.97	sat=1.0	mask=380,370,500,405;535,280,575,320;520,478,548,508;385,590,415,720;425,525,478,720;672,520,720,720	area=0.72,-2.4,1.1	mirror=0.3
-Bruce	rig	level94	BruceFace:jntBipHeadPoint	151	Bruce_Body	glasses=eyes	cap=1	hairline=0.75,-0.7,-1.9	hairthickness=0.05	hairlocks=0.1	hat=0.85,2.9,1.65,0.6	hatcurl=0.7
+Betty	photo	1716	RtEye=836.8,160.8	LfEye=1019.8,154.8	NoseTop=938.8,270.6	FMarker28=938.8,290.4	FMarker6=938.8,111.6	FMarker32=884.8,344.4	FMarker38=992.8,336.6	FMarker35=938.8,331.8	FMarker41=938.8,381.6	FMarker48=932.8,426.6	levels=8,250,1	flat=0.8	sat=0.8	soft=14	mask=700,0,790,480;1068,0,1180,480	area=0.66,-0.85,0.3	mirror=0.3	contrast=1
+Betty	photo	276	weight=0.04	RtEye=1403.5,481.5	LfEye=1495.4,481.5	NoseTop=1442.9,546	FMarker28=1444,556.5	FMarker6=1439,457.9	FMarker4=1394,456	FMarker8=1486,457.9	FMarker32=1425,577.9	FMarker38=1495,576	FMarker35=1450,574	FMarker41=1452,595.5	FMarker48=1452,628	levels=8,250,1.1	sat=0.8	flat=0.8	mask=1518,330,1630,630;1480,330,1560,440;1330,330,1379,630;1330,330,1630,392;1418,566,1502,606	area=0.8,-2.2,1.2	mirror=0.4	contrast=1
+Betty	photo	2656.5	weight=0.0015	RtEye=980.8,504	LfEye=1027.8,509.6	NoseTop=1002.4,532.6	FMarker28=1002.8,538.2	FMarker6=1005.4,493	FMarker32=983,552	FMarker38=1016,553.4	FMarker35=999.8,550.4	FMarker41=998.6,561.8	FMarker48=996,584.8	levels=8,250,0.95	gain=1.05,1.33,1.38	sat=0.9	area=0.55,-1.7,-0.8	mirror=0.5
+Bruce	rig	level94	BruceFace:jntBipHeadPoint	151	Bruce_Body	glasses=eyes	cap=1	hairline=0.75,-0.7,-1.9	hairthickness=0.05	hairlocks=0.1	hat=0.5,3.3,1.68,0.6	hatshape=cowboy	hatcurl=1.25	lens=0.5,0.2,0.05
 Bruce	uv	cell	range=-1.5,1.5,-2.7,1.6
-Bruce	photo	277	LfEye=925,410	RtEye=856,407	FMarker6=891,397	NoseTop=887,438	FMarker35=887,454	FMarker41=887,476	FMarker32=853,460	FMarker38=922,458	FMarker48=887,510	levels=10,245,1.15	sat=1.05	area=0.8,-2.6,0.55
+Bruce	photo	2649.5	RtEye=740.2,374.6	LfEye=826.3,401.3	NoseTop=772,434	FMarker6=787.3,373	FMarker35=762,453	FMarker41=755.8,473	FMarker32=724,450	FMarker38=800,474.8	FMarker48=751,537	levels=8,250,1.0	sat=0.95	area=0.95,-2.7,0.5	mirror=0.3	flat=1	contrast=0.6
+Doctor	rig	level127	DoctorFace:faceRoot	26	doctor_up	submeshes=2	smooth=FMarker10,FMarker11,FMarker12,FMarker13,FMarker14,FMarker18,FMarker15,FMarker17,FMarker19,FMarker24,FMarker20,FMarker23	hairline=1.35,-0.6,-2.2	hairlocks=0.06	socket=0.085	lid=0.08	nosetip=0.82	nosewidth=0.14	brow=0.01	lips=0.085	cheek=0.06
+Doctor	uv	cell	range=-1.5,1.5,-2.5,1.7
+Doctor	photo	2654	mirror=0.7	LfEye=946.7,372.3	RtEye=859.3,379.3	FMarker6=916.7,361.7	NoseTop=926.7,430	FMarker28=916.7,445	FMarker35=920,458.3	FMarker32=881.7,471.7	FMarker38=931.7,461.7	FMarker48=908.3,521.7	levels=15,255,1.25	sat=0.8	flat=1	contrast=0.8	mask=929,366,990,416;690,150,838,560	area=0.7,-2.3,1.4

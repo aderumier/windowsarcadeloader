@@ -774,9 +774,13 @@ public static partial class MonsterEyeRebuild
             foreach (var c in group)
             {
                 long id = long.Parse(c[1]);
+                if (PartialsDir == null && c[3].StartsWith("mended:"))
+                    continue;
                 file.Objects.RemoveAll(o => o.PathId == id);
                 var data = c[3].StartsWith("copy:")
                     ? ScaledClip(folder, c[3].Substring(5), c[2], c.Length > 4 ? c[4] : "")
+                    : c[3].StartsWith("mended:") ? MendedClip(group.Key, id, long.Parse(c[3].Substring(7)), c[2], c.Length > 4 ? c[4] : "")
+                    : c[3].Contains(" && ") ? PathClips(file, c[2], c[3], c.Length > 4 ? c[4] : "")
                     : PathClip(file, c[2], c[3], c.Length > 4 ? c[4] : "");
                 file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = AnimationClipClass, ClassId = AnimationClipClass, Data = data });
             }
@@ -784,6 +788,89 @@ public static partial class MonsterEyeRebuild
             Replace(path, p => File.WriteAllBytes(p, file.Write()));
             Console.WriteLine("{0}: {1} path clips", group.Key, group.Count());
         }
+    }
+
+    /// Path clip keys joined by " && " (each its own "on:<child path>|"): one clip moving several
+    /// children, the events the first's (Cut01's blocks falling one after the other).
+    static byte[] PathClips(SerializedFile file, string name, string keys, string events)
+    {
+        int head = 4 + (System.Text.Encoding.UTF8.GetByteCount(name) + 3) / 4 * 4;
+        byte[] data = null;
+        foreach (string k in keys.Split(new[] { " && " }, StringSplitOptions.None))
+        {
+            var d = PathClip(file, name, k, data == null ? events : "").Skip(head).ToArray();
+            data = data == null ? d : AddCurves(data, d);
+        }
+        return new Writer().Str(name).Raw(data).Bytes();
+    }
+
+    /// A clip of a partial decode with some blocks unknown (`mended:<path id>`): that readable
+    /// clip of the same file animates the same rig, its curves (their order and paths) tell
+    /// where the unknown ones lie. The keys not known are held at the curve's nearest known one,
+    /// the other clip's first key without any; the events are the clip's own.
+    static byte[] MendedClip(string file, long id, long siblingId, string name, string events)
+    {
+        if (events.Trim().Length > 0)
+            throw new InvalidDataException(name + ": a mended clip keeps its own events");
+        Func<int, int, bool> known, whole;
+        byte[] d = PartialObject(file, id, out known), s = PartialObject(file, siblingId, out whole);
+        if (d == null || s == null)
+            throw new InvalidDataException(file + ":" + id + ": not in the partial decode (build.sh's partials folder)");
+        var widths = new[] { 13, 0, 10, 10 };   // rotations, compressed rotations, positions, scales
+        Func<int, int> pad = n => (n + 3) / 4 * 4;
+        int at = 4 + pad(BitConverter.ToInt32(d, 0)) + 8, from = 4 + pad(BitConverter.ToInt32(s, 0)) + 8, held = 0, keys = 0;
+        foreach (int w in widths)
+        {
+            int key = w * 4, theirCount = BitConverter.ToInt32(s, from);
+            var theirs = new int[theirCount];   // where each of the other clip's curves starts
+            from += 4;
+            for (int c = 0; c < theirCount && w > 0; c++)
+            {
+                theirs[c] = from;
+                from += 4 + BitConverter.ToInt32(s, from) * key + 8;
+                from += 4 + pad(BitConverter.ToInt32(s, from));
+            }
+            int count = known(at, 4) ? BitConverter.ToInt32(d, at) : theirCount;
+            if (w == 0 && (count != 0 || theirCount != 0))
+                throw new InvalidDataException(file + ":" + id + ": compressed rotation curves");
+            Array.Copy(BitConverter.GetBytes(count), 0, d, at, 4);
+            at += 4;
+            for (int c = 0; c < count; c++)
+            {
+                if (known(at, 4)) keys = BitConverter.ToInt32(d, at);
+                Array.Copy(BitConverter.GetBytes(keys), 0, d, at, 4);
+                int tail = at + 4 + keys * key, path = known(tail + 8, 4) ? 4 + pad(BitConverter.ToInt32(d, tail + 8)) : 0;
+                var good = Enumerable.Range(0, keys).Where(k => known(at + 4 + k * key, key)).ToArray();
+                if (good.Length < keys || path == 0 || !known(tail, 8 + path))
+                {
+                    if (c >= theirCount)
+                        throw new InvalidDataException(string.Format("{0}:{1}: curve {2} lost, not in {3}", file, id, c, siblingId));
+                    int of = theirs[c], theirKeys = BitConverter.ToInt32(s, of), theirTail = of + 4 + theirKeys * key;
+                    int theirPath = 4 + pad(BitConverter.ToInt32(s, theirTail + 8));
+                    if (path == 0 || !known(tail, 8 + path)) { path = theirPath; Array.Copy(s, theirTail, d, tail, 8 + path); }
+                    if (!d.Skip(tail + 8).Take(path).SequenceEqual(s.Skip(theirTail + 8).Take(theirPath)))
+                        throw new InvalidDataException(string.Format("{0}:{1}: curve {2} is not {3}'s", file, id, c, siblingId));
+                    held++;
+                    float first = BitConverter.ToSingle(s, of + 4), step = BitConverter.ToSingle(s, of + 4 + key) - first;
+                    for (int k = 0; k < keys; k++)
+                    {
+                        int o = at + 4 + k * key;
+                        if (known(o, key)) continue;
+                        if (good.Length > 0) Array.Copy(d, at + 4 + good.OrderBy(g => Math.Abs(g - k)).First() * key, d, o, key);
+                        else Array.Copy(s, of + 4, d, o, key);
+                        Array.Copy(BitConverter.GetBytes(first + k * step), 0, d, o, 4);
+                        int slopes = w == 13 ? 20 : 16;
+                        Array.Clear(d, o + slopes, key - slopes);
+                    }
+                }
+                at = tail + 8 + path;
+            }
+        }
+        for (int o = at; o < d.Length; o += 4)
+            if (!known(o, Math.Min(4, d.Length - o)))
+                throw new InvalidDataException(file + ":" + id + ": lost after its curves");
+        Console.WriteLine("{0} ({1}:{2}): {3} curves with lost keys held", name, file, id, held);
+        return new Writer().Str(name).Raw(d.Skip(4 + pad(BitConverter.ToInt32(d, 0))).ToArray()).Bytes();
     }
 
     /// A readable object's bytes: `spec` is `<file>:<path id>*<scale>`; the scale parsed out.
@@ -808,6 +895,19 @@ public static partial class MonsterEyeRebuild
     {
         if (events.Trim().Length > 0)
             throw new InvalidDataException(name + ": a copied clip keeps its source's events");
+        // "^<bone>=x,y,z,w" at the end, repeated: that bone (the last part of its path) held at
+        // this local rotation (Cut13's boss: its hands planted on the two roofs, its head and jaw)
+        var held = new Dictionary<string, float[]>();
+        int caret = spec.IndexOf('^');
+        if (caret >= 0)
+        {
+            foreach (var h in spec.Substring(caret + 1).Split('^'))
+            {
+                var kv = h.Split('=');
+                held.Add(kv[0].Trim(), Floats(kv[1]));
+            }
+            spec = spec.Substring(0, caret);
+        }
         // "-<path>" after the spec: that object's curves dropped (Cut10's helicopter clip spins
         // the rotors but also holds the body bone where Cut10's copy stands)
         // "+<path clip keys>" at the end: that path clip's curves added, the copy's own looped
@@ -846,11 +946,42 @@ public static partial class MonsterEyeRebuild
             p += 8; str();
         }
         var data = copy.Skip(body).ToArray();
+        if (held.Count > 0)
+            data = HoldBones(data, held, name);
         if (place != null)
             data = PlaceRoot(data, "@Root", place);
         if (extra != null)
             data = AddCurves(data, PathClip(null, name, extra, "").Skip(4 + (System.Text.Encoding.UTF8.GetByteCount(name) + 3) / 4 * 4).ToArray());
         return new Writer().Str(name).Raw(data).Bytes();
+    }
+
+    /// Some bones' rotation curves made constant (two keys over the curve's own time).
+    static byte[] HoldBones(byte[] d, Dictionary<string, float[]> held, string name)
+    {
+        List<byte[]> rots, poss;
+        int rest;
+        ClipCurves(d, out rots, out poss, out rest);
+        var left = new HashSet<string>(held.Keys);
+        for (int i = 0; i < rots.Count; i++)
+        {
+            string path = CurvePath(rots[i], 13), bone = path.Substring(path.LastIndexOf('/') + 1);
+            float[] q;
+            if (!held.TryGetValue(bone, out q))
+                continue;
+            left.Remove(bone);
+            int keys = BitConverter.ToInt32(rots[i], 0);
+            var w = new Writer().Int(2);
+            foreach (float t in new[] { BitConverter.ToSingle(rots[i], 4), CurveEnd(rots[i], 13) })
+            {
+                w.Float(t);
+                foreach (float v in q) w.Float(v);
+                for (int z = 0; z < 8; z++) w.Float(0);
+            }
+            rots[i] = w.Raw(rots[i].Skip(4 + keys * 52).ToArray()).Bytes();
+        }
+        if (left.Count > 0)
+            throw new InvalidDataException(name + ": no rotation curve of " + string.Join(", ", left));
+        return JoinClip(d, rots, poss, rest);
     }
 
     /// The curve lists of a clip's data (after its name): rotation curves (13 floats a key) and
@@ -1804,6 +1935,14 @@ public static partial class MonsterEyeRebuild
         var toRenderer = Inverse(rendererWorld);
         Func<string, int> find = w => names.FindIndex(n => n.Equals(w.Trim(), StringComparison.OrdinalIgnoreCase) || n.EndsWith(w, StringComparison.OrdinalIgnoreCase));
         int head = find(" Head"), pelvis = find(" Pelvis"), neck = find(" Neck"), spine = find(" Spine");
+        string bodyPart = opt.ContainsKey("part") ? opt["part"] : null;
+        if (bodyPart == "down")
+        {
+            // `part=down`: the legs' own mesh (the Doctor's doctor_down: no head bone)
+            var legs = new MeshLists();
+            LoftBody(rig, opt["shape"], false, legs, uv => uv, bodyPart);
+            return SkinnedMeshBytes(folder, name, bones, worlds, rendererWorld, legs.V, legs.N, legs.UV, legs.BI, legs.BW, legs.T, objectName + " " + scene, 1);
+        }
         if (head < 0 || pelvis < 0)
             throw new InvalidDataException(objectName + ": no head or pelvis bone");
         // the height: pelvis to head is about 0.62 of it
@@ -1878,7 +2017,7 @@ public static partial class MonsterEyeRebuild
         var walk = new Stack<long>();
         if (opt.ContainsKey("shape"))
             // `shape=<hero>`: the lofted body of hero-bodies.tsv (MonsterEyeHeroes.cs)
-            LoftBody(rig, opt["shape"], arms, new MeshLists { V = verts, N = normals, UV = uvs, T = tris, BI = skinIndex, BW = skinWeight }, sheetUv);
+            LoftBody(rig, opt["shape"], arms, new MeshLists { V = verts, N = normals, UV = uvs, T = tris, BI = skinIndex, BW = skinWeight }, sheetUv, bodyPart);
         else
             walk.Push(bones[pelvis]);
         while (walk.Count > 0)
@@ -2133,7 +2272,7 @@ public static partial class MonsterEyeRebuild
 
     /// A skinned mesh (4.6) from world-space vertices, bind poses from the bones' world matrices.
     static byte[] SkinnedMeshBytes(string folder, string name, List<long> bones, List<double[]> worlds, double[] rendererWorld,
-        List<double[]> verts, List<double[]> normals, List<float[]> uvs, List<int[]> skinIndex, List<float[]> skinWeight, List<int> tris, string what, double height)
+        List<double[]> verts, List<double[]> normals, List<float[]> uvs, List<int[]> skinIndex, List<float[]> skinWeight, List<int> tris, string what, double height, int subMeshes = 1)
     {
         if (verts.Count > 65535)
             throw new InvalidDataException(name + ": too many vertices");
@@ -2154,8 +2293,11 @@ public static partial class MonsterEyeRebuild
 
         // Mesh (4.6): name, sub-meshes, blend shapes, bind poses, bone name hashes, root bone hash,
         // compression and keep flags, index buffer, skin, vertex data, compressed mesh, AABB, usage
-        var m = new Writer().Str(name).Int(1).Int(0).Int(tris.Count * 2).Int(0).Int(0).Int(verts.Count);
+        // `subMeshes`: the renderer's other materials get an empty triangle each (Unity draws the
+        // last sub-mesh again with a material past the sub-meshes)
+        var m = new Writer().Str(name).Int(subMeshes).Int(0).Int(tris.Count).Int(0).Int(0).Int(verts.Count);
         aabb(m);
+        for (int i = 1; i < subMeshes; i++) { m.Int(tris.Count * 2 + 6 * (i - 1)).Int(3).Int(0).Int(0).Int(verts.Count); aabb(m); }
         m.Int(0).Int(0).Int(0).Int(0);
         m.Int(bind.Count);
         foreach (var b in bind) foreach (double e in b) m.Float((float)e);
@@ -2163,8 +2305,9 @@ public static partial class MonsterEyeRebuild
         foreach (var b in bones) m.UInt(0);
         m.UInt(0);
         m.Raw(new byte[] { 0, 0, 1, 1, 1 }).Align();
-        m.Int(tris.Count * 2);
+        m.Int(tris.Count * 2 + 6 * (subMeshes - 1));
         foreach (int t in tris) m.Raw(BitConverter.GetBytes((ushort)t));
+        m.Raw(new byte[6 * (subMeshes - 1)]);
         m.Align();
         m.Int(verts.Count);
         for (int i = 0; i < verts.Count; i++)
@@ -2240,6 +2383,8 @@ public static partial class MonsterEyeRebuild
             return HeroTexture(folder, name, standIn.Substring(5));
         if (standIn.StartsWith("strands:"))
             return StrandTexture(name, standIn.Substring(8));
+        if (standIn.StartsWith("parts:"))
+            return PartsTexture(folder, name, standIn.Substring(6));
         if (standIn.StartsWith("uv:"))
             return UvTexture(name, standIn.Substring(3));
         if (standIn.StartsWith("leaves:"))
@@ -2988,6 +3133,8 @@ public static partial class MonsterEyeRebuild
         }
         if (args.Length == 4 && args[0] == "--faces")
             return FacePreviews(args[1], args[2], args[3]);
+        if (args.Length == 4 && args[0] == "--heroes")
+            return HeroPreviews(args[1], args[2], args[3]);
         if (args.Length == 4 && args[0] == "--face")
             return DumpFace(args[1], args[2], args[3]);
         if (args.Length == 5 && args[0] == "--bones")

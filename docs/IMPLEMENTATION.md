@@ -8670,8 +8670,8 @@ is not on the image. The playable copy is rebuilt from what is readable:
   - *The heroes* (lost, rebuilt: `lost-objects.tsv` sharedassets2 rows, `BodyMesh()`,
     `HairMesh()`, `MonsterEyeHeroes.cs`, data in `hero-bodies.tsv`): Jack, Betty and Bruce's
     body, face and hair meshes, their materials and every texture but Jack_Diffuse are in
-    encrypted sharedassets2 (no partial decode); the Doctor (Stage 5's ending) is whole in
-    encrypted sharedassets103. Their skeletons, face rigs (`<name>Face:` markers, eyes, nose)
+    encrypted sharedassets2 (no partial decode); the Doctor's (Stage 5's ending) in
+    encrypted sharedassets103 (see *The Doctor*). Their skeletons, face rigs (`<name>Face:` markers, eyes, nose)
     and 250 animation clips are readable in the levels, so the stand-ins move with the scenes.
     The only readable copies: Jack_Diffuse (2048, sharedassets61) and Stage 3's punch QTE first
     person arms (sharedassets61: Jack's left arm with its sleeve, watch and glove, on
@@ -8692,7 +8692,7 @@ is not on the image. The playable copy is rebuilt from what is readable:
     collar, neck, face cells) from the `colours` row and the cabinet video: Jack's white shirt,
     pinstriped dark vest with buttons and pockets, the bag strap across, belt, dark trousers,
     boots and gloves (his texture 4096x2048: Jack_Diffuse decoded on the left for the grafted
-    arm and his face, `wide=1`, `hero-faces.tsv` `wide=2`); Betty's plum ribbed camisole with a
+    arm, his painted sheet with his face on the right, `wide=1`, `hero-faces.tsv` `wide=2`); Betty's plum ribbed camisole with a
     lace top edge and straps, dark shorts, knee boots; Bruce's yellow shirt open on the chest
     with a palm print, camo cargo shorts, sandals, his straw hat woven (`hat=1`). Hair is strand
     cards (`hair` row: `style=swept` Jack, `ponytail` Betty with her three hair chains,
@@ -8702,20 +8702,20 @@ is not on the image. The playable copy is rebuilt from what is readable:
     stand-in shader (`shaded:179:...`, Cull Off); Bruce's short hair stays on his head mesh.
     The faces (`face:<hero>` rows, `MonsterEyeFaces.cs`, data in `hero-faces.tsv`) are head
     meshes made from each face rig: a cranium bent through the rig's 51 markers, nose, eyes and
-    jaw at rest (radial basis on directions; `smooth=` leaves markers out of the shape: Betty's
-    eyelid and cheek markers dug creases without the lost mesh), skinned to the markers and the
-    jaw, so the game's own face clips move the mouth, the brows and the blinks; eyeballs under
-    the eye joints, ears, Betty's sunglasses up on her head (`glasses=up`) and Bruce's on his
-    eyes (on `jntSunGlassRoot`), Bruce's hat and short hair on the head mesh. Jack's face is
-    his readable atlas (a thin plate spline from the landmarks in `hero-faces.tsv`). Betty's
-    and Bruce's faces are painted at build time from frames of a cabinet video (`photo` rows:
+    jaw at rest (a wide radial basis on directions, `sigma=`; `smooth=` leaves markers out of the
+    shape), with the features modelled over it (`Face.Detail()`: the nose's ridge, tip and wings,
+    sockets, lids, brows, cheekbones, lips, chin, placed by the markers; `nosetip=`, `nosebridge=`,
+    `nosewidth=`, `socket=`, `lid=`, `brow=`, `cheek=`, `lips=`), skinned to the markers and the
+    jaw, so the game's own face clips move the mouth, the brows and the blinks; ears, Betty's sunglasses up on her head (`glasses=up`) and Bruce's on his
+    eyes (on `jntSunGlassRoot`), Bruce's hat and short hair on the head mesh. Jack's
+    readable atlas (`uv atlas`, half a face, its lost mesh's UVs) stretched on this head: no longer
+    used. All four faces are painted at build time from frames of a cabinet video (`photo` rows:
     time, landmarks, levels, masks), never stored in the repo: `MONSTEREYE_VIDEO=/path/me2.mp4
     tools/monster-eye/build.sh <game> <partials>` (ffmpeg and ffprobe; the video's duration
     must match the `video duration` row). Each frame's affine camera is fitted on its landmarks
     (plus a spline residual), each face texel takes the frames' colours by how squarely they
     saw it, and the mirror side for what they did not. The painted cells (512x512, the `uv
-    cell range=` of the head they cover) are kept in the game folder as `faces/Betty-512.png`
-    and `faces/Bruce-512.png`, which later builds read without the video; without either,
+    cell range=` of the head they cover) are kept in the game folder as `faces/<hero>-512.png`, which later builds read without the video; without either,
     their face cells are plain skin. `mono MonsterEyeRebuild.exe --faces <game> <tools folder>
     <out>` writes the head meshes as OBJ and the painted cells as PPM, `--face <game> <tools
     folder> <hero>` lists the face markers and their UVs, `--bones <game> <scene> <object>
@@ -8723,8 +8723,20 @@ is not on the image. The playable copy is rebuilt from what is readable:
     texture as PPM. Their cutscene guns (JackGun, BettyGun: children of the hero roots, placed
     by the clips) lost their meshes (sharedassets2 161, 162: no row, so no gun in any hand) and
     material (45, invisible): the meshes are the readable QTE copies of sharedassets61 (17, 18,
-    same names), the material `lit:123@0.55` (GUN_03). Not rebuilt: the real body meshes,
-    Jack's backpack, the Doctor.
+    same names), the material `lit:123@0.55` (GUN_03), its texture painted part by part on the readable mesh's
+    UVs (`parts:<file>:<mesh>:<base>;<|x|>,<y>,<z>=<colour>[,glow]`, `PartsTexture()`: the brown
+    barrel, the light fin, the six blue glass balls). Not rebuilt: the real body meshes.
+    `mono MonsterEyeRebuild.exe --heroes <game> <tools folder> <out>` writes only the heroes' meshes
+    and textures, without a build.
+  - *The heroes' look after the video* (second version): Jack's fold-down collar (`collar points=
+    open= deep= stand= width=`), sling bag (`bag`), shaggy near black fringe (`fringeend=`, `shag=`,
+    `taper=`), his face from the frame at 1701 s; Betty's eyes and nose from 1716 s (Stage 4-1's
+    opening, the closest shot of her; its crying brows and mouth left out by `area=`), the rest from
+    276 s, her lips tinted (`lipcolour=`); Bruce's cowboy hat (`hatshape=cowboy`), loose rolled
+    sleeves, chest hair, palm trees. The photos' own light is evened out (`flat=`, `contrast=`), the
+    masks' edges soft (`soft=`). Still unlike the original: the faces' and heads' shapes (Betty's
+    softer, Bruce's beard low), a seam at Betty's shoulders, her thigh strap on both legs.
+    Stage 4-1's opening is the scene to compare: the video's shots one for one.
   - *Recovered objects* (rebuild, `recovered-objects.tsv`, `build.sh`'s partials folder): a
     separate analysis of the disk image (no key: a dictionary of observed 16-byte blocks)
     made partial decodes of 25 encrypted asset files, each with a mask of its known blocks.
@@ -9176,7 +9188,8 @@ is not on the image. The playable copy is rebuilt from what is readable:
       09's first clips.
     - sharedassets2: Jack, Betty and Bruce's models, faces and hair (textured mannequins stand
       in, see *The heroes*), their materials and textures, 7 effect textures (dots stand in).
-    - sharedassets103: the Doctor's model, materials and textures (Stage 5's ending: invisible).
+    - sharedassets103: the Doctor's model, materials and textures (Stage 5's ending: a stand-in, see
+      *The Doctor*).
     - sharedassets101 (partial), 103, 104: the Camaro's body, interior and tyre meshes (Chinatown's
       DB9 stands in, see *Stage 5's car and city textures*).
     - sharedassets37 (partial): the flying fish's death burst and broken model (prefabs 68, 58:
@@ -9282,7 +9295,8 @@ is not on the image. The playable copy is rebuilt from what is readable:
     (`_SetGamePlaySpeed` at 6.48, 19.5, 31.5, 35, 44.33 s, the bullet time of
     `cut09_atk03_claw_slowmotion` at 28.67 s), in clip time (a slow-down slows the clips).
     The fighters' and helicopter's paths (sharedassets109:15-21) are not rebuilt.
-    Cut13 (its second part, on the parking tower's block, video 39:52-41:30): its nine camera
+    Cut13 (its second part, on the parking tower's block, video 39:52-41:30; its fight redone, see
+    *Cut13's fight, second version*): its nine camera
     clips (sharedassets113:25-33) and boss paths (34-36, 47) were lost, so the cut ended after
     `cam5_13-1`. The rebuilt clips follow the cut's own trigger state machine
     (`CameraChangePathTriggerAction`, `CombatPathSwitchPathTriggerAction`): `cam5_13-2`
@@ -9333,7 +9347,45 @@ is not on the image. The playable copy is rebuilt from what is readable:
     with no wall in between (at a fixed 1.7 m under the camera, the mice on the stairs came out
     of the walls and ran in the air).
     The helicopter's path (sharedassets107:2, started at 49 s on the roof) flies it in from 90 m to hover ahead of the camera for Cut08's boarding.
-    *Stage 5's opening cutscenes* (Cut01, Cut03): eight of Cut01's nine camera shots (sharedassets101:49-57, the drive into the city: the street from above, the three heroes in the car, debris, the street after the QTE) and six of Cut03's seven (sharedassets103:53-58) were lost, so the stage opened on the QTE alone and Cut03 cut straight to the garage. Cut01's are rebuilt as short camera moves framed on the cabinet video (34:14-34:51). Cut03 (video2 37:46-38:01) lost every clip of what moves in it too, and its triggers (`Cut03-0-1` .. `Cut03-4`, each on a camera shot's start) say which clip each plays: the car (`Camarocut3`: 72, 63, 79, 85, 90), the 300X boss (84, 78, 61, 89), the helicopter (71, 82), the doctor and the heroes. The car drives down the street at the readable `cam5_03-0-1`'s 25 m/s (that camera rides ahead of it looking back), slows to 8 and passes the parking tower on its left (x -62, the clearest line of the street's rubble; its body bone `bady` moved). The six shots follow the video: beside the helicopter (the doctor's close-up inside it has no readable pose), from a rooftop as it crosses toward the tower, low behind the car, the boss's head over the street, the car with the boss looming behind, high behind the car. The boss is Cut04's 150X idle twice the size placed beside the street (`copy:...*2@x,y,z,yaw` turns and moves a copied clip's `@Root`), 16 m lower in the shot that frames it with the car. The helicopter's clips are Cut10's rotor loop without its body bone plus a flight on Bone001 (`copy:...+<path keys>` adds a path clip's curves to a copy, looping the copy's own over its length). The heroes have no readable seated pose: their clips move them out of sight rather than leave them standing in their bind pose.
+    *Stage 5's opening cutscenes* (Cut01, Cut03): eight of Cut01's nine camera shots (sharedassets101:49-57, the drive into the city: the street from above, the three heroes in the car, debris, the street after the QTE) and six of Cut03's seven (sharedassets103:53-58) were lost, so the stage opened on the QTE alone and Cut03 cut straight to the garage. Cut01's are described below (*Stage 5's drive into the city*). Cut03 (video2 37:46-38:01) lost every clip of what moves in it too, and its triggers (`Cut03-0-1` .. `Cut03-4`, each on a camera shot's start) say which clip each plays: the car (`Camarocut3`: 72, 63, 79, 85, 90), the 300X boss (84, 78, 61, 89), the helicopter (71, 82), the doctor and the heroes. The car drives down the street at the readable `cam5_03-0-1`'s 25 m/s (that camera rides ahead of it looking back), slows to 8 and passes the parking tower on its left (x -62, the clearest line of the street's rubble; its body bone `bady` moved). The six shots follow the video: beside the helicopter (the doctor's close-up inside it has no readable pose), from a rooftop as it crosses toward the tower, low behind the car, the boss's head over the street, the car with the boss looming behind, high behind the car. The boss is Cut04's 150X idle twice the size placed beside the street (`copy:...*2@x,y,z,yaw` turns and moves a copied clip's `@Root`), 16 m lower in the shot that frames it with the car. The helicopter's clips are Cut10's rotor loop without its body bone plus a flight on Bone001 (`copy:...+<path keys>` adds a path clip's curves to a copy, looping the copy's own over its length). The heroes have no readable seated pose: their clips move them out of sight rather than leave them standing in their bind pose.
+  - *Stage 5's drive into the city* (Cut01, `lost-clips.tsv` sharedassets101 rows, cabinet video 2
+    36:15-36:53): the partial decode of sharedassets101 keeps parts of the lost camera clips. Shot
+    1-1 (49) is the original's: its rotation, its positions to 2.1 s (the steady 14.6 m/s carried on)
+    and its events; 1-2 (50) its rotation, start, speed and events; 1-3 (51) its rotation (its place
+    from the video); 1-4, 1-6, 1-7, 1-8 (53, 55, 56, 57) their lengths and events, framed on the
+    video. The clip names are one off the path ids (55 is `1-6`). The cut's smoke effects
+    (`Ef_Smoke_03_C1-6_*`, `C1-7_*`) give where the car is after the QTE: x 200 to 100 of the z 800
+    street, driving to Cut02's start. The heroes' and the car's clips are lost, but the scene's own
+    pose seats the three in the car: each shot moves the four roots together (`@0,0,0,1`: a path
+    with its rotation given). The falling blocks are the scene's (`on:<child>|` rows; several
+    children in one clip are joined by ` && `, `PathClips()`); the boss behind is Cut04's attack
+    at twice the size.
+  - *Clips mended from a partial decode* (`mended:<path id>` rows, `MendedClip()`): a clip with some
+    unknown 16-byte blocks is walked along a whole sibling of the same rig; a lost key holds the
+    nearest known one (or the sibling's first), so only a few still bones lose detail. Stage 5's
+    Bruce in Cut06 (106:6) and the ending's Doctor and Bruce (118:34, 39, 60, 71, 75, 76).
+  - *Cut13's fight, second version*: the boss holds the block from behind, hands on its two side
+    roofs (`copy:` clips with the front legs, neck and jaw held by `^<bone>=`), the head turned to the
+    helicopter. Its paths 34 and 36 repeat their attacks for ten minutes: a path that switched to
+    itself at its end stopped there (no more rings, the camera looped for ever and the stage never
+    ended). A headless run now reaches the finale and the score.
+  - *The Doctor* (sharedassets103: 26 face, 35 `doctor_up`, 39 `doctor_down`, 42 hair, materials 3
+    and 4): Stage 5's ending played round an invisible person. She is made as the heroes are
+    (`shape=Doctor`): the body and the legs are two meshes (`part=up`, `part=down`), the open lab
+    coat's skirt hangs on its own bones (hero-bodies.tsv `coat` row, `Xtra01`-`03`), the hair falls
+    from a middle part round the face (`style=parted`, on `Xtra04`, `05`), the face is painted from
+    the video's frame at 2654 s (MONSTEREYE_VIDEO; her glasses are in the picture). Her face
+    renderer has two materials: the mesh needs its second sub-mesh (`submeshes=2`), Unity draws the
+    last sub-mesh again with a material past them (the hair's strands over her face).
+  - *The characters' unlit side* (`surface-fill`, `surface-cutout-fill`): with the sun behind them the
+    heroes were black (Cut15-18: ambient 0.2, one directional light), softly lit on the cabinet:
+    their materials' stand-in shader adds a small emission.
+  - *The generated meshes' index count*: `StaticMeshBytes()` and `SkinnedMeshBytes()` wrote the index
+    buffer's size in bytes as the sub-mesh's `indexCount` (twice the indices: the GPU read past the
+    buffer) in every mesh made here: heroes, buses, helicopter, walls, slabs.
+  - *Cut04's slabs*: the car park's lost BrokenwallF and BrickwallA stood in by BrokenwallC, whose
+    chunk is off its pivot: 5-9 m blocks across the view; now BrokenwallA, as D, E, H (`:x90`).
+  - *Cut07's helicopter* hovers side on, its nose to the left, as in the video (it faced the camera).
   - *Stage 1-1's scorpion boss* (cuts 21, 24-25, 26, 30, 31, 32, 33, 34): its 85 body clips
     (the Animation of `model/ScorpionBoss`, level123 and every cut's copy: sharedassets11:74-102,
     sharedassets16:101-161) were lost, the boss frozen in its bind pose. The medium scorpion's

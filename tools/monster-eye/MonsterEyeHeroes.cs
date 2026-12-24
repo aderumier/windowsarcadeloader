@@ -10,7 +10,7 @@ using System.Linq;
 public static partial class MonsterEyeRebuild
 {
     /// MONSTEREYE_PREVIEW=<folder>: the hero meshes (world OBJ) and textures (PPM) written there too.
-    static readonly string HeroPreview = Environment.GetEnvironmentVariable("MONSTEREYE_PREVIEW");
+    static string HeroPreview = Environment.GetEnvironmentVariable("MONSTEREYE_PREVIEW");
 
     static int DumpFace(string game, string tools, string hero)
     {
@@ -37,6 +37,25 @@ public static partial class MonsterEyeRebuild
     }
 
     /// hero-bodies.tsv rows of a hero and key, as `name=value` fields.
+    /// --heroes: the heroes' meshes (OBJ, world space) and textures (PPM) of lost-objects.tsv into
+    /// a folder, from a built game folder, without building it.
+    static int HeroPreviews(string game, string tools, string output)
+    {
+        ToolDir = tools; DataDir = Path.Combine(game, "MonsterEye_Data"); HeroPreview = output;
+        Directory.CreateDirectory(output);
+        foreach (var c in File.ReadAllLines(Path.Combine(tools, "lost-objects.tsv")).Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('\t')).Where(c => c.Length > 4))
+        {
+            var at = c[3].Split(':');
+            if (c[2] == "texture" && at[0] == "hero") HeroTexture(DataDir, c[4], c[3].Substring(5));
+            else if (c[2] == "texture" && at[0] == "strands") StrandTexture(c[4], c[3].Substring(8));
+            else if (c[2] == "texture" && at[0] == "parts") PartsTexture(DataDir, c[4], c[3].Substring(6));
+            else if (c[2] == "mesh" && at[0] == "body") BodyMesh(DataDir, at[1], at[2], long.Parse(c[1]), c[4], at.Skip(3).ToArray());
+            else if (c[2] == "mesh" && at[0] == "face") FaceMesh(DataDir, at[1], long.Parse(c[1]), c[4]);
+            else if (c[2] == "mesh" && at[0] == "hair") HairMesh(DataDir, at[1], at[2], at[3], long.Parse(c[1]), c[4], at.Length > 4 && at[4].StartsWith("face=") ? at[4].Substring(5) : null);
+        }
+        return 0;
+    }
+
     static Dictionary<string, string> BodyRow(string hero, string key)
     {
         string path = Path.Combine(ToolDir, "hero-bodies.tsv");
@@ -70,7 +89,8 @@ public static partial class MonsterEyeRebuild
     /// The lists of a skinned mesh in the making (world space).
     sealed class MeshLists
     {
-        public List<double[]> V, N; public List<float[]> UV; public List<int> T; public List<int[]> BI; public List<float[]> BW;
+        public List<double[]> V = new List<double[]>(), N = new List<double[]>(); public List<float[]> UV = new List<float[]>();
+        public List<int> T = new List<int>(); public List<int[]> BI = new List<int[]>(); public List<float[]> BW = new List<float[]>();
         public int Add(double[] p, float[] uv, int[] bi, float[] bw)
         {
             V.Add(p); N.Add(new double[3]); UV.Add(uv); BI.Add(bi); BW.Add(bw);
@@ -257,7 +277,8 @@ public static partial class MonsterEyeRebuild
     /// wide as the upper arms' joints), the neck, tubes along the legs to shoes and, without a
     /// readable arm, along the arms to hands with fingers; each ring skinned to the bones around
     /// it, blended over the joints. UVs on the painted sheet's regions (`uvMap` moves them).
-    static void LoftBody(Rig rig, string hero, bool readableArms, MeshLists m, Func<float[], float[]> uvMap)
+    /// `part`: `down` the legs and shoes only, `up` all but them (the Doctor's two meshes).
+    static void LoftBody(Rig rig, string hero, bool readableArms, MeshLists m, Func<float[], float[]> uvMap, string part = null)
     {
         int firstVertex = m.V.Count, firstTri = m.T.Count;
         var prof = BodyProfile.Get(hero);
@@ -332,6 +353,9 @@ public static partial class MonsterEyeRebuild
             }
             return new[] { w * ex(x) * U, (y > 0 ? f : b) * ex(y) * U };
         };
+        int torsoFrom = m.V.Count, torsoTo = m.V.Count;
+        if (part != "down")
+        {
         var rings = new List<Ring>();
         const int torsoRings = 44, torsoSides = 56;
         for (int i = 0; i <= torsoRings; i++)
@@ -382,6 +406,53 @@ public static partial class MonsterEyeRebuild
             ws.Add(new KeyValuePair<int, double>(B(hipLat > 0 ? thL : thR), 0.5 * hip));
             int[] bi; float[] bw; SkinOf(ws, out bi, out bw); m.BI[v] = bi; m.BW[v] = bw;
         }
+        torsoTo = m.V.Count;
+        }
+        // a piece of cloth over the torso: `at` (u, v 0..1) gives its place on the torso (s along,
+        // angle round) and how far off its surface, outward and up (U); outside and lining, each
+        // vertex skinned as the torso's nearest
+        Action<int, int, Func<double, double, double[]>, Func<double, double, double[]>> patch = (nu, nv, at, sheet) =>
+        {
+            double[] dir;
+            var pts = new List<double[]>(); var uvs = new List<float[]>(); var skins = new List<int>();
+            for (int i = 0; i <= nv; i++)
+                for (int j = 0; j <= nu; j++)
+                {
+                    double u = (double)j / nu, v = (double)i / nv;
+                    var q = at(u, v); double s = Math.Max(0, Math.Min(1, q[0]));
+                    var c = AlongPolyline(line, s, out dir);
+                    var leftSh = Norm(Perp(Sub(P(uaL), P(uaR)), dir));
+                    double turn = Smooth((s - sHip) / (sSh - sHip));
+                    var left = Norm(Perp(Add(Scale(leftHip, 1 - turn), Scale(leftSh, turn)), dir)); var front = Norm(Cross(dir, left));
+                    var o = section(s, q[1]);
+                    var on = Add(c, Add(Scale(left, o[0]), Scale(front, o[1])));
+                    var outward = Norm(Add(Scale(left, o[0]), Scale(front, o[1])));
+                    var p = Add(on, Add(Scale(outward, q[2] * U), Scale(up, q[3] * U)));
+                    pts.Add(p);
+                    var t = sheet(u, v); uvs.Add(uvMap(RegionUv("collar", t[0], t[1])));
+                    int near = torsoFrom; double best = double.MaxValue;
+                    for (int k = torsoFrom; k < torsoTo; k++) { double d = Len(Sub(m.V[k], on)); if (d < best) { best = d; near = k; } }
+                    skins.Add(near);
+                }
+            foreach (bool inner in new[] { false, true })
+            {
+                int f0 = m.V.Count;
+                for (int k = 0; k < pts.Count; k++)
+                {
+                    int i = k / (nu + 1), j = k % (nu + 1);
+                    var du = Sub(pts[i * (nu + 1) + Math.Min(nu, j + 1)], pts[i * (nu + 1) + Math.Max(0, j - 1)]);
+                    var dv = Sub(pts[Math.Min(nv, i + 1) * (nu + 1) + j], pts[Math.Max(0, i - 1) * (nu + 1) + j]);
+                    var n = Norm(Cross(du, dv));
+                    m.Add(inner ? Sub(pts[k], Scale(n, 0.004 * U)) : pts[k], uvs[k], m.BI[skins[k]], m.BW[skins[k]]);
+                }
+                for (int i = 0; i < nv; i++)
+                    for (int j = 0; j < nu; j++)
+                    {
+                        int a0 = f0 + i * (nu + 1) + j, a1 = a0 + 1, b0 = a0 + nu + 1, b1 = b0 + 1;
+                        m.T.AddRange(inner ? new[] { a0, b0, a1, a1, b0, b1 } : new[] { a0, a1, b0, a1, b1, b0 });
+                    }
+            }
+        };
         // a tube along a chain of joints: radii at its joints (and the segments' middles)
         Action<List<double[]>, List<int>, double[], string, double[], double, bool, bool, double[]> chain = (pts, owner, radii, region, ref0, flatten, capS, capE, flatAxis) =>
         {
@@ -430,13 +501,14 @@ public static partial class MonsterEyeRebuild
         };
         Func<int, int, double[]> extend = (from, to) => Add(P(to), Scale(Sub(P(to), P(from)), 0.0));
         // the neck: from the shoulders' top into the head
+        if (part != "down")
         {
             var top = Add(P(head), Scale(Norm(Sub(P(head), P(neck))), 0.06 * U));
             var start = Sub(P(neck), Scale(up, 0.06 * U));
             chain(new List<double[]> { start, P(neck), top }, new List<int> { neck, head }, new[] { prof.Neck * 1.15, prof.Neck * 1.05, prof.Neck, prof.Neck * 0.95, prof.Neck * 0.9 }, "neck", frontHip, 1, false, true, null);
         }
         // the legs: hip, knee, ankle, then the shoe from the heel to the toe
-        foreach (string side in new[] { "L", "R" })
+        foreach (string side in part == "up" ? new string[0] : new[] { "L", "R" })
         {
             int th = find(" " + side + " Thigh"), calf = find(" " + side + " Calf"), foot = find(" " + side + " Foot"), toe = find(" " + side + " Toe0");
             if (th < 0 || calf < 0 || foot < 0) continue;
@@ -455,7 +527,7 @@ public static partial class MonsterEyeRebuild
             chain(new List<double[]> { heel, mid, ball, tip }, new List<int> { foot, foot, toeB }, new[] { 0.055, 0.062, 0.064, 0.062, 0.058, 0.05, 0.03 }, "shoe", shin, 0.62, true, true, shin);
         }
         // the arms (without a readable one): shoulder, elbow, wrist, then the hand
-        foreach (string side in new[] { "L", "R" })
+        foreach (string side in part == "down" ? new string[0] : new[] { "L", "R" })
         {
             int ua = find(" " + side + " UpperArm"), fa = find(" " + side + " Forearm"), hand = find(" " + side + " Hand");
             if (ua < 0 || fa < 0 || hand < 0) continue;
@@ -463,12 +535,26 @@ public static partial class MonsterEyeRebuild
             if (readableArms)
             {
                 // the sleeve's or skin's top over the shoulder, to where the readable arm begins
-                var stubEnd = Add(P(ua), Scale(Sub(P(fa), P(ua)), 0.3));
-                chain(new List<double[]> { Sub(P(ua), Scale(outward, 0.02 * U)), P(ua), stubEnd }, new List<int> { ua, ua }, new[] { prof.Arm[0] * 0.75, prof.Arm[0] * 0.9, prof.Arm[0] * 0.95, prof.Arm[0] * 0.95, prof.Arm[0] * 0.95 }, "arm", frontHip, 1, true, false, null);
+                var stubEnd = Add(P(ua), Scale(Sub(P(fa), P(ua)), 0.29));
+                // from inside the torso's shoulder (toward the neck, the collar bone's), no ball on the shoulder
+                int cl = find(" " + side + " Clavicle"); if (cl < 0) cl = ua;
+                var inside = Sub(Lerp3(P(ua), P(neck), 0.4), Scale(up, 0.045 * U));
+                double r0 = prof.Arm[0];
+                chain(new List<double[]> { inside, P(ua), stubEnd }, new List<int> { cl, ua }, new[] { r0 * 0.5, r0 * 0.68, r0 * 0.8, r0 * 0.87, r0 * 0.88, r0 * 0.84, r0 * 0.74, r0 * 0.58, r0 * 0.35 }, "arm", frontHip, 1, true, true, null);
                 continue;
             }
             var start = Sub(P(ua), Scale(outward, 0.05 * U));
             chain(new List<double[]> { start, P(ua), P(fa), P(hand) }, new List<int> { ua, ua, fa }, new[] { prof.Arm[0] * 0.8, prof.Arm[0] * 0.95, prof.Arm[0], prof.Arm[1], prof.Arm[2], prof.Arm[3], prof.Arm[4] }, "arm", frontHip, 1, true, false, null);
+            // a loose rolled sleeve over the upper arm (limbs `sleeve=<end>,<looser>`: Bruce's), its
+            // turned up cuff; painted as the collar
+            var sl = RowNums(BodyRow(hero, "limbs"), "sleeve", null);
+            if (sl != null)
+            {
+                Func<double, double[]> on = t => Add(P(ua), Scale(Sub(P(fa), P(ua)), t));
+                double r = prof.Arm[0] * sl[1];
+                chain(new List<double[]> { start, on(sl[0] * 0.5), on(sl[0]) }, new List<int> { ua, ua }, new[] { r * 0.85, r * 0.97, r, r, r * 0.97 }, "collar", frontHip, 1, true, true, null);
+                chain(new List<double[]> { on(sl[0] - 0.2), on(sl[0] - 0.08), on(sl[0] + 0.02) }, new List<int> { ua, ua }, new[] { r * 1.05, r * 1.1, r * 1.1, r * 1.1, r * 1.06 }, "collar", frontHip, 1, true, true, null);
+            }
             // the palm: the wrist to the knuckles (the fingers' first joints), flat
             var fingers = Enumerable.Range(0, 5).Select(k => find(" " + side + " Finger" + k)).ToList();
             var knuckles = fingers.Skip(1).Where(k => k >= 0).Select(P).ToList();
@@ -495,7 +581,42 @@ public static partial class MonsterEyeRebuild
         }
         // Jack's collar: a white band round the neck's foot, open at the front
         var collar = BodyRow(hero, "collar");
-        if (collar.Count > 0)
+        if (collar.ContainsKey("points") && part != "down")
+        {
+            // a fold-down collar (`points=` the length of its points, `open=` the angle between
+            // them, `deep=` how far down the open neck its ends sit, `stand=` its height, `width=`)
+            double open = RowNum(collar, "open", 0.5), points = RowNum(collar, "points", 0.14), deep = RowNum(collar, "deep", 0.1),
+                stand = RowNum(collar, "stand", 0.05), wide = RowNum(collar, "width", 0.02);
+            patch(48, 9, (u, v) =>
+            {
+                double q = 2 * u - 1, a = Math.Abs(q), end = Smooth((a - 0.72) / 0.28), tip = Math.Pow(Smooth((a - 0.6) / 0.4), 2);
+                double s0 = 0.998 - deep * end;
+                double ph = Math.PI + q * (Math.PI - open);
+                if (v < 0.3) { double t = v / 0.3; return new[] { s0, ph, 0.002 + 0.006 * t, stand * t * (1 - 0.6 * end) }; }
+                else
+                {
+                    double t = (v - 0.3) / 0.7;
+                    // the leaf falls outward onto the shoulders and the chest, its points away from the opening
+                    double away = q > 0 ? -1 : 1;
+                    return new[] { s0 - t * (wide + (points + 0.03) * tip), ph + away * t * 0.35 * end, 0.008 + 0.016 * Math.Sin(Math.PI * Math.Min(1, t * 1.15)) + 0.006 * t, stand * (1 - 0.6 * end) * (1 - t * t) };
+                }
+            }, (u, v) => new[] { (2 * u - 1) * Math.PI * 0.98, 0.45 * v });
+        }
+        // a sling bag on the back (Jack's), from his right shoulder, where its strap comes, down to
+        // the left: `w=` half widths (radians) and `thick=` along it
+        var bag = BodyRow(hero, "bag");
+        if (bag.Count > 0 && part != "down")
+        {
+            double[] bw_ = RowNums(bag, "w", new[] { 0.25, 0.7, 0.8 }), th = RowNums(bag, "thick", new[] { 0.05, 0.15, 0.17 }), along = RowNums(bag, "s", new[] { 0.95, 0.3 }), at = RowNums(bag, "at", new[] { 0.75, -0.3 });
+            patch(28, 32, (u, v) =>
+            {
+                double b = 2 * u - 1, w = Curve(new[] { 0, 0.5, 1 }, bw_, v), h = Curve(new[] { 0, 0.5, 1 }, th, v);
+                double round = Math.Pow(1 - Math.Pow(Math.Abs(b), 5), 0.6) * Math.Pow(1 - Math.Pow(Math.Abs(2 * v - 1), 9), 0.6);
+                double corner = 1 - 0.25 * Math.Pow(Math.Abs(2 * v - 1), 6);
+                return new[] { Lerp(along[0], along[1], v), Math.PI + Lerp(at[0], at[1], v) + b * w * corner, -0.012 + (h + 0.012) * round, 0 };
+            }, (u, v) => new[] { (2 * u - 1) * Math.PI * 0.98, 0.52 + 0.47 * v });
+        }
+        if (collar.Count > 0 && !collar.ContainsKey("points") && part != "down")
         {
             double cr = RowNum(collar, "r", 0.11), ch = RowNum(collar, "height", 0.07), open = RowNum(collar, "open", 0.6);
             var c0 = Sub(P(neck), Scale(up, 0.035 * U)); var c1 = Add(c0, Scale(up, ch * U));
@@ -531,6 +652,54 @@ public static partial class MonsterEyeRebuild
                         int a0 = f0 + i * (sides + 1) + j, a1 = a0 + 1, b0 = a0 + sides + 1, b1 = b0 + 1;
                         var mid = Scale(Add(rr[i].C, rr[i + 1].C), 0.5);
                         // the inner layer seen from inside: wound from a point far out
+                        var from = inner ? Add(mid, Scale(Sub(m.V[a0], mid), 50)) : mid;
+                        Wind(m.V, m.T, a0, b0, a1, from); Wind(m.V, m.T, a1, b0, b1, from);
+                    }
+            }
+        }
+        // an open coat's skirt (the Doctor's): sections from the waist down (`y=` heights over the
+        // pelvis, `w=`, `f=`, `b=` half width, front and back depth, `open=` the front's half
+        // angle), outside and lining, each vertex held by the coat's bones (`bones=` their name's
+        // part) near it, by the pelvis at the waist
+        var coat = BodyRow(hero, "coat");
+        if (coat.Count > 0 && part != "down")
+        {
+            double[] cy = RowNums(coat, "y", null), cw = RowNums(coat, "w", null), cf = RowNums(coat, "f", null), cb = RowNums(coat, "b", null);
+            double open = RowNum(coat, "open", 0.4), backShift = RowNum(coat, "z", 0);
+            var tails = Enumerable.Range(0, names.Count).Where(i => names[i].Contains(coat["bones"]) && Dot(Sub(rig.Position(bones[i]), P(pelvis)), up) < 0.15 * U
+                && Math.Abs(Dot(Sub(rig.Position(bones[i]), P(pelvis)), leftHip)) < 0.5 * U).ToList();
+            var tailAt = tails.Select(i => rig.Position(bones[i])).ToList();
+            double yTop = cy[0], yBottom = cy[cy.Length - 1];
+            var keysUp = cy.Reverse().ToArray();
+            const int rows = 16, sides = 48;
+            foreach (bool inner in new[] { false, true })
+            {
+                int f0 = m.V.Count;
+                for (int i = 0; i <= rows; i++)
+                {
+                    double y = Lerp(yTop, yBottom, (double)i / rows);
+                    double w = Curve(keysUp, cw.Reverse().ToArray(), y), f = Curve(keysUp, cf.Reverse().ToArray(), y), b = Curve(keysUp, cb.Reverse().ToArray(), y);
+                    var c = Add(P(pelvis), Add(Scale(up, y * U), Scale(frontHip, backShift * U)));
+                    for (int j = 0; j <= sides; j++)
+                    {
+                        double ph = open + (2 * Math.PI - 2 * open) * j / sides, x = Math.Sin(ph), z = Math.Cos(ph);
+                        // light folds toward the hem
+                        double fold = 1 + 0.03 * Math.Sin(ph * 9) * i / rows - (inner ? 0.02 : 0);
+                        var p = Add(c, Add(Scale(leftHip, w * ex(x) * U * fold), Scale(frontHip, (z > 0 ? f : b) * ex(z) * U * fold)));
+                        var ws = new List<KeyValuePair<int, double>>();
+                        for (int k = 0; k < tails.Count; k++) ws.Add(new KeyValuePair<int, double>(tails[k], Math.Exp(-Math.Pow(Len(Sub(p, tailAt[k])) / (0.15 * U), 2)) + 1e-9));
+                        double sum = ws.Sum(q => q.Value), hold = Smooth((y + 0.03) / Math.Max(0.02, yTop + 0.03));
+                        ws = ws.Select(q => new KeyValuePair<int, double>(q.Key, q.Value / sum * (1 - hold))).OrderByDescending(q => q.Value).Take(3).ToList();
+                        ws.Add(new KeyValuePair<int, double>(pelvisBone, hold));
+                        int[] bi; float[] bw; SkinOf(ws, out bi, out bw);
+                        m.Add(p, uvMap(RegionUv("collar", ph > Math.PI ? ph - 2 * Math.PI : ph, (double)i / rows)), bi, bw);
+                    }
+                }
+                for (int i = 0; i < rows; i++)
+                    for (int j = 0; j < sides; j++)
+                    {
+                        int a0 = f0 + i * (sides + 1) + j, a1 = a0 + 1, b0 = a0 + sides + 1, b1 = b0 + 1;
+                        var mid = Add(P(pelvis), Scale(up, Lerp(yTop, yBottom, (i + 0.5) / rows) * U));
                         var from = inner ? Add(mid, Scale(Sub(m.V[a0], mid), 50)) : mid;
                         Wind(m.V, m.T, a0, b0, a1, from); Wind(m.V, m.T, a1, b0, b1, from);
                     }
@@ -689,6 +858,7 @@ public static partial class MonsterEyeRebuild
     }
 
     static double[] Mix(double[] a, double[] b, double t) { return new[] { Lerp(a[0], b[0], t), Lerp(a[1], b[1], t), Lerp(a[2], b[2], t) }; }
+    static double[] Lerp3(double[] a, double[] b, double t) { return Add(a, Scale(Sub(b, a), t)); }
     static double[] Shade(double[] a, double k) { return new[] { a[0] * k, a[1] * k, a[2] * k }; }
 
     /// The distance from a point to a segment (2D).
@@ -767,7 +937,20 @@ public static partial class MonsterEyeRebuild
         if (hero == "Jack")
         {
             var shirt = Shade(C("shirt", "DCDCE6"), 0.9 + 0.12 * fbm(ph * 3, t * 5, 21) - 0.06 * Math.Pow(Math.Max(0, Math.Sin(ph * 5 + t * 9)), 6));
-            if (region == "collar") return Shade(C("shirt", "DCDCE6"), 0.95 + 0.05 * t);
+            if (region == "collar" && t < 0.5)
+                return Shade(C("shirt", "DCDCE6"), (t < 0.14 ? 0.7 : t > 0.43 || a > 2.98 ? 0.84 : 1) * (0.94 + 0.1 * fbm(ph * 4, t * 9, 22)));
+            if (region == "collar")
+            {
+                // the bag: blue canvas, a flap over a pocket, dark webbing at its sides, orange pulls
+                double bx = ph / Math.PI, by = (t - 0.52) / 0.47;
+                var canvas = Shade(C("bag", "3A56A8"), 0.86 + 0.22 * fbm(bx * 5, by * 8, 24) + 0.05 * Math.Sin(bx * 260) * Math.Sin(by * 260));
+                if (Math.Abs(bx - 0.62) < 0.07 || by < 0.05) return C("webbing", "14151C");
+                if (Math.Abs(by - 0.52) < 0.008 || Math.Abs(by - 0.86) < 0.008) return Shade(canvas, 0.5);
+                if (Math.Abs(by - 0.545) < 0.004 || Math.Abs(bx + 0.72) < 0.012) return Shade(canvas, 1.5);
+                if (Math.Abs(bx - 0.36) < 0.025 && by > 0.18 && by < 0.27) return C("pull", "C08A4A");
+                if (by > 0.6 && by < 0.8 && Math.Abs(bx + 0.1) < 0.36) return Shade(canvas, Math.Abs(by - 0.6) < 0.01 || Math.Abs(by - 0.8) < 0.01 || Math.Abs(Math.Abs(bx + 0.1) - 0.36) < 0.02 ? 0.55 : 1.12);
+                return canvas;
+            }
             if (region == "arm") return shirt;
             if (region == "hand") return C("glove", "1C1C1E");
             if (region == "shoe")
@@ -794,12 +977,17 @@ public static partial class MonsterEyeRebuild
                 else if (Math.Abs(dStrap - 0.016) < 0.0012 && ((int)((X + Y) / 0.006) & 1) == 0) strap = Shade(strap, 1.35);
                 return Shade(strap, 0.92 + 0.12 * fbm(X * 60, Y * 60, 9));
             }
+            // the bag's own belt round the waist
+            if (a > 0.5 && Math.Abs(t - 0.2 + 0.03 * Math.Cos(ph)) < 0.02) return Shade(C("bag", "3A56A8"), Math.Abs(t - 0.2 + 0.03 * Math.Cos(ph)) > 0.016 ? 0.6 : 0.9);
             if (t < 0.085)
             {
                 if (t > 0.05) return a < 0.1 && t > 0.055 && t < 0.08 ? C("buckle", "8C8C92") : C("belt", "1C1A18");
                 return Shade(C("trousers", "2C2C34"), 0.9 + 0.1 * fbm(ph * 4, t * 10, 5));
             }
-            bool open = t > 0.42 && a < 0.04 + 0.40 * Smooth((t - 0.42) / 0.5);
+            // the shirt unbuttoned at the neck: his skin in a deep V
+            double vneck = 0.3 * Smooth((t - 0.74) / 0.24);
+            if (t > 0.74 && a < vneck) return Shade(skinC, 0.86 + 0.16 * Smooth(a / Math.Max(0.02, vneck)) - (vneck - a < 0.035 ? 0.09 : 0));
+            bool open = t > 0.42 && a < 0.04 + 0.62 * Smooth((t - 0.42) / 0.5);
             bool armhole = t > 0.78 && a > 1.1 && a < 2.05;
             bool neckline = t > 0.96;
             if (open || armhole || neckline)
@@ -811,10 +999,10 @@ public static partial class MonsterEyeRebuild
             }
             var vest = C("vest", "70747F");
             double stripe = (X / 0.0085) - Math.Floor(X / 0.0085);
-            var col = stripe < 0.16 ? C("pinstripe", "BEC2CE") : stripe > 0.55 && stripe < 0.62 ? Shade(vest, 0.82) : vest;
+            var col = stripe < 0.3 ? C("pinstripe", "BEC2CE") : stripe > 0.6 && stripe < 0.7 ? Mix(vest, C("pinstripe", "BEC2CE"), 0.35) : vest;
             col = Shade(col, 0.9 + 0.14 * fbm(X * 20, Y * 12, 13));
             // its edges: the opening's, the armholes', the hem's
-            double edgeOpen = t > 0.42 ? (a - (0.04 + 0.40 * Smooth((t - 0.42) / 0.5))) * 0.17 : a * 0.17;
+            double edgeOpen = t > 0.42 ? (a - (0.04 + 0.62 * Smooth((t - 0.42) / 0.5))) * 0.17 : a * 0.17;
             double edgeArm = t > 0.78 ? Math.Min(Math.Abs(a - 1.1), Math.Abs(a - 2.05)) * 0.17 : 1;
             if (edgeOpen < 0.008 || edgeArm < 0.006 || t < 0.1) col = Shade(vest, 0.62);
             // buttons below the opening
@@ -834,17 +1022,25 @@ public static partial class MonsterEyeRebuild
             if (region == "shoe") return Shade(C("boot", "221E22"), 0.85 + 0.35 * Math.Pow(Math.Max(0, Math.Cos(ph)), 4));
             if (region == "leg")
             {
-                if (t < 0.16) return Shade(C("shorts", "2C2834"), t > 0.13 ? 0.75 : 0.92 + 0.1 * fbm(ph * 4, t * 10, 4));
-                if (t > 0.6)
+                // black shorts, a turned up denim hem, frayed; a holster's band round the thigh
+                double hem = 0.205 + 0.03 * Math.Cos(ph) + 0.004 * Math.Sin(ph * 60);
+                if (t < hem - 0.028) return Shade(C("shorts", "2C2834"), 0.92 + 0.1 * fbm(ph * 4, t * 10, 4));
+                if (t < hem) return Shade(C("denim", "7E93A6"), 0.8 + 0.35 * fbm(ph * 20, t * 120, 5));
+                if (t > 0.3 && t < 0.322) return C("shorts", "2C2834");
+                if (t > 0.76)
                 {
-                    // knee boots, a fold at their top
+                    // calf boots, a fold at their top
                     var boot = Shade(C("boot", "221E22"), 0.85 + 0.3 * Math.Pow(Math.Max(0, Math.Cos(ph)), 6) + 0.08 * fbm(ph * 3, t * 20, 8));
-                    return t < 0.63 ? Shade(boot, 1.4) : boot;
+                    return t < 0.775 ? Shade(boot, 1.4) : boot;
                 }
                 return skinC;
             }
             double X = ph * 0.15, Y = t * 0.58;
-            if (t < 0.1) return Shade(C("shorts", "2C2834"), t > 0.08 ? 0.75 : 0.95);
+            if (t < 0.13)
+            {
+                if (t < 0.085) return Shade(C("shorts", "2C2834"), 0.95);
+                return a < 0.16 && t > 0.095 && t < 0.122 ? C("buckle", "6A6A72") : Shade(C("shorts", "2C2834"), Math.Abs(t - 0.107) < 0.003 ? 1.8 : 0.7);
+            }
             double top = 0.80 + 0.045 * Math.Sin(a) - 0.045 * Math.Pow(a / Math.PI, 2);
             // the straps: up from the top's line over the shoulders
             double sf = 0.55 + 0.22 * Smooth((t - 0.8) / 0.17), sb = 2.55 - 0.18 * Smooth((t - 0.76) / 0.2);
@@ -856,19 +1052,48 @@ public static partial class MonsterEyeRebuild
             if (t > top - 0.022)
             {
                 double lace = 0.5 + 0.5 * Math.Sin(X / 0.003) * Math.Sin(Y / 0.003);
-                return Shade(C("lace", "8C5A8C"), 0.85 + 0.3 * lace);
+                return Shade(C("lace", "8C5A8C"), 0.7 + 0.25 * lace);
             }
             // ribs and a lace column down the front
-            double rib = 0.5 + 0.5 * Math.Cos(X / 0.012 * 2 * Math.PI);
-            var col = Shade(cami, 0.86 + 0.22 * rib + 0.08 * (fbm(X * 30, Y * 30, 17) - 0.5));
-            if (Math.Abs(X) < 0.03)
-            {
-                double lace = Math.Abs(Math.Sin(X / 0.006 * Math.PI)) * Math.Abs(Math.Sin(Y / 0.006 * Math.PI));
-                col = Mix(col, C("lace", "8C5A8C"), 0.5 * lace);
-            }
+            double rib = 0.5 + 0.5 * Math.Cos(X / 0.007 * 2 * Math.PI);
+            var col = Shade(cami, 0.84 + 0.16 * rib + 0.14 * (fbm(X * 30, Y * 30, 17) - 0.5));
+            // pale ruffled bands down it, a wide and a narrow one in turn
+            double wave = X + 0.0022 * Math.Sin(Y / 0.0085 * Math.PI), pitch = 0.034, band = wave / pitch - Math.Floor(wave / pitch);
+            double inBand = Math.Max(Math.Exp(-Math.Pow((band - 0.3) / 0.07, 2)), 0.7 * Math.Exp(-Math.Pow((band - 0.78) / 0.035, 2)));
+            col = Mix(col, C("lace", "8C5A8C"), inBand * (0.45 + 0.4 * fbm(X * 300, Y * 120, 18)));
             // the hem: a darker band
             if (t < 0.13) col = Shade(col, 0.85);
             return col;
+        }
+        if (hero == "Doctor")
+        {
+            // an open pale lab coat over a grey-green shirt, a black lanyard and its badge, a dark
+            // skirt, maroon tights, flat shoes
+            Func<double, double, double[]> coat = (x, y) => Shade(C("coat", "C4CAD6"), 0.9 + 0.14 * fbm(x * 3, y * 6, 61) - 0.07 * Math.Pow(Math.Max(0, Math.Sin(x * 5 + y * 7)), 6));
+            if (region == "collar") return Shade(coat(ph, t), t > 0.97 ? 0.8 : 1);
+            if (region == "hand") return skinC;
+            if (region == "shoe") return Shade(C("shoe", "1A1214"), 0.85 + 0.35 * Math.Pow(Math.Max(0, Math.Cos(ph)), 4));
+            if (region == "arm") return t > 0.955 ? skinC : Shade(coat(ph, t * 2), Math.Abs(t - 0.84) < 0.006 ? 0.72 : 1);
+            if (region == "leg")
+            {
+                if (t < 0.2) return Shade(C("skirt", "1E1A20"), 0.92 + 0.1 * fbm(ph * 4, t * 10, 4));
+                return Mix(C("tights", "24090C"), C("tightslight", "6E2A28"), 0.8 * Math.Pow(Math.Max(0, Math.Cos(ph)), 5));
+            }
+            double X = ph * 0.15, Y = t * 0.57;
+            double front = 0.30 + 0.22 * Smooth((t - 0.45) / 0.4);
+            if (a > front) return Shade(coat(ph, t * 2), a < front + 0.05 ? 0.68 : a < front + 0.2 && t > 0.5 ? 1.08 : 1);
+            if (t < 0.12) return C("skirt", "1E1A20");
+            // the badge under the lanyard, on the chest
+            if (Math.Abs(X - 0.012) < 0.021 && Y > 0.345 && Y < 0.385)
+                return Y > 0.374 ? C("badgetop", "2C4C9C") : Math.Abs(X - 0.002) < 0.006 && Y < 0.371 && Y > 0.351 ? C("lanyard", "17171C") : C("badge", "D8DEE8");
+            double strapAt = 0.004 + Math.Max(0, (Y - 0.385) / 0.16) * 0.055;
+            if (Y > 0.385 && Math.Abs(Math.Abs(X - 0.008 * (1 - Math.Min(1, (Y - 0.385) / 0.05))) - strapAt) < 0.0035) return C("lanyard", "17171C");
+            double neck = 0.42 * Smooth((t - 0.83) / 0.15);
+            if (a < neck) return skinC;
+            var blouse = Shade(C("shirt", "82958F"), 0.92 + 0.12 * fbm(X * 25, Y * 25, 62));
+            if (a < neck + 0.035 && t > 0.83) return Shade(blouse, 1.15);
+            if (a < 0.02) return Shade(blouse, (int)(t * 26) % 3 == 0 ? 1.4 : 0.8);
+            return blouse;
         }
         if (hero == "Bruce")
         {
@@ -878,18 +1103,30 @@ public static partial class MonsterEyeRebuild
                 // a palm print: dark green fronds over teal, pale highlights
                 double n = Fbm(x * 18, y * 18, 31), m = Fbm(x * 40 + 3, y * 40, 32);
                 var c = C("print", "5C9CA4");
-                if (n > 0.56) c = C("frond", "2F5A3A");
-                else if (m > 0.62) c = C("printlight", "A8D8E0");
+                if (m > 0.56) c = C("printlight", "A8D8E0");
+                // palms' trunks and the bush over them
+                double trunk = (x + 0.012 * Math.Sin(y * 22 + Math.Floor(x / 0.1) * 2)) / 0.1; int ti = (int)Math.Floor(trunk);
+                double tx = (trunk - ti - 0.5) * 0.1, ty = y - 0.2 - 0.03 * Math.Sin(ti * 2.4);
+                if (Math.Abs(tx) < 0.0035 && ty < 0) c = C("frond", "2F5A3A");
+                // each one's crown: drooping leaves round its top
+                double ta = Math.Atan2(ty + 9 * tx * tx, tx), tr = Math.Sqrt(tx * tx + Math.Pow(ty + 9 * tx * tx, 2));
+                if (tr < 0.036 * (0.35 + 0.65 * Math.Abs(Math.Cos(ta * 3.5)))) c = C("frond", "2F5A3A");
+                if (y > 0.255 + 0.06 * n) c = C("frond", "2F5A3A");
                 return c;
             };
             Func<double, double, double, double[]> cloth = (x, y, tt) =>
             {
                 var c = Shade(shirt, 0.88 + 0.18 * Fbm(x * 8, y * 8, 23));
-                double mix = Smooth((0.5 - tt) / 0.22);
+                double mix = Smooth((0.5 - tt) / 0.14);
                 if (mix > 0) c = Mix(c, print(x, y), mix * Smooth(Fbm(x * 6, y * 6, 33) * 1.6 - 0.2 + mix * 0.6));
                 return c;
             };
-            if (region == "collar") return shirt;
+            if (region == "collar")
+            {
+                // the collar's leaves and the rolled sleeves: worn corduroy, a seam at the edges
+                double wear = 0.84 + 0.3 * fbm(ph * 3, t * 8, 24) - 0.1 * Math.Pow(Math.Max(0, Math.Sin(ph * 4 + t * 11)), 6);
+                return Shade(shirt, wear * (Math.Abs(t - 0.42) < 0.008 || (t > 0.93 && t < 0.95) ? 0.65 : 1));
+            }
             if (region == "hand") return skinC;
             if (region == "shoe")
             {
@@ -924,8 +1161,16 @@ public static partial class MonsterEyeRebuild
                 return Shade(n > 0.58 ? C("camo2", "3E4E36") : C("camo", "5E7048"), 0.9);
             }
             // the open front: the shirt unbuttoned down the chest
-            double open = 0.05 + 0.32 * Smooth((t - 0.5) / 0.42);
-            if (a < open) return Shade(skinC, 0.95 - 0.1 * Fbm(X * 40, Y * 40, 51));
+            double open = 0.55 * Smooth((t - 0.58) / 0.4);
+            if (a < open)
+            {
+                // the chest: its middle's shadow, hair over the breastbone
+                double hairy = Math.Exp(-Math.Pow(a / 0.16, 2)) * Math.Exp(-Math.Pow((t - 0.78) / 0.12, 2)) * (0.35 + 0.65 * Fbm(X * 160, Y * 60, 52));
+                return Mix(Shade(skinC, 0.95 - 0.1 * Fbm(X * 40, Y * 40, 51)), C("hair", "3A2C22"), 0.6 * hairy);
+            }
+            if (t <= 0.62 && a < 0.012) return Shade(shirt, 0.6);
+            foreach (double bt in new[] { 0.2, 0.32, 0.44, 0.55 })
+                if (Math.Sqrt(X * X + Math.Pow(Y - bt * 0.66, 2)) < 0.008) return C("button", "8E8468");
             if (a < open + 0.05 && t > 0.45) return Shade(shirt, 0.72);
             return cloth(X, Y, t);
         }
@@ -942,6 +1187,7 @@ public static partial class MonsterEyeRebuild
     {
         var c = spec.Split('/').Select(h => { int x = Convert.ToInt32(h, 16); return new[] { (x >> 16 & 255) / 255.0, (x >> 8 & 255) / 255.0, (x & 255) / 255.0 }; }).ToList();
         var baseC = c[0]; var light = c.Count > 1 ? c[1] : Shade(baseC, 1.5); var dark = c.Count > 2 ? c[2] : Shade(baseC, 0.55);
+        double[] base0 = baseC, light0 = light, dark0 = dark;
         const int size = 512;
         var px = new byte[size * size * 4];
         var rnd = new Random(1234);
@@ -956,6 +1202,9 @@ public static partial class MonsterEyeRebuild
             for (int x = 0; x < size; x++)
             {
                 double u = (x + 0.5) / size, v = (y + 0.5) / size;
+                // a fourth colour: the first 0.28 of the width, for the streaks' cards
+                bool streak = c.Count > 3 && u < 0.28;
+                baseC = streak ? c[3] : base0; light = streak ? Mix(c[3], new double[] { 1, 1, 1 }, 0.1) : light0; dark = streak ? Shade(c[3], 0.6) : dark0;
                 double wob = 0.004 * Math.Sin(v * 9 + phase[(int)(u * strands) % strands]);
                 double su = (u + wob) * strands; int si = Math.Max(0, Math.Min(strands - 1, (int)su)); double frac = su - si;
                 double edge = Math.Pow(Math.Abs(2 * u - 1), 6);
@@ -980,6 +1229,98 @@ public static partial class MonsterEyeRebuild
         return MipTexture(name, size, size, px, 0, true);
     }
 
+    /// A lost texture painted part by part on its readable mesh's UVs
+    /// (`parts:<assets>:<mesh>:<base RRGGBB>;<|x|>,<y>,<z>=<RRGGBB>[,glow];...`): a part is the
+    /// triangles joined by their places, named by the middle of its bounds (either side of x = 0);
+    /// a little noise and the worn, lighter edges of metal; `glow`: a lit glass ball.
+    static byte[] PartsTexture(string folder, string name, string spec)
+    {
+        var rows = spec.Split(';'); var head = rows[0].Split(':');
+        var src = ReadPlainMesh(SerializedFile.Read(Path.Combine(folder, head[0])).Objects.Single(o => o.PathId == long.Parse(head[1]) && o.ClassId == MeshClass).Data, head[0] + ":" + head[1]);
+        int n = src.Pos.Count;
+        var parent = Enumerable.Range(0, n).ToArray();
+        Func<int, int> find = null;
+        find = i => { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; };
+        var at = new Dictionary<string, int>();
+        for (int i = 0; i < n; i++)
+        {
+            string key = string.Join(",", src.Pos[i].Select(x => Math.Round(x * 1e5).ToString(Inv)));
+            int j; if (at.TryGetValue(key, out j)) parent[find(i)] = find(j); else at[key] = i;
+        }
+        for (int t = 0; t < src.Tris.Count; t += 3) for (int k = 1; k < 3; k++) parent[find(src.Tris[t + k])] = find(src.Tris[t]);
+        var middle = Enumerable.Range(0, n).GroupBy(find).ToDictionary(g => g.Key, g => Enumerable.Range(0, 3).Select(k => (g.Min(i => src.Pos[i][k]) + g.Max(i => src.Pos[i][k])) / 2.0).ToArray());
+        var paint = new Dictionary<int, string[]>();
+        foreach (var r in rows.Skip(1))
+        {
+            var eq = r.Split('='); var c = Nums(eq[0]); int hits = 0;
+            foreach (var m in middle.Where(m => Math.Abs(Math.Abs(m.Value[0]) - c[0]) < 0.0015 && Math.Abs(m.Value[1] - c[1]) < 0.0015 && Math.Abs(m.Value[2] - c[2]) < 0.0015)) { paint[m.Key] = eq[1].Split(','); hits++; }
+            if (hits == 0) throw new InvalidDataException(name + ": no part at " + eq[0]);
+        }
+        const int size = 1024;
+        var colour = new double[size * size][];
+        Func<string, double[]> rgb = h => Rgb(h).Select(x => x / 255.0).ToArray();
+        var plain = new[] { head[2] };
+        for (int t = 0; t < src.Tris.Count; t += 3)
+        {
+            var q = src.Tris.Skip(t).Take(3).ToArray(); int part = find(q[0]);
+            string[] p; if (!paint.TryGetValue(part, out p)) p = plain;
+            var c = rgb(p[0]); bool glow = p.Length > 1 && p[1] == "glow";
+            var a = q.Select(i => new[] { src.Uv[i][0] * size, src.Uv[i][1] * size }).ToArray();
+            double det = (a[1][1] - a[2][1]) * (a[0][0] - a[2][0]) + (a[2][0] - a[1][0]) * (a[0][1] - a[2][1]);
+            if (Math.Abs(det) < 1e-9) continue;
+            for (int y = Math.Max(0, (int)a.Min(v => v[1]) - 1); y <= Math.Min(size - 1, (int)a.Max(v => v[1]) + 1); y++)
+                for (int x = Math.Max(0, (int)a.Min(v => v[0]) - 1); x <= Math.Min(size - 1, (int)a.Max(v => v[0]) + 1); x++)
+                {
+                    double w0 = ((a[1][1] - a[2][1]) * (x + 0.5 - a[2][0]) + (a[2][0] - a[1][0]) * (y + 0.5 - a[2][1])) / det;
+                    double w1 = ((a[2][1] - a[0][1]) * (x + 0.5 - a[2][0]) + (a[0][0] - a[2][0]) * (y + 0.5 - a[2][1])) / det, w2 = 1 - w0 - w1;
+                    if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
+                    var at3 = Enumerable.Range(0, 3).Select(k => w0 * src.Pos[q[0]][k] + w1 * src.Pos[q[1]][k] + w2 * src.Pos[q[2]][k]).ToArray();
+                    double noise = Fbm(at3[1] * 90 + at3[0] * 40, at3[2] * 90, 5);
+                    double[] col;
+                    if (glow)
+                    {
+                        // brightest at the top, a white glint; deeper blue below
+                        double h = Math.Max(0, Math.Min(1, 0.5 + (at3[2] - middle[part][2]) / 0.045)), gy = (at3[1] - middle[part][1]) / 0.009, gz = (at3[2] - middle[part][2] - 0.011) / 0.006;
+                        col = Mix(Shade(c, 0.75), Mix(c, new[] { 0.8, 0.95, 1 }, 0.6), h);
+                        col = Mix(col, new double[] { 1, 1, 1 }, 0.85 * Math.Exp(-gy * gy - gz * gz));
+                    }
+                    else col = Shade(c, 0.86 + 0.28 * noise);
+                    colour[y * size + x] = col;
+                }
+        }
+        var has = colour.Select(c => c != null).ToArray();
+        var px = new byte[size * size * 4]; var bare = rgb(head[2]);
+        // a part's edge (a texel next to none) worn lighter, then the parts grown over the gaps
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int o = y * size + x; if (!has[o]) continue;
+                bool edge = false;
+                for (int d = 1; d <= 3 && !edge; d++) edge = x < d || y < d || x >= size - d || y >= size - d || !has[o - d] || !has[o + d] || !has[o - d * size] || !has[o + d * size];
+                if (edge) colour[o] = Mix(colour[o], new[] { 0.62, 0.62, 0.66 }, 0.25);
+            }
+        for (int step = 0; step < 6; step++)
+        {
+            var next = (double[][])colour.Clone();
+            for (int y = 1; y < size - 1; y++)
+                for (int x = 1; x < size - 1; x++)
+                {
+                    int o = y * size + x; if (colour[o] != null) continue;
+                    next[o] = colour[o - 1] ?? colour[o + 1] ?? colour[o - size] ?? colour[o + size];
+                }
+            colour = next;
+        }
+        for (int o = 0; o < size * size; o++)
+        {
+            var c = colour[o] ?? bare;
+            for (int k = 0; k < 3; k++) px[o * 4 + k] = (byte)Math.Max(0, Math.Min(255, c[k] * 255));
+            px[o * 4 + 3] = 255;
+        }
+        if (HeroPreview != null) WritePpm(Path.Combine(HeroPreview, name + ".ppm"), size, size, px);
+        Console.WriteLine("{0}: painted on {1}:{2}'s UVs, {3} of {4} parts coloured", name, head[0], head[1], paint.Count, middle.Count);
+        return MipTexture(name, size, size, px, 0, true);
+    }
+
     /// The UV of the strands texture's opaque root zone (the cap under the cards).
     static readonly float[] StrandCapUv = { 0.5f, 0.03f };
 
@@ -987,9 +1328,15 @@ public static partial class MonsterEyeRebuild
     /// locks from roots over the scalp above the hairline, each a ribbon of 8 segments flat on
     /// the head, lifted off it a little more toward its tip, kept out of it; `style=swept`: from
     /// a crown (`crown=x,y,z`) outward, the front's toward `sweep=x,y,z`, drooping (`droop=`);
+    /// `style=parted`: from a middle part to both sides (`fringe=`: out, up, forward), falling
+    /// straight, held low by the hair's own bones;
     /// `style=ponytail`: drawn back to the ponytail's root (the `ponytail=` chain's first bone)
     /// but the fringe's (front roots) falling beside the face; `chains=`: the hair bones' chains,
     /// cards round each (`chaincards=`), skinned along them. Lengths in eye distances
+    /// (`shag=`: the fringe's uneven lengths, `taper=`: the locks' pointed ends;
+    /// `streaks=x0,x1,...`: the front locks rooted between those are of the texture's streak
+    /// colour, `streakshare=` of the others too; `fringeend=y`: the front locks cut there;
+    /// `part=x`: where the front parts)
     /// (`len=front,side,back`), `n=` roots, `width=`, `layers=`.
     static void HairCards(Face f, string hero, Rig rig, MeshLists m, int headBone)
     {
@@ -1004,6 +1351,8 @@ public static partial class MonsterEyeRebuild
         var crown = RowNums(row, "crown", new[] { 0.3, 2.3, -1.4 });
         var sweep = RowNums(row, "sweep", new[] { 0.6, -0.35, 0.6 });
         var fringe = RowNums(row, "fringe", new[] { 1.0, -0.6, 0.2 });
+        var streaks = RowNums(row, "streaks", new double[0]); double streakShare = RowNum(row, "streakshare", 0), partX = RowNum(row, "part", 0);
+        bool streaky = streaks.Length > 0 || streakShare > 0, streakNow = false;
         double lift = RowNum(row, "lift", 0.1), frontLen = RowNum(row, "frontdroop", droop);
         var hl = Opt3(f, "hairline", new[] { 0.6, -0.2, -1.9 });
         Func<double[], double> lineAt = p =>
@@ -1026,7 +1375,7 @@ public static partial class MonsterEyeRebuild
         // a ribbon through local points, its side across (local), widths, skins
         Action<List<double[]>, List<double[]>, List<double>, List<KeyValuePair<int, double>[]>> ribbon = (pts, across, widths, skins) =>
         {
-            double u0 = rnd.NextDouble() * 0.72, du = 0.26;
+            double u0 = streakNow ? 0.01 : streaky ? 0.28 + rnd.NextDouble() * 0.45 : rnd.NextDouble() * 0.72, du = 0.26;
             int f0 = m.V.Count;
             for (int k = 0; k < pts.Count; k++)
             {
@@ -1055,8 +1404,8 @@ public static partial class MonsterEyeRebuild
         var head = new[] { new KeyValuePair<int, double>(headBone, 1) };
         // the scalp's roots: a spiral of directions, those above the hairline
         var roots = new List<double[]>();
-        int tries = n * 8;
-        for (int i = 0; i < tries && roots.Count < n * layers; i++)
+        int tries = 4000;   // the whole scalp, `n` of them taken at random
+        for (int i = 0; i < tries; i++)
         {
             double y = 1 - 2 * (i + 0.5) / tries, r = Math.Sqrt(1 - y * y), ph = i * Math.PI * (3 - Math.Sqrt(5));
             var d = new[] { r * Math.Cos(ph), y, r * Math.Sin(ph) };
@@ -1074,10 +1423,20 @@ public static partial class MonsterEyeRebuild
                 double L = (aa < 0.9 ? len[0] : aa < 2.0 ? len[1] : len[2]) * (0.75 + 0.45 * rnd.NextDouble()) * (1 - 0.12 * layer);
                 double off0 = 0.06 + 0.07 * layer;
                 var dir = new double[3];
-                bool toTail = false;
-                if (style == "ponytail" && tailRoot != null && !front) { toTail = true; L = Len(Sub(tailRoot, p0)) * 1.2; dir = Norm(Perp(Sub(tailRoot, p0), nrm0)); }
-                else if (front) dir = Norm(Perp(style == "ponytail" ? new[] { Math.Sign(p0[0] + 1e-3) * fringe[0], fringe[1], fringe[2] } : sweep, nrm0));
+                bool toTail = false, parted = style == "parted";
+                if (parted)
+                {
+                    // the back's fall straight down, the lower the root the shorter
+                    double back = Smooth((aa - 1.3) / 0.7);
+                    dir = Norm(Perp(new[] { (p0[0] < 0 ? -1.0 : 1.0) * fringe[0] * (1 - 0.92 * back), fringe[1] - back, fringe[2] * (1 - back) }, nrm0));
+                    if (back > 0) L = Lerp(L, Math.Max(0.6, Math.Min(L, p0[1] + 2.9)), back);
+                }
+                else if (style == "ponytail" && tailRoot != null && !front) { toTail = true; L = Len(Sub(tailRoot, p0)) * 1.2; dir = Norm(Perp(Sub(tailRoot, p0), nrm0)); }
+                else if (front) dir = Norm(Perp(style == "ponytail" ? new[] { Math.Sign(p0[0] - partX + 1e-3) * fringe[0], fringe[1], fringe[2] } : sweep, nrm0));
                 else dir = Norm(Perp(Sub(p0, crown), nrm0));
+                if (front && row.ContainsKey("fringeend")) L = Math.Max(0.45, (p0[1] - RowNum(row, "fringeend", 0)) * 1.15 + RowNum(row, "shag", 0.35) * (rnd.NextDouble() - 0.5));
+                bool aside = parted || style == "ponytail" && front;
+                streakNow = front && Enumerable.Range(0, streaks.Length / 2).Any(k => p0[0] > streaks[2 * k] && p0[0] < streaks[2 * k + 1]) || rnd.NextDouble() < streakShare;
                 if (style == "ponytail" && front) L = len[0] * (0.8 + 0.4 * rnd.NextDouble());
                 // each lock a little its own way
                 double jit = RowNum(row, "jitter", 0.25);
@@ -1098,14 +1457,32 @@ public static partial class MonsterEyeRebuild
                         if (toTail) dir = Norm(Perp(Sub(tailRoot, p), Norm(Sub(p, f.C))));
                         else dir = Norm(Add(dir, Scale(G, (front ? frontLen : droop) * t)));
                         p = Add(p, Scale(dir, L / K));
+                        if (aside)
+                        {
+                            // round the face, not over it: farther to the side the lower it falls
+                            var cyl = f.Cyl(p);
+                            double side = 0.05 + 1.0 * Smooth((2.0 - p[1]) / 1.6);
+                            if (Math.Abs(cyl[0]) < side)
+                            {
+                                double rr = Math.Sqrt(p[0] * p[0] + (p[2] - f.C[2]) * (p[2] - f.C[2])), at = p0[0] < partX ? -side : side;
+                                p = new[] { rr * Math.Sin(at), p[1], f.C[2] + rr * Math.Cos(at) };
+                            }
+                        }
                         p = keepOut(p, off0 + (toTail ? 0.05 : lift) * t);
                         if (toTail && Len(Sub(p, tailRoot)) < L / K) p = Add(tailRoot, Scale(Norm(Sub(p, tailRoot)), 0.1));
                     }
                     pts.Add(p);
                     var nn = Norm(Sub(p, f.C));
                     across.Add(Norm(Cross(dir, nn)));
-                    widths.Add(w0 * (1 - 0.6 * t * t) * (toTail ? 1 - 0.5 * t : 1));
-                    if (sideChain != null && k > 0)
+                    widths.Add(w0 * (1 - RowNum(row, "taper", 0.6) * t * t) * (toTail ? 1 - 0.5 * t : 1));
+                    if (parted && k > 0)
+                    {
+                        // held by the nearest of the hair's own bones below the ears
+                        double hang = Smooth((0.2 - p[1]) / 1.5);
+                        int nb = Enumerable.Range(0, rig.Bones.Count).Where(b => b != headBone).OrderBy(b => Len(Sub(f.ToLocal(rig.Position(rig.Bones[b])), p))).First();
+                        skins.Add(new[] { new KeyValuePair<int, double>(headBone, 1 - hang), new KeyValuePair<int, double>(nb, hang) });
+                    }
+                    else if (sideChain != null && k > 0)
                     {
                         // skinned down the side lock by its nearest bone
                         int nb = sideChain.OrderBy(c => Len(Sub(c.Value, p))).First().Key;
@@ -1115,6 +1492,7 @@ public static partial class MonsterEyeRebuild
                 }
                 ribbon(pts, across, widths, skins);
             }
+        streakNow = false;
         // the chains' own locks (the ponytail, the side locks): cards round each bone chain
         int perChain = (int)RowNum(row, "chaincards", 10);
         foreach (var ch in chains)
@@ -1127,7 +1505,7 @@ public static partial class MonsterEyeRebuild
             for (int c = 0; c < cards * 2; c++)
             {
                 double th = 2 * Math.PI * (c + 0.5 * (c / cards)) / cards + rnd.NextDouble() * 0.3;
-                double spread = (tail ? 0.45 : 0.22) * (c < cards ? 1 : 0.5);
+                double spread = (tail ? RowNum(row, "tailwidth", 0.45) : 0.22) * (c < cards ? 1 : 0.5);
                 var pts = new List<double[]>(); var across = new List<double[]>(); var widths = new List<double>(); var skins = new List<KeyValuePair<int, double>[]>();
                 const int sub = 3;
                 for (int k = 0; k < q.Count - 1; k++)

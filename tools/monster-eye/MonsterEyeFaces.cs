@@ -133,7 +133,7 @@ public static partial class MonsterEyeRebuild
         public double[] R;                 // its radii: side, up, down, front, back
         List<double[]> dirs = new List<double[]>();
         double[] w;
-        const double Sigma = 0.2;
+        double sigma;
 
         static readonly Dictionary<string, Face> cache = new Dictionary<string, Face>();
 
@@ -148,6 +148,8 @@ public static partial class MonsterEyeRebuild
             var world = new Dictionary<string, double[]>();
             for (int i = 0; i < f.Rig.Bones.Count; i++)
                 world[f.Rig.Names[i].Substring(f.Rig.Names[i].IndexOf(':') + 1)] = f.Rig.Position(f.Rig.Bones[i]);
+            // the Doctor's nose tip is not a bone of her renderer: a place, no skin
+            if (!world.ContainsKey("NoseTop")) world["NoseTop"] = f.Rig.Position(f.Rig.Find(f.Prefix + "NoseTop"));
             var eL = world["LfEye"]; var eR = world["RtEye"];
             f.O = Scale(Add(eL, eR), 0.5);
             f.E = Len(Sub(eL, eR));
@@ -180,38 +182,117 @@ public static partial class MonsterEyeRebuild
             return 1 / Math.Sqrt(d[0] * d[0] / (rx * rx) + d[1] * d[1] / (ry * ry) + d[2] * d[2] / (rz * rz));
         }
 
-        static double Kernel(double[] a, double[] b)
+        double Kernel(double[] a, double[] b)
         {
             double c = Math.Max(-1, Math.Min(1, Dot(a, b)));
-            double t = Math.Acos(c) / Sigma;
+            double t = Math.Acos(c) / sigma;
             return Math.Exp(-t * t);
         }
 
-        /// The radial basis: the log of the marker's distance over the cranium's, 0 at anchors
-        /// spread over the directions no marker is near.
+        // the features' places and sizes, from the markers (Fit)
+        double noseY, noseBase, noseTip, noseBridge, mouthHalf, mouthY0, chinY;
+        double browH, lipH, socketH, cheekH, noseW, lidH;
+
+        static double G(double x, double s) { return Math.Exp(-x * x / (s * s)); }
+
+        /// The face's features at a place (local x, y, before them), outward: the nose (bridge,
+        /// tip, wings, its underside), the eye sockets and the lids over the eyeballs, the brows'
+        /// ridge, the cheekbones, the lips and the line between them, the fold over the chin.
+        double Detail(double x, double y)
+        {
+            double a = Math.Abs(x), h = 0;
+            // the nose: a ridge from between the brows to the tip, wider down, cut under the tip
+            double t = (0.16 - y) / (0.16 - noseY);
+            if (t > -0.6)
+            {
+                double u = Math.Max(0, Math.Min(1, t));
+                double ridge = (noseBridge * SmoothStep(u / 0.35) + (noseTip - noseBridge) * Math.Pow(u, 2.2)) + 0.03 * G(t, 0.3);
+                double under = 1 - SmoothStep((noseY - 0.03 - y) / (noseY - 0.03 - noseBase));
+                double wide = noseW * (0.62 + 0.38 * u * u);
+                h += ridge * under * Math.Exp(-Math.Pow(a / wide, 2.4));
+            }
+            // its wings
+            h += 0.42 * noseTip * G(a - 1.12 * noseW, 0.45 * noseW) * G(y - (noseBase + 0.13), y > noseBase + 0.13 ? 0.13 : 0.075);
+            // the sockets, deepest at the inner corner; the lids over the eyeball, the fold above
+            h -= socketH * G(a - 0.47, 0.34) * G(y - 0.05, 0.2) + 0.5 * socketH * G(a - 0.24, 0.1) * G(y - 0.02, 0.13);
+            h += lidH * G(a - 0.5, 0.23) * G(y + 0.01, 0.13) - 0.25 * lidH * G(a - 0.5, 0.26) * G(y - 0.145, 0.03);
+            h += browH * SmoothStep((a - 0.05) / 0.2) * (1 - SmoothStep((a - 0.75) / 0.25)) * G(y - 0.3 + 0.12 * a * a, 0.13);
+            h += cheekH * G(a - 0.72, 0.28) * G(y + 0.48, 0.24);
+            // the mouth: each lip full in the middle, thin at the corners
+            double m = mouthHalf, q = a / m;
+            if (q < 1.25)
+            {
+                double line = mouthY0 + (0.02 * q * q), full = Math.Sqrt(Math.Max(0, 1 - q * q / 1.1));
+                double bow = 1 - 0.18 * G(a, 0.05);   // the upper lip's dip
+                h += lipH * full * bow * G(y - (line + 0.075), 0.062);
+                h += 1.1 * lipH * full * G(y - (line - 0.09), 0.078);
+                h -= 0.5 * lipH * (0.35 + 0.65 * full) * G(y - line, 0.022);
+                h -= 0.35 * lipH * G(a - m * 1.05, 0.06) * G(y - line, 0.07);
+            }
+            h -= 0.02 * G(a, 0.05) * G(y - (mouthY0 + noseBase) / 2 - 0.03, 0.08);
+            h -= 0.045 * G(a, 0.35) * G(y - (mouthY0 - 0.27), 0.07);
+            h += 0.05 * G(a, 0.27) * G(y - (chinY + 0.2), 0.17);
+            return h;
+        }
+
+        /// How much a place is the lips (0 to 1), and in lineShade the line between them.
+        public double Lips(double x, double y, out double lineShade)
+        {
+            double q = Math.Abs(x) / mouthHalf; lineShade = 0;
+            if (q >= 1.05) return 0;
+            double line = mouthY0 + 0.02 * q * q, full = Math.Sqrt(Math.Max(0, 1 - q * q / 1.1));
+            double top = 0.13 * full * (1 - 0.15 * G(x, 0.05)), bottom = 0.17 * full, d = y - line;
+            double inside = d >= 0 ? d / Math.Max(0.01, top) : -d / Math.Max(0.01, bottom);
+            lineShade = full * G(d, 0.016);
+            return 1 - SmoothStep((inside - 0.7) / 0.45);
+        }
+
+        static double SmoothStep(double x) { x = Math.Max(0, Math.Min(1, x)); return x * x * (3 - 2 * x); }
+
+        double Features(double[] d, double r)
+        {
+            if (d[2] <= 0) return 0;
+            return Detail(C[0] + d[0] * r, C[1] + d[1] * r) * SmoothStep(d[2] / 0.35);
+        }
+
+        /// The head under the features: a wide radial basis of the log of the markers' distance
+        /// (their features taken off) over the cranium's, 0 at anchors spread over the directions
+        /// no marker is near; smooth, the markers met within a few hundredths.
         void Fit()
         {
-            var values = new List<double>();
+            noseY = L["NoseTop"][1]; noseBase = L["FMarker28"][1] + 0.02; chinY = L["FMarker48"][1];
+            mouthHalf = (Math.Abs(L["FMarker32"][0]) + Math.Abs(L["FMarker38"][0])) / 2 * 1.02;
+            mouthY0 = (L["FMarker35"][1] + L["FMarker41"][1]) / 2;
+            double under = L["FMarker28"][2] - 0.07, brow = L["FMarker6"][2];
+            Func<string, double, double> opt = (k, v) => Opt.ContainsKey(k) ? Num(Opt[k]) : v;
+            noseTip = (L["NoseTop"][2] - under) * opt("nosetip", 0.92);
+            noseBridge = Math.Max(0.06, L["FMarker16"][2] - (under + brow) / 2) * opt("nosebridge", 1);
+            noseW = opt("nosewidth", 0.17); browH = opt("brow", 0.05); lipH = opt("lips", 0.075); socketH = opt("socket", 0.13); cheekH = opt("cheek", 0.05); lidH = opt("lid", 0.07);
+            sigma = opt("sigma", 0.42);
+            var values = new List<double>(); var ridge = new List<double>();
+            var skip = new[] { "NoseTop", "FMarker16", "FMarker15", "FMarker17", "FMarker20", "FMarker21", "FMarker22", "FMarker23" };
             var smooth = Opt.ContainsKey("smooth") ? Opt["smooth"].Split(',') : new string[0];
-            foreach (var n in SkinMarkers.Where(n => !smooth.Contains(n)).OrderBy(n => n, StringComparer.Ordinal))
+            foreach (var n in SkinMarkers.Where(n => !smooth.Contains(n) && !skip.Contains(n)).OrderBy(n => n, StringComparer.Ordinal))
             {
-                var d = Sub(L[n], C); double l = Len(d); d = Scale(d, 1 / l);
-                dirs.Add(d); values.Add(Math.Log(l / Base(d)));
+                var p = L[n];
+                var d = Sub(p, C); double l = Len(d); d = Scale(d, 1 / l);
+                double off = n == "FMarker28" ? 0.07 : d[2] > 0 ? Detail(p[0], p[1]) : 0;
+                dirs.Add(d); values.Add(Math.Log((l - off) / Base(d))); ridge.Add(0.06);
             }
             int markers = dirs.Count;
-            const int anchors = 400;
+            const int anchors = 260;
             for (int i = 0; i < anchors; i++)
             {
                 double y = 1 - 2 * (i + 0.5) / anchors, r = Math.Sqrt(1 - y * y), ph = i * Math.PI * (3 - Math.Sqrt(5));
                 var d = new[] { r * Math.Cos(ph), y, r * Math.Sin(ph) };
                 if (dirs.Take(markers).Any(m => Dot(m, d) > Math.Cos(0.42))) continue;
-                dirs.Add(d); values.Add(0);
+                dirs.Add(d); values.Add(0); ridge.Add(0.06);
             }
             int n_ = dirs.Count;
             var a = new double[n_, n_ + 1];
             for (int i = 0; i < n_; i++)
             {
-                for (int j = 0; j < n_; j++) a[i, j] = Kernel(dirs[i], dirs[j]) + (i == j ? 1e-3 : 0);
+                for (int j = 0; j < n_; j++) a[i, j] = Kernel(dirs[i], dirs[j]) + (i == j ? ridge[i] : 0);
                 a[i, n_] = values[i];
             }
             w = Solve(a, n_);
@@ -223,11 +304,12 @@ public static partial class MonsterEyeRebuild
             for (int i = 0; i < dirs.Count; i++)
             {
                 double c = Dot(dirs[i], d);
-                if (c < 0.5) continue;   // past 60 degrees the kernel is nothing
-                double t = Math.Acos(Math.Min(1, c)) / Sigma;
+                if (c < -0.2) continue;
+                double t = Math.Acos(Math.Min(1, c)) / sigma;
                 s += w[i] * Math.Exp(-t * t);
             }
-            return Base(d) * Math.Exp(s);
+            double r = Base(d) * Math.Exp(s);
+            return r + Features(d, r);
         }
 
         public double[] Surface(double[] d) { return Add(C, Scale(d, Radius(d))); }
@@ -296,6 +378,7 @@ public static partial class MonsterEyeRebuild
             if (uv.Mode == "cell")
             {
                 uv.Range = o.ContainsKey("range") ? Nums(o["range"]) : new[] { -2.0, 2.0, -3.0, 1.8 };
+                if (o.ContainsKey("wide")) uv.Wide = Num(o["wide"]);
                 return uv;
             }
             uv.Size = Num(o["size"]);
@@ -364,7 +447,7 @@ public static partial class MonsterEyeRebuild
         Func<string, int> boneOf = n => { int i = rig.Names.IndexOf(f.Prefix + n); if (i < 0) throw new InvalidDataException(hero + ": no bone " + n); return i; };
         int root = rig.Names.IndexOf(f.Prefix + "faceRoot");
         if (root < 0) root = 0;
-        var markers = f.SkinMarkers.Concat(new[] { "jaw" }).Where(n => f.L.ContainsKey(n)).ToList();
+        var markers = f.SkinMarkers.Concat(new[] { "jaw" }).Where(n => f.L.ContainsKey(n) && rig.Names.Contains(f.Prefix + n)).ToList();
         var jaw = markers.ToDictionary(n => n, n => f.OnJaw(n));
         var markerBone = markers.ToDictionary(n => n, boneOf);
         Action<double[]> skin = p =>
@@ -391,7 +474,7 @@ public static partial class MonsterEyeRebuild
 
         // the head: a grid of directions round the cranium's centre, denser at the face (columns
         // round from the back's seam, rings from the top)
-        const int rings = 100, sides = 140;
+        const int rings = 150, sides = 180;
         int first = verts.Count;
         for (int i = 0; i <= rings; i++)
         {
@@ -500,7 +583,8 @@ public static partial class MonsterEyeRebuild
                 }
                 var side = Cross(unitY, n); side = Scale(side, 1 / Len(side));
                 var vert = Cross(n, side);
-                ellipsoid(c, new[] { side, vert, n }, new[] { 0.46, 0.29, 0.05 }, u => cellOf("glasses"), p => rigid(b));
+                var size = Opt3(f, "lens", new[] { 0.46, 0.29, 0.05 });   // half width, height, thickness
+                ellipsoid(c, new[] { side, vert, n }, size, u => cellOf("glasses"), p => rigid(b));
                 lens.Add(c);
                 // the arm: from the lens' outer edge back to the ear
                 var outer = Add(c, Scale(side, sgn * 0.46));
@@ -540,13 +624,13 @@ public static partial class MonsterEyeRebuild
         }
         worldNormals = worldNormals.Select(n => { double l = Len(n); return l > 0 ? Scale(n, 1 / l) : f.Z; }).ToList();
         var normals = worldNormals.Select(n => new[] { Dot(n, f.X), Dot(n, f.Y), Dot(n, f.Z) }).ToList();
-        // `wide=`: the atlas is the left part of a wider texture (Jack's: his painted sheet beside it)
-        if (uv.Wide != 1) uvs = uvs.Select(t => new[] { (float)(t[0] / uv.Wide), t[1] }).ToList();
+        // `wide=`: the atlas is the left part of a wider texture, the painted sheet with the face cell its right (Jack's)
+        if (uv.Wide != 1) uvs = uvs.Select(t => new[] { (float)((t[0] + (uv.Mode == "cell" ? uv.Wide - 1 : 0)) / uv.Wide), t[1] }).ToList();
         if (FacePreview != null) WriteObj(Path.Combine(FacePreview, hero + ".obj"), verts, normals, uvs, tris);
         var bones = rig.Bones;
         var worlds = bones.Select(rig.World).ToList();
         double height = f.E / 0.052;
-        return SkinnedMeshBytes(folder, name, bones, worlds, rig.World(rig.Renderer), world, worldNormals, uvs, skinIndex, skinWeight, tris, hero + "'s face " + f.Scene, height);
+        return SkinnedMeshBytes(folder, name, bones, worlds, rig.World(rig.Renderer), world, worldNormals, uvs, skinIndex, skinWeight, tris, hero + "'s face " + f.Scene, height, (int)Opt(f, "submeshes", 1));
     }
 
     static double Opt(Face f, string key, double dflt) { return f.Opt.ContainsKey(key) ? Num(f.Opt[key]) : dflt; }
@@ -645,6 +729,9 @@ public static partial class MonsterEyeRebuild
         // little, for what a frame did not see), and how much of it to keep over the skin
         var colour = new double[size * size][];
         var keep = new double[size * size];
+        // `lipcolour=r,g,b,strength`: the lips tinted (frames too pale there), the line between them darkened
+        var lipColour = f.Opt.ContainsKey("lipcolour") ? Nums(f.Opt["lipcolour"]) : null;
+        var lips = new double[size * size]; var lipLine = new double[size * size];
         double edgeTexels = 2.0 * size / 256;   // the cell's edge kept as CellUv keeps it
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
@@ -664,6 +751,7 @@ public static partial class MonsterEyeRebuild
                 if (Len(n) > 0) n = Scale(n, 1 / Len(n));
                 if (Dot(n, Sub(p, f.C)) < 0) n = Scale(n, -1);
                 var cyl = f.Cyl(p);
+                if (lipColour != null && p[2] > f.C[2]) lips[y * size + x] = f.Lips(p[0], p[1], out lipLine[y * size + x]);
                 double sw = 0, area = 0; var acc = new double[3];
                 foreach (var s in shots)
                 {
@@ -677,7 +765,7 @@ public static partial class MonsterEyeRebuild
                         if (vis <= -0.2) continue;
                         var col = s.Sample(q);
                         if (col == null) continue;
-                        double wt = Math.Pow(Math.Max(0, vis) + 0.1, 3) * s.Weight * inArea * (mirror ? s.MirrorWeight : 1);
+                        double wt = Math.Pow(Math.Max(0, vis) + 0.1, 3) * s.Weight * inArea * s.MaskAt(q) * (mirror ? s.MirrorWeight : 1);
                         for (int k = 0; k < 3; k++) acc[k] += col[k] * wt;
                         sw += wt;
                         area = Math.Max(area, inArea);
@@ -699,12 +787,54 @@ public static partial class MonsterEyeRebuild
             double match = shots.Max(s => s.Match);
             for (int k = 0; k < 3; k++) gain[k] = 1 + (skin[k] / mid.Average(o => colour[o][k]) - 1) * match;
         }
+        // `flat=`: the frame's own light evened out (the game lights the face again): where the
+        // blurred picture is brighter than the skin it is brought down to it, a little up in the dark
+        double flat = shots.Max(s => s.Flat);
+        if (flat > 0)
+        {
+            var sumL = new double[(size + 1) * (size + 1)]; var sumK = new double[(size + 1) * (size + 1)];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    int o = y * size + x, q = (y + 1) * (size + 1) + x + 1; double k0 = colour[o] != null ? keep[o] + 1e-6 : 0;
+                    double l = k0 > 0 ? 0.299 * colour[o][0] * gain[0] + 0.587 * colour[o][1] * gain[1] + 0.114 * colour[o][2] * gain[2] : 0;
+                    sumL[q] = sumL[q - 1] + sumL[q - size - 1] - sumL[q - size - 2] + l * k0;
+                    sumK[q] = sumK[q - 1] + sumK[q - size - 1] - sumK[q - size - 2] + k0;
+                }
+            double skinL = 0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2];
+            int r = size / 24; double contrast = shots.Min(s => s.Contrast);
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    int o = y * size + x; if (colour[o] == null) continue;
+                    int x0 = Math.Max(0, x - r), x1 = Math.Min(size, x + r + 1), y0 = Math.Max(0, y - r), y1 = Math.Min(size, y + r + 1);
+                    Func<double[], double> box = a => a[y1 * (size + 1) + x1] - a[y0 * (size + 1) + x1] - a[y1 * (size + 1) + x0] + a[y0 * (size + 1) + x0];
+                    double mean = box(sumL) / Math.Max(1e-9, box(sumK)), ratio = skinL / Math.Max(8, mean);
+                    double f2 = Math.Pow(ratio, ratio < 1 ? flat : 0.25 * flat);
+                    // the skin's own small contrast softened (`contrast=`), the darks (eyes, brows, beard) kept
+                    double lum = 0.299 * colour[o][0] * gain[0] + 0.587 * colour[o][1] * gain[1] + 0.114 * colour[o][2] * gain[2];
+                    double dark = Math.Max(0, Math.Min(1, (0.62 - lum * f2 / skinL) / 0.3));
+                    double to = mean + (lum - mean) * (contrast + (1 - contrast) * dark);
+                    f2 *= to / Math.Max(1, lum);
+                    // and never far brighter than the skin, its hue drawn to the skin's
+                    double l2 = lum * f2, top = skinL * 1.12;
+                    if (l2 > top) { f2 *= (top + (l2 - top) * 0.25) / l2; l2 = lum * f2; }
+                    double hue = 0.75 * (1 - dark) * flat;
+                    colour[o] = colour[o].Select((v, k) => (v * gain[k] * f2 * (1 - hue) + skin[k] * l2 / skinL * hue) / gain[k]).ToArray();
+                }
+        }
         var pixels = new byte[size * size * 4];
         for (int o = 0; o < size * size; o++)
         {
             var c = skin.Select(k => (double)k).ToArray();
             if (colour[o] != null)
                 for (int k = 0; k < 3; k++) c[k] += (colour[o][k] * gain[k] - c[k]) * keep[o];
+            if (lipColour != null)
+            {
+                double shade = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / (0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2]);
+                for (int k = 0; k < 3; k++)
+                    c[k] = (c[k] + (lipColour[k] * (0.5 + 0.5 * shade) - c[k]) * lips[o] * lipColour[3]) * (1 - 0.5 * lipLine[o]);
+            }
             for (int k = 0; k < 3; k++) pixels[o * 4 + k] = (byte)Math.Max(0, Math.Min(255, Math.Round(c[k])));
             pixels[o * 4 + 3] = 255;
         }
@@ -748,12 +878,13 @@ public static partial class MonsterEyeRebuild
     sealed class Shot
     {
         public double[] View;              // toward the camera, local
-        public double Weight = 1, MirrorWeight = 0.05, Match = 1;
+        public double Weight = 1, MirrorWeight = 0.05, Match = 1, Flat = 0;
         double[] area = { 1.3, -3, 1.3 };   // the places the frame paints: |angle|, height from, to
         byte[] img; int w, h;
         double[] cx, cy;                   // the camera: x = cx . (p, 1)
         Tps rx, ry;
-        double lo = 0, hi = 255, gamma = 1, sat = 1;
+        double lo = 0, hi = 255, gamma = 1, sat = 1, soft = 10;
+        public double Contrast = 1;
         double[] gain = { 1, 1, 1 };
         List<double[]> masks = new List<double[]>();
 
@@ -766,6 +897,9 @@ public static partial class MonsterEyeRebuild
             if (o.ContainsKey("levels")) { var l = Nums(o["levels"]); lo = l[0]; hi = l[1]; gamma = l[2]; }
             if (o.ContainsKey("gain")) gain = Nums(o["gain"]);
             if (o.ContainsKey("sat")) sat = Num(o["sat"]);
+            if (o.ContainsKey("soft")) soft = Num(o["soft"]);
+            if (o.ContainsKey("contrast")) Contrast = Num(o["contrast"]);
+            if (o.ContainsKey("flat")) Flat = Num(o["flat"]);
             if (o.ContainsKey("match")) Match = Num(o["match"]);
             if (o.ContainsKey("area")) area = Nums(o["area"]);
             if (o.ContainsKey("mask")) masks = o["mask"].Split(';').Select(Nums).ToList();
@@ -806,12 +940,25 @@ public static partial class MonsterEyeRebuild
 
         double[] Project0(double[] p) { return new[] { cx[0] * p[0] + cx[1] * p[1] + cx[2] * p[2] + cx[3], cy[0] * p[0] + cy[1] * p[1] + cy[2] * p[2] + cy[3] }; }
 
+        /// 0 inside a mask, to 1 `soft` pixels out of it.
+        double MaskWeight(double x, double y)
+        {
+            double w0 = 1;
+            foreach (var m in masks)
+            {
+                double dx = Math.Max(0, Math.Max(m[0] - x, x - m[2])), dy = Math.Max(0, Math.Max(m[1] - y, y - m[3]));
+                w0 = Math.Min(w0, Math.Min(1, Math.Sqrt(dx * dx + dy * dy) / soft));
+            }
+            return w0;
+        }
+        public double MaskAt(double[] p) { var q = Project0(p); return MaskWeight(q[0] + rx.Eval(q[0], q[1]), q[1] + ry.Eval(q[0], q[1])); }
+
         public double[] Sample(double[] p)
         {
             var q = Project0(p);
             double x = q[0] + rx.Eval(q[0], q[1]), y = q[1] + ry.Eval(q[0], q[1]);
             if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) return null;
-            foreach (var m in masks) if (x >= m[0] && x <= m[2] && y >= m[1] && y <= m[3]) return null;
+            if (MaskWeight(x, y) <= 0) return null;
             int x0 = (int)x, y0 = (int)y; double fx = x - x0, fy = y - y0;
             var c = new double[3];
             for (int k = 0; k < 3; k++)
@@ -834,7 +981,7 @@ public static partial class MonsterEyeRebuild
     {
         var hl = Opt3(f, "hairline", new[] { 0.6, -0.2, -1.9 });
         double thick = Opt(f, "hairthickness", 0.14), locks = Opt(f, "hairlocks", 0.3);
-        const int rings = 40, sides = 64;
+        const int rings = 100, sides = 160;
         var index = new int[(rings + 1) * (sides + 1)];
         int first = verts.Count;
         for (int i = 0; i <= rings; i++)
@@ -845,6 +992,7 @@ public static partial class MonsterEyeRebuild
                 var p = f.Surface(d);
                 double ang = f.Cyl(p)[0], a = Math.Abs(ang) / (Math.PI / 2);
                 double line = a < 1 ? hl[0] + (hl[1] - hl[0]) * a : hl[1] + (hl[2] - hl[1]) * (a - 1);
+                line += Opt(f, "caplift", 0) * Math.Max(0, 1.3 - a);   // behind the cards' roots in front
                 // locks: the edge in points (`hairlocks=depth`), the cap's thickness uneven
                 line -= locks * Math.Pow(Math.Abs(Math.Sin(ang * 7)), 3);
                 index[i * (sides + 1) + j] = -1;
@@ -889,14 +1037,16 @@ public static partial class MonsterEyeRebuild
             double t = k / 6.0 * Math.PI / 2;   // the dome: from the top down to the wall
             prof.Add(new[] { rc * 0.92 * Math.Sin(t), top - 0.45 * (1 - Math.Cos(t)), Math.Sin(t), Math.Cos(t), 0 });
         }
+        prof.Add(new[] { rc, yb + 0.36, 1, 0, 0 });
         prof.Add(new[] { rc, yb + 0.35, 1, 0, 1 }); prof.Add(new[] { rc, yb + 0.05, 1, 0, 1 });
         prof.Add(new[] { rc, yb + 0.05, 0, 1, 0 });
-        prof.Add(new[] { (rc + h[1]) / 2, yb, 0.05, 1, 0 });
-        prof.Add(new[] { h[1], yb - 0.25, 0.2, 1, 0 });
+        // (`hatshape=cowboy`: finer, to bend it)
+        bool cowboy = f.Opt.ContainsKey("hatshape") && f.Opt["hatshape"] == "cowboy";
+        int bends = cowboy ? 8 : 2;
+        for (int k = 1; k <= bends; k++) { double q = (double)k / bends; prof.Add(new[] { rc + (h[1] - rc) * q, yb - 0.25 * Math.Pow(q, 2.3), 0.05 + 0.15 * q, 1, 0 }); }
         prof.Add(new[] { h[1] + 0.04, yb - 0.31, 1, 0, 0 });
         prof.Add(new[] { h[1], yb - 0.33, -0.2, -1, 0 });
-        prof.Add(new[] { (rc + h[1]) / 2, yb - 0.08, -0.05, -1, 0 });
-        prof.Add(new[] { rc, yb - 0.03, 0, -1, 0 });
+        for (int k = bends - 1; k >= 0; k--) { double q = (double)k / bends; prof.Add(new[] { rc + (h[1] - rc) * q, yb - 0.03 - 0.29 * Math.Pow(q, 2.3), -0.05, -1, 0 }); }
         var axis = new[] { 0, 0, f.C[2] + Opt(f, "hatz", 0.1) };
         double tilt = Opt(f, "hattilt", 0.12);   // back a little (radians round x)
         const int sides = 48;
@@ -909,6 +1059,19 @@ public static partial class MonsterEyeRebuild
                 double curl = Opt(f, "hatcurl", 0.0) * Math.Pow(Math.Sin(ph), 2) * Math.Max(0, (prof[k][0] - rc) / (h[1] - rc));
                 var p = new[] { prof[k][0] * Math.Sin(ph), prof[k][1] + curl, prof[k][0] * Math.Cos(ph) };
                 var n = new[] { prof[k][2] * Math.Sin(ph), prof[k][3], prof[k][2] * Math.Cos(ph) };
+                if (cowboy)
+                {
+                    // felt: the brim rolled up at the sides and drawn in, low in front and behind;
+                    // the crown narrow, pinched in front, a crease along its top
+                    double q = Math.Max(0, (prof[k][0] - rc) / (h[1] - rc)), side = Math.Pow(Math.Sin(ph), 2);
+                    if (q > 0) p = new[] { p[0] * (1 - 0.2 * q * side), prof[k][1] + Opt(f, "hatcurl", 0.0) * side * Math.Pow(q, 1.6) - 0.22 * q * q * (1 - side), p[2] * (1 + 0.06 * q) };
+                    else
+                    {
+                        double up = Math.Max(0, Math.Min(1, (p[1] - yb - 0.35) / Math.Max(0.1, top - yb - 0.35))), z = p[2] / rc;
+                        double x = p[0] * (1 - 0.12 * up - 0.3 * up * Smooth(z));
+                        p = new[] { x, p[1] - 0.42 * up * Math.Exp(-Math.Pow(x / (0.33 * rc), 2)) * (1 - 0.3 * z * z) + 0.12 * up * z, p[2] * (1 + 0.05 * up) };
+                    }
+                }
                 Func<double[], double[]> rot = v => new[] { v[0], v[1] * Math.Cos(tilt) + v[2] * Math.Sin(tilt), -v[1] * Math.Sin(tilt) + v[2] * Math.Cos(tilt) };
                 p = Add(rot(p), axis); n = rot(n);
                 verts.Add(f.ToWorld(p));
@@ -916,6 +1079,7 @@ public static partial class MonsterEyeRebuild
                 uvs.Add(prof[k][4] > 0 ? band : straw);
                 skinIndex.Add(new[] { bone, 0, 0, 0 }); skinWeight.Add(new[] { 1f, 0, 0, 0 });
             }
+        int firstTri = tris.Count;
         for (int k = 0; k + 1 < prof.Count; k++)
             for (int j = 0; j < sides; j++)
             {
@@ -927,6 +1091,7 @@ public static partial class MonsterEyeRebuild
                     if (Dot(cr, normals[t[0]]) < 0) tris.AddRange(new[] { t[0], t[2], t[1] }); else tris.AddRange(t);
                 }
             }
+        if (cowboy) new MeshLists { V = verts, N = normals, UV = uvs, T = tris, BI = skinIndex, BW = skinWeight }.Normals(first, firstTri);
     }
 
     /// --faces: the heroes' face meshes (OBJ) and photo cells (PPM) into a folder.
