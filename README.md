@@ -1,34 +1,69 @@
 # Open Arcade Loader
 
-Runs Windows-based arcade games (Taito Type X / X2, NESiCAxLive, Global VR, Namco ES3, Tsunami, Sega RingEdge, Sega Amusements Shell PCs, Wahlap, Sega Europa-R, Konami e-Amusement PC, UNIS, arcade PCs)
-on Linux with Wine: a Linux launcher (inputs, Wine prefix and runner) and per-system payload DLLs
-emulating each cabinet's I/O, dongle and network services in the game process.
-The Linux loader's games (Lindbergh, Raw Thrills, IGS, Namco N2 / ES1, Global VR, Gaelco...,
-system `linuxloader`, `<gameid>.linuxloader` in the dump) start from the same launcher, GUI and
-images, without Wine: the Linux loader runs the game, its input and outputs go through the
-launcher ([docs/LINUXLOADER-INTEGRATION.md](docs/LINUXLOADER-INTEGRATION.md), in progress).
+**Play PC-based arcade games on Linux, and natively on Windows, from their original dumps.**
+
+Most arcade cabinets of the last twenty years are PCs inside: a Windows (or Linux) game that
+talks to cabinet hardware a home PC does not have, such as JVS I/O boards, a dongle or keychip,
+card readers, light guns, force feedback drive boards, lamps, and the arcade's network services.
+Open Arcade Loader runs these games on an ordinary PC by emulating that hardware and those
+services, so a game boots, takes coins, plays and saves as it does on its cabinet, with your
+keyboard, gamepad, wheel or light gun.
+
+It has three parts:
+
+* a **launcher** (`arcade-loader`, Rust): reads the inputs (keyboard, gamepads, wheels, light
+  guns), prepares the Wine prefix and runner (or runs natively on Windows), mounts SquashFS game
+  images, starts the game and its servers, and forwards the inputs to the game over TCP;
+* **per-system payload DLLs**, loaded into the game process: they emulate each cabinet's I/O,
+  dongle, card readers and network services, and fix the display (any desktop resolution,
+  aspect ratio, scaling, bezels, shaders, frame rate);
+* a **GUI frontend** (`arcade-loader` without a game): the game list, per-device control
+  mapping, wheel calibration, player order, cards and per-game options.
+
+The Linux loader's native Linux games (Lindbergh, Raw Thrills, IGS, Namco N2 / ES1, Global VR,
+Gaelco...) start from the same launcher, GUI and images, without Wine.
+
+## Features
+
+* **Systems**: Taito Type X / X2, NESiCAxLive 1 / 2, Global VR, Namco ES3, Tsunami, Sega
+  RingEdge / RingWide, Sega Nu, ALLS and APM3, Sega Amusements Shell PCs, Sega Europa-R,
+  Konami e-Amusement PC, Wahlap, UNIS, Adrenaline, Raw Thrills and other arcade PCs; Sega
+  Lindbergh and more through the Linux loader. 600+ games, listed in the Games table below.
+* **Inputs**: keyboard, gamepads, wheels (calibrated, with an H shifter), light guns (Sinden
+  frame, multiple guns), touch from a mouse or a pad stick; a common pad layout for every game;
+  the game only sees the launcher's inputs.
+* **Cabinet hardware**: JVS and other I/O boards, keychips and dongles, coin and free play,
+  service / test menus, card readers (Aime, Banapass, NESiCA, e-Amusement), cameras and
+  microphones without a real device.
+* **Network services**: local ALL.Net, NESiCAxLive, e-Amusement and per-game servers, so online
+  games boot, keep their players' cards and progress; cabinet link across PCs of the network.
+* **Force feedback and outputs**: wheel force feedback, rumble, gun recoil, lamps and LEDs sent
+  over the network (MAME's output protocol, for MAMEHooker, BackForceFeeder...).
+* **Display**: any desktop resolution, 4:3 games kept 4:3, bezels, shader chain (FSR, CRT,
+  scanlines), frame rate limit, screen rotation.
+* **Packaging**: read-only SquashFS game images with a writable overlay; saves kept outside the
+  dump; Batocera integration.
+
+## Quick start
 
 * Build: `./build.sh` (`dist/arcade-loader`, `dist/payloads/*.dll`)
 * Run: `dist/arcade-loader run <dump>/<gameid>.windowsloader`
+* Frontend: `dist/arcade-loader` without a game opens the GUI.
+
+## Usage
+
 * Frontend: `dist/arcade-loader` without a game opens the GUI: every game, its controls mapped
   per device (keyboard, gamepad, wheel) into `userprofiles/`, its dump folder, launch. Esc (any
-  keyboard) or Back+Start stops the game. "Wheel calibration" calibrates a wheel and its pedals
-  once (`userprofiles/wheels.yaml`), stop to stop with the wheel's rotation (1080 for a Logitech
-  PRO): it is then read as a gamepad with the gamepad's full ranges, its steering over the game's
-  lock (`input.wheel_lock`, 270 degrees by default; a wheel its Linux driver locks, as Batocera
-  does, is used as it is); each game's Wheel tab maps it, by default as its gamepad mapping.
-  An H shifter plugged into the wheel (its buttons, e.g. Logitech's on a G920 / G29) is
-  calibrated with it, or alone with "Shifter…": its gears drive the H shifter games (Daytona
-  Championship USA, SEGA Racing Classic, Initial D Zero / THE ARCADE), none held = neutral.
-  "Players" sets which gamepad is P1, P2...: a priority list (`userprofiles/players.yaml`, by
-  SDL GUID) whose connected devices go first, in its order, over the frontend's order; a gamepad
-  joins a wheel, always P1.
+  keyboard) or Back+Start stops the game. "Wheel calibration" and "Players": see
+  [Wheel calibration](#wheel-calibration) and [Players and devices](#players-and-devices).
   "NESiCA card" sets the player's card of every NESiCA game (`userprofiles/nesica-card.yaml`):
   card id ("New card": a fresh one) and player name (games whose card has one: Fighting EX
   Layer); each game keeps its own progress on it.
   "e-Amusement card" sets the player's card of every Konami game
   (`userprofiles/eamuse-card.yaml`): card id and PIN (with a PIN, the loader's e-Amusement
   server registers the card: the game only asks the PIN); each game keeps its own progress.
+* Linux loader games: system `linuxloader`, `<gameid>.linuxloader` in the dump: see
+  [Linux loader games](#linux-loader-games).
 * Native Windows (10/11 x64, WIP): `WINDOWS_LAUNCHER=1 ./build.sh` also builds
   `dist/arcade-loader.exe`. Same dumps, profiles and payloads, no Wine: squashfs images are
   mounted by `mount.exe` (WinFsp), a dump's own DLLs are used first (no DXVK or d7vk), the
@@ -45,6 +80,188 @@ launcher ([docs/LINUXLOADER-INTEGRATION.md](docs/LINUXLOADER-INTEGRATION.md), in
   the list below
 * Documentation: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) (implementation),
   [DESIGN.md](DESIGN.md) (research notes)
+
+### Players and devices
+
+Every device is found at launch, and the players are given out with no setup; the GUI's
+"Players" window only changes the order.
+
+* **Gamepads and wheels** (SDL): the frontend's order first (Batocera's generator passes its
+  players' pads in `WAL_PLAYER_PADS`), then SDL's. A priority list set in "Players"
+  (`userprofiles/players.yaml`, by SDL GUID) goes before both: its connected devices take P1,
+  P2... in its order. Two identical pads share a GUID and take its entries in the frontend's
+  order. A device plugged in during the game takes the first free player.
+* **A wheel is always P1**, and the first gamepad joins it there, so the driver also
+  navigates the menus and presses the cabinet buttons; a second wheel takes the first free
+  player.
+* **Lightguns** (gun games): devices udev tags `ID_INPUT_GUN=1` (Batocera's gun rules,
+  Sinden...); with no tagged device, any absolute pointer (`ABS_X` /
+  `ABS_Y` + left button) that is not a touchpad or a streaming client's virtual pointer. They
+  take P1, P2... in device order. Guns are grabbed (`input.guns_grab`): a Sinden's
+  off-screen reload never clicks the desktop and steals the game window's focus.
+* **Mice** fill the remaining players as guns or pointers, USB mice before a laptop's
+  touchpad and TrackPoint; a touchpad's never-moving mouse node is skipped. One physical mouse
+  is one pointer even when it has several mouse nodes (Razer Viper), and a keyboard's macro
+  mouse node (Razer BlackWidow) is no player's. `input.guns_mice` limits how many mice aim.
+* **Lightgun and mouse priority**: a second list in "Players" (`userprofiles/pointers.yaml`,
+  by USB `vendor:product`) goes first, as the gamepads' one does.
+* **Keyboard**: the cabinet panel layout (top row Ctrl Alt Space C, bottom row Shift Z X V),
+  F1 service, F2 test, Esc stops the game.
+* Only the launcher's inputs reach the game: the payloads hide the real keyboard, mouse,
+  DirectInput, XInput and winmm joysticks from it, so a device never acts twice.
+
+### Wheel calibration
+
+"Wheel calibration" in the GUI calibrates a wheel and its pedals once per machine
+(`userprofiles/wheels.yaml`, by device name). The wizard asks you to:
+
+1. center the wheel and release every pedal;
+2. turn it fully left, then fully right, to its stops (the wheel's rotation between the stops
+   is known for common models, e.g. 1080 degrees for a Logitech PRO, and can be edited);
+3. press the gas, brake and clutch pedals fully (each can be skipped);
+4. press the wheel's button for each gamepad button (the paddles as R1 / L1 for shift up /
+   down, A, B, X, Y, Start, Back as coin...; each can be skipped);
+5. put an H shifter, if plugged into the wheel, in gears 1 to 7 and reverse ("Shifter..." does
+   this step alone on a calibrated wheel).
+
+The wheel is then read as a gamepad: steering on the left stick, gas on R2, brake on L2,
+clutch on the right stick, each end with a small dead band so a jittery sensor still reaches
+0 and full scale. Every game's gamepad mapping drives it with no per-game wheel table (each
+game's Wheel tab can still change it). A game steers over its cabinet's lock
+(`input.wheel_lock`, 270 degrees by default), not the wheel's whole turn: the rest of the turn
+is held at the end. A wheel its Linux driver already locks (Batocera sets the range) is used
+as it is. The H shifter drives the H shifter games (Daytona Championship USA, SEGA Racing
+Classic, Initial D Zero / THE ARCADE); no gear held is neutral. Force feedback goes to the
+wheel through evdev (constant force, spring, damper), rumble to gamepads through SDL.
+
+### Sinden lightgun frame
+
+Lightgun games automatically enable a native Sinden frame when a Sinden is connected at
+launch. The gun driver must already be running. The game's **Common** options include
+**Sinden border** (`auto`, `1` always on, `0` off), **Border size**, and **Border color**.
+These can also be set globally in `launcher.yaml` or per game in `userprofiles/`:
+
+```yaml
+env:
+  WAL_SINDEN_BORDER: "auto"
+  WAL_SINDEN_BORDER_SIZE: "medium"
+  WAL_SINDEN_BORDER_COLOR: "white"
+```
+
+Size accepts Batocera's `thin` (1%), `medium` (2%), `big` (2% color plus 1% outer black),
+or a decimal percentage of the screen width, from `0.1` to `10`. Color accepts `white`,
+`red`, `green`, `blue`, or a quoted `#RRGGBB` value. The frame covers the monitor; the
+complete game picture is scaled into its interior with its aspect preserved. Physical
+gun and mouse aim is transformed to match. Existing aspect/stretch settings still apply
+to the game picture inside that frame.
+
+Bezel artwork and the game are composed together inside the frame, including Top Gun 2's
+dynamic landscape bezel and separate portrait bezels.
+
+Presentation uses the payload's native Direct3D 8/9/11 or OpenGL hooks, following
+linuxloader's clean-frame approach. It adds GPU copies and a scaled draw while enabled;
+there is no CPU pixel readback and no gamescope requirement. A performance impact has
+not yet been measured on real games. A profile that already explicitly enables gamescope
+continues to use its existing setting; the border itself never enables it.
+
+Batocera's generator passes `controllers.guns.borderssize`,
+`controllers.guns.borderscolor`, and `controllers.guns.bordersmode` (plus the game-specific
+`bordersmode`) from system config. `hidden` disables the frame and `force` enables it;
+auto activates only for a gun game with a detected Sinden. Optional overrides are
+`wal_sinden_border`, `wal_sinden_border_size`, and `wal_sinden_border_color`.
+`tools/batocera/install-openarcadeloader.sh` also updates the generator when installing into an RGS tree.
+
+## Windows games: Wine, payload and TCP input
+
+A Windows game runs in Wine (or natively on Windows) with a **payload DLL** inside its
+process. The launcher owns everything physical (devices, mapping, Wine runner and prefix, the
+game's process); the payload owns everything native: it answers the cabinet hardware and
+service APIs the game calls. The two talk over TCP on 127.0.0.1 (`crates/protocol`, port
+`WAL_PORT`, 33700 by default); no system-specific knowledge crosses the socket.
+
+```text
+ arcade-loader (Rust, Linux)                     Wine: game.exe + payload DLL (crates/payload-*)
+ ┌──────────────────────────────┐ TCP 127.0.0.1  ┌────────────────────────────────────────┐
+ │ SDL3 pads / wheels, evdev    │ WAL_PORT 33700 │ payload-common TCP client              │
+ │ keyboards, guns, mice, touch │                │   ─► 4 virtual arcade sticks           │
+ │   ─► profile mapping         │                │   ─► the system's emulation: JVS on a  │
+ │   ─► 4 virtual arcade sticks ┼─ Input, Touch ►│      COM port, iDmacDrv, amLib, ACIO.. │
+ │                              │                │   ─► the game reads its cabinet's I/O  │
+ │ FFB on wheels / pads,        │                │                                        │
+ │ network outputs (MAME proto) ◄ Output, Named ─┼ drive board FFB, lamps, gun recoil     │
+ │ Wine env, prefix, run dir    │                │ keychip, dongle, cards, servers, video │
+ └──────────────┬───────────────┘                └────────────────────────────────────────┘
+                └─ starts: wine wal-loader.exe <payload.dll> <game.exe>  (or the game, whose
+                   driver DLL is the payload: NESiCAxLive's iDmacDrv32.dll)
+```
+
+1. **Launch**: from the game's profile (`systemprofiles/<system>/<game>.yaml`, overridden by
+   `userprofiles/`), the launcher picks the Wine runner and prefix, builds a run directory
+   linking the dump (read-only images: a writable overlay), and sets the payload's options in
+   the environment (`WAL_*`: free play, drives, resolution, shaders...).
+2. **Payload loading**: `wal-loader.exe` (or `wal-loader64.exe`) starts the game suspended and
+   patches its entry point to load the payload before any of the game's code runs. A game that
+   imports a cabinet driver DLL gets the payload in its place instead.
+3. **Hooks**: the payload hooks the game's imports (Win32, Direct3D, DirectInput, COM ports,
+   sockets, files) to emulate the cabinet: JVS and other I/O boards, keychip and dongle, card
+   readers, the drive board, the arcade's network services, and the display (any resolution,
+   aspect ratio, bezels, shaders, frame rate limit, Sinden frame). The real keyboard, mouse
+   and joysticks are hidden from the game.
+4. **Input**: both sides send `Hello`, then the launcher sends the full state of 4 virtual
+   arcade sticks (d-pad, 8 buttons, start, coin, card, service, test, two sticks, two pedals)
+   on connection and at every change, and touch points (several processes may connect: ALLS'
+   amdaemon and its game); the payload turns them into the native I/O the game
+   reads (a JVS switch frame, an analog channel, a gun position...).
+5. **Outputs**: the payload sends force feedback (`Output`) and lamps and recoil by their MAME
+   names (`Named`): the launcher plays them on the wheel or pad and forwards them to the
+   network outputs. A game can also ask to be relaunched with other arguments (`Relaunch`).
+6. **Stop**: Esc or Back+Start: the launcher sends `Quit` (the game closes its network
+   sessions), then ends the game and its Wine processes.
+
+On native Windows the same payloads, profiles and protocol are used, without Wine.
+
+## Linux loader games
+
+The Linux loader (a separate project, in C) runs the arcade games that are Linux programs:
+Sega Lindbergh, Raw Thrills, IGS, Namco N2 / ES1, Global VR, Gaelco... It loads the game's ELF,
+hooks it, and emulates its boards (JVS, drive board, RIO...), graphics and sound. Open Arcade
+Loader starts it in place of Wine, so these games get the same front as the Windows ones:
+GUI, profiles, options, SquashFS images, inputs and outputs. The two programs share no code
+(this one is GPL-3.0, the Linux loader CC BY-NC-SA 4.0): they talk over the same TCP protocol as
+the Windows payloads (`crates/protocol`).
+
+```text
+ arcade-loader (Rust)                           linuxloader (C)
+ ┌───────────────────────────┐   TCP 127.0.0.1  ┌──────────────────────────────┐
+ │ profiles / GUI / squashfs │   TCP_PORT       │ tcpInput.c (INPUT_MODE = 3)  │
+ │ inputs ─────────────────► ┼── Input, Touch ─►│ frame ─► game actions ─► JVS │
+ │ FFB / network outputs ◄── ┼── Output, Named ◄│ force feedback, lamps, recoil│
+ └───────────────────────────┘                  └──────────────────────────────┘
+```
+
+1. **Finding the game**: a dump (or image) holds `<gameid>.linuxloader` instead of
+   `.windowsloader` (same format), naming the game's ELF; its profile is
+   `systemprofiles/linuxloader/<gameid>.yaml` (161 games). The GUI also recognises a dump
+   without the marker from the ELF's MD5 (`systemprofiles/exe-index.yaml`) and writes it.
+2. **Launch**: the launcher writes `linuxloader.ini` in the game's run folder (the profile's
+   `linuxloader: ini:` section filled with the GUI's options, plus `[Input] INPUT_MODE = 3`),
+   then starts `linuxloader [args] -c <ini> -g <ELF folder> <ELF>` from the ELF's folder, in its own
+   process group, with `TCP_PORT`, `TCP_MAP` and the profile's `env` (in gamescope when the
+   profile asks). `arcade-loader run --dry-run` prints the configuration and the command.
+3. **Inputs**: the launcher reads every device (pads, keyboard, wheels, guns, touch, players'
+   order, pad layout) and sends virtual stick frames over TCP. The Linux loader opens no real
+   device in this mode: `TCP_MAP` (from the profile's `native_map`, e.g.
+   `b1=Trigger,lx=GunX`) turns each frame into the game's actions, by their `controls.ini`
+   names, which then go through its JVS and other emulated boards.
+4. **Outputs**: the Linux loader sends force feedback back (`FFB_CONSTANT`, `FFB_SPRING`,
+   `FFB_DAMPER`, `FFB_VIBRATION`) and lamps and gun recoil (MAME output names): the launcher
+   plays them on the wheel or pad and forwards them to the network outputs, as it does for a
+   Windows game.
+5. **Stop**: Esc or Back+Start, as for every game: the launcher ends the Linux loader's process
+   group.
+
+This is in progress (game-by-game input modules, per-game library paths):
+[docs/LINUXLOADER-INTEGRATION.md](docs/LINUXLOADER-INTEGRATION.md).
 
 ## Games (601)
 
@@ -729,40 +946,3 @@ Thanks to these projects, used as documentation and implementation references:
   * dgVoodoo2: https://dege.freeweb.hu/dgVoodoo2/
   * ReShade: https://reshade.me
 
-
-### Sinden lightgun frame
-
-Lightgun games automatically enable a native Sinden frame when a Sinden is connected at
-launch. The gun driver must already be running. The game's **Common** options include
-**Sinden border** (`auto`, `1` always on, `0` off), **Border size**, and **Border color**.
-These can also be set globally in `launcher.yaml` or per game in `userprofiles/`:
-
-```yaml
-env:
-  WAL_SINDEN_BORDER: "auto"
-  WAL_SINDEN_BORDER_SIZE: "medium"
-  WAL_SINDEN_BORDER_COLOR: "white"
-```
-
-Size accepts Batocera's `thin` (1%), `medium` (2%), `big` (2% color plus 1% outer black),
-or a decimal percentage of the screen width, from `0.1` to `10`. Color accepts `white`,
-`red`, `green`, `blue`, or a quoted `#RRGGBB` value. The frame covers the monitor; the
-complete game picture is scaled into its interior with its aspect preserved. Physical
-gun and mouse aim is transformed to match. Existing aspect/stretch settings still apply
-to the game picture inside that frame.
-
-Bezel artwork and the game are composed together inside the frame, including Top Gun 2's
-dynamic landscape bezel and separate portrait bezels.
-
-Presentation uses the payload's native Direct3D 8/9/11 or OpenGL hooks, following
-linuxloader's clean-frame approach. It adds GPU copies and a scaled draw while enabled;
-there is no CPU pixel readback and no gamescope requirement. A performance impact has
-not yet been measured on real games. A profile that already explicitly enables gamescope
-continues to use its existing setting; the border itself never enables it.
-
-Batocera's generator passes `controllers.guns.borderssize`,
-`controllers.guns.borderscolor`, and `controllers.guns.bordersmode` (plus the game-specific
-`bordersmode`) from system config. `hidden` disables the frame and `force` enables it;
-auto activates only for a gun game with a detected Sinden. Optional overrides are
-`wal_sinden_border`, `wal_sinden_border_size`, and `wal_sinden_border_color`.
-`tools/batocera/install-openarcadeloader.sh` also updates the generator when installing into an RGS tree.
