@@ -25,6 +25,9 @@
 //! DIP switches: `WAL_RAWTHRILLS_DIPS` (hex, default 0: networking off, machine 1). Before the
 //! board answers they read 0xFF: networking on, and the game waited for its linked cabinets.
 //!
+//! H2O Overdrive's frame clock: `WAL_RAWTHRILLS_REAL_TIME` (`1` real time, `0` the game's fixed
+//! 1/60 s per frame; default real time on native Windows only, see `h2o_real_time`).
+//!
 //! Pedals released read 1, not 0: the calibration (test menu) takes the smallest throttle seen
 //! other than 0 as the minimum (a real throttle never rests at 0), "Max Must Be Greater Than
 //! Min" otherwise.
@@ -617,6 +620,10 @@ struct H2o {
     /// (0: Bink opens its own DirectSound). Under Wine FMOD's output is not DirectSound, Bink
     /// broke its caller's `esi` and crashed (the attract movies, at random).
     movie_sound: Site,
+    /// The frame clock's mode setter (`mov eax, 2`, stored in the clock's mode field): mode 2
+    /// steps every frame by a fixed 1/60 s, the game's own limiter off, the cabinet's 60 Hz
+    /// vsync pacing it; made mode 1 (see [`h2o_real_time`]).
+    real_time: Site,
     /// The game's wheel force float (positive pushes right), its spring stiffness the float
     /// before it (0..1.25).
     ffb: usize,
@@ -630,6 +637,7 @@ const H2OVERDRIVE: H2o = H2o {
     status: (0x441b30, &[0x51, 0xa1, 0x94, 0xca, 0x74, 0x00]),
     pressdet: (0x42d590, &[0xa1, 0x18, 0xca, 0x6a, 0x00, 0x85, 0xc0]),
     movie_sound: (0x501b70, &[0x74, 0x0b, 0x8d, 0x4c, 0x24, 0x0c]),
+    real_time: (0x402d60, &[0xb8, 0x02, 0x00, 0x00, 0x00, 0x39, 0x05, 0x6c, 0xca, 0x6a, 0x00]),
     ffb: 0x792c58,
 };
 
@@ -684,13 +692,27 @@ fn h2o_keypad() -> &'static bool {
     H2O_KEYPAD.get_or_init(|| std::env::var("WAL_RAWTHRILLS_KEYPAD").map_or(true, |v| v != "0"))
 }
 
+/// The frame clock on real time (`WAL_RAWTHRILLS_REAL_TIME`, default: native Windows only):
+/// the game steps a fixed 1/60 s per frame, so it runs fast at any present rate above 60
+/// (issue #21, still too fast on a Windows PC with the 60 presents/s cap). Mode 1 steps by the
+/// time elapsed since the previous frame (`QueryPerformanceCounter`, clamped by the game at
+/// 1/15 s): the game's speed no longer depends on the frame rate. Under Wine the fixed step
+/// is kept (vsync paces it, the game unchanged there).
+fn h2o_real_time() -> bool {
+    match std::env::var("WAL_RAWTHRILLS_REAL_TIME").ok().as_deref().map(str::trim) {
+        Some("1") => true,
+        Some("0") => false,
+        _ => !wal_payload_common::registry::under_wine(),
+    }
+}
+
 /// H2O Overdrive: the board's `Open` faked, its per-frame poll replaced by the reports built
 /// from the virtual sticks, its `GetStatusBlock` replaced by the same reports plus the state
 /// copy, the press detector jumped to the service / test ring writer, the game's report parser
 /// kept.
 fn h2o_init() {
     let h = &H2OVERDRIVE;
-    let sites = [h.open, h.poll, h.parser, h.status, h.pressdet, h.movie_sound];
+    let sites = [h.open, h.poll, h.parser, h.status, h.pressdet, h.movie_sound, h.real_time];
     if let Some((site, _)) = sites.iter().find(|s| !matches(**s)) {
         log!("{}: unexpected code at {site:#x}, not this build, left alone", h.name);
         return;
@@ -704,6 +726,10 @@ fn h2o_init() {
     write(h.pressdet.0, &h2o_pressdet_jmp());
     redirect(h.status.0, h2o_status_block as *const () as usize);
     write(h.movie_sound.0, &[0xeb]);
+    if h2o_real_time() {
+        write(h.real_time.0 + 1, &[0x01]);
+        log!("{}: frame clock on real time (not a fixed 1/60 s per frame)", h.name);
+    }
     ptt_init();
     kbd_init();
     log!(
