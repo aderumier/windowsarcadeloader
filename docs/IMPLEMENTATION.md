@@ -10316,126 +10316,55 @@ own `winhttp`. The profile's `WAL_NFS_FFB` enables NFS's board (`steering.rs`, C
 
 #### Disney Speedstorm Arcade
 
-Unity 6000.0.27 (IL2CPP, Direct3D 11, HDRP, 64-bit, Sarbakan: the Heat Takedown / Victory Lap
-framework, `SBK.NFS.NFSInputManager`): one seat, a steering wheel, gas and brake pedals, dash,
-handbrake (drift) and takedown buttons. `disney-speedstorm-arcade.windowsloader` points at
-`Game.exe`; `GameAssembly.dll` PE time stamp 0x69A9B40A (1772729354), image size 84508672.
-Unlike Victory Lap it runs in a **PC mode** (`speedstorm.rs`), ported from the dump's own
-adaptation (`version.dll` + `ArcadePatch`, MinHook, tested in the game on Windows) to the
-payload: the cabinet's boards are not emulated, the game's switches turn them off.
+Unity 6 (6000.0.27, IL2CPP, Direct3D 11, HDRP, 64-bit, Sarbakan): one seat, a steering wheel, gas
+and brake pedals, dash, drift and takedown buttons, on Heat Takedown's and Victory Lap's
+framework (`SBK.NFS.NFSInputManager`). `disney-speedstorm-arcade.windowsloader` points at
+`Game.exe`; the dump's PC adaptation (`version.dll`, `ArcadePatch`) is hidden. The cabinet's
+boards are not emulated: the payload (`speedstorm.rs`) does what the adaptation did, the boards
+switched off and the inputs answered in the game's code.
 
-- **Why not the steering board.** The board (`SteeringManager`, as Heat Takedown's) carries
-  two buttons (`m_Buttons[0]`, `[1]`: `NFSInputManager.OnButtonUpdate` 0 and 1) and the
-  keypad; the dash, handbrake and takedown actions (`NFSInputManager.Button` 2, 4, 8192) are
-  Rewired actions read by name, and the cabinet's other inputs (`FangliManager`: a Chinese
-  seat panel) are a different board (`fangli.dll`). The PC mode answers the Rewired actions
-  directly, so one mapping serves the keyboard, a gamepad and a wheel.
-- **Devices off.** `ControllersManager.Awake`'s six switches (`pneumaticMotionEnabled`,
-  `steeringEnabled`, `ledStripsEnabled`, `fangliEnabled`, `QRCodeReaderEnabled`,
-  `CardDispenserEnabled`, `bool`s from offset 0x40) are cleared before it runs; `ForceFocus` (its
-  `EnumWindows` window forcing) does nothing; `DeviceIDError`, `BoardError`, `SteeringError`
-  `HasError` are false, `SteeringManager.IsInitDone` true; `InitializationFlowState.<WaitSeat>`
-  resumes past its wait without a motion seat (state 1, `isMotion` false);
-  `MatrixManager.WaitThread` and `Update` do nothing (they end the game 30 s after the start
-  without a dongle: 23099 `Process.Kill` exceptions in the adaptation's first logs); the
-  webcam pictures are off as Victory Lap's (`victorylap.rs`).
-- **Input.** `Rewired.Player.GetButton`, `GetButtonDown` and `GetAxis` (string overloads) are
-  replaced: the actions `Dash`, `Handbrake`, `Select`, `Start`, `Brake`, `Takedown` and the axes
-  `Steering`, `Gas`, `Brake` come from the virtual stick (natives `nitro` = dash, `drift`,
-  `takedown`, `start`, `select`, `coin`; the wheel on `lx`, the pedals on `accel` and `brake`),
-  polled once a frame (`Time.frameCount`) so a press is seen once; start also presses select and
-  dash (the menus), dash also select, the brake pedal past 20% the brake button. Other action
-  names are not pressed (the real keyboard and mouse are filtered by the payload, the pads
-  absent). A coin is `CoinInput.Trigger(0, 1)` on each press of the coin button, from
-  `NFSInputManager.Update`'s prefix; `CoinInput.OnKeyPressed` does nothing (no double count).
-- **Build check.** Rewired's `GetButton(string)` and `GetButton(int)` share a name and an argument
-  count (IL2CPP's name lookup cannot tell them apart), so the methods are addressed by their
-  offsets, checked against `GameAssembly.dll`'s build stamp and each method's first 16 bytes:
-  another build of the game gets none of it (logged: `speedstorm: another build ...`). The
-  game's IL2CPP methods start with `cmp byte [rip + disp32], imm8` (the class initialisation
-  check): the trampoline of `mono.rs` (`hook_at`, `detour_at`) relocates it (`push rax; mov rax,
-  address; cmp byte [rax], imm8; pop rax`).
-- **Result scene (dump).** After the third race `Result_Track` (`Game_Data/level93`) loads seven
-  `VisualEffect`s whose asset (`sharedassets93.assets`, absent from the dump: objects 8152 and
-  8153) is null: `VFXBatchedEffect` dereferences it and the player crashes (`UnityPlayer.dll +
-  0xFDE844`, access violation at 0xC). The dump of the adaptation has them pointed at the
-  `Confettis` effect of `sharedassets4.assets` (object 321): the 12 bytes of each of the seven
-  PPtrs (file id 4 -> 3, path id -> 321, at offsets 25104, 25200, 25296 ... of `level93`; every
-  other byte unchanged), the original scene's SHA-256 `de7b8669...5de32c`, the repaired one's
-  `a1ad2873...5fd`. The loader does not carry the game's data: use the dump with that repair.
-- **Not done.** No force feedback (no board), no operator keypad, no seat or LED lights; the
-  Matrix manager is bypassed as the adaptation does (the game imports the whole dongle API,
-  `matrix.rs` emulates the part the older games use): nothing the dongle's key protects is
-  read.
-- **Start.** The hooks are installed by a payload thread waiting for `GameAssembly.dll` (the
-  game's code has not run yet; IL2CPP's API is not used: called from the first `DllImport` it
-  crashed at start, IL2CPP not initialised yet). Tested 2026-12-22 on native Windows
-  (`wal-loader64.exe wal_adrenaline64.dll Game.exe`, a copy of the dump without the
-  adaptation's `version.dll`, no launcher so no input): 17 of 17 methods replaced, `ControllersManager`
-  in PC mode, the game up and responding for 75 s (its log: only the offline REST calls and the
-  motion cabinet's two missing intro videos). Through the launcher (2026-12-23, scripted
-  inputs): coins, start, the racer selection and cards; the user: a full race.
-  The profile sets `WAL_NFS_FULL_VOLUME=0` (Heat Takedown's sound option of the same
-  payload, on by default: the operator volumes at their top step).
-- **Free play** (`WAL_FREEPLAY`, the GUI's Free play option, default on; `WAL_ADRENALINE_FREEPLAY` wins):
-  `OperatorUtil.get_FreeMode()` (RVA 0x885D50) replaced by the option; off is coin mode (the
-  Coin key or the pad's Back button, then the game takes its credits). Not set: the game's own.
-- **Drift**: the game has no drift or handbrake input (`CarController.Inputs()` stores 0 in
-  `HandbrakeInput`, `isDrifting` comes from the car's drift angle; nothing reads the Handbrake
-  or Takedown flags, only Dash, Brake and Reset are consumed: items and nitro are both Dash).
-  The drift button therefore also brakes (the brake while steering starts a drift). The pad's
-  table (`pad_layout: false`): Cross dash and items, Square takedown, Circle and Triangle drift,
-  R2 gas, L2 brake, the left stick steers. The user: a full race (2026-12-23).
-- **Cards.** The cabinet reads paper racer cards (a suit's id, the QR code's `pid`, e.g.
-  `MKS001K003S01`) with a webcam on the racer selection screen; the QR reader is off, a scan is
-  the game's own `RacerSelectionFlowState.UnlockRacerCard(string)` (RVA 0x5DFE90, called with the
-  state saved by its `OnEnter` / cleared by `OnExit`), as the reader's callback does. Off that
-  screen a scan is refused (the binder says so). A scan lasts over a second (a wait, the jump to
-  the racer, its suit selector): a second card meanwhile cancelled the first, so scans are 3 s
-  apart (`speedstorm: card: ignored (the previous scan is still running)`).
-- **Card binder** (`speedstorm_binder.rs`, `card_ui` over `canvas_d3d11`, the other games'
-  binders' look). The card button (F4, the pad's touchpad) opens it; player 1's inputs are then
-  the binder's only (the Start that scans does not also confirm the racer). The cards: every
-  racer's suits a card unlocks, from the game's `RacerData` / `RacerSkin` (18 in this build;
-  `WAL_SPEEDSTORM_CARD`, comma separated suit ids, limits them), in tabs (all, one per racer);
-  a card face is drawn from the data (the game has no card pictures): racer, suit code
-  (`K003`: every suit of this build has rarity N), id, stars, a SCANNED badge
-  (`s_RacerSkinScanned`). The wheel, stick or Left / Right move the frame, Up / Down a row,
-  takedown (`b3`) the next tab, dash or start scans the framed card and closes the binder, drift
-  or the card button closes it. Tested 2026-12-23 through the launcher (scripted inputs: coin,
-  start, binder, move, tab, scan): Minnie's `MES001K003S01` suit selected, "1 of 18 scanned".
-- **Unlock all suits** (`WAL_SPEEDSTORM_UNLOCK_ALL`, the profile's option, on by default).
-  `RacerSelectionWindow.SetupSkinButtons` (the racer selector's suit buttons) unlocks a suit
-  the player's profile has, else asks `RacerSelectionFlowState.IsRacerSkinScanned(RacerSkin)`
-  (RVA 0x5DE800, its only caller): replaced by `true`, every suit is selectable; the cards
-  still scan (`UnlockRacerCard`, the binder). Off: not replaced, a suit needs its card, as on
-  the cabinet. Tested 2026-12-23 (scripted, the same run twice): on, the wheel steps from
-  Mickey's default suit to `MKS001K005S01` with no card scanned; off, the default suit only, no
-  arrow to the next. The game's own `PlayerProfileManager.CheatUnlockedAllSkins` (field 0x31,
-  the player profile service's) is not used.
-- **Defaults.** The profile sets `WAL_FREEPLAY: "0"` (coin mode: each game a credit, the coin
-  button 5 or the pad's Back) and `WAL_SPEEDSTORM_UNLOCK_ALL: "1"`; the GUI's choice (the user
-  profile's `env`) wins.
-- **Attract mode.** The title screen (`MenuFlowState`) counts `maxTimeTimer` down in its
-  `OnUpdate` and, offline (no Photon room: `OnMenuTimerCompleted`'s `SendRPC(OnAttractStart)`
-  path needs `PhotonNetwork.IsConnectedAndReady` and a `CurrentRoom`), changes to
-  `AttractModeFlowState` itself; its window (`AttractModeWindow.VideoPlaybackLoop`) plays the
-  path `GetRightVideo()` (RVA 0x88E0E0) builds: `streamingAssetsPath` + `/Video/` + the
-  `VideoData` entry, `SS_Attract_Title_No_Txt.mp4` (named in `sharedassets0.assets`). The
-  dumps lack it: "WindowsMediaFoundation received empty file", the VideoPlayer never prepares,
-  the attract stays on its still "ATTRACT MODE" card. The dumps' other videos are no stand-in:
-  70 of the `.webm`s (`Video/Title_*`, `AttractMode_Teaser_*`, `RacePres_*`) are one
-  822944-byte clip (one MD5), the 18 `Header/Oceandrive_*` another one; `TitleIn.mp4` is 80 KB (the
-  title's intro). The only gameplay footage is the six cup previews (`Video/Cups/*.webm`, 4.2
-  to 4.4 MB). When `Video/SS_Attract_Title_No_Txt.mp4` is not a file, `GetRightVideo` is
-  replaced: the cup previews in turn (sorted, one per attract), WebM so Unity's own decoder
-  plays them (the same file under the `.mp4` name: Media Foundation error 0xC00D36C4,
-  `MF_E_UNSUPPORTED_BYTESTREAM_TYPE`); a dump with the video keeps the game's. Tested
-  2026-12-23 (idle, no input): `speedstorm: attract video .../Cups/CupVideo_InsideOutA.webm`,
-  the six in turn about every 19 s, none of Unity's video errors. The header panel's videos
-  (`Header/Title_1_1players_motion.webm`, `Header/AttractMode_1_1players_motion.webm`: the
-  operator's `UseMotion` = 1 picks the motion seat's) are not in the dumps either (Unity:
-  "Unable to open"): not replaced.
+- **Methods.** Rewired's `GetButton(string)` and `GetButton(int)` share a name and an argument
+  count: the methods are found by their offsets, not IL2CPP's names, for one `GameAssembly.dll`
+  only (PE time stamp 0x69A9B40A, image size 84508672, each method's first 16 bytes checked),
+  from a payload thread waiting for it. They start with `cmp byte [rip + disp32], imm8` (the
+  class initialisation check): `mono.rs`'s trampoline relocates it.
+- **Boards.** `ControllersManager.Awake`'s six switches (`bool`s from 0x40: motion, steering, LED
+  strips, Fangli, QR reader, card dispenser) are cleared before it runs; `ForceFocus` does
+  nothing; the device, board and steering errors are false, the steering initialised;
+  `InitializationFlowState.<WaitSeat>` resumes without a seat. `MatrixManager.WaitThread` and
+  `Update` do nothing (they end the game 30 s after the start without a dongle). The webcam
+  pictures are off, as Victory Lap's.
+- **Inputs.** `Rewired.Player.GetButton` and `GetButtonDown` answer the game's own or the virtual
+  stick's, `GetAxis` the stick's, by action name (`Dash`, `Handbrake`, `Select`, `Start`, `Brake`,
+  `Takedown`; `Steering`, `Gas`, `Brake`), polled once a frame (`Time.frameCount`). Natives
+  `nitro drift takedown start select card coin`; the wheel on `lx`, the pedals on `accel` and
+  `brake`. Start also presses select and dash, `nitro` select and takedown, the brake pedal past
+  20% the brake button. The game reads no drift input (a drift comes from the car's angle): the
+  drift button brakes, which starts one while steering.
+- **Coins.** A coin is the credit bank's `TemplateCreditBank.AddCredit(0, 1)`
+  (`CoinInput.Trigger(0, 1)` before the bank exists); `CoinInput.OnKeyPressed` does nothing (no
+  double count).
+- **Free play** (the common `WAL_FREEPLAY`, off in the profile): `OperatorUtil.get_FreeMode`, and
+  `get_CreditsPerSession` 0 (else 1).
+- **Cards.** The cabinet reads a racer suit's id (`MKS001K003S01`) from a QR code with a webcam on
+  the racer selection screen: a scan is the game's `RacerSelectionFlowState.UnlockRacerCard`,
+  there only (`OnEnter` to `OnExit`). A second card during a scan cancelled the first: 3 s apart.
+- **Card binder** (`speedstorm_binder.rs`): `card` (F4, the pad's touchpad) opens it over the
+  picture, player 1's inputs its own meanwhile: the 18 suits a card unlocks (`RacerData`,
+  `RacerSkin`; `WAL_SPEEDSTORM_CARD`, suit ids, limits them), in tabs (all, one per racer), drawn
+  from their data (the game has no card pictures). The wheel or the arrows move, takedown the
+  next tab, dash or start scans, drift or `card` closes.
+- **All suits** (`WAL_SPEEDSTORM_UNLOCK_ALL`, GUI option, on in the profile):
+  `RacerSelectionFlowState.IsRacerSkinScanned` true, every suit selectable; the cards still scan.
+- **Attract mode.** Its video (`Video/SS_Attract_Title_No_Txt.mp4`) is not in the dumps: a still
+  "ATTRACT MODE" card. Without the file, `AttractModeWindow.GetRightVideo` gives the six cup
+  previews (`Video/Cups/*.webm`) in turn; under an `.mp4` name Media Foundation refuses a WebM
+  (0xC00D36C4).
+- **Result scene.** `Result_Track` (`level93`), after the third race, loads seven `VisualEffect`s
+  from `sharedassets93.assets`, not in the dump: null, the player crashes (`UnityPlayer.dll +
+  0xFDE844`). The dump needs `level93` repaired: their seven PPtrs (12 bytes each, from offset
+  25104, 96 apart) to `sharedassets4.assets`' `Confettis` (file id 3, path id 321).
+- **Open.** No force feedback (no steering board), operator keypad, seat or LED lights.
 
 #### Spider-Man Homecoming
 
@@ -12779,7 +12708,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump, a Linux
 | `hot-wheels-kings-of-the-road` | Hot Wheels: Kings of the Road | adrenaline | works (user: 100%; headless 2026-11-02), 4 of 6 seats | Adrenaline's six-seat driving game (Unity 2018.3, 64-bit, §6.3k): the payload (`xinput1_3.dll`) emulates its three Kaboom Adrio Hot Wheels boards (wheels, pedals, coins, callbacks from a Mono-attached thread) and Matrix dongle; Wine's `winhttp` (no third-party patch) |
 | `need-for-speed-heat-takedown` | Need for Speed Heat Takedown | adrenaline | user 100% (2026-11-03), 1 wheel, force feedback, render scale | Sarbakan's driving game (Unity 2021.2, Mono, 64-bit, §6.3k): the payload (`xinput1_3.dll`) emulates its steering board on COM3 (Mono's `SerialPort`: the port listed in the registry, the wheel, pedals, nitro, keypad, coins; the car info played as force feedback) and Matrix dongle; its seat shaker output (Wwise `SystemButt`, the race-long rumble on the speakers) not added unless `WAL_NFS_BUTTKICKER=1`; its sound +`WAL_NFS_GAIN` dB (18: Wwise `SetOutputVolume` on its outputs, the mix made for the cabinet's amplifier with the Master bus at -24.8 dB) and the operator volumes (`MenuOp_GameVol` / `MenuOp_AttractVol`) at their top step; Wine's `winhttp` (no third-party patch) |
 | `hot-wheels-victory-lap` | Hot Wheels: Victory Lap | adrenaline | user 100% (2026-11-04), 1 wheel, force feedback | Sarbakan's driving game (Unity 6 IL2CPP, 64-bit, §6.3k): NFS Heat Takedown's steering board on COM3 through the game's `RS_232_DLL.dll` (the payload's), Matrix dongle, webcam pictures off; Wine's `winhttp` (no third-party patch) |
-| `disney-speedstorm-arcade` | Disney Speedstorm Arcade | adrenaline | user: a full race (2026-12-23, through the launcher; scripted: coins, menus, cards, suits, attract), 1 wheel, no force feedback | Sarbakan's driving game (Unity 6000.0.27 IL2CPP, 64-bit, §6.3k): PC mode (`speedstorm.rs`): the cabinet's devices off (`ControllersManager`), Rewired's actions by name from the virtual stick (dash, drift, takedown, start, select, wheel, pedals), coins credited, Matrix manager and webcam pictures off; card binder (the racer cards scanned through the game's `UnlockRacerCard`), all suits unlocked (option, on), free play off by default; attract mode on the cup previews (its video is not in the dumps); one build only (checked); `Result_Track` (`level93`) needs the dump's repaired scene |
+| `disney-speedstorm-arcade` | Disney Speedstorm Arcade | adrenaline | user 100% (2026-12-23), 1 wheel, no force feedback | Sarbakan's driving game (Unity 6 IL2CPP, 64-bit, §6.3k): the cabinet's boards and Matrix dongle switched off in the game's code, Rewired's actions from the virtual stick, coins to the credit bank; card binder (racer suits), all suits unlocked (option), the cup previews as attract video; one `GameAssembly.dll` build; `level93` (results) repaired in the dump |
 | `infinity-blade-fx` | Infinity Blade FX | adrenaline | works (user: 100%; headless 2026-11-03: coins, start, fight, gun swipes, shield, dodges), 1 player | Adrenaline's touch screen sword game (Unreal Engine 3, 32-bit, §6.3k): the payload (`xinput1_3.dll`, imported by the game) hooks its PQ Labs client and Matrix dongle imports, answers its built-in Kaboom board on the serial port; gun swipe gain option; engine ini without joysticks, Direct3D 9 |
 | `fruit-ninja-fx` | Fruit Ninja FX | adrenaline | user 100% (2026-11-05), gun slices, decrypted executable | Fruit Ninja FX 2's hardware path (§6.3k) on the dump's `FruitNinja.decrypted.exe` (the Matrix envelope removed, FRUIT-NINJA-FX-DECRYPTION.md): PQ Labs client and built-in Kaboom board; no dongle or figurine portal imports |
 | `fruit-ninja-fx2` | Fruit Ninja FX 2 | adrenaline | user 100% (2026-11-04), gun slices | Halfbrick's touch screen game (native, 32-bit, §6.3k): Infinity Blade FX's PQ Labs client, Matrix ordinals and built-in Kaboom board (version command 24); each gun pull draws a slice (`WAL_GUN_SLICE` option); figurine portal without a reader; heap slack for its scaler; ReShade hidden |
