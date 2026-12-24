@@ -60,6 +60,14 @@ sharedassets2.assets	179	shader	surface-cutout	Transparent/Cutout/Hair	name from
 sharedassets2.assets	180	shader	sharedassets54.assets:410	HunterGeneral/TMDShader NM SC S EM RF	name from mainData's ScriptMapper; 32 materials use it; the game's SC S EM RF compiled: all but the normal map (no NM sibling with S, EM and RF without AC)
 sharedassets11.assets	2	material	invisible		lost material of 79 MeshRenderer, 352 SkinnedMeshRenderer
 sharedassets15.assets	2	material	invisible		lost material of 50 MeshRenderer
+sharedassets16.assets	59	mesh	bus:body	tourbus_body	lost mesh of the tour bus, the body: a generated red coach (MonsterEyeBus.cs; Stage 5 Cut02 lies it on its side in the street, the rats walk over it: they walked on nothing; Cut13 throws one)
+sharedassets16.assets	62	mesh	bus:wheels	tourbus_wheels_1	lost mesh of the tour bus, its front axle's tyres (generated)
+sharedassets16.assets	63	mesh	bus:wheels	tourbus_wheels_2	lost mesh of the tour bus, a rear axle's tyres (generated)
+sharedassets16.assets	64	mesh	bus:wheels	tourbus_wheels_3	lost mesh of the tour bus, the other rear axle's tyres (generated)
+sharedassets16.assets	65	mesh	bus:none	tourbus_steeringwheel	lost mesh of the tour bus, its steering wheel (behind the dark windscreen: one empty triangle)
+sharedassets16.assets	66	mesh	bus:none	Mesh002	lost mesh of the tour bus, its driver's seat (behind the dark windows: one empty triangle)
+sharedassets16.assets	67	mesh	bus:none	interior02	lost mesh of the tour bus, its seats (behind the dark windows: one empty triangle)
+sharedassets16.assets	68	mesh	bus:none	interior01	lost mesh of the tour bus, its interior (behind the dark windows: one empty triangle)
 sharedassets16.assets	2	material	invisible		lost material of 6 MeshRenderer
 sharedassets16.assets	3	material	invisible		lost material of 30 ParticleSystemRenderer
 sharedassets16.assets	4	material	invisible		lost material of 10 ParticleSystemRenderer
@@ -261,6 +269,16 @@ sharedassets118.assets	4	material	invisible		lost material of 22 ParticleSystemR
 sharedassets118.assets	5	material	invisible		lost material of 18 ParticleSystemRenderer
 sharedassets118.assets	6	material	invisible		lost material of 22 ParticleSystemRenderer
 sharedassets118.assets	7	material	invisible		lost material of 22 ParticleSystemRenderer
+sharedassets119.assets	84	mesh	hull:0,26.7:0.55,0.06,0.84,0.2:3.5,2.5:12.00,11.55;13.97,4.21;15.80,4.97;17.37,6.18;18.58,7.75;19.34,9.58;19.60,11.55;19.34,13.52;18.58,15.35;17.37,16.92;15.80,18.13;13.97,18.89;12.00,19.15;10.03,18.89;8.20,18.13;6.63,16.92;5.42,15.35	b419_2	lost walls of b419's rounded corner (Cut01-02's street; 17% of its vertices known, the partial decode's bounding box): the corner's round wall 7.6 m round the centre its readable window panels (b419_0) curve round (7.9 m), 0-26.7 m, from -75 to 150 degrees, a flat roof; the brick patch of its atlas b_4in1_006_01 (only the panels drew, the street showed through)
+sharedassets119.assets	87	mesh	hull:0,26.7:0.55,0.06,0.84,0.2:3.5,2.5:12.00,11.55;13.97,4.21;15.80,4.97;17.37,6.18;18.58,7.75;19.34,9.58;19.60,11.55;19.34,13.52;18.58,15.35;17.37,16.92;15.80,18.13;13.97,18.89;12.00,19.15;10.03,18.89;8.20,18.13;6.63,16.92;5.42,15.35	b419a_2	the same for b419a, the same walls (b419a_2: the same bounding box)
+sharedassets119.assets	102	mesh	hull:0.1,92.4:0.52,0.05,0.66,0.43:6,8:0.00,0.10;-15.10,-14.90;15.10,-14.90;15.10,15.10;-15.10,15.10	b428_1	lost walls of b428 (Cut02's street, 10 copies; header lost): a box just inside its readable window panels' bounds (b428_0: 31 x 31 x 93 m), the grey concrete patch of its atlas b_4in1_005_01 (its window panels floated, the boss and the sky showed through the tower)
+sharedassets119.assets	75	mesh	hull:0,49:0.03,0.8,0.14,0.97:5,6:0.00,2.60;-9.20,2.35;9.20,2.35;9.20,2.85;-9.20,2.85	b416_1	lost facade of b416 (its bounding box flat: a 18.6 x 49 m front at z 2.6): a thin slab, the grey concrete patch of b_4in1_004_01
+sharedassets119.assets	89	mesh	hull:0,50.5:0.03,0.8,0.14,0.97:6,8:3.40,3.20;-15.30,-28.00;22.10,-28.00;22.10,34.40;-15.30,34.40	b420_1	lost walls of b420 (its bounding box 38 x 51 x 63 m): a box just inside it, the grey concrete patch of b_4in1_004_01
+sharedassets119.assets	99	mesh	hull:0,37:0.52,0.05,0.66,0.43:6,8:-56.20,13.40;-72.80,-3.20;-39.60,-3.20;-39.60,30.00;-72.80,30.00	b426_1	lost walls of b426 (its bounding box: 35 x 38 x 35 m, beside its readable b426_0): a box just inside b426_0, the grey concrete patch of b_4in1_005_01
+sharedassets119.assets	55	mesh	scaled:sharedassets119.assets:51*1	b407c_1	lost walls of b407c (Cut02's street, 58 m): the readable b407_1 of the same kit (the same 77 x 34 m footprint, 48.6 m tall)
+sharedassets119.assets	63	mesh	scaled:sharedassets119.assets:61*1	b410a_1	lost walls of b410a (header lost): the readable b410_1 of the same building
+sharedassets119.assets	62	mesh	scaled:sharedassets119.assets:60*1	b410a_0	lost window panels of b410a: the readable b410_0 of the same building
+sharedassets119.assets	73	mesh	scaled:sharedassets55.assets:156*1	b414_1	lost walls of b414 (header lost): its readable namesake in sharedassets55 (b414_1)
 sharedassets119.assets	2	material	invisible		lost material of 12 MeshRenderer
 sharedassets119.assets	3	material	invisible		lost material of 34 MeshRenderer
 sharedassets119.assets	4	material	invisible		lost material of 5 MeshRenderer
@@ -327,7 +345,7 @@ sharedassets26.assets	80	texture	dot	Ef_water_05	lost effect texture (its materi
 sharedassets26.assets	84	texture	dot	Ef_Billboard_light_yellow	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets26.assets	90	texture	smoke	EF_Smoke_05	lost smoke texture (its materials' name): null drew white squares, the dot glowing white balls under the additive smoke shaders
 sharedassets27.assets	82	texture	dot	Ef_trail_11	lost effect texture (its materials' name): null, its particles were white squares
-sharedassets15.assets	4	texture	color:8C8A82	TourBus_Diff	lost texture of the tour bus: a grey
+sharedassets15.assets	4	texture	uv:64:B01C1C;0.4,0,0.55,1=15181C;0.55,0,0.65,1=E8E4DC;0.65,0,0.8,1=2A2A2C;0.8,0,0.9,1=F0E8B0;0.9,0,1,1=8A8A8A	TourBus_Diff	lost texture of the tour bus: the generated bus's colours (MonsterEyeBus.cs): red paint, dark windows, a white stripe, black tyres and bumpers, light lenses, grey hubs (the cabinet video's red coach, 37:42)
 sharedassets16.assets	24	texture	color:2F1A17	ScorpionBossPincer	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
 sharedassets16.assets	29	texture	color:2F1A17	ScorpionBossLegs	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
 sharedassets16.assets	35	texture	color:3C8CC8	ScorpionBossCrystals	lost scorpion boss texture: crystal blue

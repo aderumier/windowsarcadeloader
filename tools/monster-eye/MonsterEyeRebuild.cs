@@ -560,6 +560,16 @@ public static partial class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = HelicopterMesh(folder, c[3].Substring(5), id, c[4]) });
                     meshes++;
                 }
+                else if (c[2] == "mesh" && c[3].StartsWith("hull:"))
+                {
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = HullMesh(folder, c[3].Substring(5), c[4]) });
+                    meshes++;
+                }
+                else if (c[2] == "mesh" && c[3].StartsWith("bus:"))
+                {
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = BusMesh(folder, c[3].Substring(4), c[4]) });
+                    meshes++;
+                }
                 else if (c[2] == "mesh" && c[3].StartsWith("partialmesh:"))
                 {
                     // without the partials folder the mesh stays lost

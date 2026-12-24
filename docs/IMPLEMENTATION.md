@@ -9025,8 +9025,8 @@ is not on the image. The playable copy is rebuilt from what is readable:
     (sharedassets3:69, 71, 72, rows 26:1101-1103): EF_Smoke_04 as its readable namesake
     (sharedassets27:3, Particle Add +10, tint 0.77, on its smoke stand-in), the alpha smoke on
     smoke2 (sharedassets57:26), the flames on Ef_fire_03's flame, glow and sparks on a dot.
-    Still lost: b419 and b419a's upper walls (part2, sharedassets119:84, 87: 16-19% of their
-    vertices known), the debris chunks Cut04's walls throw (mesh sharedassets2:141).
+    Still lost: the debris chunks Cut04's walls throw (mesh sharedassets2:141); b419 and b419a's
+    upper walls have stand-ins (see *Stage 5's street fixes*).
   - *Stage 5's helicopter* (`lost-objects.tsv` `heli:` rows, `MonsterEyeHelicopter.cs`): the
     heroes' red rescue helicopter (Cut03, 07-10, 13, 15, 17, 18: the rooftop pick-up, the QTE
     below it, Cut09's wingman, Cut13's two) lost all its meshes (sharedassets103:27, 32, 36, 40,
@@ -9050,6 +9050,41 @@ is not on the image. The playable copy is rebuilt from what is readable:
     readable rotor loop (sharedassets110:5, 1.33 s) without its `Bone001` curves
     (`copy:...*1-Bone001` in lost-clips.tsv): those hold the body where Cut10's copy stands, the
     rotors' bones (Bone002, Bone003) spin as on Cut08, 10, 17 and 18's readable clips.
+  - *Stage 5's street fixes* (`lost-objects.tsv` `bus:` and `hull:` rows, `MonsterEyeBus.cs`,
+    `MonsterEyeHull.cs`, `lost-clips.tsv`), after a user play-through against cabinet video2:
+    - *The tour bus*: Cut02's red bus, on its side across the street with a rat walking on it
+      (37:36-37:43), lost its meshes (sharedassets16:59, 62-68) and texture (sharedassets15:4):
+      the rat walked on nothing. `BusMesh()` generates a 10 x 2.5 m bus in the mesh frame of
+      the readable renderers (x across, y up, z the front): red lower body and roof, a dark
+      window band with red pillars, a white stripe, bumpers and lights, the three wheel
+      renderers' tyres and hubs at their bones; the steering wheel and interior renderers get
+      a degenerate triangle. `StaticMeshBytes()` writes an unskinned Mesh (no bind poses or
+      bones). The texture becomes an `uv:` atlas of those colours.
+    - *Lost building walls*: in Cut01-02's street, several Scene01 buildings (sharedassets119)
+      kept their readable window panels and roofs but lost their walls, so the boss and the
+      sky showed through the towers. `hull:<y0>,<y1>:<uv rect>:<tile>:<footprint>` rows
+      extrude a footprint polygon (its first point the centre) into outward-facing walls with
+      a flat roof, tiled with a plain wall patch of the building's own facade atlas. The
+      footprints come from the readable panels and the partial decode's bounding boxes and
+      known vertices: b419_2 and b419a_2 (the round corner, 7.6 m round the centre the panels
+      curve round), b428_1 (a 30 x 30 x 92 m tower, 10 copies), b416_1 (a facade slab),
+      b420_1, b426_1. b407c_1, b410a_0/_1 and b414_1 are `scaled:` copies of readable parts
+      of the same kit (b407_1, b410_0/_1, sharedassets55's b414_1).
+    - *The car grab*: Cut04's last part (cam5_04-6_battle, S5_C04_Car 04-6, sharedassets104:
+      12, 38) did a lap of the garage ring. Now, as in the video (38:56-39:10): after the bite
+      the car lands on the deck's east edge, the heroes jump out and run west, the boss's
+      head (EndAtk02) bites the car at 13.75 s, holds it, and flings it onto its side by
+      15.1 s; the camera ends at cam5_05's start (the eye close-ups).
+    - *Cut13's helicopters*: Path5_13_Helicopter_03 (the players' helicopter seen from
+      outside in cam5_13-1) climbed to beside the boss and hovered there through the whole
+      battle, where the players sit in the helicopter. It now climbs away and is hidden under
+      the city after 12.5 s. Path5_13_Helicopter_04 (crossing the right battle) is kept out of
+      sight: the video shows no helicopter there; the second helicopter only appears in Cut14.
+    - *Cut13's end*: the beaten boss (path 47) reared up and stayed in place while
+      cam5_13-10_down followed its head into an empty sky for 5 s. Now it falls backward off
+      the block, out of sight by 4 s, and the camera drops to the skyline where it fell and
+      turns right (43:05-43:08, "did we do it?"), before Cut14 shows it leaping onto the
+      second helicopter.
   - *Native Windows: DXVK*: on Windows' own Direct3D 9 (NVIDIA) the game's TMD terrain shaders
     drew blinking green, magenta and white specks over Stage 3's hills and the aquarium's sea
     bed (Unity's Diffuse on the same meshes, or forward rendering, were clean: the TMD programs'

@@ -18,5 +18,5 @@ if [ -n "$FONTS" ]; then
   printf '<?xml version="1.0"?>\n<fontconfig>\n<dir>%s</dir>\n<cachedir>%s/fc-cache</cachedir>\n<include ignore_missing="yes">/etc/fonts/fonts.conf</include>\n</fontconfig>\n' "$FONTS" "$OUT" > "$OUT/fonts.conf"
   export FONTCONFIG_FILE="$OUT/fonts.conf"
 fi
-mcs -nologo -r:System.Drawing.dll -out:"$OUT/MonsterEyeRebuild.exe" "$HERE/MonsterEyeRebuild.cs" "$HERE/MonsterEyeHud.cs" "$HERE/MonsterEyeFaces.cs" "$HERE/MonsterEyeHeroes.cs" "$HERE/MonsterEyeStage5.cs" "$HERE/MonsterEyeHelicopter.cs"
+mcs -nologo -r:System.Drawing.dll -out:"$OUT/MonsterEyeRebuild.exe" "$HERE/MonsterEyeRebuild.cs" "$HERE/MonsterEyeHud.cs" "$HERE/MonsterEyeFaces.cs" "$HERE/MonsterEyeHeroes.cs" "$HERE/MonsterEyeStage5.cs" "$HERE/MonsterEyeHelicopter.cs" "$HERE/MonsterEyeBus.cs" "$HERE/MonsterEyeHull.cs"
 mono "$OUT/MonsterEyeRebuild.exe" "$1" "$HERE/monoscripts.tsv" "$HERE/shaders" "$HERE/lost-objects.tsv" "$HERE/standins" "$HERE/damaged-objects.tsv" ${2:+"$HERE/recovered-objects.tsv" "$2"}
