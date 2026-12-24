@@ -580,6 +580,11 @@ fn frame(w: i32, h: i32, fresh: bool) -> Frame {
     if SHOWN.lock().unwrap().is_some() {
         PRESENTED.store(now_ms(), Ordering::Relaxed);
     }
+    // the game presents: our window over it is never needed then (the overlay, if any, drawn
+    // in its back buffer). Shown at the movie's start before its first Present, it stayed
+    // topmost and black over the game on some PCs (issue #15: its screenshots fine, the
+    // screen black)
+    hide_popup();
     let mut guard = SHOWN.lock().unwrap();
     let Some(s) = guard.as_mut() else { return Frame::Hidden };
     if !s.fresh && !fresh {
@@ -699,6 +704,7 @@ fn popup(game: windows_sys::Win32::Foundation::HWND) -> Option<windows_sys::Win3
         if (now.left, now.top, now.right - now.left, now.bottom - now.top) != place || unsafe { IsWindowVisible(hwnd) } == 0 {
             unsafe { SetWindowPos(hwnd, HWND_TOPMOST, place.0, place.1, place.2, place.3, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS) };
         }
+        POPUP_SHOWN.store(true, Ordering::Relaxed);
         return Some(hwnd);
     }
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -735,9 +741,14 @@ fn popup(game: windows_sys::Win32::Foundation::HWND) -> Option<windows_sys::Win3
             log!("ddraw overlay: no window of ours ({})", windows_sys::Win32::Foundation::GetLastError());
             return;
         }
-        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
         POPUP.store(hwnd as usize, Ordering::Relaxed);
+        // shown only if still needed: the overlay hidden or the game presenting meanwhile
+        // (their hide_popup found no window yet)
+        if VISIBLE.load(Ordering::Relaxed) != 0 && !presenting() {
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+            POPUP_SHOWN.store(true, Ordering::Relaxed);
+        }
         log!("ddraw overlay: window {hwnd:?} over the game's at {},{} {}x{}", place.0, place.1, place.2, place.3);
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageA(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
@@ -749,9 +760,12 @@ fn popup(game: windows_sys::Win32::Foundation::HWND) -> Option<windows_sys::Win3
 }
 
 /// Our window hidden (the overlay hidden or gone).
+static POPUP_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn hide_popup() {
     let hwnd = POPUP.load(Ordering::Relaxed);
-    if hwnd != 0 {
+    if hwnd != 0 && POPUP_SHOWN.swap(false, Ordering::Relaxed) {
+        log!("ddraw overlay: window hidden");
         unsafe { windows_sys::Win32::UI::WindowsAndMessaging::ShowWindowAsync(hwnd as _, windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE) };
     }
 }
