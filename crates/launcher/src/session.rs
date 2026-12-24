@@ -103,6 +103,9 @@ pub fn drive(s: Session, host: &Host, mut child: Child) -> Result<ExitStatus> {
         if (hub.exit_requested || stop.load(Ordering::SeqCst)) && !killing {
             eprintln!("launcher: stopping the game");
             killing = true;
+            if let Some(n) = net_outputs {
+                n.stopping();
+            }
             kill_asked = Some(Instant::now());
             (host.stop)(&child);
         }

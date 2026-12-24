@@ -36,6 +36,9 @@ struct State {
     raw_drive: bool,
     servo_started: bool,
     torque: Option<i32>,
+    /// The game is being stopped: no force sent to the drive board any more (its own thread
+    /// may still give one while it ends, the wheel then left pulled).
+    stopping: bool,
 }
 
 impl State {
@@ -64,7 +67,7 @@ impl State {
     fn force(&mut self, value: i32) {
         // the servo board's torque: 84's value - 0x80, > 0 pushing left (FFB_CONSTANT < 0)
         let torque = (-value as i64 * 127 / output::FFB_MAX as i64) as i32;
-        if self.raw_drive || self.torque == Some(torque) {
+        if self.raw_drive || self.stopping || self.torque == Some(torque) {
             return;
         }
         if !self.servo_started {
@@ -138,12 +141,20 @@ impl NetOutputs {
         }
     }
 
-    /// The game ended: no torque left, `mame_stop = 1`, the clients closed.
-    pub fn stop(&self) {
+    /// The game is being stopped: the torque zeroed, later forces ignored.
+    pub fn stopping(&self) {
         let mut st = self.state.lock().unwrap();
         if st.servo_started && !st.raw_drive && st.torque != Some(0) {
             st.servo_frame(0x84, 0x01, 0x00);
+            st.torque = Some(0);
         }
+        st.stopping = true;
+    }
+
+    /// The game ended: no torque left, `mame_stop = 1`, the clients closed.
+    pub fn stop(&self) {
+        self.stopping();
+        let mut st = self.state.lock().unwrap();
         st.broadcast("mame_stop = 1\r");
         st.clients.clear();
         eprintln!("outputs: game stopped");
@@ -167,6 +178,13 @@ mod tests {
         // 80 00 01 01, 81 7F 7F 7F, 83 7F 00 02, 84 01 7F 04 (0x80 + 127 = 0xFF)
         assert_eq!(st.torque, Some(127));
         assert_eq!(st.values.iter().find(|(n, _)| n == "RawDrive").unwrap().1, 0x04);
+        drop(st);
+        // stopping: the torque zeroed (84 01 00 05), a later force ignored
+        out.stopping();
+        out.output(&Output { player: 0, id: output::FFB_CONSTANT, value: 10000 });
+        let st = out.state.lock().unwrap();
+        assert_eq!(st.torque, Some(0));
+        assert_eq!(st.values.iter().find(|(n, _)| n == "RawDrive").unwrap().1, 0x05);
     }
 
     #[test]
