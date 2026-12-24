@@ -276,8 +276,6 @@ sharedassets119.assets	75	mesh	hull:0,49:0.03,0.8,0.14,0.97:5,6:0.00,2.60;-9.20,
 sharedassets119.assets	89	mesh	hull:0,50.5:0.03,0.8,0.14,0.97:6,8:3.40,3.20;-15.30,-28.00;22.10,-28.00;22.10,34.40;-15.30,34.40	b420_1	lost walls of b420 (its bounding box 38 x 51 x 63 m): a box just inside it, the grey concrete patch of b_4in1_004_01
 sharedassets119.assets	99	mesh	hull:0,37:0.52,0.05,0.66,0.43:6,8:-56.20,13.40;-72.80,-3.20;-39.60,-3.20;-39.60,30.00;-72.80,30.00	b426_1	lost walls of b426 (its bounding box: 35 x 38 x 35 m, beside its readable b426_0): a box just inside b426_0, the grey concrete patch of b_4in1_005_01
 sharedassets119.assets	55	mesh	scaled:sharedassets119.assets:51*1	b407c_1	lost walls of b407c (Cut02's street, 58 m): the readable b407_1 of the same kit (the same 77 x 34 m footprint, 48.6 m tall)
-sharedassets119.assets	63	mesh	scaled:sharedassets119.assets:61*1	b410a_1	lost walls of b410a (header lost): the readable b410_1 of the same building
-sharedassets119.assets	62	mesh	scaled:sharedassets119.assets:60*1	b410a_0	lost window panels of b410a: the readable b410_0 of the same building
 sharedassets119.assets	73	mesh	scaled:sharedassets55.assets:156*1	b414_1	lost walls of b414 (header lost): its readable namesake in sharedassets55 (b414_1)
 sharedassets119.assets	2	material	invisible		lost material of 12 MeshRenderer
 sharedassets119.assets	3	material	invisible		lost material of 34 MeshRenderer

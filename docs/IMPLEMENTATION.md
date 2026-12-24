@@ -9069,8 +9069,10 @@ is not on the image. The playable copy is rebuilt from what is readable:
       footprints come from the readable panels and the partial decode's bounding boxes and
       known vertices: b419_2 and b419a_2 (the round corner, 7.6 m round the centre the panels
       curve round), b428_1 (a 30 x 30 x 92 m tower, 10 copies), b416_1 (a facade slab),
-      b420_1, b426_1. b407c_1, b410a_0/_1 and b414_1 are `scaled:` copies of readable parts
-      of the same kit (b407_1, b410_0/_1, sharedassets55's b414_1).
+      b420_1, b426_1. b407c_1 and b414_1 are `scaled:` copies of readable parts of the same
+      kit (b407_1, sharedassets55's b414_1). b410a stays lost: the intact b410 in its place
+      stood across Cut01-02's street (the cameras, the boss's QTE foot and the rats went
+      through it), b410a is another shape.
     - *The car grab*: Cut04's last part (cam5_04-6_battle, S5_C04_Car 04-6, sharedassets104:
       12, 38) did a lap of the garage ring. Now, as in the video (38:56-39:10): after the bite
       the car lands on the deck's east edge, the heroes jump out and run west, the boss's
@@ -9092,13 +9094,13 @@ is not on the image. The playable copy is rebuilt from what is readable:
       on the wait clip's), and the cameras follow 60 % of the head's swing. The throws were
       regenerated on the new cameras.
     - *Cut13's end*: the beaten boss (path 47) reared up and stayed in place while
-      cam5_13-10_down followed its head into an empty sky for 5 s. Now it falls backward off
-      the block, out of sight by 4 s, and the camera drops to the skyline where it fell and
-      turns right (43:05-43:08, "did we do it?"), before Cut14 shows it leaping onto the
-      second helicopter. Path 47 started only from T15_righthandWPbroken-CombatPath (the right
-      hand broken); with the hand left (T07_goDown) the boss stood while the camera turned
-      away, so cam5_13-10_down starts it too (`_ActiveCombatPath` at 0.1 s: the T15 condition
-      cannot be met from a clip).
+      cam5_13-10_down followed its head into an empty sky for 5 s. Path 47 only starts from
+      T15_righthandWPbroken-CombatPath (the right hand broken); neither T15 nor T14 can be
+      met from a clip, and `_ActiveCombatPath` refuses a boss already on a path. So, as in
+      the video (43:05-43:08, "did we do it?"), the camera starts on the boss and turns right
+      to the skyline, the boss out of sight whether it fell or not, and Cut14 brings it back
+      from the right onto the second helicopter. Path 47 falls backward off the block; the
+      front path (35) falls the same way from 27 s, the longest way to the last camera.
   - *Native Windows: DXVK*: on Windows' own Direct3D 9 (NVIDIA) the game's TMD terrain shaders
     drew blinking green, magenta and white specks over Stage 3's hills and the aquarium's sea
     bed (Unity's Diffuse on the same meshes, or forward rendering, were clean: the TMD programs'
