@@ -1,6 +1,6 @@
 # Monster Eye 5D: objects of encrypted asset files that readable files reference, and their
 # stand-ins (MonsterEyeRebuild replaces each listed file with them; docs/IMPLEMENTATION.md).
-# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, smoke, sky:<face>, uv:<UV regions> (UvTexture()), leaves:<shrub cards> (LeavesTexture()), color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object>, heli:<scene>:<renderer object>:<part> (HelicopterMesh()) or scaled:<file>:<path id>*<bind pose scale>, for a material invisible, sky, lit:<texture path id> or shaded:<shader path id>:<texture path id>:<RRGGBB tint>:<cutoff>, for a cubemap <file>:<path id> of a readable one, for an NGUI atlas hud: the sprites MonsterEyeHud.cs's HudCatalogue() draws, for an NGUI font <system font family>:<bold or regular>:<pixel size>:<files whose labels give its characters>)	shader or texture name	why
+# file	path id	kind	stand-in (tools/monster-eye/standins/<name>.shader, <file>:<path id> of a readable shader, for a texture dot, smoke, sky:<face>, uv:<UV regions> (UvTexture()), leaves:<shrub cards> (LeavesTexture()), color:RRGGBB or <file>:<path id> of a readable texture, for a mesh body:<scene>:<renderer object>, heli:<scene>:<renderer object>:<part> (HelicopterMesh()) or scaled:<file>:<path id>*<bind pose scale>, for a material invisible, sky, lit:<texture path id>, shaded:<shader path id>:<texture path id>:<RRGGBB tint>:<cutoff> or particle:<shader path id>:<texture path id>:<RRGGBBAA _TintColor>, for a cubemap <file>:<path id> of a readable one, for an NGUI atlas hud: the sprites MonsterEyeHud.cs's HudCatalogue() draws, for an NGUI font <system font family>:<bold or regular>:<pixel size>:<files whose labels give its characters>)	shader or texture name	why
 sharedassets2.assets	2	material	invisible		lost material of 434 ParticleSystemRenderer
 sharedassets2.assets	3	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets2.assets	4	material	invisible		lost material of 30 ParticleSystemRenderer
@@ -119,18 +119,22 @@ sharedassets24.assets	41	material	invisible		lost material of 232 MeshRenderer, 
 sharedassets24.assets	95	shader	surface	HunterGeneral/TMDShader SC S RF	name from mainData's ScriptMapper; 2 materials use it
 sharedassets24.assets	96	shader	sharedassets14.assets:41	Hunter Particles/Additive +20 Low Res	name from mainData's ScriptMapper; 1 materials use it; the game's Additive Low Res compiled (queue Transparent, not +20): its soft-particle depth fade thins the steam against the tanks (the fixed-function stand-in drew Stage 3's factory steam at full strength, white under bloom)
 sharedassets25.assets	2	material	invisible		lost material of 92 ParticleSystemRenderer
-sharedassets26.assets	3	material	invisible		lost material of 69 ParticleSystemRenderer
+sharedassets26.assets	3	material	particle:1101:65:C4C4C4C4	EF_Smoke_04	lost material of 69 ParticleSystemRenderers (EF_Smoke_04, Ef_fire_smoke_add: Stage 1-2, 3 and 5 smoke, Stage 5 Cut04's garage clouds, invisible): as the readable EF_Smoke_04 (sharedassets27:3), Particle Add +10 on EF_Smoke_04's smoke stand-in, tint 0.77
+sharedassets26.assets	1101	shader	sharedassets3.assets:71	Lost/sharedassets26.assets 1101	the smoke stand-in's shader: Hunter's readable Particle Add +10 (sharedassets3:71, the readable EF_Smoke_04's)
+sharedassets26.assets	1102	shader	sharedassets3.assets:69	Lost/sharedassets26.assets 1102	the alpha smoke stand-in's shader: Hunter's readable Particle Alpha Blend (sharedassets3:69, smoke1's)
+sharedassets26.assets	1103	shader	sharedassets3.assets:72	Lost/sharedassets26.assets 1103	the fire stand-ins' shader: Hunter's readable Particle Add (sharedassets3:72)
+sharedassets26.assets	1104	texture	sharedassets57.assets:26	smoke2	the alpha smoke stand-in's texture: the readable smoke2 (a grey puff)
 sharedassets26.assets	4	material	invisible		lost material of 2 ParticleSystemRenderer
-sharedassets26.assets	5	material	invisible		lost material of 63 ParticleSystemRenderer
+sharedassets26.assets	5	material	particle:1102:1104:808080CC	Ef_fire_smoke_alpha	lost material of 63 ParticleSystemRenderers (Ef_fire_smoke_alpha, Ef_FireScene_RedSmoke, Smoke_S_white: the smoke over the fires, invisible): Particle Alpha Blend on smoke2 (sharedassets57:26), tint as smoke1 (0.5, alpha 0.8)
 sharedassets26.assets	6	material	invisible		lost material of 10 ParticleSystemRenderer
 sharedassets26.assets	7	material	invisible		lost material of 18 ParticleSystemRenderer
 sharedassets26.assets	8	material	invisible		lost material of 14 ParticleSystemRenderer
 sharedassets26.assets	9	material	invisible		lost material of 8 ParticleSystemRenderer
-sharedassets26.assets	10	material	invisible		lost material of 68 ParticleSystemRenderer
+sharedassets26.assets	10	material	particle:1103:61:C8C8C8C8	Ef_fire_01_add	lost material of the Ef_fire_01_add flames (Stage 1-2, 3 and 5 fires, invisible): Particle Add on EF_fire_02's stand-in (Ef_fire_03's flame), tint 0.78 as the readable EF_fire_03
 sharedassets26.assets	11	material	invisible		lost material of 5 ParticleSystemRenderer
-sharedassets26.assets	12	material	invisible		lost material of 30 ParticleSystemRenderer
-sharedassets26.assets	13	material	invisible		lost material of 62 ParticleSystemRenderer
-sharedassets26.assets	14	material	invisible		lost material of 86 ParticleSystemRenderer
+sharedassets26.assets	12	material	particle:1103:61:C8C8C8C8	Ef_cut27_1_fire_small_add	lost material of the Ef_cut27_1_fire_small_add flames (Stage 1-2, 3 and 5 fires, invisible): Particle Add on EF_fire_02's stand-in (Ef_fire_03's flame), tint 0.78 as the readable EF_fire_03
+sharedassets26.assets	13	material	particle:1103:61:C8C8C8C8	Flamses05_01	lost material of the Flamses05_01 flames (Stage 1-2, 3 and 5 fires, invisible): Particle Add on EF_fire_02's stand-in (Ef_fire_03's flame), tint 0.78 as the readable EF_fire_03
+sharedassets26.assets	14	material	particle:1103:84:80808080	Ef_fire_spot_add	lost material of 86 ParticleSystemRenderers (Ef_fire_spot_add, EF_spot_04: the fires' glow, invisible): Particle Add on a dot, tint 0.5
 sharedassets26.assets	15	material	invisible		lost material of 1 ParticleSystemRenderer
 sharedassets26.assets	16	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets26.assets	17	material	invisible		lost material of 21 ParticleSystemRenderer
@@ -140,7 +144,7 @@ sharedassets26.assets	20	material	invisible		lost material of 16 ParticleSystemR
 sharedassets26.assets	21	material	invisible		lost material of 9 ParticleSystemRenderer
 sharedassets26.assets	22	material	invisible		lost material of 13 ParticleSystemRenderer
 sharedassets26.assets	23	material	invisible		lost material of 14 ParticleSystemRenderer
-sharedassets26.assets	24	material	invisible		lost material of 64 ParticleSystemRenderer
+sharedassets26.assets	24	material	particle:1103:84:C8C8C8C8	Ef_firespark	lost material of 64 ParticleSystemRenderers (Ef_firespark_L10: sparks, invisible): Particle Add on a dot
 sharedassets26.assets	25	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets26.assets	26	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets26.assets	27	material	invisible		lost material of 12 SkinnedMeshRenderer
@@ -230,7 +234,8 @@ sharedassets103.assets	1002	texture	color:1A222C	helicopter_glass_d	the helicopt
 sharedassets103.assets	7	material	lit:1002@0.55	helicopter_glass	lost material of the helicopter's helic02 (11 SkinnedMeshRenderers, only helic02): its generated windows, lit dark
 sharedassets103.assets	8	material	invisible		lost material of 11 SkinnedMeshRenderer
 sharedassets103.assets	9	material	invisible		lost material of 5 MeshRenderer
-sharedassets104.assets	2	material	invisible		lost material of 15 MeshRenderer, 1 SkinnedMeshRenderer
+sharedassets104.assets	2	material	lit:1001@0.5	b438	lost material of 15 MeshRenderers, 1 SkinnedMeshRenderer: the multi-storey car park's walls, pillars, deck edges and railings (Outer part3, 49386 vertices; Stage 5 Cut04-06), Cut04's breaking wall pieces (b438_2_*), b_438: invisible, an open deck with only floors and ceilings; lit, the car park's readable concrete b_441_Diffuse, grey 0.5 (the cabinet video's dark railings)
+sharedassets104.assets	1001	texture	sharedassets102.assets:22	b438_concrete	the car park walls' concrete: the readable b_441_Diffuse (its floors and ceilings)
 sharedassets109.assets	2	material	invisible		lost material of 5 MeshRenderer
 sharedassets109.assets	3	material	invisible		lost material of 5 MeshRenderer
 sharedassets113.assets	2	material	invisible		lost material of 13 ParticleSystemRenderer, 52 MeshRenderer
@@ -238,7 +243,16 @@ sharedassets113.assets	3	material	invisible		lost material of 8 ParticleSystemRe
 sharedassets113.assets	4	material	invisible		lost material of 6 ParticleSystemRenderer
 sharedassets113.assets	5	material	lit:1001@0.55	helicopter	lost material of 4 SkinnedMeshRenderers: Cut13's helicopters' bodies and main rotors (Path5_13_Helicopter_03/04, the tank's): as sharedassets103:6
 sharedassets113.assets	1001	texture	uv:64:B81E1E;0.5,0,0.75,1=5A5A60;0.75,0,1,1=262628	helicopter_d	as sharedassets103:1001, for material 5
-sharedassets113.assets	6	material	invisible		lost material of 34 MeshRenderer
+sharedassets113.assets	6	material	lit:1002@0.8	b_4in1_facades	lost material of 34 MeshRenderers: the walls of four Adam City buildings (part0 of b418, b419: Stage 5 Cut01's street, only their windows drew, seen through; b429, b429a, b429b, b430: the red-brick buildings round the car park and Cut05-18), a 4-in-1 facade atlas (one quadrant each); lit, the sibling atlas b_4in1_008_01_diffuse (its red brick bottom left, b429's quadrant), grey 0.8
+sharedassets113.assets	1002	texture	partial:partial-of:sharedassets27.assets:24	b_4in1_facades	the facades' atlas: b_4in1_008_01_diffuse as rebuilt from the partial decode (sharedassets27:24)
+sharedassets113.assets	15	mesh	scaled:sharedassets120.assets:95*1	BrokenwallD	lost wall rubble mesh of the car park (Stage 5 Cut04-06, Cut13: Parking tower/Docorators, Wreckage material, invisible): its readable sibling BrokenwallC
+sharedassets113.assets	16	mesh	scaled:sharedassets120.assets:91*1	BrokenwallE	lost wall rubble mesh of the car park (Stage 5 Cut04-06, Cut13: Parking tower/Docorators, Wreckage material, invisible): its readable sibling BrokenwallA
+sharedassets113.assets	17	mesh	scaled:sharedassets120.assets:90*1	ReinforcedC	lost wall rubble mesh of the car park (Stage 5 Cut04-06, Cut13: Parking tower/Docorators, Wreckage material, invisible): its readable sibling ReinforcedD
+sharedassets113.assets	18	mesh	scaled:sharedassets120.assets:91*1	BrokenwallB	lost wall rubble mesh of the car park (Stage 5 Cut04-06, Cut13: Parking tower/Docorators, Wreckage material, invisible): its readable sibling BrokenwallA
+sharedassets113.assets	20	mesh	scaled:sharedassets120.assets:95*1	BrokenwallF	lost wall rubble mesh of the car park (Stage 5 Cut04-06, Cut13: Parking tower/Docorators, Wreckage material, invisible): its readable sibling BrokenwallC
+sharedassets113.assets	21	mesh	scaled:sharedassets120.assets:95*1	BrickwallA	lost wall rubble mesh of the car park (Stage 5 Cut04-06, Cut13: Parking tower/Docorators, Wreckage material, invisible): its readable sibling BrokenwallC
+sharedassets113.assets	22	mesh	scaled:sharedassets120.assets:91*1	BrokenwallH	lost wall rubble mesh of the car park (Stage 5 Cut04-06, Cut13: Parking tower/Docorators, Wreckage material, invisible): its readable sibling BrokenwallA
+sharedassets113.assets	23	mesh	scaled:sharedassets28.assets:24*1	ReinforcedA	lost wall rubble mesh of the car park (Stage 5 Cut04-06, Cut13: Parking tower/Docorators, Wreckage material, invisible): its readable sibling ReinforcedB
 sharedassets116.assets	2	material	invisible		lost material of 6 ParticleSystemRenderer
 sharedassets116.assets	3	material	invisible		lost material of 3 SkinnedMeshRenderer
 sharedassets118.assets	2	material	invisible		lost material of 22 ParticleSystemRenderer

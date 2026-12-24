@@ -509,6 +509,21 @@ public static partial class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
                     shadedMaterials++;
                 }
+                else if (c[2] == "material" && c[3].StartsWith("particle:"))
+                {
+                    // Material: name, a shader of this file (a particle shader row), keywords,
+                    // render queue, _MainTex (a texture of this file), no float, _TintColor
+                    // (`particle:<shader path id>:<texture path id>:<RRGGBBAA tint>`: the lost
+                    // smoke and fire materials, as their readable namesakes)
+                    var p_ = c[3].Substring(9).Split(':');
+                    uint tint = Convert.ToUInt32(p_[2], 16);
+                    var data = new Writer().Str(c[4].Length > 0 ? c[4] : "Lost").Int(0).Int(int.Parse(p_[0])).Int(0).Int(-1)
+                        .Int(1).Str("_MainTex").Int(0).Int(int.Parse(p_[1])).Float(1).Float(1).Float(0).Float(0)
+                        .Int(0).Int(1).Str("_TintColor").Float((tint >> 24) / 255f).Float(((tint >> 16) & 255) / 255f)
+                        .Float(((tint >> 8) & 255) / 255f).Float((tint & 255) / 255f).Bytes();
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MaterialClass, ClassId = MaterialClass, Data = data });
+                    shadedMaterials++;
+                }
                 else if (c[2] == "cubemap")
                 {
                     // a readable cube map's copy (Cubemap: Texture2D's fields, its six faces, the

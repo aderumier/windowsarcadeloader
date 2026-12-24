@@ -8945,8 +8945,30 @@ is not on the image. The playable copy is rebuilt from what is readable:
     Wreckage for the falling blocks, b_403_1 for b_417) or a colour (the windows' b_436 pale
     cyan, as the cabinet video's reflecting panes); lost specular maps are low (`303030`),
     but the reflecting windows' b_4in1_008_02 (`A0A0A0`: low drew them black), normal maps flat.
-    Still lost: the Stage 5 buildings whose material is lost too (b438, b443, b405, b_430_5,
-    g_debris: invisible), the car's interior (no mesh draws it).
+    Still lost: the Stage 5 buildings whose material is lost too (b443, b405, g_debris:
+    invisible), the car's interior (no mesh draws it).
+  - *Stage 5's car park and smoke* (`lost-objects.tsv`, kind `particle:`): Cut04-06's
+    multi-storey car park (level119 `Parking tower`) drew only its floors and ceilings: its
+    walls, pillars, deck edges and railings are one mesh (`Outer/part3`, 49386 vertices,
+    readable) whose material sharedassets104:2 (b438, also Cut04's breaking wall pieces
+    b438_2_*) is lost with its texture. It is now lit on a copy of the car park's readable
+    concrete b_441_Diffuse at grey 0.5 (the cabinet video's dark railings). The wall rubble round
+    its broken end (`Docorators`: BrokenwallB/D/E/F/H, BrickwallA, ReinforcedA/C, 50
+    renderers) lost its meshes (sharedassets113:15-23): their readable siblings of the same kit
+    (BrokenwallA/C, ReinforcedB/D) stand in. The 4-in-1 facade material sharedassets113:6 (the
+    walls of b418, b419: Cut01's street, only their window panels drew and the street showed
+    through them; b429, b429a/b, b430: the red-brick buildings round the car park) is lit on
+    b_4in1_008_01_diffuse as the partial decode rebuilds it (red brick in b429's quadrant).
+    The smoke and fire materials of sharedassets26 were lost: EF_Smoke_04 (26:3, Cut04's
+    garage clouds, `Ef_fire_smoke_add`), Ef_fire_smoke_alpha (26:5), the flames
+    Ef_fire_01_add, Ef_cut27_1_fire_small_add, Flamses05_01 (26:10, 12, 13), the fires' glow
+    (26:14) and sparks (26:24) drew nothing in Stages 1-2, 3 and 5. A `particle:` material is
+    written with `_MainTex` and `_TintColor` on a copy of Hunter's readable particle shaders
+    (sharedassets3:69, 71, 72, rows 26:1101-1103): EF_Smoke_04 as its readable namesake
+    (sharedassets27:3, Particle Add +10, tint 0.77, on its smoke stand-in), the alpha smoke on
+    smoke2 (sharedassets57:26), the flames on Ef_fire_03's flame, glow and sparks on a dot.
+    Still lost: b419 and b419a's upper walls (part2, sharedassets119:84, 87: 16-19% of their
+    vertices known), the debris chunks Cut04's walls throw (mesh sharedassets2:141).
   - *Stage 5's helicopter* (`lost-objects.tsv` `heli:` rows, `MonsterEyeHelicopter.cs`): the
     heroes' red rescue helicopter (Cut03, 07-10, 13, 15, 17, 18: the rooftop pick-up, the QTE
     below it, Cut09's wingman, Cut13's two) lost all its meshes (sharedassets103:27, 32, 36, 40,
