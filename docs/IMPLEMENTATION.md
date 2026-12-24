@@ -8972,12 +8972,13 @@ is not on the image. The playable copy is rebuilt from what is readable:
     the first bus, the chunk and the helicopter away.
   - *Stage 5 Cut09's allies* (`lost-clips.tsv`): the readable cam5_09_battle starts a wingman
     helicopter and six fighters whose paths were lost (sharedassets109:15-21). The fighters now
-    come from behind the camera, pass it high and fly at the boss, pulling up over it; the
-    wingman flies 30 m ahead and 14 m right of the camera. Its `PathMoveController`
-    (`m_moveRelativelyToCamera`, also on Cut13's second helicopter) moves it relatively to the
-    camera: its keys are in camera space (x right, y up, z ahead), world keys put it 40 m off.
-    The helicopter itself is still not drawn: its meshes (sharedassets103:27, 32, 36, 40) and
-    materials are lost with no partial decode.
+    come from behind the camera, pass it high and fly at the boss, pulling up over it. The
+    wingman's `PathMoveController` (`m_moveRelativelyToCamera`, also on Cut13's second
+    helicopter) moves it relatively to the camera: its keys are in camera space (x right, y up,
+    z ahead). It flew 30 m ahead and 14 m right of the camera, invisible until the helicopter
+    got its generated model (*Stage 5's helicopter*); then it hung at the screen's right edge
+    through the chase, where the cabinet video shows no second helicopter (40:44-41:44): its
+    keys now keep it 600 m under the camera.
   - *Stage 5's car and city textures* (`lost-objects.tsv`, `patches.tsv`, `MonsterEyeStage5.cs`):
     the heroes' car (a yellow Camaro convertible on the cabinet) lost its body, interior and
     tyre meshes (sharedassets101:32, 37, 42, 58-71% known but not their vertex positions; the
@@ -9080,11 +9081,24 @@ is not on the image. The playable copy is rebuilt from what is readable:
       battle, where the players sit in the helicopter. It now climbs away and is hidden under
       the city after 12.5 s. Path5_13_Helicopter_04 (crossing the right battle) is kept out of
       sight: the video shows no helicopter there; the second helicopter only appears in Cut14.
+    - *Cut13's one boss*: the battle's left and right parts (cam5_13-3L, 4R and the boss's
+      paths 34, 36) had the helicopter 130 m apart and the boss's body swung round its head to
+      face each, and cut 04's attack clips (sharedassets102:153, 155, copied at twice the size
+      for the 300X) hold @Root 149 degrees round and 33 m off the wait clip's: on each cannon
+      attack the boss jumped 115-133 m across the block and back, like two bosses left and
+      right. As in the video (42:10-43:04) the boss now stands in one place on the block's edge,
+      facing the helicopter, which drifts 22 degrees to its left and right; Cut13 plays placed
+      copies of the attack clips (sharedassets109:9009, 9010, `copy:...*2@x,y,z,yaw`, their root
+      on the wait clip's), and the cameras follow 60 % of the head's swing. The throws were
+      regenerated on the new cameras.
     - *Cut13's end*: the beaten boss (path 47) reared up and stayed in place while
       cam5_13-10_down followed its head into an empty sky for 5 s. Now it falls backward off
       the block, out of sight by 4 s, and the camera drops to the skyline where it fell and
       turns right (43:05-43:08, "did we do it?"), before Cut14 shows it leaping onto the
-      second helicopter.
+      second helicopter. Path 47 started only from T15_righthandWPbroken-CombatPath (the right
+      hand broken); with the hand left (T07_goDown) the boss stood while the camera turned
+      away, so cam5_13-10_down starts it too (`_ActiveCombatPath` at 0.1 s: the T15 condition
+      cannot be met from a clip).
   - *Native Windows: DXVK*: on Windows' own Direct3D 9 (NVIDIA) the game's TMD terrain shaders
     drew blinking green, magenta and white specks over Stage 3's hills and the aquarium's sea
     bed (Unity's Diffuse on the same meshes, or forward rendering, were clean: the TMD programs'
