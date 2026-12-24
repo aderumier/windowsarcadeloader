@@ -123,6 +123,8 @@ mod e99;
 #[cfg(target_arch = "x86")]
 mod f24;
 #[cfg(target_arch = "x86")]
+mod fa5;
+#[cfg(target_arch = "x86")]
 mod f24_screen;
 #[cfg(target_arch = "x86")]
 mod gdki;
@@ -411,6 +413,17 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         }
         if ygo::detected() {
             ygo::init();
+        }
+        // Nova Usagi: an AVS game (libacio.dll's default path) with the touch panel; its
+        // libtouchpanel.dll has ac_touchpanel_new2 too (Winning Eleven 2008's detection)
+        if fa5::detected() {
+            net::init();
+            screen::init();
+            avs::init();
+            eamuse::init();
+            fa5::init(module);
+            log!("konami: PJEI board, touch screen and card reader emulated (Nova Usagi)");
+            return TRUE;
         }
         if winning_eleven::detected() {
             winning_eleven::init(module);

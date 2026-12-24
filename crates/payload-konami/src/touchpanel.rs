@@ -68,12 +68,18 @@ pub struct Panel {
     /// The game's calibration (screen calibration): raw x0, y0, screen x0, y0, raw x1, y1,
     /// screen x1, y1.
     calibration: Option<[f32; 8]>,
+    /// Touched at the latest poll.
+    touched: bool,
+    /// The latest touch's start and end (`*_trig`): (x, y, z, down) and the direct point's,
+    /// each for the poll it happened at.
+    on_trig: Option<([i32; 4], [i32; 4])>,
+    off_trig: Option<([i32; 4], [i32; 4])>,
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ac_touchpanel_new(width: i32, height: i32) -> *mut Panel {
     log!("touchpanel: {width}x{height}");
-    Box::into_raw(Box::new(Panel { width, height, answer_at: Instant::now(), calibration: None }))
+    Box::into_raw(Box::new(Panel { width, height, answer_at: Instant::now(), calibration: None, touched: false, on_trig: None, off_trig: None }))
 }
 
 /// Winning Eleven 2008's constructor: the serial port's number too.
@@ -113,7 +119,70 @@ pub extern "C" fn ac_touchpanel_caribrate_set(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ac_touchpanel_polling(_panel: *mut Panel) -> bool {
+pub extern "C" fn ac_touchpanel_polling(panel: *mut Panel) -> bool {
+    if panel.is_null() {
+        return false;
+    }
+    // the touch now, and its edges since the previous poll (Nova Usagi reads the `*_trig` ones)
+    let mut now = [0i32; 4];
+    let mut direct = [0i32; 4];
+    let [x, y, z, d] = &mut now;
+    ac_touchpanel_read_on(panel, x, y, z, (d as *mut i32).cast());
+    let [x, y, z, d] = &mut direct;
+    ac_touchpanel_read_on_direct(panel, x, y, z, (d as *mut i32).cast());
+    let panel = unsafe { &mut *panel };
+    let touched = now[3] != 0;
+    panel.on_trig = (touched && !panel.touched).then_some((now, direct));
+    panel.off_trig = (!touched && panel.touched).then_some((now, direct));
+    panel.touched = touched;
+    true
+}
+
+/// A touch edge's point (that poll's), and whether it happened at the latest poll.
+fn read_trig(edge: Option<([i32; 4], [i32; 4])>, direct: bool, x: *mut i32, y: *mut i32, z: *mut i32, on: *mut u32) {
+    let (point, happened) = match edge {
+        Some((p, d)) => (if direct { d } else { p }, true),
+        None => ([0; 4], false),
+    };
+    unsafe {
+        for (out, v) in [(x, point[0]), (y, point[1]), (z, point[2])] {
+            if !out.is_null() {
+                *out = v;
+            }
+        }
+        if !on.is_null() {
+            *on = happened as u32;
+        }
+    }
+}
+
+/// The touch's start (Nova Usagi): where it began, if it began at the latest poll.
+#[unsafe(no_mangle)]
+pub extern "C" fn ac_touchpanel_read_on_trig(panel: *mut Panel, x: *mut i32, y: *mut i32, z: *mut i32, on: *mut u32) -> bool {
+    let Some(panel) = (unsafe { panel.as_ref() }) else { return false };
+    read_trig(panel.on_trig, false, x, y, z, on);
+    true
+}
+
+/// The touch's end: where it was released, if at the latest poll.
+#[unsafe(no_mangle)]
+pub extern "C" fn ac_touchpanel_read_off_trig(panel: *mut Panel, x: *mut i32, y: *mut i32, z: *mut i32, on: *mut u32) -> bool {
+    let Some(panel) = (unsafe { panel.as_ref() }) else { return false };
+    read_trig(panel.off_trig, false, x, y, z, on);
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ac_touchpanel_read_on_trig_direct(panel: *mut Panel, x: *mut i32, y: *mut i32, z: *mut i32, on: *mut u32) -> bool {
+    let Some(panel) = (unsafe { panel.as_ref() }) else { return false };
+    read_trig(panel.on_trig, true, x, y, z, on);
+    true
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ac_touchpanel_read_off_trig_direct(panel: *mut Panel, x: *mut i32, y: *mut i32, z: *mut i32, on: *mut u32) -> bool {
+    let Some(panel) = (unsafe { panel.as_ref() }) else { return false };
+    read_trig(panel.off_trig, true, x, y, z, on);
     true
 }
 

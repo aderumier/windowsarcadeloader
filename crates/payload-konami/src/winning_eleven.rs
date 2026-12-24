@@ -238,7 +238,7 @@ unsafe extern "C" fn node_create(prop: usize, node: usize, kind: u32, path: *con
     let mut a = a;
     if kind == 11 && !path.is_null() && unsafe { std::ffi::CStr::from_ptr(path) } == c"/ea3/network/services" {
         if let Some(host) = SERVICES.get() {
-            log!("winning eleven: e-Amusement services {:?} -> {host:?}", unsafe { std::ffi::CStr::from_ptr(a as *const c_char) });
+            log!("konami: e-Amusement services {:?} -> {host:?}", unsafe { std::ffi::CStr::from_ptr(a as *const c_char) });
             a = host.as_ptr() as usize;
         }
     }
@@ -247,7 +247,8 @@ unsafe extern "C" fn node_create(prop: usize, node: usize, kind: u32, path: *con
 
 /// The e-Amusement services: the fake server (`WAL_KONAMI_EASRV=1`, `wal-easrv`, started here)
 /// or an external one (`WAL_KONAMI_SERVICES`: `<host>[:<port>]`, an `http://` URL's host part).
-fn eamuse_init() {
+/// Nova Usagi too (its `/ea3/network/services` an Internet host in the dump).
+pub(crate) fn eamuse_init() {
     let external = std::env::var("WAL_KONAMI_SERVICES").map(|v| v.trim().to_string()).unwrap_or_default();
     let host = if !external.is_empty() {
         external.trim_start_matches("http://").trim_end_matches('/').to_string()
@@ -263,7 +264,7 @@ fn eamuse_init() {
             NODE_CREATE.store(original, Ordering::Relaxed);
             let _ = SERVICES.set(std::ffi::CString::new(host).unwrap_or_default());
         }
-        None => log!("winning eleven: property_node_create import not found, e-Amusement services of the PC's domain"),
+        None => log!("konami: property_node_create import not found, e-Amusement services of the PC's domain"),
     }
 }
 
