@@ -209,16 +209,37 @@ fn is_strip(hwnd: HWND) -> bool {
     STRIPS.iter().any(|s| s.load(Ordering::Relaxed) == hwnd as usize)
 }
 
+/// Whether the window rectangle `r` lies wholly outside the virtual screen `screen` (left, top,
+/// width, height).
+fn off_screen(r: RECT, screen: (i32, i32, i32, i32)) -> bool {
+    let (x, y, w, h) = screen;
+    w > 0 && h > 0 && (r.right <= x || r.left >= x + w || r.bottom <= y || r.top >= y + h)
+}
+
 /// The game's window: a visible top-level window of this process, not a strip.
 pub(crate) fn game_window() -> HWND {
     // (first visible window of the process, first one neither owned nor a dialog: PGA TOUR's
-    // HTML Help error box in front framed, the strips black over the whole page)
+    // HTML Help error box in front framed, the strips black over the whole page). A window parked
+    // off the screen only when there is no other (Silent Scope: Bone Eater's scope output, moved
+    // beside the screen by its Widescreen Edition: the strips covered the whole screen, black; a
+    // split screen instance's windows are all off the screen)
     unsafe extern "system" fn each(hwnd: HWND, found: LPARAM) -> i32 {
-        let found = unsafe { &mut *(found as *mut [HWND; 2]) };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN};
+        let found = unsafe { &mut *(found as *mut [HWND; 3]) };
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
         let ours = pid == unsafe { GetCurrentProcessId() };
         if !ours || is_strip(hwnd) || unsafe { IsWindowVisible(hwnd) } == 0 {
+            return 1;
+        }
+        let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        let screen = unsafe {
+            (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN))
+        };
+        if unsafe { GetWindowRect(hwnd, &mut r) } != 0 && off_screen(r, screen) {
+            if found[2].is_null() {
+                found[2] = hwnd;
+            }
             return 1;
         }
         if found[0].is_null() {
@@ -234,9 +255,38 @@ pub(crate) fn game_window() -> HWND {
         found[1] = hwnd;
         0
     }
-    let mut found: [HWND; 2] = [std::ptr::null_mut(); 2];
+    let mut found: [HWND; 3] = [std::ptr::null_mut(); 3];
     unsafe { EnumWindows(Some(each), found.as_mut_ptr() as LPARAM) };
-    if found[1].is_null() { found[0] } else { found[1] }
+    [found[1], found[0], found[2]].into_iter().find(|w| !w.is_null()).unwrap_or(std::ptr::null_mut())
+}
+
+#[cfg(test)]
+mod off_screen_tests {
+    use super::{RECT, off_screen};
+
+    #[test]
+    fn parked_beside_the_screen() {
+        let screen = (0, 0, 1920, 1200);
+        let rect = |left, top, right, bottom| RECT { left, top, right, bottom };
+        // the Widescreen Edition's parked scope window
+        assert!(off_screen(rect(2048, 0, 2806, 454), screen));
+        assert!(off_screen(rect(-800, 0, 0, 600), screen));
+        // the main window, a window partly on the screen
+        assert!(!off_screen(rect(0, 60, 1920, 1140), screen));
+        assert!(!off_screen(rect(1154, 35, 1980, 532), screen));
+        // no screen size known: kept
+        assert!(!off_screen(rect(5000, 0, 5100, 100), (0, 0, 0, 0)));
+    }
+
+    #[test]
+    fn letterboxed_window_spans_the_screen() {
+        use super::spans_screen;
+        let rect = |left, top, right, bottom| RECT { left, top, right, bottom };
+        assert!(spans_screen(rect(0, 60, 1920, 1140), 1920, 1200));
+        assert!(spans_screen(rect(240, 0, 1680, 1080), 1920, 1080));
+        // the scope window on its way to its parking place
+        assert!(!spans_screen(rect(1154, 35, 1912, 532), 1920, 1200));
+    }
 }
 
 /// The strips around the game's window `game` (screen coordinates): left, right, top, bottom.
@@ -356,8 +406,20 @@ fn run(image: HBITMAP) {
             }
         }
         log!("bezel: around the game's window ({},{})-({},{})", rect.left, rect.top, rect.right, rect.bottom);
+        // native Windows: a picture as wide or as high as the screen between the strips: the
+        // taskbar told it is a full screen window (kept over the bottom strip otherwise: Silent
+        // Scope: Bone Eater's 16:9 window on a 16:10 screen)
+        if !crate::registry::under_wine() && spans_screen(rect, sw, sh) {
+            crate::window::mark_fullscreen(game as _);
+        }
         placed = Some(rect);
     }
+}
+
+/// A window as wide or as high as the `sw`x`sh` screen, within it (letterboxed or pillarboxed).
+fn spans_screen(r: RECT, sw: i32, sh: i32) -> bool {
+    let inside = r.left >= 0 && r.top >= 0 && r.right <= sw && r.bottom <= sh;
+    inside && (r.right - r.left == sw || r.bottom - r.top == sh)
 }
 /// Black strips around the game's window from now on (once; nothing when the profile has a
 /// bezel of its own): the borderless picture's bars (`WAL_D3D_BORDERLESS`, DXGI).
