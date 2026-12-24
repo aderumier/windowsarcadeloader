@@ -66,6 +66,36 @@ const DIRECTPLAY_CLASSES: [u128; 16] = [
     0x2fe8f810_b2a5_11d0_a787_0000f803abfc,
 ];
 
+/// DirectPlay's NAT helpers (UPnP, PAST): left out. They reserve the game's port on the
+/// Internet box for an hour (UPnP), and a host whose port the box already gave to another PC
+/// closes its socket at once: the cabinets never joined (Wacky Races; a game alone reserves it
+/// too). A link on the local network has no use for the box; DirectPlay goes without them as on
+/// a PC where they are missing.
+const NAT_HELPER_CLASSES: [u128; 2] = [0xb9c2e9c4_68c1_4d42_a7a1_e76a26982ad6, 0x963ab779_16a1_477c_a36d_cb5e711938f7];
+
+fn nat_helper_left_out(what: &str) {
+    static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !TOLD.swap(true, Ordering::Relaxed) {
+        log!("com: DirectPlay's NAT helper ({what}) left out: the game's port not reserved on the Internet box");
+    }
+}
+
+/// Windows' own NAT helper DLL (DirectPlay's Windows feature loads it by name).
+fn is_nat_helper_dll(name: &str) -> bool {
+    let file = name.rsplit(['\\', '/']).next().unwrap_or(name);
+    file.eq_ignore_ascii_case("dpnathlp.dll") || file.eq_ignore_ascii_case("dpnathlp")
+}
+
+/// `None` for a NAT helper DLL (ERROR_MOD_NOT_FOUND), else `orig`'s answer.
+unsafe fn unless_nat_helper(name: String, orig: impl FnOnce() -> P) -> P {
+    if is_nat_helper_dll(&name) {
+        nat_helper_left_out(&name);
+        unsafe { windows_sys::Win32::Foundation::SetLastError(126) };
+        return std::ptr::null_mut();
+    }
+    orig()
+}
+
 fn is_directplay(clsid: &GUID) -> bool {
     DIRECTPLAY_CLASSES.iter().any(|c| {
         let g = GUID::from_u128(*c);
@@ -263,6 +293,13 @@ fn pe_imports(data: &[u8]) -> Vec<String> {
 #[cfg(test)]
 mod preload_tests {
     #[test]
+    fn nat_helper_dll_by_name_or_path() {
+        assert!(super::is_nat_helper_dll("dpnathlp.dll"));
+        assert!(super::is_nat_helper_dll(r"C:\Windows\SysWOW64\DPNATHLP.DLL"));
+        assert!(!super::is_nat_helper_dll("dpnet.dll"));
+    }
+
+    #[test]
     fn directplay_imports_found() {
         let imports = ["KERNEL32.dll".to_string(), "DPLAYX.dll".to_string(), "WSOCK32.dll".to_string()];
         assert_eq!(super::directplay_imports(&imports), vec!["dplayx"]);
@@ -444,7 +481,7 @@ unsafe extern "system" fn load_library_a(name: *const u8) -> P {
         return unsafe { load_ex_w(&path) };
     }
     let orig: unsafe extern "system" fn(*const u8) -> P = unsafe { std::mem::transmute(ORIG_LOAD_A.load(Ordering::Relaxed)) };
-    unsafe { orig(name) }
+    unsafe { unless_nat_helper(ansi_str(name), || orig(name)) }
 }
 
 unsafe extern "system" fn load_library_w(name: *const u16) -> P {
@@ -452,7 +489,7 @@ unsafe extern "system" fn load_library_w(name: *const u16) -> P {
         return unsafe { load_ex_w(&path) };
     }
     let orig: unsafe extern "system" fn(*const u16) -> P = unsafe { std::mem::transmute(ORIG_LOAD_W.load(Ordering::Relaxed)) };
-    unsafe { orig(name) }
+    unsafe { unless_nat_helper(wide_str(name), || orig(name)) }
 }
 
 unsafe extern "system" fn load_library_ex_a(name: *const u8, file: P, flags: u32) -> P {
@@ -460,7 +497,7 @@ unsafe extern "system" fn load_library_ex_a(name: *const u8, file: P, flags: u32
         return unsafe { load_ex_w(&path) };
     }
     let orig: unsafe extern "system" fn(*const u8, P, u32) -> P = unsafe { std::mem::transmute(ORIG_LOAD_EX_A.load(Ordering::Relaxed)) };
-    unsafe { orig(name, file, flags) }
+    unsafe { unless_nat_helper(ansi_str(name), || orig(name, file, flags)) }
 }
 
 unsafe extern "system" fn load_library_ex_w(name: *const u16, file: P, flags: u32) -> P {
@@ -468,7 +505,7 @@ unsafe extern "system" fn load_library_ex_w(name: *const u16, file: P, flags: u3
         return unsafe { load_ex_w(&path) };
     }
     let orig: unsafe extern "system" fn(*const u16, P, u32) -> P = unsafe { std::mem::transmute(ORIG_LOAD_EX_W.load(Ordering::Relaxed)) };
-    unsafe { orig(name, file, flags) }
+    unsafe { unless_nat_helper(wide_str(name), || orig(name, file, flags)) }
 }
 
 /// The `DllGetClassObject` of each COM server DLL of the runtimes folder and of its DirectPlay
@@ -667,6 +704,13 @@ unsafe extern "system" fn server_host(this: P, desc: *const u32, devices: P, cou
 
 unsafe extern "system" fn co_create_instance(clsid: *const GUID, outer: P, ctx: u32, iid: *const GUID, out: *mut P) -> HRESULT {
     let orig: CoCreateFn = unsafe { std::mem::transmute(ORIG_CO_CREATE.load(Ordering::Relaxed)) };
+    if !clsid.is_null() && NAT_HELPER_CLASSES.iter().any(|&c| same_guid(unsafe { &*clsid }, c)) {
+        nat_helper_left_out(if same_guid(unsafe { &*clsid }, NAT_HELPER_CLASSES[0]) { "UPnP" } else { "PAST" });
+        if !out.is_null() {
+            unsafe { *out = std::ptr::null_mut() };
+        }
+        return REGDB_E_CLASSNOTREG;
+    }
     // DirectPlay: the real DLLs before Windows' stubs
     if !clsid.is_null() && !out.is_null() && is_directplay(unsafe { &*clsid }) {
         if let Some(local) = unsafe { create_local(true, clsid, outer, iid, out) } {
