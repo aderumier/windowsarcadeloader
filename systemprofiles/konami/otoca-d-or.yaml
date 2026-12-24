@@ -31,6 +31,12 @@ env:
   WAL_WINDOW_POPUP: "1"
   WAL_D3D9_ASPECT: "9:16"
   WAL_WINDOW_SIZE: aspect
+  # the window out of the window manager's hands (a desktop's panel pushed the screen-high window
+  # down, its bottom cut), told it is active (never focused otherwise)
+  WAL_DESKTOP_UNMANAGED: "1"
+  WAL_DESKTOP_ACTIVE: "1"
+  # black around the portrait picture (the desktop otherwise)
+  WAL_BEZEL: black
   WAL_HIDE_CURSOR: "1"
   # the PC keyboard / pads through DirectInput / XInput: only the board drives it
   WAL_DINPUT_DISABLE: "1"
