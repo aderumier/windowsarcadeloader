@@ -17,6 +17,8 @@
 //! - `easrv/jmp.rs`: Hello! Pop'n Music's `game` module (Asphyxia CORE's popn-hello plugin);
 //! - `easrv/mdx.rs`: Dance Dance Revolution 2013's `game` module (bemaniutils' backend);
 //! - `easrv/kck.rs`: Winning Eleven 2012's `userdata` module (its players' data, kept as saved);
+//! - `easrv/ncg.rs`: Otoca D'or's `game` module (Asphyxia CORE's otoca plugin): its players,
+//!   dolls and printed cards;
 //! - `easrv/cards.rs`: the card manager (cards, PINs: `dev/nvram/easrv/`);
 //! - `easrv/playerdata.rs`: the players' records (`playerdata.usergamedata_*`), per card;
 //! - anything else an empty answer.
@@ -60,6 +62,7 @@ mod jmp;
 mod kck;
 pub mod kbin;
 mod mdx;
+pub mod ncg;
 mod playerdata;
 
 /// This server's services URL (`/` and `localhost` are refused by the game's e-Amusement
@@ -133,6 +136,11 @@ fn answer(model: &str, module: &str, method: &str, req: Option<&Node>) -> (Vec<u
         && let Some(answer) = jmp::handle(module, method, req)
     {
         return (Node::new("response").child(answer).to_binary(), "JMP");
+    }
+    if model.starts_with("NCG")
+        && let Some(answer) = ncg::handle(module, method, req)
+    {
+        return (Node::new("response").child(answer).to_binary(), "NCG");
     }
     if model.starts_with("KCK")
         && let Some(answer) = kck::handle(module, method, req)

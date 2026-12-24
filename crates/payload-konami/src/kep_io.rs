@@ -1,5 +1,5 @@
-//! Monster Retsuden Oreca Battle's P4IO board (arkkep.dll's I/O library), as Dance Dance
-//! Revolution's (`ddr.rs`): found with SetupAPI (its class {8B7250A5-4F61-46C9-843A-E66806476A20},
+//! Monster Retsuden Oreca Battle's and Otoca D'or's P4IO board (arkkep.dll's I/O library;
+//! Otoca's its p4io.dll), as Dance Dance Revolution's (`ddr.rs`): found with SetupAPI (its class {8B7250A5-4F61-46C9-843A-E66806476A20},
 //! the ANSI functions here), opened as `<interface>\p4io`; its version (`DeviceIoControl`
 //! 0x22200c) and inputs (0x222004, 16 bytes); `AA <cmd> <seq> <len> <data>` commands written in
 //! 65 bytes, each answered `AA <cmd> <seq> <len> <data>`:

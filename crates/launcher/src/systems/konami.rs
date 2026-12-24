@@ -4,7 +4,7 @@
 //! Castlevania: The Arcade, Silent Hill: The Arcade, Action Deka, Hyper Sports 2011 Remake,
 //! The Bishi Bashi, Thrill Drive 4: Crazy Streets, Hello! Pop'n Music, Rainbow Bomber Girl,
 //! Metal Gear Arcade, Steel Chronicle Victroopers, Dance Dance Revolution 2013, Yu-Gi-Oh! 5D's
-//! Duel Terminal 6, Horse Riders 2, Mocap Sports, Monster Retsuden Oreca Battle).
+//! Duel Terminal 6, Horse Riders 2, Mocap Sports, Monster Retsuden Oreca Battle, Otoca D'or).
 //!
 //! The game drives its cabinet through `libacio.dll`, Konami's ACIO bus driver (HBHI I/O board:
 //! switches, analog controllers, coins, security plugs; ICCA card reader): our payload replaces
@@ -120,6 +120,8 @@
 //! - Monster Retsuden Oreca Battle: `WAL_KONAMI_FREEPLAY`, and `WAL_KONAMI_FREEPLAY_FEE` the
 //!   test menu's PLAY FEE with it on (32-38: free play, 0-6 cards printed); `WAL_KONAMI_KEP_MEDIA`
 //!   the card printer's media type (default 2)
+//! - Otoca D'or: `WAL_KONAMI_FREEPLAY` (coin.xml's free play); `WAL_NCG_RIVAL_PACK` the rival
+//!   card pack (1-5; empty: a random one each time)
 //! - Rainbow Bomber Girl: `WAL_KONAMI_PRICE` credits per game (default 1),
 //!   `WAL_KONAMI_FREEPLAY=1` free play, `WAL_KONAMI_REGION=asia` the export version,
 //!   `WAL_KONAMI_LAYOUT` the screens (`main_left`: the main monitor on the left, no bezel;
@@ -151,7 +153,7 @@
 //! and 2); Metal Gear Arcade: `test service coin start trigger top front_top front_bottom
 //! side_left side_right side_lever switch up down left right`; Steel Chronicle Victroopers:
 //! `test service coin l l1 l2 r r1 r2 jog_left jog_right`; Monster Retsuden Oreca Battle: `test
-//! service coin left right lever_up lever_down lever_left lever_right`; Rainbow Bomber Girl: `test service coin bomb skill1 skill2 back detonate headphone up
+//! service coin left right lever_up lever_down lever_left lever_right` (Otoca D'or too); Rainbow Bomber Girl: `test service coin bomb skill1 skill2 back detonate headphone up
 //! down left right touch`.
 
 use super::{Payload, System};

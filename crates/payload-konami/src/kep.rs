@@ -120,7 +120,7 @@ pub fn init(payload: *mut c_void) {
 
 // ── Card printer (CPUSBXPKM.dll's exports, stdcall) ───────────────────────────────────────────
 //
-// One printer (entry: u16 index, u16 type, char serial[6], u16), firmware 316C62-318B61-336A11
+// One printer (entry: u16 index, u16 type (Otoca D'or: 0x870), char serial[6], u16), firmware 316C62-318B61-336A11
 // (arkkep checks it), paper always left. Each printed card (1072x712, 24-bit BGR rows, stride
 // 0xc90, bottom-up) is saved as `printer\card-NNNN.bmp` in the game folder, then the job's
 // callback is told it is done (status 0).
@@ -147,6 +147,10 @@ pub extern "system" fn cpux_search_printers(buf: *mut u8, size: u32, needed: *mu
         }
         if !buf.is_null() && size >= 12 {
             let mut entry = [0u8; 12];
+            // Otoca D'or's arkkep keeps only a printer of type 0x870 ("invalid printerID")
+            if crate::ncg::active() {
+                entry[2..4].copy_from_slice(&0x870u16.to_le_bytes());
+            }
             entry[4..10].copy_from_slice(b"KEP001");
             std::ptr::copy_nonoverlapping(entry.as_ptr(), buf, 12);
         }

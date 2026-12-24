@@ -1,0 +1,80 @@
+# Otoca D'or (Konami, 2019 Japanese release, game code NCG): a music card game for children.
+# Its code is contents/modules/arkkep.dll (ARK engine, which loads game.dll, Direct3D 9):
+# wal-avs-boot.exe runs it from contents/ (the dump's otoca-d-or.windowsloader names the DLL).
+# Doll cards (QR codes) shown to the cabinet's camera bring the player's doll; a play ends with
+# the doll printed on a new card. The payload is the P4IO board (lever, two buttons), the card
+# printer (the cards saved in printer\ of the run directory), the camera and its QR decoder:
+# the card binder (card, F4) shows the printed cards and a new card of each doll. The players,
+# dolls and cards are kept by the loader's e-Amusement server (dev/nvram/easrv/NCG.kbin).
+# Override values in userprofiles/konami/otoca-d-or.yaml.
+system: konami
+name: Otoca D'or
+
+# the card printer library arkkep.dll imports: the payload's (ncg.rs)
+payload_install: [contents/modules/cpusbxpkm.dll]
+
+# windowed (fullscreen asks for a 1080x1920 display mode: no device without it)
+args: [-window]
+
+env:
+  # the e-Amusement services from the payload's fake server (the boot's network check)
+  WAL_KONAMI_EASRV: "1"
+  # an external e-Amusement server's services URL instead (empty: the payload's fake one)
+  WAL_KONAMI_SERVICES: ""
+  # free play (set at each start; "0": coins)
+  WAL_KONAMI_FREEPLAY: "1"
+  # the rival card pack after a play (1-5; 0: a random one each play)
+  WAL_NCG_RIVAL_PACK: "0"
+  # (the AVS heap: 16 MB runs out once a doll card is read, its pictures and voices)
+  WAL_KONAMI_AVS_HEAP_MB: "64"
+  # a borderless 9:16 window centered on the screen (its 1080x1920 picture)
+  WAL_WINDOW_POPUP: "1"
+  WAL_D3D9_ASPECT: "9:16"
+  WAL_WINDOW_SIZE: aspect
+  WAL_HIDE_CURSOR: "1"
+  # the PC keyboard / pads through DirectInput / XInput: only the board drives it
+  WAL_DINPUT_DISABLE: "1"
+
+# The game's own options, for the GUI's Options tab (its env variables above).
+options:
+  - title: Game
+    options:
+      - key: WAL_KONAMI_FREEPLAY
+        label: Free play
+        kind: bool
+        description: Free play (coin.xml's). Off, coins buy credits.
+      - key: WAL_NCG_RIVAL_PACK
+        label: Rival card pack
+        kind: number
+        min: 0
+        max: 5
+        description: >-
+          The pack of the rival cards offered after a play (1 Jewel Song, 2 Midsummer Night
+          Dream, 3 Stars Shining, 4 Fiery Angel, 5 Le Fenice). 0, a random one each play.
+      - key: WAL_KONAMI_EASRV
+        label: e-Amusement server
+        kind: bool
+        description: >-
+          The game's e-Amusement services from the loader's own server (the players, their
+          dolls and printed cards). Off, the dump's server address (Konami's, gone).
+      - key: WAL_KONAMI_SERVICES
+        label: External e-Amusement server
+        kind: text
+        description: >-
+          An external e-Amusement server's services URL (e.g. http://192.168.1.10:8083/), used
+          instead of the loader's own. Empty, the loader's server (when on).
+
+# the lever on the d-pad / left stick, the two big buttons b1 (left) and b2 (right); start shows
+# the binder's card to the camera
+controls:
+  up: Lever up
+  down: Lever down
+  left: Lever left
+  right: Lever right
+  b1: Left button
+  b2: Right button
+  start: Card binder (show the card)
+  coin: Coin
+  service: Service
+  test: Test
+  card: Card binder

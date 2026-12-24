@@ -1,6 +1,10 @@
-//! Monster Retsuden Oreca Battle's card binder, drawn over the game's picture
+//! Monster Retsuden Oreca Battle's and Otoca D'or's card binder, drawn over the game's picture
 //! (`screenshot::set_overlay`) in the look of the other games' binders (`card_ui`), in place of
 //! the cards shown to the cabinet's camera.
+//!
+//! Otoca D'or's tabs: the cards the game printed and the six dolls' cards (a fresh doll in its
+//! starting outfit, as the cards sold beside the cabinet: the server knows none, the game plays
+//! it from its code).
 //!
 //! `card` opens it: the tabs are the cards the game printed (their
 //! pictures, `printer\card-NNNN.bmp`, and codes, `.qr`) and the monster cards of each series (a
@@ -39,6 +43,8 @@ enum Kind {
     /// Its files' path without extension.
     Printed(String),
     Monster(Monster),
+    /// Otoca D'or: a fresh card of a doll (dolldata.csv).
+    Doll(u32),
 }
 
 #[derive(Clone)]
@@ -143,9 +149,21 @@ fn build(monsters: &[Monster]) -> (Vec<Card>, Vec<Tab>) {
     (cards, tabs)
 }
 
+/// Otoca D'or's dolls (dolldata.csv), their names.
+const DOLLS: [(u32, &str); 6] = [(1, "Sunny"), (2, "Rose"), (3, "Ai"), (4, "Lyrica"), (5, "Seina"), (6, "Coco")];
+
+/// Otoca D'or's cards and tabs: printed, then the dolls.
+fn build_ncg() -> (Vec<Card>, Vec<Tab>) {
+    let mut cards = printed();
+    let mut tabs = vec![Tab { name: "Printed".into(), cards: (0..cards.len()).collect() }];
+    let first = cards.len();
+    cards.extend(DOLLS.iter().map(|&(id, name)| Card { kind: Kind::Doll(id), name: name.into(), info: "Doll card".into(), color: STAR_COLORS[id as usize % 8] }));
+    tabs.push(Tab { name: "Dolls".into(), cards: (first..cards.len()).collect() });
+    (cards, tabs)
+}
+
 pub fn init() {
-    let monsters = kep_cards::monsters();
-    let (cards, tabs) = build(&monsters);
+    let (cards, tabs) = if crate::ncg::active() { build_ncg() } else { build(&kep_cards::monsters()) };
     let n = tabs.len();
     *STATE.lock().unwrap() = Some(State {
         cards,
@@ -231,11 +249,16 @@ fn update(state: &mut State) {
         let data = match &card.kind {
             Kind::Printed(name) => std::fs::read_to_string(format!("{name}.qr")).ok().and_then(|s| kep_cards::unhex(&s)),
             Kind::Monster(m) => kep_cards::monster_card(m.code).map(|c| c.to_vec()),
+            Kind::Doll(id) => crate::ncg::starter_card(*id),
         };
         let text = match data {
             Some(data) => {
                 log!("kep: card shown: {} ({})", card.name, kep_cards::hex(&data));
-                crate::kep::scan(data);
+                if crate::ncg::active() {
+                    crate::ncg::scan(data);
+                } else {
+                    crate::kep::scan(data);
+                }
                 state.last = Some(k);
                 "Shown to the camera".to_string()
             }
@@ -359,6 +382,7 @@ fn picture(state: &mut State, k: usize) -> Option<Arc<Picture>> {
             }
         },
         // (half size; a few kept: 0.76 MB each)
+        Kind::Doll(_) => None,
         Kind::Monster(m) => {
             let p = crate::kep_art::card(m.code, state.cards[k].color, 0.5).map(Arc::new);
             if state.pictures.len() >= 12
@@ -445,7 +469,7 @@ fn binder(c: &mut Canvas, state: &mut State, a: (f32, f32), b: (f32, f32), s: f3
     let mut y = ay + pad;
 
     let tw = c.spaced(x0, y + px(s, 2.0), look::TITLE, "CARD BINDER", px(s, 1.5));
-    c.write(x0 + tw + px(s, 10.0), y + px(s, 2.0), look::FAINT, "Oreca Battle");
+    c.write(x0 + tw + px(s, 10.0), y + px(s, 2.0), look::FAINT, if crate::ncg::active() { "Otoca D'or" } else { "Oreca Battle" });
     y += font + px(s, 10.0);
 
     // the tabs, on as many rows as they need
@@ -577,6 +601,7 @@ fn detail(c: &mut Canvas, state: &mut State, a: (f32, f32), b: (f32, f32), s: f3
     let note = match card.kind {
         Kind::Printed(_) => "As printed",
         Kind::Monster(_) => "A new card of this monster",
+        Kind::Doll(_) => "A new doll in its first outfit",
     };
     for line in c.wrap(note, w).into_iter().take(3) {
         c.write(x, y, look::FAINT, &line);

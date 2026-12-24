@@ -351,6 +351,7 @@
 - {game: ongeki-re-fresh-152, exe: package/mu3.exe, size: 24367104, md5: 574217e974bb99961dc4f72df4d3819e}
 - {game: ongeki-summer, exe: package/mu3.exe, size: 22834176, md5: 80b29408029f10478d0e155be6a483e1, marker: package/mu3_Data/resources.assets, marker_size: 16465412}
 - {game: operation-ghost, exe: gs2.exe.ori, size: 2658816, md5: 40f795933abc4f441c98acc778610aa2}
+- {game: otoca-d-or, exe: contents/modules/arkkep.dll, size: 468624, md5: 5d09b9c4dee9f6710114f89f219c2e7a}
 - {game: otomedius, exe: otomedius.exe, size: 1945600, md5: 238c6538711bacd4f2daccac5d4d5c13}
 - {game: otoshu-dx, exe: otsdx.exe, size: 650752, md5: 42b0dec5db8c8e2f77f6b33560958804}
 - {game: outrun2-rev-a, exe: Jennifer/Jennifer, size: 2729110, md5: 06734dceddc81b82fef314b090f563df}

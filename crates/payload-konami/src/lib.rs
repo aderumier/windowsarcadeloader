@@ -54,6 +54,9 @@
 //! board (`kep_io.rs`), its card printer (this DLL as `CPUSBXPKM.dll`), its camera's QR decoder
 //! and the card binder (`kep_cards.rs`, `kep_binder.rs`, `kep_art.rs`).
 //!
+//! Otoca D'or (`ncg.rs`) is an older `arkkep.dll`, run by `wal-avs-boot.exe`: the same P4IO
+//! board (`kep_io.rs`, on its `p4io.dll`) and card printer, QR codes through `QRDecode.dll`.
+//!
 //! Hello! Pop'n Music (`hpm.rs`) is `popn.dll`, run by `wal-avs-boot.exe`: its `libacio.dll`
 //! (the HBHI board: two players' start and four buttons).
 //!
@@ -159,6 +162,8 @@ mod kep_cards;
 mod kep_io;
 #[cfg(target_arch = "x86")]
 mod le3;
+#[cfg(target_arch = "x86")]
+mod ncg;
 #[cfg(target_arch = "x86")]
 mod mga;
 mod net;
@@ -277,6 +282,12 @@ pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c
         // Steel Chronicle Victroopers: the common payload starts when arkkgg.dll loads gamekgg.dll
         if sc::ark_module() != 0 {
             sc::init(module);
+            return TRUE;
+        }
+        // Otoca D'or (an older arkkep.dll: P4IO through p4io.dll, QR codes through
+        // QRDecode.dll): the common payload starts on the game.dll copy whose gameMain runs
+        if ncg::ark_module() != 0 {
+            ncg::init(module);
             return TRUE;
         }
         // Monster Retsuden Oreca Battle: the common payload starts when arkkep.dll loads game.dll

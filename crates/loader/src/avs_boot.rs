@@ -439,11 +439,20 @@ fn bootstrap_soft_id() -> Option<[String; 5]> {
 
 /// `prop/bootstrap.xml`'s default files (`<file dst="/dev/nvram/coin.xml" src="/prop/coin.xml"/>`,
 /// Monster Retsuden Oreca Battle), copied with AVS's file functions (the nvram is AVS's block
-/// file system) when missing, as the cabinet's bootstrap.exe does at each boot.
-fn bootstrap_default_files(core: HMODULE, names: &AvsNames) {
-    let Ok(bytes) = std::fs::read("prop/bootstrap.xml") else { return };
-    let xml = String::from_utf8_lossy(&bytes).into_owned();
-    let Some(defaults) = xml.find("<default>").and_then(|a| xml[a..].find("</default>").map(|b| &xml[a..a + b])) else { return };
+/// file system) when missing, as the cabinet's bootstrap.exe does at each boot. An ARK engine game
+/// without one (`ark`: Otoca D'or, plain nvram files) gets only coin.xml's free play.
+fn bootstrap_default_files(core: HMODULE, names: &AvsNames, ark: bool) {
+    let xml = match std::fs::read("prop/bootstrap.xml") {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        Err(_) if ark => String::new(),
+        Err(_) => return,
+    };
+    let bootstrap = !xml.is_empty();
+    let defaults = match xml.find("<default>").and_then(|a| xml[a..].find("</default>").map(|b| &xml[a..a + b])) {
+        Some(d) => d,
+        None if !bootstrap => "",
+        None => return,
+    };
     // the last boot's temporary file (Windows: still open by AVS when it was to be removed)
     let _ = std::fs::remove_file("wal-nvram.tmp");
     type Open = unsafe extern "C" fn(*const u8, u16, i32) -> i32;
@@ -481,7 +490,7 @@ fn bootstrap_default_files(core: HMODULE, names: &AvsNames) {
     let value = if on { "1" } else { "0" };
     let nvram = |name: &str, edit: &dyn Fn(&mut String) -> bool, crc: Option<&str>| {
         let (file, plain) = (c(&format!("/dev/nvram/{name}")), c("/wal-nvram.tmp"));
-        if !defaults.contains(&format!("/dev/nvram/{name}")) {
+        if bootstrap && !defaults.contains(&format!("/dev/nvram/{name}")) {
             return;
         }
         let r = unsafe { copy(file.as_ptr().cast(), plain.as_ptr().cast()) };
@@ -520,6 +529,9 @@ fn bootstrap_default_files(core: HMODULE, names: &AvsNames) {
         true
     };
     nvram("coin.xml", &|xml| set(xml, "<coin>", "<freeplay __type=\"u8\">"), None);
+    if !bootstrap {
+        return;
+    }
     // the ARK games whose free play is a play fee (Monster Retsuden Oreca Battle: coin_value 32-38,
     // free play with 0-6 cards printed): `WAL_KONAMI_FREEPLAY_FEE` the fee with free play on (off:
     // 1 coin 1 credit, when it was a free play one)
@@ -609,7 +621,9 @@ fn main() {
         unsafe { boot(config_node, heap1.as_mut_ptr().cast(), heap_size, heap2.as_mut_ptr().cast(), heap_size, writer, std::ptr::null_mut()) };
     }
 
-    bootstrap_default_files(avs_dll, names);
+    // (the ARK engine's KEP build, arkkep.dll; Steel Chronicle's arkkgg.dll has its own free play)
+    let ark = std::path::Path::new(&game).file_name().is_some_and(|f| f.to_string_lossy().to_ascii_lowercase().starts_with("arkkep"));
+    bootstrap_default_files(avs_dll, names, ark);
 
     // 2. e-Amusement library, the game
     let ea3_dll = load(names.ea3);

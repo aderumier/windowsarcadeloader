@@ -65,6 +65,11 @@ pub fn init(game: usize) {
     }
 }
 
+/// The data of the card about to be printed (Otoca D'or's card encoder, `ncg.rs`).
+pub fn set_last_qr(bytes: Vec<u8>) {
+    *LAST_QR.lock().unwrap() = Some(bytes);
+}
+
 /// The next free `printer\card-NNNN` name (without extension).
 pub fn next_card_name() -> String {
     let _ = std::fs::create_dir_all(DIR);

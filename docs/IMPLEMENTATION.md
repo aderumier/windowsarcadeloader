@@ -5272,6 +5272,49 @@ cabinet's camera summon the team, the winner's monster is printed as a new card.
 - **e-Amusement.** The fake server (`WAL_KONAMI_EASRV`): the game boots online
   (`boot_status 2,0,0`).
 
+#### Otoca D'or (NCG)
+
+Otoca D'or (game code NCG, model `NCG:J:A:A:2019012900`, Japanese, Direct3D 9, a 1080x1920
+portrait picture) is `contents/modules/arkkep.dll`, an older ARK engine than Oreca Battle's, run
+by `wal-avs-boot.exe` (AVS2 2.17) from `contents/`. A music card game: a doll card (a QR code)
+shown to the camera brings the player's doll to a rhythm battle, dress-up follows and the doll
+is printed on a new card.
+
+- **Start.** arkkep loads `game.dll` twice (looking for `gameInit`, unloaded, then `gameMain`):
+  arkkep's `GetProcAddress` is hooked and the common payload starts on the copy whose
+  `gameMain` runs (`ncg.rs`). `-window`: fullscreen asks for a 1080x1920 display mode
+  (Application::initialize returns 5 without it).
+- **Security.** ESS.dll's four `ess_usbkey_*_check_*_key` return 0 (key found; error 5-1503
+  otherwise).
+- **P4IO** (`kep_io.rs` on `p4io.dll`'s imports): Oreca's board and inputs.
+- **Printer.** CPUSBXPKM.dll as Oreca's (`kep.rs`); arkkep keeps only printers of type 0x870
+  (the search entry's second word: "invalid printerID(0)", error 5-1506 otherwise).
+- **Camera.** libcamera.dll (cdecl, status 0) answered by a camera of grey 640x480 frames
+  (error 5-1504 otherwise); QRDecode.dll (stdcall `QRDecoderInit`, `QRDecode`, `QRGetCount`,
+  `QRGetInfo`) answers the binder's card once: version 3, level H, byte mode (the result's
+  header the reader checks: 3, 3, 3), 24 bytes.
+- **Cards.** 24 bytes: word 4 the type (high half; 0xd011 a doll card) and a byte-sum checksum
+  (low half, also the key's seed), the rest XORed with a 512-byte key of game.dll (per type).
+  A doll card (game.dll's reader at rva 0x126590): the card number (8 letters of
+  `0123456789ABCDEFGHJKLMNPRSTUWXYZ`, 5 bits each), the doll (word 1 bits 10-16), its card
+  background (17-26) and level (27-31), its outfit (six 10-bit pieces, words 2-3). The
+  binder's dolls are level 1 in their dollinitdata.csv outfit (card background 1). game.dll's encoder (rva 0x125fb0)
+  is hooked: each printed card's code is saved beside its picture (`printer\card-NNNN.qr`).
+- **e-Amusement** (`easrv/ncg.rs`, after Asphyxia CORE's otoca plugin): ealocal.dll's `game`
+  module: new players and dolls, the printed cards' numbers (`setCardInfo`), the scanned card's
+  player, doll, closet and scores (`getCardInfo`; an unknown card status 1, the game plays it
+  from its code: an offline play, its card printed "OFF"), stamps, items, key cards, missions;
+  kept in `dev/nvram/easrv/NCG.kbin`. Every play starts from a doll card (the "first time?"
+  question only explains it): the binder's fresh dolls are numbered `WAL0D0nn` (doll nn), and
+  the server makes a new player and doll of such a card each time it is scanned (as the shop's
+  cards bring one), so the play is online and its printed card is the player's. Its names are
+  "わたし" and the doll's (Shift-JIS, as every string of this module): the letter scene draws a
+  name with the picture of its length (`afp_name_<n>`), none for an empty name (a crash).
+- **Free play.** coin.xml's `<freeplay>` (plain nvram files here): wal-avs-boot sets it through
+  AVS for an arkkep game without `prop/bootstrap.xml`.
+- **Heap.** `WAL_KONAMI_AVS_HEAP_MB=64`: the 16 MB default runs out once a card is read
+  ("afpu-heap: malloc failed", a fatal error).
+
 #### Silent Scope: Bone Eater (NDD), Widescreen Edition
 
 Silent Scope: Bone Eater (game code NDD, 64-bit, Direct3D 11) runs as its community Widescreen
@@ -12343,6 +12386,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump, a Linux
 | `metal-gear-arcade` | Metal Gear Arcade | konami | works (user: 100%), gun, e-Amusement cards (loader's server), test menu | `game/launch.dll` run by `wal-avs-boot.exe` (§6.3h); `libacio.dll` replaced: I36G cabinet and gun boards, gun aim (COM1), card reader; fake e-Amusement server (cards: touch, PIN typed by the reader; player data), or offline (boot error taken as non-fatal); free play set in the dump; 3D (line-interleaved) still on by default, START toggles |
 | `steel-chronicle-victroopers` | Steel Chronicle Victroopers | konami | works (user: 100%), two flight sticks, touch screen (mouse or gun), e-Amusement cards (loader's server) | `arkkgg.dll` run by `wal-avs-boot.exe` (§6.3h, AVS2 2.16.7), `gamekgg.dll` the game; `libacio.dll` replaced: HBHI board (two flight sticks), card reader; touch screen (TwTouchDriver), LCD (COM1), TTC fonts split per face for Wine's GDI+, Japanese locale, settings marked calibrated, fake e-Amusement server (`WAL_KONAMI_EASRV`) |
 | `monster-retsuden-oreca-battle` | Monster Retsuden Oreca Battle | konami | headless (2026-12-23): boot online, free play, battles, cards printed, card binder (printed cards and new monster cards scanned) | `modules/arkkep.dll` run by `wal-avs-boot.exe` (§6.3h, AVS2 2.16.7), `game.dll` the game; P4IO (lever, two buttons), card printer (CPUSBXPKM.dll), the camera's QR decoder fed by the card binder (monster art from the game's IFS archives), free play through the PLAY FEE, nvram defaults copied through AVS, fake e-Amusement server |
+| `otoca-d-or` | Otoca D'or | konami | headless (2026-12-24): boot online, free play, doll cards scanned, rhythm battles, dress-up, cards printed, card binder | `contents/modules/arkkep.dll` run by `wal-avs-boot.exe` (AVS2 2.17), `game.dll` the game (the payload starts on the copy whose `gameMain` runs); P4IO (`p4io.dll`), card printer (CPUSBXPKM.dll, printer type 0x870), a fake camera and the QR decoder fed by the binder (doll cards made by the payload), ESS key checks passed, coin.xml free play, the `game` module in the fake e-Amusement server (`easrv/ncg.rs`) |
 | `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | the edition's `game/BoneEater.exe` (§6.3h, a spice2x runtime: one 16:9 picture), the payload as its `dxva2.dll`: `../user` prepared (NVRAM mounts, full range gun calibration, free play), keys / gun (cursor) / scope key messages from the virtual sticks, real keyboard, mouse buttons and pads hidden, TTC fonts split per face |
 | `road-fighters-3d` | Road Fighters 3D | konami | works (headless tests: attract, race, test menu) | `jgt.dll` run by `wal-avs-boot.exe` (§6.3h): AVS and e-Amusement booted from `prop/`, the cabinet's `kbt.dll`/`kld.dll` loaded; `libacio.dll` replaced: HBHI board (switches, H-pattern lever with a sequential gear, coins, security plug), card reader (workflow API); `libacioEx.dll` loads the payload: HGTH board (wheel and pedals, motor torque as force feedback); C: the only drive, wined3d |
 | `contra-evolution` | Contra: Evolution | konami | works (user: 100%) | `AMContra.exe` (§6.3h), `libacio.dll` replaced (its MSVC-named imports, never called): controls on a fake DirectInput keyboard from the virtual sticks (the game's key table), coins from the COM1 control panel, clock reported set, GB2312 text (code page 936) |
