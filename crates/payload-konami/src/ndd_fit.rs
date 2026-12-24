@@ -5,14 +5,15 @@
 //! * the front LCD's picture (menus, texts, the reticle), blended over the scene by `-2Display`'s
 //!   sprite: its rectangle set before the game makes the sprite;
 //! * the rear layouts (menu backgrounds, the HUD): their root nodes moved and scaled as they load;
-//! * the aim: ARK's position given over the whole screen (the 3D scene's rays), and the menus' one
-//!   brought back to the front LCD's picture.
+//! * the aim: ARK's position given over the whole screen (the 3D scene's rays), out of the missions
+//!   as the cabinet's portrait one (the menus' position, the name entry, the passcode's keys and
+//!   their picture in the scope).
 //!
 //! All fitted to the screen's height, centered. Beside them: black in the menus (their
 //! backgrounds reach past the portrait screen) and the movies, the scene in the missions, with the front LCD's
 //! fades to black. Addresses learned from natemac's Widescreen Edition (GPL-3.0).
 
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 use wal_payload_common::images_d3d11::{Image, Quad};
 use wal_payload_common::{log, patches};
@@ -110,6 +111,7 @@ pub(crate) fn install(game: usize, w: u32, h: u32) {
     let delete = unsafe { patches::detour(game + MOVIE_DELETE, &delete_head, movie_delete as *const () as usize) };
     ORIG_MEDIA.store(media.unwrap_or(0), Ordering::Relaxed);
     ORIG_DELETE.store(delete.unwrap_or(0), Ordering::Relaxed);
+    crate::ndd_card::install(game);
     let names = aim_calls(game);
     log!("ndd: portrait layers fitted to {w}x{h}: front {}, layouts {}, aim {}, movies {}, name entry {names}", slot.is_some(), layouts.is_some(), input.is_some(), media.is_some() && delete.is_some());
 }
@@ -224,8 +226,12 @@ fn fit_dialogue(base: usize) {
     }
 }
 
+/// The aim given as the cabinet's 800x1280 one (out of the missions), not over the whole screen.
+static PORTRAIT: AtomicBool = AtomicBool::new(false);
+
 /// The input's update: ARK's aim over the whole screen, then the menus' position (+0x24) in the
-/// front LCD's picture.
+/// front LCD's picture; out of the missions the aim itself (+0xc) there, in the cabinet's
+/// 800x1280 (the reticle, the name entry and the scope's keypad scale it from that).
 unsafe extern "system" fn input_update(input: usize, delta: f32) {
     let base = BASE.load(Ordering::Relaxed);
     let pointer = base + GET_INPUT;
@@ -236,13 +242,21 @@ unsafe extern "system" fn input_update(input: usize, delta: f32) {
     }
     let original: unsafe extern "system" fn(usize, f32) = unsafe { std::mem::transmute(ORIG_INPUT.load(Ordering::Relaxed)) };
     unsafe { original(input, delta) };
+    crate::ndd_card::frame();
     fit_battle(base);
     fit_dialogue(base);
     let settings = get::<usize>(base + SETTINGS);
+    let f = fit();
+    let [x, y] = get::<[f32; 2]>(input + 0xc);
+    let [x, y] = [(x - f.left) / f.scale, (y - f.top) / f.scale];
     if settings != 0 && get::<u8>(settings + 0x136a) != 0 {
-        let f = fit();
-        let [x, y] = get::<[f32; 2]>(input + 0xc);
-        set(input + 0x24, [(x - f.left) / f.scale, (y - f.top) / f.scale]);
+        set(input + 0x24, [x, y]);
+    }
+    let portrait = scene() != 5;
+    PORTRAIT.store(portrait, Ordering::Relaxed);
+    // (the update fails before the boards' first answer: the aim kept, already converted)
+    if portrait && ANSWERED.swap(false, Ordering::Relaxed) {
+        set(input + 0xc, [x * (800.0 / FRONT_W), y * (1280.0 / FRONT_H)]);
     }
 }
 
@@ -282,12 +296,16 @@ fn fit_battle(base: usize) {
     }
 }
 
+/// `arkNDDIOGetInput` gave an aim since the last update.
+static ANSWERED: AtomicBool = AtomicBool::new(false);
+
 /// `arkNDDIOGetInput`: the aim at +0x24 (floats), ARK's 800x1280 screen with its margins
 /// (32..768, 132..1028), over the main screen.
 unsafe extern "system" fn get_input(out: usize) -> i32 {
     let original: unsafe extern "system" fn(usize) -> i32 = unsafe { std::mem::transmute(ORIG_GET_INPUT.load(Ordering::Relaxed)) };
     let result = unsafe { original(out) };
     if result == 0 {
+        ANSWERED.store(true, Ordering::Relaxed);
         let f = fit();
         let [x, y] = get::<[f32; 2]>(out + 0x24);
         set(out + 0x24, [((x - 32.0) / 736.0).clamp(0.0, 1.0) * f.w, ((y - 132.0) / 896.0).clamp(0.0, 1.0) * f.h]);
@@ -295,17 +313,26 @@ unsafe extern "system" fn get_input(out: usize) -> i32 {
     result
 }
 
-/// The name entry's position: it scales the main one (800x1280) to the front LCD's itself.
+/// The name entry's position: it scales the main one (800x1280) to the front LCD's itself (in the
+/// missions' scene the aim is the whole screen's).
 unsafe extern "system" fn aim_x() -> f32 {
     let original: unsafe extern "system" fn() -> f32 = unsafe { std::mem::transmute(ORIG_AIM[0].load(Ordering::Relaxed)) };
+    let at = unsafe { original() };
+    if PORTRAIT.load(Ordering::Relaxed) {
+        return at;
+    }
     let f = fit();
-    (unsafe { original() } - f.left) / f.scale * (800.0 / FRONT_W)
+    (at - f.left) / f.scale * (800.0 / FRONT_W)
 }
 
 unsafe extern "system" fn aim_y() -> f32 {
     let original: unsafe extern "system" fn() -> f32 = unsafe { std::mem::transmute(ORIG_AIM[1].load(Ordering::Relaxed)) };
+    let at = unsafe { original() };
+    if PORTRAIT.load(Ordering::Relaxed) {
+        return at;
+    }
     let f = fit();
-    (unsafe { original() } - f.top) / f.scale * (1280.0 / FRONT_H)
+    (at - f.top) / f.scale * (1280.0 / FRONT_H)
 }
 
 /// The current scene's number (0: none).

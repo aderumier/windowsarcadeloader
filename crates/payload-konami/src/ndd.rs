@@ -4,7 +4,7 @@
 //! 11, its windows), on which the common hooks start. The payload is its `libacio.dll`. spice2x
 //! (the open-source reference: `acio/bmpu`, `acio/nddb`, `games/silentscope`) has the boards'
 //! layout. The picture on one wide screen: `ndd_screen.rs`, `ndd_fit.rs`; its texts under Wine:
-//! `ndd_text.rs`.
+//! `ndd_text.rs`; the e-Amusement card by itself: `ndd_card.rs`.
 //!
 //! * BMPU board: a 56-byte status buffer. Byte 7: test 0x10, service 0x02, coin mech 0x01; byte
 //!   5: start 0x01, up 0x02, down 0x04, left 0x08, right 0x10; byte 4: the scope's right sensor

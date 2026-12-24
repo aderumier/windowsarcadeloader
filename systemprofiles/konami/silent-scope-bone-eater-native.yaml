@@ -21,8 +21,9 @@ env:
   WAL_KONAMI_FREEPLAY: "1"
   # the Japanese version, whose texts the English translation replaces
   WAL_KONAMI_DEST: "J"
-  # no e-Amusement pass on the reader: Start plays as a guest ("1": a card touched by itself)
-  WAL_KONAMI_CARD_AUTO: "0"
+  # the e-Amusement card configured in the GUI (with a PIN) enters by itself, its passcode too;
+  # "0": the card key touches it, the passcode aimed at in the scope. Without a card: a guest
+  WAL_KONAMI_CARD_AUTO: "1"
   # the e-Amusement services from the loader's own server (the boot's network check, 5-2000-0000)
   WAL_KONAMI_EASRV: "1"
   # native Windows: the payload sizes the main window to the screen itself and hides the scope's
@@ -41,6 +42,13 @@ options:
         kind: bool
         description: >-
           Free play (the test menu's COIN OPTIONS). Off: coins buy credits.
+      - key: WAL_KONAMI_CARD_AUTO
+        label: Card by itself
+        kind: bool
+        description: >-
+          The e-Amusement card of the settings (with a PIN) and its passcode are entered by
+          themselves after Start. Off: touch the card with its key and shoot the passcode seen in
+          the scope, or play as a guest.
 
 input:
   # the rifle: a gun or the mouse aims (left stick), its trigger shoots, its second button the
@@ -63,6 +71,7 @@ controls:
   left: Left
   right: Right
   start: Start
+  card: Card (touch)
   coin: Coin
   service: Service
   test: Test

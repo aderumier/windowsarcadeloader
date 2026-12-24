@@ -142,10 +142,18 @@ fn keypad(reader: usize) -> (u32, u32) {
     }
 }
 
-/// A touch reader's card: on it for 2 s after the card key (or START, a configured card).
+/// The configured card touched by itself (Bone Eater's, when the game waits for one).
+#[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+pub(crate) fn touch() {
+    *TOUCHED.lock().unwrap() = Some(std::time::Instant::now());
+    log!("icca: configured card touched");
+}
+
+/// A touch reader's card: on it for 2 s after the card key (or START, a configured card; Bone
+/// Eater's touched when the game waits for it, `touch`).
 fn touched() -> bool {
     let stick = wal_payload_common::input(0);
-    let key = stick.pressed(wal_protocol::button::CARD) || (auto_insert() && stick.pressed(wal_protocol::button::START));
+    let key = stick.pressed(wal_protocol::button::CARD) || (auto_insert() && !TOUCH_UID.load(Ordering::Relaxed) && stick.pressed(wal_protocol::button::START));
     let mut touched = TOUCHED.lock().unwrap();
     if key && !TOUCH_KEYS_HELD.swap(true, Ordering::Relaxed) {
         let now = std::time::Instant::now();
@@ -190,7 +198,7 @@ fn card_pressed() -> bool {
 
 /// Whether the card starts inserted: a card configured (its PIN set), `WAL_KONAMI_CARD_AUTO`
 /// not `0`.
-fn auto_insert() -> bool {
+pub(crate) fn auto_insert() -> bool {
     let pin = std::env::var("WAL_KONAMI_CARD_PIN").is_ok_and(|p| !p.trim().is_empty());
     let auto = !std::env::var("WAL_KONAMI_CARD_AUTO").is_ok_and(|v| v.trim() == "0");
     pin && auto

@@ -5337,13 +5337,22 @@ monitor, a portrait LCD in front of it and the scope's 800x480 LCD; on one scree
   (`-2Display` blends it over the scene, a multiply), the rear layouts' root nodes as they load,
   the missions' rear interface and the dialogues' light (over the whole width), the rear movies'
   sprite. Beside them black in the menus, titles and movies, the scene in the missions.
-- **Aim.** `arkNDDIOGetInput` given over the whole screen (800x1280 with margins on the cabinet),
-  the menus' position and the name entry's brought back to the portrait picture.
 - **Scope.** Its window's picture drawn over the main one on the aim while the scope is held, cut
   to its opening (`subwindow_d3d11::cut`), the window hidden.
 - **Black menus.** The `.uanime` animations' types are Japanese words, converted from UTF-8 to the
   ANSI code page and compared with Shift-JIS ones: on a non-Japanese system none loaded and the
   mode select stayed black. gamendd.dll's conversions use code page 932 (`codepage::install_module`).
+- **Aim.** `arkNDDIOGetInput` given over the whole screen (800x1280 with margins on the cabinet): the
+  missions' rays; the menus' position in the portrait picture, and out of the missions the aim itself
+  as the cabinet's 800x1280 one: the reticle, the name entry, the passcode's keys and their picture in
+  the scope read it.
+- **Card** (`ndd_card.rs`). The reader is a touch one: a card counts when it comes while the entry
+  flow waits (`arkEntryFlowGetCurrentScene`: 1). One configured in the GUI (`WAL_KONAMI_CARD_PIN`,
+  unless `WAL_KONAMI_CARD_AUTO=0`) is touched 1 s after that, and its passcode put in the keypad's
+  object (its update's vtable slot, rva 0x10ca728: text +0x1f8, changed +0x409, in use +0x454,
+  complete +0x455), the registration's and the login's alike. Otherwise the `card` control touches
+  it and the passcode is shot in the scope. The player's data: `playerdata.usergamedata_send` /
+  `_recv`, records `USRDAT01`-`05`.
 - **Texts** (`ndd_text.rs`): Wine's GDI+ leaves the alpha of what it draws on a DC at 0.
 - **Shader cache.** `conf/raw/aska/AHSLDiskCacheDX11` (a file): the engine shows a cyan and black
   checkerboard while it compiles a shader. Keep the dump's; the payload makes its folder.
@@ -5352,8 +5361,8 @@ monitor, a portrait LCD in front of it and the scope's 800x480 LCD; on one scree
   its heaps under 4 GB (an access violation at the start otherwise; Wine's heaps are low). The
   launcher's window fitting is off (`WAL_D3D_BORDERLESS=0`, `WAL_WINDOW_SIZE=none`): it took the
   engine's first 1280x720 swap chain for the picture's size.
-- **e-Amusement.** The loader's server answers the boot; the pass (its PIN, the saved play) is not
-  done: `WAL_KONAMI_CARD_AUTO=0`, Start plays as a guest. `WAL_KONAMI_ARK_LOG=1` logs the ARK
+- **e-Amusement.** The loader's server answers the boot and keeps the card and its play
+  (`dev/nvram/easrv/`); without a card, a guest. `WAL_KONAMI_ARK_LOG=1` logs the ARK
   engine's trace.
 
 #### Silent Scope: Bone Eater (NDD), Widescreen Edition
@@ -12603,7 +12612,7 @@ Games status, one row per game id (`<gameid>.windowsloader` in the dump, a Linux
 | `steel-chronicle-victroopers` | Steel Chronicle Victroopers | konami | works (user: 100%), two flight sticks, touch screen (mouse or gun), e-Amusement cards (loader's server) | `arkkgg.dll` run by `wal-avs-boot.exe` (§6.3h, AVS2 2.16.7), `gamekgg.dll` the game; `libacio.dll` replaced: HBHI board (two flight sticks), card reader; touch screen (TwTouchDriver), LCD (COM1), TTC fonts split per face for Wine's GDI+, Japanese locale, settings marked calibrated, fake e-Amusement server (`WAL_KONAMI_EASRV`) |
 | `monster-retsuden-oreca-battle` | Monster Retsuden Oreca Battle | konami | headless (2026-12-23): boot online, free play, battles, cards printed, card binder (printed cards and new monster cards scanned) | `modules/arkkep.dll` run by `wal-avs-boot.exe` (§6.3h, AVS2 2.16.7), `game.dll` the game; P4IO (lever, two buttons), card printer (CPUSBXPKM.dll), the camera's QR decoder fed by the card binder (monster art from the game's IFS archives), free play through the PLAY FEE, nvram defaults copied through AVS, fake e-Amusement server; `-mifs` (the monster model archives); native Windows on DXVK (`windows_dxvk`: Windows' own Direct3D 9 on NVIDIA drew no skill effects nor damage numbers, issue #31) |
 | `otoca-d-or` | Otoca D'or | konami | headless (2026-12-24): boot online, free play, doll cards scanned, rhythm battles, dress-up, cards printed, card binder (rival cards too) | `contents/modules/arkkep.dll` run by `wal-avs-boot.exe` (AVS2 2.17), `game.dll` the game (the payload starts on the copy whose `gameMain` runs); P4IO (`p4io.dll`), card printer (CPUSBXPKM.dll, printer type 0x870), a fake camera and the QR decoder fed by the binder (doll cards made by the payload), ESS key checks passed, coin.xml free play, the `game` module in the fake e-Amusement server (`easrv/ncg.rs`) |
-| `silent-scope-bone-eater-native` | Silent Scope: Bone Eater | konami | works (user OK; story and Score Attack), gun or mouse, scope held; e-Amusement pass not done | `game/modules/arkndd.dll` run by `wal-avs-boot64.exe` (§6.3h, AVS2 2.16.3), `libacio.dll` replaced: BMPU (gun, switches) and NDDB (recoil) boards, projector on COM2; one screen of any size: portrait layers fitted, scope composed on the aim |
+| `silent-scope-bone-eater-native` | Silent Scope: Bone Eater | konami | works (user OK; story and Score Attack), gun or mouse, scope held; e-Amusement card | `game/modules/arkndd.dll` run by `wal-avs-boot64.exe` (§6.3h, AVS2 2.16.3), `libacio.dll` replaced: BMPU (gun, switches) and NDDB (recoil) boards, projector on COM2; one screen of any size: portrait layers fitted, scope composed on the aim |
 | `silent-scope-bone-eater` | Silent Scope: Bone Eater (Widescreen Edition) | konami | works (user: 100%), gun or mouse, scope tap / hold | the edition's `game/BoneEater.exe` (§6.3h, a spice2x runtime: one 16:9 picture), the payload as its `dxva2.dll`: `../user` prepared (NVRAM mounts, full range gun calibration, free play), keys / gun (cursor) / scope key messages from the virtual sticks, real keyboard, mouse buttons and pads hidden, TTC fonts split per face |
 | `road-fighters-3d` | Road Fighters 3D | konami | works (headless tests: attract, race, test menu) | `jgt.dll` run by `wal-avs-boot.exe` (§6.3h): AVS and e-Amusement booted from `prop/`, the cabinet's `kbt.dll`/`kld.dll` loaded; `libacio.dll` replaced: HBHI board (switches, H-pattern lever with a sequential gear, coins, security plug), card reader (workflow API); `libacioEx.dll` loads the payload: HGTH board (wheel and pedals, motor torque as force feedback); C: the only drive, wined3d |
 | `contra-evolution` | Contra: Evolution | konami | works (user: 100%) | `AMContra.exe` (§6.3h), `libacio.dll` replaced (its MSVC-named imports, never called): controls on a fake DirectInput keyboard from the virtual sticks (the game's key table), coins from the COM1 control panel, clock reported set, GB2312 text (code page 936) |

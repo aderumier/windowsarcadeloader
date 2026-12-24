@@ -223,6 +223,8 @@ use wal_payload_common::mono;
 #[cfg(target_arch = "x86_64")]
 mod ndd;
 #[cfg(target_arch = "x86_64")]
+mod ndd_card;
+#[cfg(target_arch = "x86_64")]
 mod ndd_screen;
 #[cfg(target_arch = "x86_64")]
 mod ndd_fit;
