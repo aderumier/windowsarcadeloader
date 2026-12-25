@@ -310,6 +310,16 @@ impl<'a> Hub<'a> {
                 }
             }
         }
+        // the launcher's centering spring (win/ffb.rs) follows the calibrated wheels
+        #[cfg(windows)]
+        for (id, wheel) in &mut self.wheels {
+            let steering = RawKey::PadAxis(sdl3::gamepad::Axis::LeftX as i32);
+            if let (Some(Handle::Wheel(..)), Some(dev)) = (self.handles.get(id), self.devices.get(&DevKey::Sdl(*id))) {
+                if let Some(pos) = dev.raw.get(&steering) {
+                    wheel.steer(*pos);
+                }
+            }
+        }
     }
 
     /// The virtual sticks. Keyboards' axes (sticks, pedals) move to a held key's full

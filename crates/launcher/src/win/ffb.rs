@@ -5,6 +5,11 @@
 //! replaced. The wheel's own centering is turned off: the game centers it. Gamepads keep their
 //! SDL rumble (input.rs).
 //!
+//! The spring of a wheel whose position is known (a calibrated one: `steer`) is played by the
+//! launcher, as a part of the constant force: a Logitech PRO's driver takes DirectInput's spring
+//! without an error and plays nothing. Its stiffness is over the game's steering lock, not the
+//! wheel's whole travel. A little damping goes with it: a direct drive wheel would swing.
+//!
 //! The direction is SDL's steering axis, which SDL maps to evdev's 0x4000 on Linux: the same
 //! sign as `ffb.rs` (a positive protocol value pushes right; `ffb.invert` swaps it).
 
@@ -15,6 +20,22 @@ use wal_protocol::output;
 use crate::config::FfbConfig;
 
 const DEFAULT_PERIOD_MS: i32 = 60;
+
+/// Between two updates of the launcher's spring.
+const STEER_PERIOD: std::time::Duration = std::time::Duration::from_millis(4);
+/// The damping of the launcher's spring: the part of its stiffness that brakes a wheel turning at
+/// half the lock per second.
+const SPRING_DAMPING: f64 = 0.08;
+/// The least change of the constant force sent to the wheel (of 0x7FFF).
+const LEAST_CHANGE: i32 = 60;
+
+/// The launcher's spring: its force (positive pushes right) of a wheel at `pos` (-1..=1 over the
+/// game's lock) turning at `speed` (per second), its center there, stiffness and most force in
+/// SDL levels.
+fn spring_force(pos: f64, speed: f64, center: f64, stiffness: i16, most: f64) -> f64 {
+    let k = stiffness as f64;
+    (-(pos - center) * k - speed * SPRING_DAMPING * k.abs()).clamp(-most, most)
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Slot {
@@ -37,6 +58,11 @@ struct State {
 }
 
 pub struct Wheel {
+    /// The steering's last position (-1..=1 over the game's lock), when, and its speed (per
+    /// second, smoothed): none until `steer`, the wheel's own spring then.
+    steering: Option<(f64, std::time::Instant, f64)>,
+    /// The constant force's level last sent.
+    sent: i32,
     haptic: *mut SDL_Haptic,
     name: String,
     features: u32,
@@ -119,6 +145,8 @@ impl Wheel {
             );
             let pct = |v: u32| v.min(200) as i32;
             Some(Wheel {
+                steering: None,
+                sent: 0,
                 haptic,
                 name,
                 features,
@@ -141,6 +169,44 @@ impl Wheel {
     /// center scaled to it.
     pub fn set_travel(&mut self, permille: i64) {
         self.travel = permille.clamp(1, 1000);
+    }
+
+    /// The steering's position (-32768..=32767 over the game's lock), at each turn of the
+    /// session's loop: the launcher's spring follows it.
+    pub fn steer(&mut self, pos: i32) {
+        let pos = pos as f64 / 32768.0;
+        let now = std::time::Instant::now();
+        self.steering = Some(match self.steering {
+            None => (pos, now, 0.0),
+            Some((last, at, speed)) => {
+                let elapsed = now - at;
+                if elapsed < STEER_PERIOD {
+                    return;
+                }
+                (pos, now, speed * 0.6 + (pos - last) / elapsed.as_secs_f64() * 0.4)
+            }
+        });
+        if self.state.spring != 0 {
+            self.play_constant(false);
+        }
+    }
+
+    /// The constant force and the launcher's spring, sent if changed enough (`always`: if
+    /// changed at all).
+    fn play_constant(&mut self, always: bool) {
+        let s = self.state;
+        let mut force = self.level(Slot::Constant, s.constant) as f64;
+        if let (Some((pos, _, speed)), true) = (self.steering, s.spring != 0) {
+            let center = s.spring_center.clamp(-output::FFB_MAX, output::FFB_MAX) as f64 / output::FFB_MAX as f64;
+            let most = self.saturation(Slot::Spring, s.spring_saturation) as f64 / 2.0;
+            force += spring_force(pos, speed, center, self.level(Slot::Spring, s.spring), most);
+        }
+        let force = force.clamp(-32767.0, 32767.0) as i32;
+        if force == self.sent || !always && (force - self.sent).abs() < LEAST_CHANGE {
+            return;
+        }
+        self.sent = force;
+        self.play(Slot::Constant);
     }
 
     /// Applies a force feedback output (protocol scale).
@@ -179,7 +245,11 @@ impl Wheel {
             _ => return,
         };
         if self.state != before {
-            self.play(slot);
+            match slot {
+                Slot::Constant => self.play_constant(true),
+                Slot::Spring if self.steering.is_some() => self.play_constant(true),
+                _ => self.play(slot),
+            }
         }
     }
 
@@ -223,7 +293,7 @@ impl Wheel {
         let effect: SDL_HapticEffect = match slot {
             Slot::Constant => {
                 // as `ffb.rs`: the steering axis' positive level pulls left
-                let v = if self.invert { s.constant } else { -s.constant };
+                let v = if self.invert { self.sent } else { -self.sent };
                 let mut e: SDL_HapticEffect = unsafe { std::mem::zeroed() };
                 e.constant = SDL_HapticConstant {
                     r#type: SDL_HAPTIC_CONSTANT,
@@ -232,7 +302,7 @@ impl Wheel {
                     delay: 0,
                     button: 0,
                     interval: 0,
-                    level: self.level(slot, v),
+                    level: v as i16,
                     attack_length: 0,
                     attack_level: 0,
                     fade_length: 0,
@@ -303,5 +373,23 @@ impl Wheel {
 impl Drop for Wheel {
     fn drop(&mut self) {
         unsafe { SDL_CloseHaptic(self.haptic) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn launcher_spring() {
+        // back to the center from both sides, nothing there
+        assert_eq!(spring_force(0.5, 0.0, 0.0, 16000, 32767.0), -8000.0);
+        assert_eq!(spring_force(-0.5, 0.0, 0.0, 16000, 32767.0), 8000.0);
+        assert_eq!(spring_force(0.0, 0.0, 0.0, 16000, 32767.0), 0.0);
+        // to a moved center, no harder than its saturation
+        assert_eq!(spring_force(0.0, 0.0, 0.25, 16000, 32767.0), 4000.0);
+        assert_eq!(spring_force(1.0, 0.0, 0.0, 32767, 5000.0), -5000.0);
+        // braked on its way back
+        assert!(spring_force(0.5, -2.0, 0.0, 16000, 32767.0) > -8000.0);
     }
 }

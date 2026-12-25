@@ -712,7 +712,10 @@ static). Same dumps, profiles, payloads and run loop; the platform modules are s
   drivers). `WAL_DXGI_MAX_FPS=<n>` paces D3D10/11 presents (opt-in, any platform).
 * `win/ffb.rs`: wheels through SDL3's haptic API (DirectInput FFB): constant, spring (center,
   saturation; else autocenter), damper (else friction), sine vibration, as `ffb.rs`; SDL's
-  steering axis (the same sign as evdev's 0x4000). Untested on a wheel.
+  steering axis (the same sign as evdev's 0x4000). Tested on a Logitech PRO (Speedstorm).
+  The spring of a calibrated wheel is computed by the launcher from its position every 4 ms (over
+  the game's steering lock, a little damping) and played in the constant force: a Logitech PRO's
+  driver accepts DirectInput's spring and plays nothing.
 * Not yet: touch, split screen, gamescope/`--headless`, device hotplug for guns.
 
 ## 6. Payloads
