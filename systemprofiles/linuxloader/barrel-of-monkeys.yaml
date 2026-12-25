@@ -1,0 +1,35 @@
+# Barrel of Monkeys (PlayMechanix / Raw Thrills, 2014) - template, override values in
+# userprofiles/linuxloader/barrel-of-monkeys.yaml.
+# Run by the Linux loader (1920x1080), its input through the launcher
+# (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: Barrel of Monkeys
+
+env:
+  # a wide picture stretched over a 4:3 screen (1: letterboxed; Batocera's KEEP ASPECT RATIO)
+  WAL_KEEP_ASPECT_RATIO: "0"
+
+linuxloader:
+  ini:
+    Display:
+      # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on
+      KEEP_ASPECT_RATIO: "{WAL_KEEP_ASPECT_RATIO}"
+
+# The virtual sticks' inputs -> the Linux loader's actions (its controls.ini names). The cabinet
+# has one button, START: Start, b1 or b5 (the pads' A).
+native_map:
+  b1: Button1
+  b5: Button5
+  # the cabinet's volume buttons, the test menu's up and down
+  up: Up
+  down: Down
+  left: none
+  right: none
+
+controls:
+  b1: Start
+  b5: Start
+  up: Volume up, test menu
+  down: Volume down, test menu
+  left: none
+  right: none
