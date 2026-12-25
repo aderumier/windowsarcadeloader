@@ -48,6 +48,7 @@ mod players;
 #[path = "win/process.rs"]
 mod process;
 mod rundir;
+mod screens;
 mod script;
 mod server;
 mod session;
@@ -684,6 +685,7 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
     let log = if opts.dry_run { None } else { logs::start(&format!("{}{}", profile.slug(), split::suffix(opts.instance))) };
     if !opts.dry_run {
         log_exe_version(profile);
+        screens::log();
     }
     // a Linux loader game: no Wine
     if profile.system == linuxloader::SYSTEM {
