@@ -1,0 +1,40 @@
+# Replies on an issue: only its creator, the moderators and the admins.
+# GitHub has no setting for it: any other reply is deleted as soon as posted.
+#
+# Moderator = the repository's Triage role or higher (Write, Maintain, Admin),
+# given to the person or to their team in Settings > Collaborators and teams.
+name: Issue replies
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    # Not on pull requests, not for bots, not for the issue's creator.
+    if: >-
+      !github.event.issue.pull_request &&
+      github.event.comment.user.type != 'Bot' &&
+      github.event.comment.user.id != github.event.issue.user.id
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete the reply unless from a moderator
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          LOGIN: ${{ github.event.comment.user.login }}
+          COMMENT: ${{ github.event.comment.id }}
+        run: |
+          # A failed lookup stops here: the reply is kept.
+          allowed=$(gh api "repos/$REPO/collaborators/$LOGIN/permission" \
+            --jq '.user.permissions | .triage or .push or .maintain or .admin')
+          case "$allowed" in
+            true) echo "$LOGIN is a moderator: reply kept" ;;
+            false)
+              gh api -X DELETE "repos/$REPO/issues/comments/$COMMENT"
+              echo "$LOGIN is not a moderator: reply $COMMENT deleted" ;;
+            *) echo "unexpected answer for $LOGIN: $allowed"; exit 1 ;;
+          esac
