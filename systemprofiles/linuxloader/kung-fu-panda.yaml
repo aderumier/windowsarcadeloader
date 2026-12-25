@@ -1,0 +1,48 @@
+# Kung Fu Panda: Dojo Mojo (PlayMechanix / Raw Thrills, 2017) - template, override values in
+# userprofiles/linuxloader/kung-fu-panda.yaml.
+# Run by the Linux loader, its input through the launcher (docs/LINUXLOADER-INTEGRATION.md).
+system: linuxloader
+name: "Kung Fu Panda: Dojo Mojo"
+
+env:
+  # a wide picture stretched over a 4:3 screen (1: letterboxed; Batocera's KEEP ASPECT RATIO)
+  WAL_KEEP_ASPECT_RATIO: "0"
+
+linuxloader:
+  ini:
+    Display:
+      # a wide picture: stretched over a 4:3 screen unless KEEP ASPECT RATIO is on
+      KEEP_ASPECT_RATIO: "{WAL_KEEP_ASPECT_RATIO}"
+
+# The virtual sticks' inputs -> the Linux loader's actions (its controls.ini names). The cabinet
+# has six pads around the screen, three for each hand (the top and the bottom of a side, the
+# bottom edge's half): the left hand's on the stick, the right hand's on the buttons (the pads'
+# Y, B, A), the two side tops also on L1 and R1.
+native_map:
+  up: Up
+  left: Left
+  down: Down
+  right: none
+  b1: none
+  b2: Button3
+  b3: Button6
+  b4: Button5
+  b5: Button1
+  b6: Button2
+  # the cabinet's volume buttons, the test menu's up and down
+  b7: Button7
+  b8: Button8
+
+controls:
+  up: Left pad, top
+  left: Left pad, bottom
+  down: Bottom pad, left
+  right: none
+  b1: none
+  b2: Right pad, top
+  b3: Right pad, top
+  b4: Left pad, top
+  b5: Bottom pad, right
+  b6: Right pad, bottom
+  b7: Volume up, test menu
+  b8: Volume down, test menu

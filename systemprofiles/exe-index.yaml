@@ -267,6 +267,7 @@
 - {game: kof-xiv, exe: game.exe, size: 12786176, md5: 544cc4740840055529a0680c2865888b}
 - {game: koihime-enbu, exe: koi_systemAPM.exe, size: 3235328, md5: 8230fde64ee169133a2797b8f4f8935a}
 - {game: koihime-enbu-ryorairai-v3, exe: KoihimeEnbu_apm3.exe, size: 3272704, md5: 1ad7233d8362f99e94933431019805a8}
+- {game: kung-fu-panda, exe: game, size: 10908584, md5: b1cd775a87654e98cb23b95becaeb6e5}
 - {game: lady-luck, exe: App_Release.exe, size: 5767680, md5: 23b46fc9424227177a8299a19a31d882}
 - {game: left-4-dead-survivors, exe: left4dead2.exe, size: 365056, md5: 00d080c2c8a01bf765870beb15a793f2}
 - {game: lethal-enforcers-3, exe: game.exe, size: 2760704, md5: 1d338c452c7b087bc7aad823a74bb023}
