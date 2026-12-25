@@ -113,6 +113,128 @@ public static partial class MonsterEyeRebuild
         return MipTexture(name, w, h, px, 0, false);
     }
 
+    /// A partial decode whose object table is lost: its bytes and block mask (null without one).
+    static string partialFile; static byte[] partialBytes, partialMask;
+    static bool PartialRaw(string file)
+    {
+        if (PartialsDir == null || !File.Exists(Path.Combine(PartialsDir, file + ".partial"))) return false;
+        if (partialFile == file) return true;
+        partialBytes = File.ReadAllBytes(Path.Combine(PartialsDir, file + ".partial"));
+        partialMask = File.ReadAllBytes(Path.Combine(PartialsDir, file + ".known-blocks"));
+        partialFile = file;
+        return true;
+    }
+
+    static bool RawKnown(int at, int n)
+    {
+        for (int k = at / 16; k <= (at + n - 1) / 16; k++)
+            if (k >= partialMask.Length || partialMask[k] != 1) return false;
+        return true;
+    }
+
+    /// A `mips` texture (`mips:<file>:<image offset>:<width>x<height>+<format>:<largest side>`): a
+    /// DXT texture of a partial decode without its object table, each texel from the sharpest of
+    /// its mip levels that has it known (a level's unknown blocks: the level below enlarged).
+    static byte[] MipsTexture(string spec, string name)
+    {
+        var f = spec.Split(':');
+        var g = f[2].Split('x', '+');
+        int at = int.Parse(f[1]), w = int.Parse(g[0]), h = int.Parse(g[1]), format = int.Parse(g[2]), most = int.Parse(f[3]);
+        int block = format == 10 ? 8 : 16;
+        if (!PartialRaw(f[0]))
+            return StandInTexture(null, "color:6E6964", name);
+        var levels = new List<int[]>();
+        for (int lw = w, lh = h; lw >= 4 && lh >= 4; lw /= 2, lh /= 2)
+        {
+            levels.Add(new[] { lw, lh, at });
+            at += (lw / 4) * (lh / 4) * block;
+        }
+        levels = levels.Where(l => Math.Max(l[0], l[1]) <= most).ToList();
+        byte[] px = null; bool[] have = null; int pw = 0;
+        var shares = new List<string>();
+        for (int i = levels.Count - 1; i >= 0; i--)
+        {
+            int lw = levels[i][0], lh = levels[i][1], known = 0;
+            var p = new byte[lw * lh * 4]; var k = new bool[lw * lh];
+            if (px != null)
+                for (int y = 0; y < lh; y++)
+                    for (int x = 0; x < lw; x++)
+                    {
+                        // bilinear, so the enlarged parts show no squares
+                        double sx = Math.Max(0, Math.Min(pw - 1, x / 2.0 - 0.25)), sy = Math.Max(0, Math.Min(lh / 2 - 1, y / 2.0 - 0.25));
+                        int x0 = (int)sx, y0 = (int)sy, x1 = Math.Min(pw - 1, x0 + 1), y1 = Math.Min(lh / 2 - 1, y0 + 1);
+                        double fx = sx - x0, fy = sy - y0;
+                        k[y * lw + x] = have[(y / 2) * pw + x / 2];
+                        for (int c = 0; c < 4; c++)
+                            p[(y * lw + x) * 4 + c] = (byte)Math.Round((px[(y0 * pw + x0) * 4 + c] * (1 - fx) + px[(y0 * pw + x1) * 4 + c] * fx) * (1 - fy)
+                                + (px[(y1 * pw + x0) * 4 + c] * (1 - fx) + px[(y1 * pw + x1) * 4 + c] * fx) * fy);
+                    }
+            for (int by = 0; by < lh / 4; by++)
+                for (int bx = 0; bx < lw / 4; bx++)
+                {
+                    int b = levels[i][2] + (by * (lw / 4) + bx) * block;
+                    if (!RawKnown(b, block)) continue;
+                    DecodeBlock(partialBytes, b, format, p, lw, bx, by);
+                    for (int j = 0; j < 16; j++) k[(by * 4 + j / 4) * lw + bx * 4 + j % 4] = true;
+                    known++;
+                }
+            if (lw == lh) Inpaint(p, k, lw, lh);
+            px = p; have = k; pw = lw;
+            shares.Add(lw + ":" + (known * 100 / (lw / 4 * (lh / 4))) + "%");
+        }
+        int tw = levels[0][0], th = levels[0][1], wrap = 0;
+        foreach (string option in f.Skip(4))
+        {
+            var o = option.Split('=');
+            if (o[0] == "clamp") wrap = 1;      // a sky face
+            else if (o[0] == "relief")
+            {
+                // a normal map's (x in alpha, y in green) lit relief on a paint (`relief=<paint>/<strength>`)
+                var a = o[1].Split('/'); var c = Rgb(a[0]); double strength = F(a[1]);
+                for (int i = 0; i < tw * th; i++)
+                {
+                    double m = 1 + strength * ((px[i * 4 + 1] - 128) + (128 - px[i * 4 + 3])) / 128.0;
+                    m *= 0.86 + 0.28 * Fbm(i % tw / 16.0, i / tw / 16.0, 5) * (0.75 + 0.5 * ValueNoise(i % tw * 0.9, i / tw * 0.9, 6));
+                    for (int j = 0; j < 3; j++) px[i * 4 + j] = (byte)Math.Max(0, Math.Min(255, c[j] * m));
+                    px[i * 4 + 3] = 255;
+                }
+            }
+            else if (o[0] == "cells")
+                // a mask's cells painted between two colours by its red
+                // (`cells=<u0>,<v0>,<u1>,<v1>,<dark>,<light>|...`)
+                foreach (string cell in o[1].Split('|'))
+                {
+                    var a = cell.Split(','); var c0 = Rgb(a[4]); var c1 = Rgb(a[5]);
+                    for (int y = (int)(F(a[1]) * th); y < (int)(F(a[3]) * th); y++)
+                        for (int x = (int)(F(a[0]) * tw); x < (int)(F(a[2]) * tw); x++)
+                        {
+                            int i = (y * tw + x) * 4; double t = Math.Max(0, Math.Min(1, (px[i] - 25) / 180.0));
+                            for (int j = 0; j < 3; j++) px[i + j] = (byte)(c0[j] + (c1[j] - c0[j]) * t);
+                        }
+                }
+            else throw new InvalidDataException(spec + ": option " + option);
+        }
+        Console.WriteLine("{0}: {1}:{2}, known {3}", name, f[0], f[1], string.Join(" ", shares));
+        return MipTexture(name, levels[0][0], levels[0][1], px, wrap, false);
+    }
+
+    /// A `carved` mesh (`carved:<file>:<offset>:<length>`): a mesh of a partial decode without its
+    /// object table, its triangles whose vertices are all known (the others drawn as nothing).
+    static byte[] CarvedMesh(string spec, string name)
+    {
+        var f = spec.Split(':');
+        if (!PartialRaw(f[0])) return null;
+        if (partsPool == null) MendAll(File.ReadAllLines(Path.Combine(ToolDir, "lost-objects.tsv")).Select(l => l.Split('\t')));
+        PartialRaw(f[0]);
+        var mended = partsPool.FirstOrDefault(m => m.Key == f[0] + ":" + f[1]);
+        if (mended != null) return HoleBytes((byte[])mended.D.Clone(), (bool[])mended.Kb.Clone(), f[0] + ":" + f[1], name);
+        int at = int.Parse(f[1]), n = int.Parse(f[2]);
+        var d = new byte[n]; var kb = new bool[n];
+        Array.Copy(partialBytes, at, d, 0, n);
+        for (int i = 0; i < n; i++) kb[i] = partialMask[(at + i) / 16] == 1;
+        return HoleBytes(d, kb, f[0] + ":" + f[1], name);
+    }
+
     /// A fill's pixels at width `w` (0: its own size, returned in `width`).
     static byte[] FillPixels(string folder, string fill, int w, out int width)
     {
@@ -584,12 +706,16 @@ public static partial class MonsterEyeRebuild
         int flags = need("flags", 8);
         if (d[flags] != 0) throw new InvalidDataException(spec + ": compressed");
         int ib = i32("index buffer size"), ibAt = at; at += (ib + 3) / 4 * 4;
+        if (bones == 0) StaticLayout(d, kb, spec, subs, subAt, at);
         int skins = i32("skin count"), skinAt = at; at += skins * 32;
         i32("channels mask");
         int vertices = i32("vertex count");
-        int channels = i32("channel count"); need("channels", channels * 4);
+        int channels = i32("channel count"), channelAt = need("channels", channels * 4);
         int streams = i32("stream count"), streamAt = need("streams", streams * 12);
         int dataSize = i32("vertex data size"), dataAt = at; at += (dataSize + 3) / 4 * 4;
+        if (bones == 0)      // what follows the vertices of a mesh with no bone: all 0 but its bounds
+            for (int i = 0; i < d.Length - at; i++)
+                if (!kb[at + i] && d.Length - at == 200 && i < 172) { d[at + i] = 0; kb[at + i] = true; }
         need("tail", d.Length - at);
         if (bones == 1)
             for (int v = 0; v < skins; v++)
@@ -598,9 +724,18 @@ public static partial class MonsterEyeRebuild
                 for (int j = 0; j < 32; j++) kb[skinAt + 32 * v + j] = true;
             }
         var vertexKnown = new bool[vertices];
+        // with no bone and one stream: a vertex is good with its position and its UV; a normal
+        // or a tangent not known is made below, from the triangles
+        int uvAt = bones == 0 && channels == 6 && d[streamAt + 12 * 1 + 8] == 0 && d[channelAt + 3] == 3 && d[channelAt + 15] == 2 ? d[channelAt + 13] : -1;
+        int vertexSize = d[streamAt + 8];
         for (int v = 0; v < vertices; v++)
         {
             bool k = true;
+            if (uvAt > 0)
+            {
+                vertexKnown[v] = known(dataAt + v * vertexSize, 12) && known(dataAt + v * vertexSize + uvAt, 8);
+                continue;
+            }
             for (int s = 0; s < streams && k; s++)
             {
                 int offset = BitConverter.ToInt32(d, streamAt + 12 * s + 4), stride = d[streamAt + 12 * s + 8];
@@ -629,8 +764,84 @@ public static partial class MonsterEyeRebuild
             foreach (int t in tri)
                 for (int k = 0; k < 3; k++) Array.Copy(BitConverter.GetBytes((ushort)anchor), 0, d, ibAt + 2 * (t + k), 2);
         }
+        if (uvAt > 0) MissingNormals(d, known, vertexKnown, ibAt, ib, dataAt, vertexSize);
         Console.WriteLine("{0}: {1} ({2} of {3} triangles known, {4} vertices)", name, f[0] + ":" + f[1], kept, total, vertices);
         return new Writer().Str(name).Raw(d.Skip(body).ToArray()).Bytes();
+    }
+
+    /// Normals and tangents not known, of vertices whose position is: the normal from the triangles
+    /// around the vertex, the tangent any direction across it; the other bytes not known, 0.
+    static void MissingNormals(byte[] d, Func<int, int, bool> known, bool[] vertexKnown, int ibAt, int ib, int dataAt, int size)
+    {
+        int n = vertexKnown.Length;
+        var sum = new double[n * 3];
+        Func<int, int, float> p = (v, k) => BitConverter.ToSingle(d, dataAt + v * size + 4 * k);
+        for (int t = 0; t + 6 <= ib; t += 6)
+        {
+            int a = BitConverter.ToUInt16(d, ibAt + t), b = BitConverter.ToUInt16(d, ibAt + t + 2), c = BitConverter.ToUInt16(d, ibAt + t + 4);
+            if (a >= n || b >= n || c >= n || a == b || b == c || a == c || !vertexKnown[a] || !vertexKnown[b] || !vertexKnown[c]) continue;
+            double ux = p(b, 0) - p(a, 0), uy = p(b, 1) - p(a, 1), uz = p(b, 2) - p(a, 2);
+            double wx = p(c, 0) - p(a, 0), wy = p(c, 1) - p(a, 1), wz = p(c, 2) - p(a, 2);
+            double nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+            foreach (int v in new[] { a, b, c }) { sum[3 * v] += nx; sum[3 * v + 1] += ny; sum[3 * v + 2] += nz; }
+        }
+        int tangentAt = size - 16;
+        for (int v = 0; v < n; v++)
+        {
+            int at = dataAt + v * size;
+            bool normal = known(at + 12, 12), tangent = known(at + tangentAt, 16);
+            if (normal && tangent) continue;
+            double x, y, z;
+            if (normal) { x = p(v, 3); y = p(v, 4); z = p(v, 5); }
+            else
+            {
+                x = sum[3 * v]; y = sum[3 * v + 1]; z = sum[3 * v + 2];
+                double l = Math.Sqrt(x * x + y * y + z * z);
+                if (l < 1e-12) { x = 0; y = 1; z = 0; } else { x /= l; y /= l; z /= l; }
+                Put(d, at + 12, x, y, z);
+            }
+            if (tangent) continue;
+            double tx = Math.Abs(y) < 0.9 ? z : 0, ty = Math.Abs(y) < 0.9 ? 0 : -z, tz = Math.Abs(y) < 0.9 ? -x : y;
+            double m = Math.Sqrt(tx * tx + ty * ty + tz * tz);
+            if (m < 1e-9) { tx = 1; ty = tz = 0; m = 1; }
+            Put(d, at + tangentAt, tx / m, ty / m, tz / m, 1);
+        }
+    }
+
+    static void Put(byte[] d, int at, params double[] values)
+    {
+        for (int i = 0; i < values.Length; i++) Array.Copy(BitConverter.GetBytes((float)values[i]), 0, d, at + 4 * i, 4);
+    }
+
+    /// The 96 bytes between a mesh's indices and its vertices, where not known, for a mesh with
+    /// no bone: no skin, the vertex count its sub-meshes end at, one stream whose size the
+    /// object's length leaves (what follows the vertices of such a mesh is of a fixed length),
+    /// position, normal, UV, maybe UV2, tangent.
+    static void StaticLayout(byte[] d, bool[] kb, string spec, int subs, int subAt, int at)
+    {
+        const int header = 96, tail = 200;
+        bool whole = true;
+        for (int i = at; i < at + header && whole; i++) whole = kb[i];
+        if (whole) return;
+        int vertices = 0;
+        for (int i = 0; i < subs; i++)
+            vertices = Math.Max(vertices, BitConverter.ToInt32(d, subAt + 44 * i + 12) + BitConverter.ToInt32(d, subAt + 44 * i + 16));
+        int size = d.Length - at - header - tail;
+        int stride = size / vertices;
+        if (stride * vertices != size || (stride != 48 && stride != 56))
+            throw new InvalidDataException(spec + ": " + vertices + " vertices in " + size + " bytes");
+        bool uv2 = stride == 56;
+        var w = new Writer().Int(0).Int(uv2 ? 59 : 43).Int(vertices).Int(6)
+            .Raw(new byte[] { 0, 0, 0, 3, 0, 12, 0, 3, 0, 0, 0, 0, 0, 24, 0, 2, 0, (byte)(uv2 ? 32 : 0), 0, (byte)(uv2 ? 2 : 0), 0, (byte)(uv2 ? 40 : 32), 0, 4 })
+            .Int(4).Int(uv2 ? 59 : 43).Int(0).Int(stride);
+        for (int i = 0; i < 9; i++) w.Int(0);
+        var h = w.Int(size).Bytes();
+        for (int i = 0; i < header; i++)
+        {
+            if (kb[at + i] && d[at + i] != h[i])
+                throw new InvalidDataException(spec + ": layout byte " + i + " is " + d[at + i] + ", not " + h[i]);
+            d[at + i] = h[i]; kb[at + i] = true;
+        }
     }
 
     /// A `partialmesh` row: a whole mesh of a partial decode under another name and path ID.

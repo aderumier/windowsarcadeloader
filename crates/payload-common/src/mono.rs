@@ -716,7 +716,7 @@ pub unsafe fn array_items(array: *const u8) -> Vec<*const u8> {
         return Vec::new();
     }
     let ptr = size_of::<usize>();
-    let len = unsafe { read::<usize>(array, 3 * ptr) }.min(64);
+    let len = unsafe { read::<usize>(array, 3 * ptr) }.min(4096);
     (0..len).map(|i| unsafe { read::<*const u8>(array, 4 * ptr + i * ptr) }).collect()
 }
 

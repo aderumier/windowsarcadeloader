@@ -9468,6 +9468,46 @@ is not on the image. The playable copy is rebuilt from what is readable:
     trigger names). Without them every stage ran on the camera's default bloom and tone
     mapping, about twice as bright as the cabinet. The surface stand-ins are lit now (vertex
     lights, ambient and lightmaps: fixed-function VertexLit passes) instead of unlit.
+  - *Chinatown whole* (Stage 1-1, cuts 01-34, cabinet video 2 812-1229 s): the camera of nearly
+    every cut was lost, and the game skips a cut whose camera clip is missing. `lost-clips.tsv`
+    holds them again, set shot by shot after the video around the actors whose clips are readable
+    and the scene's own effects (their names give frame numbers), with the events that run the
+    scenes. Row syntax added: `~from,to,speed,times,dx,dy,dz` (a window of a copied clip played
+    `times` times, its top bones moved on by the step: cut 30's run), extra path keys after
+    `copy:`, `lying:` (paths for the exporter's z-up buses).
+    - Events: `_ActiveCombatPath` starts a boss path once; a path that already runs moves to
+      another clip only by `_SwitchPath` on itself. `_SetCameraTarget|<name>|<seconds>` steers the
+      camera and an empty name releases it: the scenes' triggers set targets too, so each cut
+      releases first. Battles need `_ChangeCutType|MonsterBattle`.
+    - Cut 30's button event: `GoToNextCut` takes the CutInfo's fail cut (31_2) only while the cut
+      type is `QTE`, and a missed event still counts as won unless `_QTEDualCameraSetPlayer`
+      marked the player as seen by the motion camera (`IsDualCameraSetFail`). 31_1 leads to
+      cut 32, 31_2 straight to cut 33. A run jumped to a cut has none of the earlier cut's state.
+    - Meshes: the scorpion boss (`boss:`, `MonsterEyeBoss.cs`, from the medium scorpion on the
+      boss's skeleton), broken floor and pavilion (`shards:`, `faces:`, `MonsterEyeShards.cs`),
+      the tour bus (`bus:real`, `bus:lying`, `MonsterEyeBus.cs`) and its painted texture (shared
+      texels: the inside first, the outer skin over it).
+    - `LightmapIndexes()`: a scene without a lightmap table keeps its renderers' indexes only when
+      no scene of its stage lost its own maps (the chase street's asphalt was black).
+    - Results titles: the scene lists the sprites 2, 1, 3, 4, 5, so `Title2` is Chinatown.
+    - Rings: `mono::array_items` stopped at 64 objects, `FindObjectsOfType` returns every loaded
+      level's weak points (up to 90), so from cut 24 on some rings were never drawn.
+    - Cut 26's two attacks loop until their rings are broken. The second attack's first rings come
+      from the boss's own clip (11.8 s), before the loop's start (12.33 s); every later pass shows
+      `cut26_Attack02-2` only when the scene's counter `cut26_atk02` is not 0, and the camera clip
+      raises it (`_TriggerCounterIncrease`, 16.4 s; `cut26_atk01` at 8.9 s). Without it one miss
+      looped for ever with nothing to shoot. Test: `WAL_MONSTEREYE_AUTOAIM_MISS=cut26_Attack02_`.
+    - Cut 15-19 (the bees): guns shoot only in a battle cut (`_ChangeCutType|MonsterBattle`).
+    - Houses (`MonsterEyeMend.cs`): the meshes repeat their parts (windows, cornices, panels), so a
+      lost run of vertices is copied from the same sequence elsewhere (test: `MonsterEyeRebuild.exe
+      --mend`), lost triangles from equal parts. What no copy holds (`MonsterEyeGate.cs`): `gate:`
+      mirror image and new tiled roofs (the heroes stand on one), `tower:` the square's brick
+      buildings, `house:` 4 m wall panels, `corner:` the house the scorpion breaks through, from
+      its twin next door.
+    - `g424cr_01` (49 renderers, scales 0.4-1.5) is broken road, not a car: the readable `g424_cr02`
+      in asphalt; the parked car `stc11` is readable in sharedassets14.
+    - `Cut04/Temp/crash_Cube01-04`: white placeholder cubes, not drawn (`patches.tsv`).
+    - `WAL_MONSTEREYE_PROBE_NEAR=<m>`: names the drawn renderers near the camera, their material.
   - *Monsters too bright* (`lost-objects.tsv`): the rat, crabs, scorpion and flies use 6 lost
     `HunterGeneral/TMDShader` variants. The VertexLit stand-in added every scene light at
     double strength; the game's shader takes ambient (SH) per pixel and weights the direct

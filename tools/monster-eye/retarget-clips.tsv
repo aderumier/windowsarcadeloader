@@ -99,3 +99,49 @@ clip	sharedassets16.assets	158	Threaten1_16_158	sharedassets3.assets:147*6.93	1	
 clip	sharedassets16.assets	159	ChargeRightClaw_16_159	sharedassets3.assets:126*6.93	1	8	Cut26 attack 1 loop idle (wait03)
 clip	sharedassets16.assets	160	Threaten2_16_160	sharedassets3.assets:125*6.93	1	2	Cut26 attack 2 loop idle (wait02)
 clip	sharedassets16.assets	161	ChargeStinger_16_161	sharedassets3.assets:134*6.93	1	8	Cut26 attack 2 loop idle (wait03)
+# The small scorpions of Stage 1-1 (Scorpion_small01: 37 in Cut02, 40 in Cut04), their 30 lost clips
+# (sharedassets2): the medium's skeleton at 0.3224 of its size (74 bones, all of the same names).
+# The roles from the paths' _PlayAnimation events, the idle set by _SetIdleAnimation and the
+# attacks' fields (CombatAttack: wind-up, attack, end).
+skeleton	ScorpionSmall
+rename	@Root	ScorpionSmallHub001
+rename	ScorpionMediumPalmBone001	ScorpionSmallLPalmBone001
+rename	ScorpionMediumPalmBone002	ScorpionSmallLPalmBone002
+rename	ScorpionMediumPalmBone001 1	ScorpionSmallRPalmBone001
+rename	ScorpionMediumPalmBone002 1	ScorpionSmallRPalmBone002
+prefix	ScorpionMedium	ScorpionSmall
+drop	Platform
+drop	Crystal
+drop	@Foot
+move	ScorpionMedium
+move	ScorpionMedium/@Root
+clip	sharedassets2.assets	294	Idle_2_294	sharedassets3.assets:137*0.3224	1	2	_SetIdleAnimation
+clip	sharedassets2.assets	298	Flinch1_2_298	sharedassets3.assets:139*0.3224	1	-	hit
+clip	sharedassets2.assets	301	Flinch2_2_301	sharedassets3.assets:127*0.3224	1	-	hit
+clip	sharedassets2.assets	286	Walk_2_286	sharedassets3.assets:131*0.3224	1	2	the paths' second gait
+clip	sharedassets2.assets	295	Threaten2_2_295	sharedassets3.assets:125*0.3224	1	-	no reader
+clip	sharedassets2.assets	290	Die_2_290	sharedassets3.assets:135*0.3224	1	-	no reader
+clip	sharedassets2.assets	299	JumpUp_2_299	sharedassets3.assets:132*0.3224	1	-	no reader
+clip	sharedassets2.assets	276	Run_2_276	sharedassets3.assets:130*0.3224	1	2	every path from 0.083 s
+clip	sharedassets2.assets	288	Threaten1_2_288	sharedassets3.assets:147*0.3224	1	2	the paths, once as the idle
+clip	sharedassets2.assets	357	F_attack_start_2_357	sharedassets3.assets:138*0.3224	1	-	F_attack wind-up
+clip	sharedassets2.assets	361	F_attack_2_361	sharedassets3.assets:145*0.3224	1	-	F_attack
+clip	sharedassets2.assets	364	F_attack_end_2_364	sharedassets3.assets:142*0.3224	1	-	F_attack, S_attack end
+clip	sharedassets2.assets	352	F_Rhand_start_2_352	sharedassets3.assets:126*0.3224	1	-	F_Rhand wind-up
+clip	sharedassets2.assets	360	R_Air_2_360	sharedassets3.assets:141*0.3224	1	2	no reader
+clip	sharedassets2.assets	363	R_Jump_2_363	sharedassets3.assets:133*0.3224	1	-	no reader
+clip	sharedassets2.assets	312	F_Lhand_start_2_312	sharedassets3.assets:140*0.3224	1	-	F_Lhand wind-up
+clip	sharedassets2.assets	344	L_Air_2_344	sharedassets3.assets:141*0.3224	1	2	no reader
+clip	sharedassets2.assets	350	L_Jump_2_350	sharedassets3.assets:133*0.3224	1	-	no reader
+clip	sharedassets2.assets	313	F_Both_start_2_313	sharedassets3.assets:138*0.3224	1	-	F_Both wind-up
+clip	sharedassets2.assets	337	Both_Air_2_337	sharedassets3.assets:141*0.3224	1	2	no reader
+clip	sharedassets2.assets	345	StayAtk_end_2_345	sharedassets3.assets:139*0.3224	1	-	F_StayAtkBH end
+clip	sharedassets2.assets	329	StayAtk_2_329	sharedassets3.assets:145*0.3224	1	-	F_StayAtkBH, A_attack
+clip	sharedassets2.assets	365	F_Rhand_2_365	sharedassets3.assets:124*0.3224	1	-	F_Rhand
+clip	sharedassets2.assets	366	F_Rhand_end_2_366	sharedassets3.assets:142*0.3224	1	-	F_Rhand end
+clip	sharedassets2.assets	358	F_Lhand_2_358	sharedassets3.assets:144*0.3224	1	-	F_Lhand
+clip	sharedassets2.assets	362	F_Lhand_end_2_362	sharedassets3.assets:142*0.3224	1	-	F_Lhand end
+clip	sharedassets2.assets	351	F_Both_2_351	sharedassets3.assets:145*0.3224	1	-	F_Both
+clip	sharedassets2.assets	359	F_Both_end_2_359	sharedassets3.assets:142*0.3224	1	-	F_Both end
+clip	sharedassets2.assets	319	S_attack_2_319	sharedassets3.assets:134*0.3224	1	-	S_attack
+clip	sharedassets2.assets	338	S_attack_2_2_338	sharedassets3.assets:143*0.3224	1	-	S_attack second part

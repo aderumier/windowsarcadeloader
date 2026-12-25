@@ -389,7 +389,8 @@ public static partial class MonsterEyeRebuild
         // sharedassets130:138..140: the stage results (UIInGameResult): titles, plates, the
         // event ranks
         var res = new List<HudSprite>();
-        string[] stages = { "CHINATOWN", "OCEAN PARK", "FOREST TRAIN", "CENTRAL STATION", "ADAM CITY" };
+        // the scene lists them 2, 1, 3, 4, 5 for Stages 1-1, 1-2, 3, 4-1, 5
+        string[] stages = { "OCEAN PARK", "CHINATOWN", "FOREST TRAIN", "CENTRAL STATION", "ADAM CITY" };
         for (int k = 0; k < stages.Length; k++)
         {
             string s = stages[k];

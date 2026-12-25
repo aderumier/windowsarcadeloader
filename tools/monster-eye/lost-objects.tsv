@@ -39,7 +39,7 @@ sharedassets2.assets	37	material	invisible		lost material of 16 SkinnedMeshRende
 sharedassets2.assets	38	material	invisible		lost material of 5 SkinnedMeshRenderer
 sharedassets2.assets	39	material	invisible		lost material of 6 SkinnedMeshRenderer
 sharedassets2.assets	40	material	invisible		lost material of 5 SkinnedMeshRenderer
-sharedassets2.assets	41	material	invisible		lost material of 1 MeshRenderer, 88 SkinnedMeshRenderer
+sharedassets2.assets	41	material	shaded:1180:1041:585858:0	scorpion_s	lost material of 88 SkinnedMeshRenderer (Stage 1-1's small scorpions) and a MeshRenderer
 sharedassets2.assets	42	material	invisible		lost material of 34 MeshRenderer
 sharedassets2.assets	43	material	invisible		lost material of 99 MeshRenderer
 sharedassets2.assets	44	material	invisible		lost material of 104 MeshRenderer
@@ -60,15 +60,22 @@ sharedassets2.assets	179	shader	surface-cutout-fill	Transparent/Cutout/Hair	name
 sharedassets2.assets	1180	shader	surface-fill	MonsterEye/Character	the heroes' bodies and faces: surface with a fill of the unlit side
 sharedassets2.assets	180	shader	sharedassets54.assets:410	HunterGeneral/TMDShader NM SC S EM RF	name from mainData's ScriptMapper; 32 materials use it; the game's SC S EM RF compiled: all but the normal map (no NM sibling with S, EM and RF without AC)
 sharedassets11.assets	2	material	invisible		lost material of 79 MeshRenderer, 352 SkinnedMeshRenderer
-sharedassets15.assets	2	material	invisible		lost material of 50 MeshRenderer
-sharedassets16.assets	59	mesh	bus:body	tourbus_body	lost mesh of the tour bus, the body: a generated red coach (MonsterEyeBus.cs; Stage 5 Cut02 lies it on its side in the street, the rats walk over it: they walked on nothing; Cut13 throws one)
-sharedassets16.assets	62	mesh	bus:wheels	tourbus_wheels_1	lost mesh of the tour bus, its front axle's tyres (generated)
-sharedassets16.assets	63	mesh	bus:wheels	tourbus_wheels_2	lost mesh of the tour bus, a rear axle's tyres (generated)
-sharedassets16.assets	64	mesh	bus:wheels	tourbus_wheels_3	lost mesh of the tour bus, the other rear axle's tyres (generated)
+sharedassets15.assets	1200	shader	surface	Lost/sharedassets15.assets 1200	the tour bus's stand-in shader
+sharedassets15.assets	2	material	shaded:1200:4:808080:0	tourBus	lost material of 50 MeshRenderer: the tour bus, on its painted texture
+sharedassets16.assets	59	mesh	bus:real	tourbus_body	lost mesh of the tour bus: the cabinet's own bus, readable in Stage 1-1 Cut31 (sharedassets21:2), in this frame
+sharedassets16.assets	62	mesh	bus:realwheel	tourbus_wheels_1	lost mesh of the tour bus, an axle's left wheel (sharedassets21:3; the right ones are in the body)
+sharedassets16.assets	63	mesh	bus:realwheel	tourbus_wheels_2	lost mesh of the tour bus, an axle's left wheel (sharedassets21:3; the right ones are in the body)
+sharedassets16.assets	64	mesh	bus:realwheel	tourbus_wheels_3	lost mesh of the tour bus, an axle's left wheel (sharedassets21:3; the right ones are in the body)
 sharedassets16.assets	65	mesh	bus:none	tourbus_steeringwheel	lost mesh of the tour bus, its steering wheel (behind the dark windscreen: one empty triangle)
 sharedassets16.assets	66	mesh	bus:none	Mesh002	lost mesh of the tour bus, its driver's seat (behind the dark windows: one empty triangle)
 sharedassets16.assets	67	mesh	bus:none	interior02	lost mesh of the tour bus, its seats (behind the dark windows: one empty triangle)
 sharedassets16.assets	68	mesh	bus:none	interior01	lost mesh of the tour bus, its interior (behind the dark windows: one empty triangle)
+sharedassets16.assets	1200	shader	surface	Lost/sharedassets16.assets 1200	the scorpion boss's stand-in shader
+sharedassets16.assets	57	mesh	boss:level15:ScorpionBossMesh	ScorpionBossMesh	lost model of the scorpion boss: the medium scorpion on its skeleton
+sharedassets16.assets	60	mesh	boss:level15:ScorpionBossLArm1	ScorpionBossLArm1	lost model of its left claw torn off
+sharedassets16.assets	61	mesh	boss:level15:ScorpionBossTail_Mesh	ScorpionBossTail_Mesh	lost model of its tail cut off
+sharedassets15.assets	6	mesh	bus:lying	tourbus	lost mesh of Cut20's tour bus: the cabinet's own bus, readable in Stage 1-1 Cut31 (sharedassets21:2)
+sharedassets20.assets	4	mesh	bus:lying	tourbus	lost mesh of Cut30's tour bus: the cabinet's own bus, readable in Stage 1-1 Cut31 (sharedassets21:2)
 sharedassets16.assets	2	material	invisible		lost material of 6 MeshRenderer
 sharedassets16.assets	3	material	invisible		lost material of 30 ParticleSystemRenderer
 sharedassets16.assets	4	material	invisible		lost material of 10 ParticleSystemRenderer
@@ -83,11 +90,11 @@ sharedassets16.assets	12	material	invisible		lost material of 17 ParticleSystemR
 sharedassets16.assets	13	material	invisible		lost material of 32 ParticleSystemRenderer
 sharedassets16.assets	14	material	invisible		lost material of 24 ParticleSystemRenderer
 sharedassets16.assets	15	material	invisible		lost material of 16 ParticleSystemRenderer
-sharedassets16.assets	16	material	invisible		lost material of 16 SkinnedMeshRenderer
-sharedassets16.assets	17	material	invisible		lost material of 16 SkinnedMeshRenderer
-sharedassets16.assets	18	material	invisible		lost material of 8 SkinnedMeshRenderer
-sharedassets16.assets	19	material	invisible		lost material of 17 SkinnedMeshRenderer
-sharedassets16.assets	20	material	invisible		lost material of 16 SkinnedMeshRenderer
+sharedassets16.assets	16	material	shaded:1200:38:808080:0	ScorpionBossBody	lost material of the scorpion boss
+sharedassets16.assets	17	material	shaded:1200:35:A0A0A0:0	ScorpionBossCrystals	lost material of the scorpion boss
+sharedassets16.assets	18	material	shaded:1200:55:808080:0	ScorpionBossHead	lost material of the scorpion boss
+sharedassets16.assets	19	material	shaded:1200:29:808080:0	ScorpionBossLegs	lost material of the scorpion boss
+sharedassets16.assets	20	material	shaded:1200:24:808080:0	ScorpionBossPincer	lost material of the scorpion boss
 sharedassets16.assets	21	material	invisible		lost material of 2 MeshRenderer
 sharedassets16.assets	22	material	invisible		lost material of 6 MeshRenderer
 sharedassets16.assets	23	material	invisible		lost material of 12 MeshRenderer
@@ -157,30 +164,30 @@ sharedassets26.assets	24	material	particle:1103:84:C8C8C8C8	Ef_firespark	lost ma
 sharedassets26.assets	25	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets26.assets	26	material	invisible		lost material of 2 ParticleSystemRenderer
 sharedassets26.assets	27	material	invisible		lost material of 12 SkinnedMeshRenderer
-sharedassets26.assets	28	material	invisible		lost material of 115 MeshRenderer, 1 SkinnedMeshRenderer
-sharedassets26.assets	29	material	invisible		lost material of 20 MeshRenderer
-sharedassets26.assets	30	material	invisible		lost material of 25 MeshRenderer
-sharedassets26.assets	31	material	invisible		lost material of 129 MeshRenderer, 3 SkinnedMeshRenderer
-sharedassets26.assets	32	material	invisible		lost material of 91 MeshRenderer, 2 SkinnedMeshRenderer
-sharedassets26.assets	33	material	invisible		lost material of 16 MeshRenderer
-sharedassets26.assets	34	material	invisible		lost material of 56 MeshRenderer
-sharedassets26.assets	35	material	invisible		lost material of 71 MeshRenderer
-sharedassets26.assets	36	material	invisible		lost material of 3 MeshRenderer
-sharedassets26.assets	37	material	invisible		lost material of 44 MeshRenderer
-sharedassets26.assets	38	material	invisible		lost material of 2 MeshRenderer, 1 SkinnedMeshRenderer
-sharedassets26.assets	39	material	invisible		lost material of 22 MeshRenderer
-sharedassets26.assets	40	material	invisible		lost material of 158 MeshRenderer
-sharedassets26.assets	41	material	invisible		lost material of 675 MeshRenderer
-sharedassets26.assets	42	material	invisible		lost material of 338 MeshRenderer
-sharedassets26.assets	43	material	invisible		lost material of 18 MeshRenderer, 34 SkinnedMeshRenderer
+sharedassets26.assets	28	material	shaded:335:1112:A0A0A0:0	archway_md	lost material of 115 MeshRenderer, 1 SkinnedMeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	29	material	shaded:335:1119:808080:0	medicinebox	lost material of 20 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	30	material	shaded:335:1120:808080:0	s1_4in1_g001	lost material of 25 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	31	material	shaded:335:1110:707070:0	b_4in1_001	lost material of 129 MeshRenderer, 3 SkinnedMeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	32	material	shaded:335:1121:808080:0	Asphalt	lost material of 91 MeshRenderer, 2 SkinnedMeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	33	material	shaded:335:1115:FFFFFF:0	cht_Dumpster	lost material of 16 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	34	material	shaded:335:1114:A0A0A0:0	cht_sign_1	lost material of 56 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	35	material	shaded:335:1122:A0A0A0:0	cht_traffic_control	lost material of 71 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	36	material	shaded:335:1111:808080:0	stage1-1_house	lost material of 3 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	37	material	shaded:335:1121:808080:0	g424cr_A	lost material of the 44 broken ground pieces g424cr_01 (Chinatown, Stage 1-1): the street's asphalt
+sharedassets26.assets	38	material	shaded:335:1124:FFFFFF:0	hydrant	lost material of 2 MeshRenderer, 1 SkinnedMeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	39	material	shaded:335:1116:FFFFFF:0	meter	lost material of 22 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	40	material	shaded:334:1117:909090:0.3	road_decals	lost material of 158 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	41	material	shaded:335:1125:686868:0	sidewalk	lost material of 675 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	42	material	shaded:335:1111:808080:0	stage1-1_house	lost material of 338 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	43	material	shaded:335:1113:A0A0A0:0	stage1-1_lantern	lost material of 18 MeshRenderer, 34 SkinnedMeshRenderer (Chinatown, Stage 1-1)
 sharedassets26.assets	44	material	shaded:334:64:6A7A5A:0.5		lost material of 697 MeshRenderer (Stage 4-1's planter bushes L4_TreeA001/B001/C001, invisible): the Tree Bumped Shader stand-in on the generated foliage atlas, a mid green tint
 sharedassets26.assets	45	material	shaded:334:64:416136:0.285		lost material of 218 MeshRenderer (Stage 4-1's vineplane_01..04, invisible): its readable sibling vineplane_Diffuse_2's (sharedassets100:12: Tree Bumped Shader, _Color, _Cutoff) on the generated foliage atlas
 sharedassets26.assets	198	mesh	scaled:sharedassets123.assets:19*1	L4_TreeC001	lost bush mesh of Stage 4-1's planters (234 renderers in level99, none drawn): the readable Plane143's crossed cards (Stage 1-2's deck: y up as L4_TreeC001's transforms, the second shrub square of the foliage atlas as level98's combined L4_TreeC_0 draws first)
 sharedassets26.assets	215	mesh	scaled:sharedassets123.assets:19*1	L4_TreeA001	lost bush mesh of Stage 4-1 (156 renderers in level99, none drawn): the readable Plane143's crossed cards (y up as L4_TreeA001's transforms, its cards' size as level98's combined L4_TreeA_0; that one draws the first shrub square: both are shrubs)
 sharedassets26.assets	205	mesh	scaled:sharedassets100.assets:80*1	vineplane_01	lost vine strip of Stage 4-1 (14 renderers in level99, none drawn): the readable vineplane_04's
 sharedassets26.assets	207	mesh	scaled:sharedassets100.assets:85*1	vineplane_03	lost vine strip of Stage 4-1 (132 renderers in level99, none drawn): the readable vineplane_02's
-sharedassets26.assets	46	material	invisible		lost material of 30 MeshRenderer
-sharedassets26.assets	47	material	invisible		lost material of 154 MeshRenderer, 1 SkinnedMeshRenderer
+sharedassets26.assets	46	material	shaded:334:64:8A9A7A:0.3	plant	lost material of 30 MeshRenderer (Chinatown, Stage 1-1)
+sharedassets26.assets	47	material	shaded:335:1126:909090:0	g_debris	lost material of 154 MeshRenderer, 1 SkinnedMeshRenderer (Chinatown, Stage 1-1)
 sharedassets26.assets	333	shader	skybox	RenderFX/Skybox	name from mainData's ScriptMapper; 2 materials use it
 sharedassets26.assets	334	shader	surface-cutout	Hunter Special/Tree Bumped Shader	name from mainData's ScriptMapper; 15 materials use it
 sharedassets26.assets	335	shader	surface	Hunter Basic/Diffuse	name from mainData's ScriptMapper; 1 materials use it
@@ -191,22 +198,22 @@ sharedassets27.assets	3	material	invisible		lost material of 16 ParticleSystemRe
 sharedassets27.assets	4	material	invisible		lost material of 14 ParticleSystemRenderer
 sharedassets27.assets	5	material	invisible		lost material of 21 ParticleSystemRenderer
 sharedassets27.assets	6	material	invisible		lost material of 6 ParticleSystemRenderer
-sharedassets27.assets	7	material	invisible		lost material of 23 MeshRenderer, 1 SkinnedMeshRenderer, 3 ParticleSystemRenderer
-sharedassets27.assets	8	material	invisible		lost material of 2 MeshRenderer, 1 SkinnedMeshRenderer
-sharedassets27.assets	9	material	invisible		lost material of 9 MeshRenderer
-sharedassets27.assets	10	material	invisible		lost material of 1 SkinnedMeshRenderer
-sharedassets27.assets	11	material	invisible		lost material of 29 MeshRenderer
-sharedassets27.assets	12	material	invisible		lost material of 37 MeshRenderer
-sharedassets27.assets	13	material	invisible		lost material of 17 MeshRenderer
-sharedassets27.assets	14	material	invisible		lost material of 28 MeshRenderer
-sharedassets27.assets	15	material	invisible		lost material of 1 MeshRenderer
-sharedassets27.assets	16	material	invisible		lost material of 34 MeshRenderer
-sharedassets27.assets	17	material	invisible		lost material of 6 MeshRenderer
-sharedassets27.assets	18	material	invisible		lost material of 219 MeshRenderer, 1 SkinnedMeshRenderer
-sharedassets27.assets	19	material	invisible		lost material of 262 MeshRenderer
-sharedassets27.assets	20	material	invisible		lost material of 16 MeshRenderer
-sharedassets27.assets	21	material	invisible		lost material of 692 MeshRenderer, 3 SkinnedMeshRenderer
-sharedassets27.assets	22	material	invisible		lost material of 22 MeshRenderer
+sharedassets27.assets	7	material	shaded:1200:1225:808080:0	Building_Model_01	lost material of 23 MeshRenderer, 1 SkinnedMeshRenderer, 3 ParticleSystemRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	8	material	shaded:1200:1238:A0A0A0:0	archway_lrg	lost material of 2 MeshRenderer, 1 SkinnedMeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	9	material	shaded:1200:1224:808080:0	b_4in1_008_01	lost material of 9 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	10	material	shaded:1200:1290:909090:0	fountain	lost material of the square's fountain: its stone, painted
+sharedassets27.assets	11	material	shaded:1200:1201:909090:0	bucket	lost material of 29 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	12	material	shaded:1200:1202:A0A0A0:0	f25_signs	lost material of 37 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	13	material	shaded:1200:1202:A0A0A0:0	f25_signs	lost material of 17 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	14	material	shaded:1200:1203:909090:0	nightmarket_stand_01	lost material of 28 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	15	material	shaded:1200:1243:A0A0A0:0	Hemprope	lost material of 1 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	16	material	shaded:1200:1249:A0A0A0:0	cht_light	lost material of 34 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	17	material	shaded:1200:1236:909090:0	cht_minibus	lost material of 6 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	18	material	shaded:1200:1224:808080:0	b_4in1_008_01	lost material of 219 MeshRenderer, 1 SkinnedMeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	19	material	shaded:1200:1224:808080:0	b_4in1_008_01	lost material of 262 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	20	material	shaded:1200:1204:909090:0	s_406	lost material of 16 MeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	21	material	shaded:1200:47:808080:0	s_4in1_004	lost material of 692 MeshRenderer, 3 SkinnedMeshRenderer (its own texture, or one painted: Stage 1-1)
+sharedassets27.assets	22	material	shaded:1200:1283:909090:0	s_431	lost material of 22 MeshRenderer (its own texture, or one painted: Stage 1-1)
 sharedassets32.assets	2	material	invisible		lost material of 6 ParticleSystemRenderer
 sharedassets32.assets	3	material	invisible		lost material of 3 ParticleSystemRenderer
 sharedassets32.assets	4	material	invisible		lost material of 2 ParticleSystemRenderer
@@ -348,22 +355,21 @@ sharedassets26.assets	80	texture	dot	Ef_water_05	lost effect texture (its materi
 sharedassets26.assets	84	texture	dot	Ef_Billboard_light_yellow	lost effect texture (its materials' name): null, its particles were white squares
 sharedassets26.assets	90	texture	smoke	EF_Smoke_05	lost smoke texture (its materials' name): null drew white squares, the dot glowing white balls under the additive smoke shaders
 sharedassets27.assets	82	texture	dot	Ef_trail_11	lost effect texture (its materials' name): null, its particles were white squares
-sharedassets15.assets	4	texture	uv:64:B01C1C;0.4,0,0.55,1=15181C;0.55,0,0.65,1=E8E4DC;0.65,0,0.8,1=2A2A2C;0.8,0,0.9,1=F0E8B0;0.9,0,1,1=8A8A8A	TourBus_Diff	lost texture of the tour bus: the generated bus's colours (MonsterEyeBus.cs): red paint, dark windows, a white stripe, black tyres and bumpers, light lenses, grey hubs (the cabinet video's red coach, 37:42)
-sharedassets16.assets	24	texture	color:2F1A17	ScorpionBossPincer	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
-sharedassets16.assets	29	texture	color:2F1A17	ScorpionBossLegs	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
-sharedassets16.assets	35	texture	color:3C8CC8	ScorpionBossCrystals	lost scorpion boss texture: crystal blue
-sharedassets16.assets	38	texture	color:2F1A17	ScorpionBossBody	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
-sharedassets16.assets	55	texture	color:2F1A17	ScorpionBossHead	lost scorpion boss texture: the small scorpion's mean colour (sharedassets3 47)
+sharedassets15.assets	4	texture	bus:1024	TourBus_Diff	lost texture of the tour bus: painted on its own unwrapping after the cabinet's video (BusTexture)
+sharedassets16.assets	24	texture	twotone:sharedassets3.assets:47:1024:3C3036:7A2A1C	ScorpionBossPincer	lost texture of the scorpion boss: the medium scorpion's, whose UVs its model has (MonsterEyeBoss.cs), in the video's colours
+sharedassets16.assets	29	texture	twotone:sharedassets3.assets:47:1024:34303A:7A2E20	ScorpionBossLegs	lost texture of the scorpion boss: the medium scorpion's, whose UVs its model has (MonsterEyeBoss.cs), in the video's colours
+sharedassets16.assets	35	texture	color:7CE0F0	ScorpionBossCrystals	lost scorpion boss texture: crystal blue
+sharedassets16.assets	38	texture	twotone:sharedassets3.assets:47:1024:382E34:8A2A1C	ScorpionBossBody	lost texture of the scorpion boss: the medium scorpion's, whose UVs its model has (MonsterEyeBoss.cs), in the video's colours
+sharedassets16.assets	55	texture	twotone:sharedassets3.assets:47:1024:6A2620:B04A28	ScorpionBossHead	lost texture of the scorpion boss: the medium scorpion's, whose UVs its model has (MonsterEyeBoss.cs), in the video's colours
 sharedassets2.assets	49	texture	hero:Bruce	Bruce_Diffuse	lost character texture (Bruce's skin and hair): the sheet of his lofted body (HeroSheet, after the cabinet video: an open yellow shirt whose palm print turns teal at the bottom, camouflage cargo shorts, sandals), the face cell painted from the video's frames, his sunglasses' black, the straw hat and its band
 sharedassets2.assets	64	texture	hero:Jack:sharedassets61.assets:14	Jack_Diffuse	lost character texture: Jack_Diffuse (readable in sharedassets61, on the left: his face and readable arms) beside the sheet his lofted body is painted on (right; HeroSheet: the white shirt, the pinstriped vest, the bag's strap, trousers and boots)
-sharedassets2.assets	69	texture	strands:4A3C2A/80704C/1C1610/947F56	Betty_hair	lost hair texture: strands of her dark blonde, lighter ends and a light band (cabinet video), gaps alpha tested
+sharedassets2.assets	69	texture	strands:786348/B7A581/3C3022/B2A17A	Betty_hair	lost hair texture: strands of her dark blonde, lighter ends and a light band (cabinet video), gaps alpha tested
 sharedassets2.assets	101	texture	hero:Betty	Betty_diffuse	lost character texture: the sheet of her lofted body (HeroSheet, after the cabinet video: a plum ribbed camisole with a lace trim and thin straps, dark shorts, knee boots), the face cell painted from the video's frames (MONSTEREYE_VIDEO, hero-faces.tsv), her sunglasses' black
-sharedassets2.assets	105	texture	strands:2C2723/544D40/0E0C0B/6A6352	Jack_hair	lost hair texture: strands of his near black with ash lights (cabinet video), gaps alpha tested
+sharedassets2.assets	105	texture	strands:44392D/877960/191713/A39274	Jack_hair	lost hair texture: strands of his near black with ash lights (cabinet video), gaps alpha tested
 sharedassets2.assets	123	texture	parts:sharedassets61.assets:18:34343A;0,-0.189,-0.069=5A4640;0,-0.172,-0.004=5A4640;0,-0.195,-0.031=6A544A;0,-0.076,0.054=9AA2B4;0,0.062,0.062=9AA2B4;0,-0.153,-0.089=2A2A2E;0.043,-0.068,0.024=3E9CEB,glow;0.043,-0.017,0.024=3E9CEB,glow;0.043,0.035,0.024=3E9CEB,glow;0.029,-0.069,0.021=1F5C9E;0.029,-0.017,0.021=1F5C9E;0.029,0.035,0.021=1F5C9E;0.054,-0.082,-0.015=4A3A34;0.054,-0.035,-0.015=4A3A34;0.054,0.015,-0.015=4A3A34;0.032,-0.073,-0.029=5C4C42;0.032,-0.026,-0.029=5C4C42;0.032,0.024,-0.029=5C4C42;0,-0.032,-0.064=8C92A0	GUN_03	lost gun texture, painted on the readable mesh's parts after the cabinet video: dark metal, the brown barrel, the light fin, the six blue glass balls
 sharedassets26.assets	49	texture	color:6E6964	b_435_Diffuse	lost Chinatown building texture: a grey
 sharedassets26.assets	53	texture	color:5A5550	g_debris	lost debris texture: a grey
 sharedassets26.assets	64	texture	leaves:512:1C3410/6E9A40:8/0.45;0.484,0.475,0.751,0.742;0.75,0.479,1,0.739;0,0.482,0.478,0.989	vineplane_Diffuse	lost foliage atlas of Stage 4-1's bushes and vines (also Stage 1-2's deck and aquarium plants; vineplane_Diffuse_2's _MainTex, null: its vines drew flat): ivy patches of leaves, alpha-tested, a shrub on each plant card's square (L4_TreeB001 and Plane145, Plane143, Plane144)
-sharedassets27.assets	25	texture	color:6E6964	Modular_Building	lost building texture: a grey
 sharedassets2.assets	157	mesh	body:level20:Jack_body:layout=jack:shape=Jack:wide=1:arm=sharedassets61.assets/16/level60/Jack_body:armuv=keep:face=Jack	Jack_body	lost character mesh: a body lofted over its skeleton (hero-bodies.tsv) on the painted half of Jack_Diffuse's stand-in, its head the face mesh's (hero-faces.tsv), with Stage 3's readable left arm (sharedassets61) and its mirror on the readable half
 sharedassets2.assets	137	mesh	body:level20:Betty_body:layout=sheet:shape=Betty:arm=sharedassets61.assets/15/level60/Betty_body:face=Betty	Betty_body	lost character mesh: a body lofted over its skeleton (hero-bodies.tsv, Betty_diffuse's painted sheet), with Stage 3's readable right arm (sharedassets61, its texture lost: skin) and its mirror; its head the face mesh's (hero-faces.tsv)
 sharedassets2.assets	129	mesh	body:level94:Bruce_Body:layout=sheet:shape=Bruce:hat=1:face=Bruce	Bruce_Body	lost character mesh: a body lofted over its skeleton (hero-bodies.tsv, Bruce_Diffuse's painted sheet: arms, hands and fingers too) with his straw hat over his face mesh's head (hero-faces.tsv)
@@ -375,7 +381,7 @@ sharedassets2.assets	151	mesh	face:Bruce	BruceFace	lost face mesh (BruceFace:jnt
 sharedassets103.assets	35	mesh	body:level127:doctor_up:layout=sheet:shape=Doctor:face=Doctor:part=up	doctor_up	lost character mesh (the Doctor, Stage 5's ending): her body and open lab coat lofted over her skeleton (hero-bodies.tsv), the coat's skirt on its own bones (Xtra01-03)
 sharedassets103.assets	39	mesh	body:level127:doctor_down:layout=sheet:shape=Doctor:part=down	doctor_down	lost character mesh (the Doctor's legs and shoes)
 sharedassets103.assets	42	mesh	hair:level127:doctor_hair:doctor_up:face=Doctor	doctor_hair	lost hair mesh: strand cards from a middle part to her shoulders, on the hair's own bones (Xtra04, 05)
-sharedassets103.assets	26	mesh	face:Doctor	DoctorFace	lost face mesh (DoctorFace:faceRoot, 61 bones): a head made over the rig (hero-faces.tsv), the face cell of her sheet, her glasses in the picture
+sharedassets103.assets	26	mesh	face:Doctor	DoctorFace	lost face mesh (DoctorFace:faceRoot, 61 bones): a head made over the rig (hero-faces.tsv), the face cell of her sheet, separate dark spectacle frames, and eyeballs on the original eye bones
 sharedassets27.assets	47	texture	uv:1024:2A2622;0.5,0,1,0.5=noise:3A1610/5A2418/40;0.1,0,0.5,0.48=noise:1E1C1A/2E2A26/60;0.75,0,1,0.2=noise:202020/343230/60;0.81,0.02,0.89,0.1=noise:1A4020/4A3A20/80;0.75,0.07,0.87,0.1945,r0.118=checker:B8221A/E8E0D8/100;0.5,0.5,1,0.556=noise:5A4E3E/6E6250/50;0.64,0.556,1,0.585=noise:6E6250/7A6E5A/50;0.64,0.585,0.7,0.7=noise:6E6250/7A6E5A/50;0.7,0.585,1,0.74=grass:1E3A12/4A7A26/60	s_4in1_004_diffuse	lost prop atlas (cafe chairs, tables, red-checkered parasols, planters, kiosk: 692 renderers of 4 stages; a plain red-brown drew them pink): drawn by the meshes' UV regions, colours from the cabinet video (the parasols' red and white squares, the planters' grass and tan stone, the dark kiosk wood and metal chairs)
 sharedassets27.assets	60	texture	uv:256:182818;0.1,0,0.5,0.48=404850;0.75,0,1,0.2=404850	s_4in1_004_spec	lost specular map of the prop atlas (its material's _SpecMap: reflectivity in red, power green, brightness blue; null read as white, the cube map's full reflection drew the dark chairs and tables near white): low, a little more on the metal chairs and tables
 sharedassets27.assets	75	texture	color:8080FF80	s_4in1_004_normal	lost normal map of the prop atlas (its material's _BumpMap): flat
@@ -386,7 +392,7 @@ sharedassets27.assets	58	texture	sky:left	Sunny1_left	lost face of Sunny1 Skybox
 sharedassets27.assets	32	texture	sky:right	Sunny1_right	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
 sharedassets27.assets	65	texture	sky:up	Sunny1_up	lost face of Sunny1 Skybox (the day sky of Stages 1-1, 1-2, 3 and 4-1, grey): a generated sunny sky
 sharedassets67.assets	2	material	sky	Lost sky	lost skybox of Stage 3's Scene01, Scene03 and Cut06 (the train's start): no skybox, the native Windows driver left old pixels behind the scenery (pixelated, blinking); the generated sunny sky
-sharedassets26.assets	48	material	sky	Lost sky	lost skybox of Stage_Load and Stage 1-1's Cut34: as sharedassets67's
+sharedassets26.assets	48	material	sky:1130,1131,1132,1133,1134,1135	Sunny3 Skybox	the skybox of Stage_Load and Stage 1-1: its own faces
 sharedassets2.assets	410	cubemap	sharedassets27.assets:185	Lost cube 410	lost reflection cube map of 159 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
 sharedassets2.assets	411	cubemap	sharedassets27.assets:185	Lost cube 411	lost reflection cube map of 25 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
 sharedassets2.assets	412	cubemap	sharedassets27.assets:185	Lost cube 412	lost reflection cube map of 10 materials (TMD _CubeMap): unbound, the native Windows driver sampled garbage (magenta and green specks on scenery, Linux black); Blurry Cube's copy
@@ -477,3 +483,282 @@ sharedassets119.assets	127	mesh	holes:sharedassets119.assets:127	g424_cr04	Scene
 sharedassets119.assets	123	mesh	holes:sharedassets119.assets:123	g424_cr05	the same for g424_cr05 (15%)
 sharedassets101.assets	27	mesh	mirror:sharedassets101.assets:27:sharedassets101.assets:30:map=0,1,2,3,4,5,10,6,7,8,9,11:n=1,1,-1:tris=from	LizardBoss_Foot_04	Cut01's QTE boss foot (the right one), lost: its vertices and skin are known in the partial decode, its header not; the left foot LizardBoss_Foot_03 (101:30, the same layout, its vertices mirrored in x) gives the header, its bind poses mirrored (z flipped in the bones' frames: the bones sharing a vertex agree within 6 cm); its index buffer (0.8% known) the left foot's triangles, reversed, on the matching vertices
 sharedassets26.assets	66	texture	sharedassets26.assets:64	vineplane_Diffuse_2	the vine planes' second texture (60 renderers vineplane_0x, level99), lost, no partial: the readable vineplane_Diffuse (26:64)
+sharedassets2.assets	1041	texture	twotone:sharedassets3.assets:47:1024:C0A070:E05028	Scorpion_s_D	the small scorpions' lost texture: the medium's, tan and coral as in the cabinet video
+sharedassets2.assets	148	mesh	reboned:sharedassets3.assets:54*0.3224:0,14,13,19,56,18,10,9,58,57,46,54,51,39,17,16,64,63,65,-1,38,35,32,27,15,-1,67,20,66,68,37,48,53,49,11,1,2,3,4,5,6,7,8,12,34,30,29,36,25,24,33,26,28,23,21,22,31,59,60,55,43,44,52,45,47,42,40,41,50,61,62	ScorpionSmallHub001	the small scorpions' lost mesh: the medium's at its rig's size, the bones in the small one's order
+sharedassets26.assets	1110	texture	mips:sharedassets26.assets:34668520:2048x2048+10:1024	b_4in1_001_diffuse	Chinatown (Stage 1-1): the Chinatown houses' atlas (materials 31; the whole 256 level, the sharper blocks known)
+sharedassets26.assets	1111	texture	mips:sharedassets26.assets:5366040:1024x1024+10:1024	stage1-1_house_d	Chinatown (Stage 1-1): the low houses' concrete and brick atlas (materials 36, 42)
+sharedassets26.assets	1112	texture	mips:sharedassets26.assets:24879648:1024x1024+12:1024	archway_md_d	Chinatown (Stage 1-1): the archway's atlas, whole
+sharedassets26.assets	1113	texture	mips:sharedassets26.assets:7900504:1024x1024+10:512	stage1-1_lantern_D	Chinatown (Stage 1-1): the lanterns' atlas
+sharedassets26.assets	1114	texture	mips:sharedassets26.assets:54464596:1024x1024+10:1024:cells=0,0,0.21,1,10140C,D8D040|0.21,0.83,1,1,B01810,E8DCC0|0.21,0.24,0.43,0.83,A01410,F0D890|0.43,0.24,0.74,0.83,142058,F0F0F0|0.74,0.24,1,0.83,0C4A30,F0E8C0|0.21,0,1,0.24,A81C14,E8E0C8	cht_sign_1_d	Chinatown (Stage 1-1): the shop signs, coloured from their mask texture (cht_sign_1_RGB)
+sharedassets26.assets	1115	texture	mips:sharedassets26.assets:33794532:512x512+10:512	cht_Dumpster_D	Chinatown (Stage 1-1): whole
+sharedassets26.assets	1116	texture	mips:sharedassets26.assets:55163732:256x256+10:256	meter_D	Chinatown (Stage 1-1): whole
+sharedassets26.assets	1117	texture	mips:sharedassets26.assets:17207588:256x256+12:256	road_decals_D	Chinatown (Stage 1-1): the lane markings, crossings and manhole cover
+sharedassets26.assets	1119	texture	mips:sharedassets26.assets:43431900:512x512+12:512:relief=D08A40/0.7	medicinebox_D	Chinatown (Stage 1-1): painted on its whole normal map
+sharedassets26.assets	1120	texture	uv:512:6E6A62;0,0,1,1=noise:5C5850/86827A/24	s1_4in1_g001	Chinatown (Stage 1-1): stone
+sharedassets26.assets	1121	texture	uv:1024:3A3A3C;0,0,1,1=grass:2C2C2E/4C4B49/60	Asphalt_D	Chinatown (Stage 1-1): asphalt
+sharedassets26.assets	1122	texture	mips:sharedassets26.assets:6065188:1024x1024+12:512:relief=39443E/2	cht_traffic_control_D	Chinatown (Stage 1-1): painted on its normal map
+sharedassets26.assets	1124	texture	color:A02018	hydrant_D	Chinatown (Stage 1-1): red
+sharedassets26.assets	1125	texture	mips:sharedassets26.assets:22254792:512x1024+12:512:relief=8C877E/2.5	sidewalk_D	Chinatown (Stage 1-1): painted on its whole normal map
+sharedassets26.assets	1126	texture	uv:512:5A5550;0,0,1,1=noise:45413C/767068/30	g_debris_D	Chinatown (Stage 1-1): rubble
+sharedassets26.assets	127	mesh	carved:sharedassets26.assets:55207440:2528	cht_sign_pylon	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	128	mesh	carved:sharedassets26.assets:55209968:116688	stage1-1_chinatown_1house_14	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	129	mesh	carved:sharedassets26.assets:55326656:31056	Object112	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	130	mesh	house:sharedassets26.assets:55357712:157128:Bx+10.0,0,4,4;Bz+15.9,2.1,4,2;Pz+15.9,2.1,0,2	stage1-1_chinatown_house_x	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	132	mesh	carved:sharedassets26.assets:67926976:429392	stage1-1_chinatown_1house_02	Chinatown (Stage 1-1): lost (2 renderers): 1house_03
+sharedassets26.assets	133	mesh	carved:sharedassets26.assets:56116456:1568	manhole	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	134	mesh	carved:sharedassets26.assets:56118024:393288	stage1-1_chinatown_2house_10	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	135	mesh	carved:sharedassets26.assets:56511312:2760	cht_sign_v_1	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	136	mesh	carved:sharedassets26.assets:56514072:561776	stage1-1_chinatown_2house_06	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	137	mesh	carved:sharedassets26.assets:57075848:63720	stage1-1_chinatown_1house_25	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	138	mesh	house:sharedassets26.assets:57139568:221120:Bx+9.5,1.76,4,2;Px+9.5,1.76,0,2;Bx-1.62,1.76,4,2;Px-1.62,1.76,0,2	stage1-1_chinatown_1house_04	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	139	mesh	house:sharedassets26.assets:57360688:552528:Sz+9.3,0.54,0.01,1;Sz+9.3,16.54,0.01,1;Sz+9.2,4.54,0.01,1;Sz+9.2,20.54,0.01,1;Bz+9.42,16.54,8.01,1	stage1-1_chinatown_3house_02	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	166	mesh	house:sharedassets26.assets:57360688:552528:Sz+9.3,0.54,0.01,1;Sz+9.3,16.54,0.01,1;Sz+9.2,4.54,0.01,1;Sz+9.2,20.54,0.01,1;Bz+9.42,16.54,8.01,1	stage1-1_chinatown_3house_02_3f	Chinatown (Stage 1-1): lost, the house next to it (3house_02)
+sharedassets26.assets	140	mesh	carved:sharedassets26.assets:57913216:416672	stage1-1_chinatown_2house_02	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	141	mesh	carved:sharedassets26.assets:58329888:62640	stage1-1_chinatown_1house_23	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	142	mesh	carved:sharedassets26.assets:58392528:141792	Object001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	143	mesh	carved:sharedassets26.assets:58534320:163320	stage1-1_chinatown_1house_13	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	144	mesh	carved:sharedassets26.assets:58697640:158872	stage1-1_chinatown_1house_10	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	145	mesh	carved:sharedassets26.assets:58856512:484888	stage1-1_chinatown_1house_15	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	146	mesh	carved:sharedassets26.assets:59341400:36272	meter lp2	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	147	mesh	carved:sharedassets26.assets:59377672:3808	wreckageC	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	148	mesh	carved:sharedassets26.assets:59381480:15728	Cylinder001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	149	mesh	carved:sharedassets26.assets:59397208:36960	cht_traffic_control_04	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	150	mesh	carved:sharedassets26.assets:59434168:89320	b_435	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	151	mesh	carved:sharedassets26.assets:59523488:55896	stage1-1_chinatown_1house_26	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	152	mesh	carved:sharedassets26.assets:59579384:171840	stage1-1_chinatown_1house_16	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	153	mesh	carved:sharedassets26.assets:59751224:27472	Box001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	154	mesh	carved:sharedassets26.assets:59778696:250672	stage1-1_chinatown_1house_06	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	155	mesh	carved:sharedassets26.assets:60029368:128800	stage1-1_chinatown_head_2	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	156	mesh	carved:sharedassets26.assets:60158168:44256	Object006	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	157	mesh	carved:sharedassets26.assets:60202424:29848	cht_vendors_01	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	158	mesh	carved:sharedassets26.assets:60232272:2760	cht_sign_v_4	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	159	mesh	carved:sharedassets26.assets:60235032:141776	Object080	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	160	mesh	carved:sharedassets26.assets:60376808:6544	Road_Marking_Merge1	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	161	mesh	carved:sharedassets26.assets:60383352:311448	s1_g001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	162	mesh	carved:sharedassets26.assets:60694800:465192	stage1-1_chinatown_2house_05	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	163	mesh	gate:sharedassets26.assets:61159992:1356448:0.05:0.035,1.735,7.19,0.195,8.89,8.3,7.16,0.43:0.035,1.735,10.8,0.195,12.51,8.3,7.16,0.43	archway_medium	Chinatown (Stage 1-1): the streets' three gates, the partial's parts mended, their tiled roofs laid new (MonsterEyeGate.cs)
+sharedassets26.assets	164	mesh	carved:sharedassets26.assets:62516440:2760	cht_sign_v_3	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	165	mesh	carved:sharedassets26.assets:62519200:55192	Hydrant	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	167	mesh	carved:sharedassets26.assets:63218800:457816	stage1-1_chinatown_2house_08	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	168	mesh	carved:sharedassets26.assets:63676616:135728	Sphere002	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	169	mesh	carved:sharedassets26.assets:63812344:243800	stage1-1_chinatown_1house_12	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	170	mesh	carved:sharedassets26.assets:64056144:873144	stage1-1_chinatown_4house_01	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	171	mesh	carved:sharedassets26.assets:64929288:651216	stage1-1_chinatown_3house_03_dynamic_base	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	172	mesh	carved:sharedassets26.assets:65580504:228024	stage1-1_chinatown_1house_07	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	173	mesh	carved:sharedassets26.assets:65808528:632	Y_long2	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	174	mesh	carved:sharedassets26.assets:65809160:1816	Object073	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	175	mesh	carved:sharedassets26.assets:65810976:202232	stage1-1_chinatown_head_3	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	176	mesh	carved:sharedassets26.assets:66013208:46920	cht_traffic_control_03	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	177	mesh	carved:sharedassets26.assets:66060128:446232	stage1-1_chinatown_2house_09	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	178	mesh	carved:sharedassets26.assets:66506360:632	W_long1	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	179	mesh	carved:sharedassets26.assets:66506992:366416	stage1-1_chinatown_1house_05	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	180	mesh	carved:sharedassets26.assets:66873408:5736	cht_sign_v_2	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	181	mesh	carved:sharedassets26.assets:66879144:15160	Object007	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	182	mesh	carved:sharedassets26.assets:66892384:9000	stage1-1_scene2_floor	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	183	mesh	carved:sharedassets26.assets:66901384:13768	stage1-1_chinatown_house_x3	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	184	mesh	carved:sharedassets26.assets:66915152:632	W_long2	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	185	mesh	carved:sharedassets26.assets:66915784:35416	cht_vendors_02	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	186	mesh	carved:sharedassets26.assets:66951200:196544	stage1-1_chinatown_2house_07	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	187	mesh	carved:sharedassets26.assets:67147744:80848	stage1-1_chinatown_1house_22	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	188	mesh	house:sharedassets26.assets:67228592:178448:Bz+8.0,0.17,8.08,2;Bz+8.1,0.17,4.08,2;Sz+8.0,0.17,0.08,2;Bx+8.15,0.12,4.08,2;Px+8.15,0.12,0.08,2;Bx-0.2,0.12,4.08,2;Px-0.2,0.12,0.08,2	stage1-1_chinatown_1house_11	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	189	mesh	carved:sharedassets26.assets:67407040:632	Y_long1	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	190	mesh	carved:sharedassets26.assets:67407672:370112	stage1-1_chinatown_2house_11	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	191	mesh	carved:sharedassets26.assets:67777784:149192	stage1-1_chinatown_house_x2	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	192	mesh	carved:sharedassets26.assets:67926976:429392	stage1-1_chinatown_1house_03	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	193	mesh	carved:sharedassets26.assets:68356368:6304	Object002	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	194	mesh	carved:sharedassets26.assets:68361904:33952	hydrant lp2	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	195	mesh	carved:sharedassets26.assets:68395856:230824	stage1-1_chinatown_1house_09	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	196	mesh	carved:sharedassets26.assets:68626680:61984	stage1-1_chinatown_1house_20	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	197	mesh	carved:sharedassets26.assets:68688664:270104	stage1-1_chinatown_1house_08	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	199	mesh	carved:sharedassets26.assets:68960112:61984	stage1-1_chinatown_1house_21	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	200	mesh	carved:sharedassets26.assets:69022096:24760	Box001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	201	mesh	carved:sharedassets26.assets:69046856:1184264	stage1-1_chinatown_5house_01	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	202	mesh	carved:sharedassets26.assets:70231120:9256	Object005	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	203	mesh	carved:sharedassets26.assets:70239224:10048	medbox1	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	204	mesh	carved:sharedassets26.assets:70249272:441376	stage1-1_chinatown_2house_03	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	206	mesh	carved:sharedassets26.assets:70694000:537704	stage1-1_chinatown_2house_04	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	208	mesh	carved:sharedassets26.assets:71233112:6592	Object098	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	209	mesh	carved:sharedassets26.assets:71239704:8488	Object002_frag_010	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	210	mesh	carved:sharedassets26.assets:71248192:1344	Box003	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	211	mesh	carved:sharedassets26.assets:71249536:880	sidewalk_straight	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	212	mesh	carved:sharedassets26.assets:71250416:2488	sidewalk_corner	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	213	mesh	carved:sharedassets26.assets:71252904:5600	bannerboard01	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	214	mesh	carved:sharedassets26.assets:71258504:136208	stage1-1_chinatown_1house_01	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	216	mesh	carved:sharedassets26.assets:71396768:6304	Object099	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	217	mesh	carved:sharedassets26.assets:71403072:7744	Object002_frag_016	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	131	mesh	scaled:sharedassets14.assets:34*1	stc11	Chinatown (Stage 1-1): lost parked car (10 renderers): the readable stc11
+sharedassets26.assets	218	mesh	scaled:sharedassets119.assets:125*1	g424cr_01	Chinatown (Stage 1-1): lost broken ground (49 renderers), 3.65 x 3.64 x 1.43 m half size: the readable g424_cr02 (3.75 x 3.75 x 1.22)
+sharedassets26.assets	219	mesh	carved:sharedassets26.assets:71700648:580608	CombinedPoly	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	220	mesh	carved:sharedassets26.assets:72281256:5600	bannerboard02	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	221	mesh	corner:sharedassets26.assets:72286856:898648:5204:sharedassets26.assets:57360688:552528:Sz+9.3,0.54,0.01,1;Sz+9.3,16.54,0.01,1;Sz+9.2,4.54,0.01,1;Sz+9.2,20.54,0.01,1;Bz+9.42,16.54,8.01,1	Object110	Chinatown (Stage 1-1): the corner house the scorpion breaks through, from its twin
+sharedassets26.assets	222	mesh	carved:sharedassets26.assets:73185504:3616	Object100	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	223	mesh	carved:sharedassets26.assets:73189120:7936	Object002_frag_021	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	224	mesh	carved:sharedassets26.assets:73197056:8888	bannerboard03	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	225	mesh	carved:sharedassets26.assets:73205944:263536	Object111	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	226	mesh	carved:sharedassets26.assets:73469480:3672	Object101	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	227	mesh	carved:sharedassets26.assets:73473152:9720	Object002_frag_001_frag_002	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	228	mesh	carved:sharedassets26.assets:73482872:29192	part01	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	229	mesh	carved:sharedassets26.assets:73512064:2536	Object102	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	230	mesh	carved:sharedassets26.assets:73514600:7200	Object002_frag_001_frag_003	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	231	mesh	carved:sharedassets26.assets:73521800:234480	part02	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	232	mesh	carved:sharedassets26.assets:73756280:9376	bannerboard05	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	233	mesh	carved:sharedassets26.assets:73765656:3864	Object103	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	234	mesh	carved:sharedassets26.assets:73769520:5600	bannerboard06	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	235	mesh	carved:sharedassets26.assets:73775120:4640	Object104	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	236	mesh	carved:sharedassets26.assets:73779760:6920	Object002_frag_002_frag_002	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	237	mesh	carved:sharedassets26.assets:73786680:4296	bannerboard07	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	238	mesh	carved:sharedassets26.assets:73790976:2536	Object105	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	239	mesh	carved:sharedassets26.assets:73793512:8592	Object002_frag_002_frag_003	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	240	mesh	carved:sharedassets26.assets:73802104:3712	bannerboard08	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	241	mesh	carved:sharedassets26.assets:73805816:7576	Object106	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	242	mesh	carved:sharedassets26.assets:73813392:8576	Object002_frag_004_frag_001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	243	mesh	carved:sharedassets26.assets:73821968:5960	bannerboard10	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	244	mesh	carved:sharedassets26.assets:73827928:7976	Object107	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	245	mesh	carved:sharedassets26.assets:73835904:8520	Object002_frag_019_frag_001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	246	mesh	carved:sharedassets26.assets:73844424:2424	Object108	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	247	mesh	carved:sharedassets26.assets:73846848:8824	Object002_frag_020_frag_002	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	248	mesh	carved:sharedassets26.assets:73855672:9376	bannerboard11	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	249	mesh	carved:sharedassets26.assets:73865048:3112	Object109	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	250	mesh	carved:sharedassets26.assets:73868160:7896	Object002_frag_015_frag_001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	251	mesh	carved:sharedassets26.assets:73876056:5600	bannerboard12	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	252	mesh	carved:sharedassets26.assets:73881656:12024	Object002_frag_015_frag_003	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	253	mesh	carved:sharedassets26.assets:73893680:5600	bannerboard13	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	254	mesh	carved:sharedassets26.assets:73899280:8224	Object002_frag_017_frag_001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	255	mesh	carved:sharedassets26.assets:73907504:8592	bannerboard15	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	256	mesh	carved:sharedassets26.assets:73916096:11288	Object001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	257	mesh	carved:sharedassets26.assets:73927384:7488	bannerboard16	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	258	mesh	carved:sharedassets26.assets:73934872:6472	Object002_frag_001_frag_001_frag_001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	259	mesh	carved:sharedassets26.assets:73941344:15040	bannerboard17	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	260	mesh	carved:sharedassets26.assets:73956384:5800	Object002_frag_001_frag_001_frag_003	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	261	mesh	carved:sharedassets26.assets:73962184:7488	bannerboard19	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	262	mesh	carved:sharedassets26.assets:73969672:5616	Object002_frag_001_frag_001_frag_004	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	263	mesh	carved:sharedassets26.assets:73975288:5600	bannerboard21	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	264	mesh	carved:sharedassets26.assets:73980888:6144	Object002_frag_001_frag_001_frag_005	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	265	mesh	carved:sharedassets26.assets:73987032:6720	Object002_frag_015_frag_002_frag_001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	266	mesh	carved:sharedassets26.assets:73993752:9960	Object002_frag_015_frag_002_frag_002	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	267	mesh	carved:sharedassets26.assets:74003712:9800	Object002_frag_015_frag_002_frag_003	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	268	mesh	carved:sharedassets26.assets:74013512:8160	Object002_frag_015_frag_002_frag_004	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	269	mesh	carved:sharedassets26.assets:74021672:7136	Object002_frag_015_frag_002_frag_005	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	270	mesh	carved:sharedassets26.assets:74028808:7296	Object082	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	271	mesh	carved:sharedassets26.assets:74036104:2488	sidewalk_corner5	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	272	mesh	carved:sharedassets26.assets:74038592:8840	Object085	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	273	mesh	carved:sharedassets26.assets:74047432:9344	Object086	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	274	mesh	carved:sharedassets26.assets:74056776:9016	Object087	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	275	mesh	carved:sharedassets26.assets:74065792:10464	Object091	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	276	mesh	carved:sharedassets26.assets:74076256:13336	Object094	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	277	mesh	carved:sharedassets26.assets:74089592:11288	Object096	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	278	mesh	carved:sharedassets26.assets:74100880:10672	Object097	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	279	mesh	carved:sharedassets26.assets:74111552:5368	Object002_frag_002_frag_001_frag_001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	280	mesh	carved:sharedassets26.assets:74116920:6216	Object002_frag_002_frag_001_frag_002	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	281	mesh	carved:sharedassets26.assets:74123136:880	sidewalk_straight23	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	282	mesh	carved:sharedassets26.assets:74124016:8088	Object002_frag_002_frag_001_frag_003	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	283	mesh	carved:sharedassets26.assets:74132104:5272	Object002_frag_002_frag_001_frag_004	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	284	mesh	carved:sharedassets26.assets:74137376:3888	Object002_frag_003_frag_001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	285	mesh	carved:sharedassets26.assets:74141264:4688	Object002_frag_003_frag_002	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	286	mesh	carved:sharedassets26.assets:74145952:5416	Object002_frag_003_frag_003	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	287	mesh	carved:sharedassets26.assets:74151368:6552	Object002_frag_001_frag_001_frag_002_frag_001	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	288	mesh	carved:sharedassets26.assets:74157920:6072	Object002_frag_001_frag_001_frag_002_frag_002	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	289	mesh	carved:sharedassets26.assets:74163992:880	sidewalk_straight65	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	290	mesh	carved:sharedassets26.assets:74164872:880	sidewalk_straight66	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	291	mesh	carved:sharedassets26.assets:74165752:880	sidewalk_straight68	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	292	mesh	carved:sharedassets26.assets:74166632:880	sidewalk_straight75	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	293	mesh	carved:sharedassets26.assets:74167512:2496	sidewalk_corner15	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	294	mesh	carved:sharedassets26.assets:74170008:880	sidewalk_straight67	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	295	mesh	carved:sharedassets26.assets:74170888:2488	sidewalk_corner7	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	296	mesh	carved:sharedassets26.assets:74173376:880	sidewalk_straight80	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	297	mesh	carved:sharedassets26.assets:74174256:880	sidewalk_straight83	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	298	mesh	carved:sharedassets26.assets:74175136:880	sidewalk_straight82	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	299	mesh	carved:sharedassets26.assets:74176016:880	sidewalk_straight95	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	300	mesh	carved:sharedassets26.assets:74176896:880	sidewalk_straight96	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	301	mesh	carved:sharedassets26.assets:74177776:2496	sidewalk_corner16	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	302	mesh	carved:sharedassets26.assets:74180272:2496	sidewalk_corner17	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	303	mesh	carved:sharedassets26.assets:74182768:2496	sidewalk_corner18	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	304	mesh	carved:sharedassets26.assets:74185264:2496	sidewalk_corner19	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	305	mesh	carved:sharedassets26.assets:74187760:880	sidewalk_straight99	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	306	mesh	carved:sharedassets26.assets:74188640:880	sidewalk_straight100	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	307	mesh	carved:sharedassets26.assets:74189520:880	sidewalk_straight102	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	308	mesh	carved:sharedassets26.assets:74190400:880	sidewalk_straight123	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	309	mesh	carved:sharedassets26.assets:74191280:2496	sidewalk_corner24	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	310	mesh	carved:sharedassets26.assets:74193776:2496	sidewalk_corner27	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	311	mesh	carved:sharedassets26.assets:74196272:880	sidewalk_straight128	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	312	mesh	carved:sharedassets26.assets:74197152:880	sidewalk_straight130	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	313	mesh	carved:sharedassets26.assets:74198032:880	sidewalk_straight133	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	314	mesh	carved:sharedassets26.assets:74198912:2496	sidewalk_corner32	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	315	mesh	carved:sharedassets26.assets:74201408:880	sidewalk_straight91	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	316	mesh	carved:sharedassets26.assets:74202288:880	sidewalk_straight93	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	317	mesh	carved:sharedassets26.assets:74203168:880	sidewalk_straight94	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	318	mesh	carved:sharedassets26.assets:74204048:880	sidewalk_straight101	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	319	mesh	carved:sharedassets26.assets:74204928:880	sidewalk_straight136	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	320	mesh	carved:sharedassets26.assets:74205808:880	sidewalk_straight103	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	321	mesh	carved:sharedassets26.assets:74206688:880	sidewalk_straight105	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	322	mesh	carved:sharedassets26.assets:74207568:880	sidewalk_straight106	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	323	mesh	carved:sharedassets26.assets:74208448:2496	sidewalk_corner25	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	324	mesh	carved:sharedassets26.assets:74210944:2496	sidewalk_corner26	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	325	mesh	carved:sharedassets26.assets:74213440:880	sidewalk_straight129	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	326	mesh	carved:sharedassets26.assets:74214320:880	sidewalk_straight73	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	327	mesh	carved:sharedassets26.assets:74215200:880	sidewalk_straight135	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	328	mesh	carved:sharedassets26.assets:74216080:2496	sidewalk_corner21	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	329	mesh	carved:sharedassets26.assets:74218576:880	sidewalk_straight97	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	330	mesh	carved:sharedassets26.assets:74219456:880	sidewalk_straight113	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	331	mesh	carved:sharedassets26.assets:74220336:880	sidewalk_straight114	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	332	mesh	carved:sharedassets26.assets:74221216:880	sidewalk_straight107	Chinatown (Stage 1-1): the partial's mesh
+sharedassets26.assets	1130	texture	mips:sharedassets26.assets:17688504:512x512+12:512:clamp	Sunny3_back	Chinatown (Stage 1-1): its own sky's face (every small level known)
+sharedassets26.assets	1131	texture	mips:sharedassets26.assets:43409952:128x128+12:512:clamp	Sunny3_down	Chinatown (Stage 1-1): its own sky's face (every small level known)
+sharedassets26.assets	1132	texture	mips:sharedassets26.assets:27764120:512x512+12:512:clamp	Sunny3_front	Chinatown (Stage 1-1): its own sky's face (every small level known)
+sharedassets26.assets	1133	texture	mips:sharedassets26.assets:22953952:512x512+12:512:clamp	Sunny3_left	Chinatown (Stage 1-1): its own sky's face (every small level known)
+sharedassets26.assets	1134	texture	mips:sharedassets26.assets:43060328:512x512+12:512:clamp	Sunny3_right	Chinatown (Stage 1-1): its own sky's face (every small level known)
+sharedassets26.assets	1135	texture	mips:sharedassets26.assets:118304:512x512+12:512:clamp	Sunny3_up	Chinatown (Stage 1-1): its own sky's face (every small level known)
+sharedassets27.assets	1200	shader	surface	Lost/sharedassets27.assets 1200	the Chinatown props' and houses' stand-in shader
+sharedassets27.assets	1225	texture	mips:sharedassets27.assets:1419508:1024x1024+10:1024	Building_Model_01_Diff	Chinatown (Stage 1-1): from the partial's mip levels
+sharedassets27.assets	1238	texture	mips:sharedassets27.assets:13654156:1024x1024+12:1024	arch_D	Chinatown (Stage 1-1): from the partial's mip levels
+sharedassets27.assets	1224	texture	mips:sharedassets27.assets:21292:1024x1024+12:1024	b_4in1_008_01_diffuse	Chinatown (Stage 1-1): from the partial's mip levels
+sharedassets27.assets	1243	texture	mips:sharedassets27.assets:18220348:256x256+12:256	Hemprope_D	Chinatown (Stage 1-1): from the partial's mip levels
+sharedassets27.assets	1249	texture	mips:sharedassets27.assets:23900752:256x256+12:256	cht_light_D	Chinatown (Stage 1-1): from the partial's mip levels
+sharedassets27.assets	1236	texture	mips:sharedassets27.assets:11556816:1024x1024+12:1024	cht_minibus_D	Chinatown (Stage 1-1): from the partial's mip levels
+sharedassets27.assets	1283	texture	mips:sharedassets27.assets:55855604:512x512+12:512	s_431_diffuse	Chinatown (Stage 1-1): from the partial's mip levels
+sharedassets27.assets	1201	texture	uv:256:7C8084;0,0,1,1=noise:686C70/9498A0/20	bucket_D	Chinatown (Stage 1-1): lost, painted: galvanised steel
+sharedassets27.assets	1202	texture	uv:512:8A1C14;0,0,1,1=noise:7A1410/A83020/10	f25_signs_D	Chinatown (Stage 1-1): lost, painted: red lacquer
+sharedassets27.assets	1203	texture	uv:512:6A4A30;0,0,1,1=noise:54381F/86603C/40	nightmarket_stand_01_D	Chinatown (Stage 1-1): lost, painted: wood
+sharedassets27.assets	1204	texture	uv:256:2E5A24;0,0,1,1=grass:24481C/4E8038/30	s_406_D	Chinatown (Stage 1-1): lost, painted: leaves
+sharedassets24.assets	67	texture	mips:sharedassets24.assets:1614120:1024x1024+12:1024:relief=C8843C/1.2	firework_D	the firecracker crates (Stage 1-1, 307 renderers), their colour lost: painted on their normal map
+sharedassets24.assets	73	texture	color:202020	firework_RGB	their lost gloss map: dull
+sharedassets2.assets	505	prefab	sharedassets3.assets:327	Scorpion_small01_ragdoll	the small scorpions' lost death ragdoll (without it the dead stayed, not hittable, and Cut02 never ended): the readable one without colliders
+sharedassets27.assets	86	mesh	carved:sharedassets27.assets:57985200:1110008	stage1-1_s1_g003_railings	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	92	mesh	gate:sharedassets27.assets:60040544:2826332:0.18:-0.416,1.985,8.47,0.25,9.135,16.38,15.2,0.6:-0.416,1.74,12.68,0.19,13.94,8.5,7.3,0.55:post=-0.416,-5.56,0.42,9.4,11.4:post=-0.416,-4.48,0.42,9.4,11.4:post=-0.416,4.84,0.42,9.4,11.4:post=-0.416,5.92,0.42,9.4,11.4	archway_large	Chinatown (Stage 1-1): the square's gate, the partial's parts mended, its two tiled roofs laid new (MonsterEyeGate.cs)
+sharedassets27.assets	93	mesh	carved:sharedassets27.assets:62866880:89144	s1_g002	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	94	mesh	tower:sharedassets27.assets:73404064:127424:7	building_b131_7f_merge	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	95	mesh	carved:sharedassets27.assets:63110776:163276	Object001	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	99	mesh	carved:sharedassets27.assets:64849288:2998664	WallBuliding_Merge10	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	102	mesh	carved:sharedassets27.assets:69132928:1283976	WallBuliding_Merge9	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	103	mesh	carved:sharedassets27.assets:70416904:101304	building_indus_2_merge	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	109	mesh	carved:sharedassets27.assets:70679496:579272	Object001	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	110	mesh	carved:sharedassets27.assets:71258768:249668	Box001	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	111	mesh	carved:sharedassets27.assets:71508440:1895624	WallBuliding_Merge2	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	112	mesh	tower:sharedassets27.assets:73404064:127424:4	building_b131_4f_merge	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	113	mesh	shards:level26:CombinedPoly:200.6,-329.4,240.6,-269.4,-31.44:p_Object002_frag_021	CombinedPoly	Chinatown (Stage 1-1): the square's floor where the boss comes up: generated round its pieces' bones (MonsterEyeShards.cs)
+sharedassets27.assets	114	mesh	carved:sharedassets27.assets:74270288:299844	Asphalt_Scene02_Broken	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	119	mesh	faces:level26:CombinedPoly:sharedassets27.assets:74765944:3472972:221.6,-306.2,-24.6	CombinedPoly	Chinatown (Stage 1-1): the pavilion over the fountain, from the known vertices (MonsterEyeShards.cs)
+sharedassets27.assets	120	mesh	carved:sharedassets27.assets:78238920:57380	stair02	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	123	mesh	carved:sharedassets27.assets:78489984:372584	CombinedPoly001	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	128	mesh	carved:sharedassets27.assets:78959792:92948	stair01	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	132	mesh	carved:sharedassets27.assets:79152184:82836	f25_h6_1	Chinatown (Stage 1-1): the square's and the chase's shape, from the partial
+sharedassets27.assets	1290	texture	uv:256:8E8880;0,0,1,1=noise:7C766E/A29C92/16	fountain_D	Chinatown (Stage 1-1): lost, painted: the fountain's stone
+sharedassets27.assets	83	texture	mips:sharedassets27.assets:55855604:512x512+12:512	s_431_Diffuse	Chinatown (Stage 1-1): at the path ID its recovered material names
+sharedassets27.assets	49	texture	mips:sharedassets27.assets:23900752:256x256+12:256	cht_light_D	Chinatown (Stage 1-1): at the path ID its recovered material names
+sharedassets27.assets	36	texture	mips:sharedassets27.assets:11556816:1024x1024+12:1024	cht_minibus_D	Chinatown (Stage 1-1): at the path ID its recovered material names
+sharedassets27.assets	38	texture	mips:sharedassets27.assets:13654156:1024x1024+12:1024	arch_D	Chinatown (Stage 1-1): at the path ID its recovered material names
+sharedassets27.assets	43	texture	mips:sharedassets27.assets:18220348:256x256+12:256	Hemprope_D	Chinatown (Stage 1-1): at the path ID its recovered material names
+sharedassets27.assets	25	texture	mips:sharedassets27.assets:1419508:1024x1024+10:1024	Building_Model_01_Diff	Chinatown (Stage 1-1): at the path ID its recovered material names
+sharedassets27.assets	68	texture	uv:512:857A6C;0,0,1,1=noise:766B5E/968A7B/14	f25_b1_D	Chinatown (Stage 1-1): lost, painted: plaster
+sharedassets27.assets	50	texture	uv:512:857A6C;0,0,1,1=noise:766B5E/968A7B/14	f25_b9_D	Chinatown (Stage 1-1): lost, painted: plaster
+sharedassets27.assets	33	texture	uv:512:9A4030;0,0,1,1=noise:8A3628/AC4E3C/30	cht_awning_D	Chinatown (Stage 1-1): lost, painted: awning cloth
+sharedassets27.assets	55	texture	color:303030	lost_S_55	Chinatown (Stage 1-1): lost specular map: low (a null map reads white: full reflection)
+sharedassets27.assets	52	texture	color:303030	lost_S_52	Chinatown (Stage 1-1): lost specular map: low (a null map reads white: full reflection)
+sharedassets27.assets	35	texture	color:303030	lost_S_35	Chinatown (Stage 1-1): lost specular map: low (a null map reads white: full reflection)
+sharedassets27.assets	26	texture	color:303030	lost_S_26	Chinatown (Stage 1-1): lost specular map: low (a null map reads white: full reflection)
+sharedassets27.assets	53	texture	color:303030	lost_S_53	Chinatown (Stage 1-1): lost specular map: low (a null map reads white: full reflection)
+sharedassets27.assets	54	texture	color:303030	lost_S_54	Chinatown (Stage 1-1): lost specular map: low (a null map reads white: full reflection)
+sharedassets27.assets	81	texture	color:303030	lost_S_81	Chinatown (Stage 1-1): lost specular map: low (a null map reads white: full reflection)
+sharedassets27.assets	66	texture	color:303030	lost_S_66	Chinatown (Stage 1-1): lost specular map: low (a null map reads white: full reflection)
+sharedassets27.assets	62	texture	color:000000	lost_E_62	Chinatown (Stage 1-1): lost emission map: none (null draws white)
+sharedassets27.assets	72	texture	color:000000	lost_E_72	Chinatown (Stage 1-1): lost emission map: none (null draws white)

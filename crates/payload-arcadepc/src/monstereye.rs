@@ -892,14 +892,32 @@ struct AutoAim {
     reads: u32,
     /// the player that plays (0 or 1): its gun aims
     player: usize,
+    /// the hit frame aimed at (its address) and since when; those that did not fall in 4 s,
+    /// left alone until then (a parked car's hit frame takes shots for ever)
+    held: Option<(usize, std::time::Instant)>,
+    left: Vec<(usize, std::time::Instant)>,
 }
 
 static AUTOAIM: Mutex<Option<AutoAim>> = Mutex::new(None);
+
+/// A managed array's elements, all of them: `array_items` stops at 64, and Chinatown's crates
+/// alone have 125 hit frames.
+unsafe fn all_items(array: *const u8) -> Vec<*const u8> {
+    use wal_payload_common::mono::read;
+    if array.is_null() {
+        return Vec::new();
+    }
+    let ptr = size_of::<usize>();
+    let len = unsafe { read::<usize>(array, 3 * ptr) }.min(4096);
+    (0..len).map(|i| unsafe { read::<*const u8>(array, 4 * ptr + i * ptr) }).collect()
+}
 
 /// Debug (`WAL_MONSTEREYE_AUTOAIM` 1), for headless runs through a stage: player 1 aims at an
 /// enabled hit frame on the picture (a weak point first, the nearest to the last target), and
 /// fires (`acquire_key_states`). Unity's main thread, every 100 ms.
 fn auto_aim() {
+    // owners of hit frames that are no monster: the street's crates
+    const SCENERY: [&str; 1] = ["Destroyable_"];
     use std::ffi::c_void;
     type P = *mut c_void;
     static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
@@ -911,7 +929,7 @@ fn auto_aim() {
         *last = Some(std::time::Instant::now());
     }
     let Some(m) = wal_payload_common::mono::mono() else { return };
-    use wal_payload_common::mono::{BOXED, array_items};
+    use wal_payload_common::mono::BOXED;
     let (acs, ue) = (m.image("Assembly-CSharp"), m.image("UnityEngine"));
     let null = std::ptr::null_mut();
     let base = m.class(acs, "", "BaseHitframe");
@@ -925,7 +943,7 @@ fn auto_aim() {
     let screen = m.class(ue, "UnityEngine", "Screen");
     let (sw, sh) = (int(call(screen, "get_width", null)) as f32, int(call(screen, "get_height", null)) as f32);
     let mut aim = AUTOAIM.lock().unwrap();
-    let a = aim.get_or_insert(AutoAim { target: None, reads: 0, player: 0 });
+    let a = aim.get_or_insert(AutoAim { target: None, reads: 0, player: 0, held: None, left: Vec::new() });
     // the players' health held full while they play: a run never stops at a continue
     let player_class = m.class(acs, "", "PlayerController");
     let mut pargs = [m.type_object(player_class)];
@@ -939,7 +957,7 @@ fn auto_aim() {
             break;
         }
     }
-    for p in unsafe { array_items(players.cast()) } {
+    for p in unsafe { all_items(players.cast()) } {
         const PLAYING: i32 = 0x10;
         if int(call(player_class, "get_CurrentState", p as P)) == PLAYING {
             let mut hp = 1000.0f32;
@@ -955,10 +973,18 @@ fn auto_aim() {
     let all = m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "FindObjectsOfType", 1), null, &mut args).unwrap_or(null);
     let last = a.target;
     let mut best: Option<(bool, f32, (f32, f32), P)> = None;
-    // debug: every 300 key reads (5 s), every enabled hit frame on the picture
-    let dump = a.reads / 300 != a.reads.saturating_sub(6) / 300;
+    // debug: every 5 s, every enabled hit frame on the picture
+    static DUMP: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    let dump = {
+        let mut d = DUMP.lock().unwrap();
+        let due = d.is_none_or(|t| t.elapsed() > Duration::from_secs(5));
+        if due {
+            *d = Some(std::time::Instant::now());
+        }
+        due
+    };
     let mut listed: Vec<String> = Vec::new();
-    for f in unsafe { array_items(all.cast()) } {
+    for f in unsafe { all_items(all.cast()) } {
         let f = f as P;
         let class = m.class_of(f);
         // the object's own override, else BaseHitframe's (the lookup does not climb)
@@ -966,26 +992,53 @@ fn auto_aim() {
             let own = m.method(class, name, args);
             if own.is_null() { m.method(base, name, args) } else { own }
         };
+        let name_of = |o: P| -> String {
+            let n = if o.is_null() { null } else { m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "get_name", 0), o, &mut []).unwrap_or(null) };
+            if n.is_null() { return "-".into(); }
+            unsafe { String::from_utf16_lossy(std::slice::from_raw_parts(n.cast::<u8>().add(12).cast::<u16>(), (*n.cast::<u8>().add(8).cast::<i32>()).max(0) as usize)) }
+        };
+        // its owner's object's parent (every owner is named "status"): a monster, or the
+        // street's crates and signs
+        let owner = m.invoke(m.method(base, "get_CombatObject", 0), f, &mut []).unwrap_or(null);
+        let (component, transform) = (m.class(ue, "UnityEngine", "Component"), m.class(ue, "UnityEngine", "Transform"));
+        let parent = if owner.is_null() { null } else { call(transform, "get_parent", call(component, "get_transform", owner)) };
+        let name = format!("{}/{}", name_of(parent), name_of(f));
         let enabled = m.invoke(method("IsEnabled", 0), f, &mut []).unwrap_or(null);
         if int(enabled) & 0xff == 0 {
+            if dump {
+                let state = if owner.is_null() { -1 } else { int(call(m.class(acs, "", "CombatObject"), "get_CurrentState", owner)) };
+                let on = int(call(m.class(ue, "UnityEngine", "Behaviour"), "get_enabled", f)) & 0xff;
+                listed.push(format!("off:{} {:x} state {state} enabled {on}", name_of(parent), owner as usize));
+            }
             continue;
         }
         let mut cam = [camera];
         let circle = m.invoke(method("GetProjectCircle", 1), f, &mut cam).unwrap_or(null);
         if circle.is_null() {
+            if dump {
+                listed.push(format!("no circle:{} {:x}", name_of(parent), owner as usize));
+            }
             continue;
         }
         let c = unsafe { circle.cast::<u8>().add(BOXED).cast::<f32>() };
         let (x, y) = unsafe { (*c / sw, 1.0 - *c.add(1) / sh) };
         if !(0.02..0.98).contains(&x) || !(0.02..0.98).contains(&y) {
+            if dump {
+                listed.push(format!("out:{} {:x}", name_of(parent), owner as usize));
+            }
             continue;
         }
         let weak = class == weak_class;
+        let scenery = SCENERY.iter().any(|s| name.starts_with(s));
+        // WAL_MONSTEREYE_AUTOAIM_MISS <prefix>: only weak points are shot, but those of this name
+        // (what a cut does when one set of rings is missed)
+        if let Ok(miss) = std::env::var("WAL_MONSTEREYE_AUTOAIM_MISS") {
+            let up = call(transform, "get_parent", call(component, "get_transform", f));
+            if !weak || [name_of(f), name_of(up)].iter().any(|n| n.starts_with(miss.trim())) {
+                continue;
+            }
+        }
         if dump {
-            let name = m.invoke(m.method(m.class(ue, "UnityEngine", "Object"), "get_name", 0), f, &mut []).unwrap_or(null);
-            let name = if name.is_null() { "-".into() } else {
-                unsafe { String::from_utf16_lossy(std::slice::from_raw_parts(name.cast::<u8>().add(12).cast::<u16>(), (*name.cast::<u8>().add(8).cast::<i32>()).max(0) as usize)) }
-            };
             listed.push(format!("{}{} {:.2},{:.2} r{:.3}", if weak { "*" } else { "" }, name, x, y, unsafe { *c.add(2) } / sh));
         }
         // a broken weak point stays enabled but takes no more shots (IsHittable: HP > 0)
@@ -995,12 +1048,30 @@ fn auto_aim() {
                 continue;
             }
         }
+        if scenery {
+            continue;
+        }
+        if !weak && a.left.iter().any(|l| l.0 == f as usize) {
+            continue;
+        }
         let d = last.map_or(0.0, |(lx, ly)| (x - lx).hypot(y - ly));
         if best.is_none_or(|(bw, bd, _, _)| (weak, -d) > (bw, -bd)) {
             best = Some((weak, d, (x, y), f));
         }
     }
     a.target = best.map(|b| b.2);
+    let now = std::time::Instant::now();
+    a.left.retain(|l| l.1 > now);
+    a.held = match (best.map(|b| b.3 as usize), a.held) {
+        (Some(f), Some((h, since))) if f == h => {
+            if since.elapsed() > Duration::from_secs(4) {
+                a.left.push((f, now + Duration::from_secs(20)));
+            }
+            Some((h, since))
+        }
+        (Some(f), _) => Some((f, now)),
+        (None, _) => None,
+    };
     if a.reads / 60 != (a.reads.saturating_sub(6)) / 60 {
         // a weak point: its object's name and HP left
         let what = match best {
@@ -1032,7 +1103,7 @@ fn auto_aim() {
                 let can = if w.is_null() { -1 } else { int(call(wc, "get_CanShot", w)) & 0xff };
                 let wstate = if w.is_null() { -1 } else { int(call(wc, "get_CurrentState", w)) };
                 let mut states = Vec::new();
-                for p in unsafe { array_items(players.cast()) } {
+                for p in unsafe { all_items(players.cast()) } {
                     states.push(format!("{:#x}", int(call(player_class, "get_CurrentState", p as P))));
                 }
                 format!(" {} hp {} (hit test: {}; weapon can shoot {} state {}; players {})", name, if hp.is_null() { -1.0 } else { unsafe { *hp.cast::<u8>().add(BOXED).cast::<f32>() } }, hit, can, wstate, states.join(","))
@@ -1042,7 +1113,16 @@ fn auto_aim() {
         log!("monstereye autoaim: target {:?} weak {:?}{}, {} key reads", a.target, best.map(|b| b.0), what, a.reads);
     }
     if dump && !listed.is_empty() {
-        log!("monstereye autoaim: hit frames {}", listed.join("; "));
+        // one entry per kind, the street's crates last
+        listed.sort_by_key(|l| l.contains("Destroyable_"));
+        let mut counts: Vec<(String, u32)> = Vec::new();
+        for l in listed {
+            match counts.iter_mut().find(|c| c.0 == l) {
+                Some(c) => c.1 += 1,
+                None => counts.push((l, 1)),
+            }
+        }
+        log!("monstereye autoaim: hit frames {}", counts.iter().map(|(l, n)| format!("{n}x {l}")).collect::<Vec<_>>().join("; "));
     }
 }
 
@@ -1201,6 +1281,44 @@ fn scene_probe() {
             for (k, (c, v)) in shaders.iter().filter(|(_, (c, _))| *c >= 5) {
                 log!("monstereye probe:   {c:5} ({v:4} visible) {k}");
             }
+        }
+    }
+    // WAL_MONSTEREYE_PROBE_NEAR <metres>: the drawn renderers whose bounds are that near the
+    // camera, with their material and whether it has a texture (white things)
+    if let Some(near) = std::env::var("WAL_MONSTEREYE_PROBE_NEAR").ok().and_then(|v| v.trim().parse::<f32>().ok()) {
+        let (ren, mat) = (m.class(ue, "UnityEngine", "Renderer"), m.class(ue, "UnityEngine", "Material"));
+        let main = call(cam, "get_main", std::ptr::null_mut());
+        let eye = if main.is_null() { (f32::NAN, 0.0, 0.0) } else { vec3(call(tr, "get_position", call(comp, "get_transform", main))) };
+        let mut args = [m.type_object(ren)];
+        let all = m.invoke(m.method(obj, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+        let n = if all.is_null() { 0 } else { unsafe { *all.cast::<u8>().add(12).cast::<u32>() as usize } };
+        for i in 0..n {
+            let r = unsafe { *all.cast::<u8>().add(16).cast::<P>().add(i) };
+            if int(call(ren, "get_isVisible", r)) & 0xff == 0 {
+                continue;
+            }
+            let b = call(ren, "get_bounds", r);
+            if b.is_null() {
+                continue;
+            }
+            let b = unsafe { std::slice::from_raw_parts(unboxed(b).cast::<f32>(), 6) };
+            let d = [eye.0 - b[0], eye.1 - b[1], eye.2 - b[2]];
+            let away = (0..3).map(|k| (d[k].abs() - b[3 + k]).max(0.0).powi(2)).sum::<f32>().sqrt();
+            if away.is_nan() || away > near {
+                continue;
+            }
+            let t = call(comp, "get_transform", r);
+            let up = call(tr, "get_parent", t);
+            let mt = call(ren, "get_sharedMaterial", r);
+            let tex = if mt.is_null() { std::ptr::null_mut() } else { call(mat, "get_mainTexture", mt) };
+            log!(
+                "monstereye near: {away:.1} m {}/{} size {:.1} {:.1} {:.1} material {} texture {}",
+                if up.is_null() { "".into() } else { text(call(obj, "get_name", up)) },
+                text(call(obj, "get_name", r)),
+                b[3] * 2.0, b[4] * 2.0, b[5] * 2.0,
+                if mt.is_null() { "none".into() } else { text(call(obj, "get_name", mt)) },
+                if tex.is_null() { "NONE".into() } else { text(call(obj, "get_name", tex)) },
+            );
         }
     }
     // the sky and fog the scene's triggers set
