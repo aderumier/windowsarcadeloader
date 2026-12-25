@@ -5,7 +5,10 @@
 //! An axis counts only when it moved in the step itself, over several events: on Windows a
 //! wheel's unused axes (the Logitech PRO's 4 to 7) read 0 until their first event, a single
 //! jump to -32768, which looked like a full turn or a pressed pedal (a steering of axis 7
-//! with both ends at -32768, the pedals on its neighbours).
+//! with both ends at -32768, the pedals on its neighbours). Its pedals do the same: they read 0
+//! until touched, then their released end. An axis' first event, from 0 to an end, is where it
+//! rests, not a move (else the pedal was calibrated released at 0 and pressed at its released end:
+//! held down in the games).
 
 use crate::wheels::{self, BUTTONS, Calibration, GEARS, Pedal, Steering};
 
@@ -15,6 +18,9 @@ const MOVED: i32 = 8000;
 /// Fewest events of an axis in a step for it to count: a turned wheel or a pressed pedal sends a
 /// stream, an unused axis one jump.
 const EVENTS: u32 = 3;
+
+/// An axis that read 0 and whose first event is at least this far: 0 was not its position.
+const END: i32 = 30000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -44,6 +50,8 @@ pub struct Wizard {
     high: Vec<i32>,
     /// The axes' events in this step.
     events: Vec<u32>,
+    /// The axes that sent an event since the wizard's start: their values are real.
+    seen: Vec<bool>,
 }
 
 /// A hat direction's raw source name (`hat0up`), the first direction of `bits`.
@@ -72,6 +80,7 @@ impl Wizard {
             low: axes.to_vec(),
             high: axes.to_vec(),
             events: vec![0; axes.len()],
+            seen: vec![false; axes.len()],
         }
     }
 
@@ -110,6 +119,13 @@ impl Wizard {
                 v.resize(i + 1, 0);
             }
             self.events.resize(i + 1, 0);
+            self.seen.resize(i + 1, false);
+        }
+        if !std::mem::replace(&mut self.seen[i], true) && self.current[i] == 0 && value.abs() >= END {
+            for v in [&mut self.current, &mut self.rest, &mut self.low, &mut self.high] {
+                v[i] = value;
+            }
+            return;
         }
         self.events[i] += 1;
         self.current[i] = value;
@@ -360,6 +376,33 @@ mod tests {
         }
         w.next();
         assert_eq!(w.cal.brake, Some(Pedal { axis: 3, rest: 0, full: -32768 }));
+    }
+
+    #[test]
+    fn pedals_reading_zero_until_touched() {
+        // the Logitech PRO's pedals on Windows (axes 3 and 4): 0 until touched, then -32768
+        // released, 32767 pressed
+        let mut w = Wizard::new(1, "Logitech PRO Racing Wheel".into(), &[0; 6]);
+        w.next();
+        w.skip();
+        assert_eq!(w.step, Step::Gas);
+        for v in [-32768, -20000, 0, 20000, 32767, 0, -32768] {
+            w.axis_moved(3, v);
+        }
+        w.next();
+        assert_eq!(w.cal.gas, Some(Pedal { axis: 3, rest: -32768, full: 32767 }));
+        // the brake touched before its step, pressed in it
+        w.step = Step::Gas;
+        w.axis_moved(4, -32768);
+        w.skip();
+        assert_eq!(w.step, Step::Brake);
+        for v in [-15000, 10000, 32767] {
+            w.axis_moved(4, v);
+        }
+        w.next();
+        let brake = w.cal.brake.unwrap();
+        assert_eq!(brake, Pedal { axis: 4, rest: -32768, full: 32767 });
+        assert_eq!((brake.value(-32768), brake.value(32767)), (0, 32767));
     }
 
     #[test]
