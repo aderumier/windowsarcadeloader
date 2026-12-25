@@ -9303,8 +9303,8 @@ is not on the image. The playable copy is rebuilt from what is readable:
     scene clips in sharedassets67): Cut01's shot 6-2 (the train carried on for 2.3 s); Cut02's
     camera (the rhino beetle on the train: it started the boss and the boulders, without it the
     cut ended at once; it rides the last wagon, where the boulders' paths end at their attack,
-    and turns from the beetle to the three boulders' centre from 10.3 to 12 s, at most 62° up:
-    they fall almost straight down, their rings off screen when it looked elsewhere; like every rebuilt camera clip it holds the battle cameras' 40° field of
+    the beetle held where the video has it, the boulders at 10-12 s, forward into the tunnel
+    from 27 s; like every rebuilt camera clip it holds the battle cameras' 40° field of
     view: without it the camera kept Cut01's second shot's 7.6° zoom when the opening was skipped,
     the beetle filling the screen); Cut03-2's punch QTE (`S3_C03-2_QTE01`, success and failure branches
     with their `_QTEHurt`); Cut05's first clip (sharedassets126:8, 3 s: the stag beetle's
@@ -9313,13 +9313,31 @@ is not on the image. The playable copy is rebuilt from what is readable:
     hands over to `cam3_05_battle` and the boss's battle path. An earlier patch pointed the
     CutInfo straight at `cam3_05_battle`: the switch to the battle path found the boss's path
     disabled and the boss stayed away for the whole tunnel); Cut07 whole
-    (the double boss flight, 32 s: the train on from s3_c06 at 25 m/s along the readable
-    track, level71's `stage3_tast_rail_01` traced to its centre line (the spiral climbs 13 to
-    51 m; a guessed circle had the train, so the beetles around it, in the cliffs and the steel
-    trestles), the beetles 4 to 12 m over the rails (the camera at 4.2 m) and their keys' distances 1.6 times, the stag beetle's weak points `cut07_Atk01/02/04/06` and the rhino beetle's 03/05/07
-    with their attacks, the camera on the car turning to the attacker); Cut08's first shot;
-    Cut09's first clip (5.47 s, where `Trigger_Camera3_09_battle` sets the beetles' paths when
-    `cam3_09_battle_1` starts). Headless auto-aim: the stage plays to the end.
+    (the double boss flight, 31 s, after the second cabinet video 24:27-24:58: the train on from
+    s3_c06 along the readable track, level71's `stage3_tast_rail_01` traced to its centre line;
+    each beetle's path is computed from its place and size on the video's picture. A beetle's
+    body is not at its path's point but over it, 2.6 m for the stag beetle and 6-7.5 m for the
+    rhino beetle: aimed at the point, the camera had the boss off the top of the picture), the
+    stag beetle's weak points `cut07_Atk01/02/04/06` and the rhino beetle's 03/05/07 with their
+    attacks; Cut08's first shot (the rhino beetle against the rock face, which breaks:
+    `/Stage3_Cut8_04`); Cut09's first clip (5.47 s, where `Trigger_Camera3_09_battle` sets the
+    lift and the beetles' paths when `cam3_09_battle_1` starts: it starts the lift,
+    `/Cut09/Trigger_Enable_Elevator`, which was missing, and the camera rides it: the platform,
+    up the shaft, then round to the next clip's first view, where the beetle comes). The tree
+    b_435 (47 renderers, grey sheets) has leaves and bark again: a `tex:<file>/<path
+    id>/<u0>,<v0>,<u1>,<v1>[/t]` region of a `uv:` row copies a part of a readable texture with
+    its alpha (`/t`: turned). The game stands still at a cut's start once the player's energy
+    is out, until START (`GamePlayStage.LockPause`): not a camera fault. Cut07's paths
+    are also kept clear of the cliffs (checked against level71's triangles: line of sight from
+    the camera and 4-5 m around the bodies; the video's places alone had them in the rock five
+    times). Cut03-2's punches: one a press of the action button (the payload's `DetectAction`
+    for `DUALCAMERA_HAND_SLAP`; counted on every frame held, one tap filled the meter), each
+    shown by the bat's hurt move, burst, shake and sound through `PunchController.m_addCount`:
+    the game plays them only for its older motion sensor's count. The tunnel (Scene03: white
+    ambient light, 78 lamps, no lightmap) is dimmed by the payload (`tunnel_light`, known by the
+    scene's fog values and the camera's clip): a little for the punches; for the flock (Cut04)
+    much more, with the lamps and the train's headlight (it lights nearly all there), each burst
+    of shots flashing them back up; Cut05, outside with the same settings, has its own light. Headless auto-aim: the stage plays to the end.
   - *Stage 5's 300X boss* (cuts 09, 13, 15, 16): its mesh (sharedassets101:34) was lost, the
     boss invisible (its weak points alone on the picture). The boss has three copies of one rig
     and mesh, 100X, 150X and 300X: the same vertices, the bind poses 1.5 and 3 times the

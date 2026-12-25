@@ -2638,7 +2638,7 @@ public static partial class MonsterEyeRebuild
         if (standIn.StartsWith("bus:"))
             return BusTexture(folder, standIn.Substring(4), name);
         if (standIn.StartsWith("uv:"))
-            return UvTexture(name, standIn.Substring(3));
+            return UvTexture(folder, name, standIn.Substring(3));
         if (standIn.StartsWith("leaves:"))
             return LeavesTexture(name, standIn.Substring(7));
         if (standIn.StartsWith("color:"))
@@ -2831,9 +2831,10 @@ public static partial class MonsterEyeRebuild
     /// Patterns: `RRGGBB` (plain), `noise:A/B/<cells per UV unit>` (stone, wood: a smooth mix of
     /// two colours), `grass:A/B/<cells>` (the smooth mix speckled pixel by pixel: blades and
     /// leaves seen from above), `checker:A/B/<cells>` (a check of two colours, squares of
-    /// 1/<cells> UV), `stripes:A/B/<cells>` (diagonal bands). The lost prop atlas of the
+    /// 1/<cells> UV), `stripes:A/B/<cells>` (diagonal bands), `tex:<file>/<path id>/<u0>,<v0>,<u1>,<v1>[/t]`
+    /// (that part of a readable texture, its alpha too; t: u and v swapped). The lost prop atlas of the
     /// cafe chairs, tables, red-checkered parasols, planters and kiosk (sharedassets27:47).
-    static byte[] UvTexture(string name, string spec)
+    static byte[] UvTexture(string folder, string name, string spec)
     {
         var parts = spec.Split(';');
         var head = parts[0].Split(':');
@@ -2855,6 +2856,25 @@ public static partial class MonsterEyeRebuild
             double v1 = double.Parse(rect[3], inv), radius = rect.Length > 4 ? double.Parse(rect[4].Substring(1), inv) : 0;
             var pattern = region.Substring(eq + 1).Split(':');
             var args = pattern.Length > 1 ? pattern[1].Split('/') : new[] { pattern[0] };
+            if (pattern[0] == "tex")
+            {
+                int tw, th;
+                var from = DecodeTexture(folder, args[0], long.Parse(args[1]), out tw, out th);
+                var part = args[2].Split(',').Select(q => double.Parse(q, inv)).ToArray();
+                for (int y = (int)Math.Floor(v0 * size); y < Math.Min(size, Math.Ceiling(v1 * size)); y++)
+                    for (int x = (int)Math.Floor(u0 * size); x < Math.Min(size, Math.Ceiling(u1 * size)); x++)
+                    {
+                        double s = ((x + 0.5) / size - u0) / (u1 - u0), t = ((y + 0.5) / size - v0) / (v1 - v0);
+                        if (args.Length > 3)
+                        {
+                            double swap = s; s = t; t = swap;
+                        }
+                        int tx = Math.Max(0, Math.Min(tw - 1, (int)((part[0] + (part[2] - part[0]) * s) * tw)));
+                        int ty = Math.Max(0, Math.Min(th - 1, (int)((part[1] + (part[3] - part[1]) * t) * th)));
+                        Array.Copy(from, (ty * tw + tx) * 4, pixels, (y * size + x) * 4, 4);
+                    }
+                continue;
+            }
             var a = Rgb(args[0]);
             var b = args.Length > 1 ? Rgb(args[1]) : a;
             double cells = args.Length > 2 ? double.Parse(args[2], inv) : 1;

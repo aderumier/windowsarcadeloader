@@ -207,6 +207,7 @@ extern "system" fn acquire_coin_states(p1: *mut Bool, p2: *mut Bool) -> Bool {
     });
     crate::monstereye_hud::update();
     free_play();
+    tunnel_light();
     if std::env::var("WAL_MONSTEREYE_DEBUG").is_ok_and(|v| v.trim() == "1") {
         scene_probe();
     }
@@ -1513,6 +1514,21 @@ fn scene_probe() {
             }
             log!("monstereye probe: main camera components: {stage}");
         }
+        let (time, clock) = (m.class(ue, "UnityEngine", "Time"), |o: P| if o.is_null() { -1.0 } else { unsafe { *o.cast::<u8>().add(8).cast::<f32>() } });
+        let render = m.class(ue, "UnityEngine", "RenderSettings");
+        let ambient = call(render, "get_ambientLight", std::ptr::null_mut());
+        let ambient = if ambient.is_null() { [0.0; 4] } else { unsafe { *ambient.cast::<u8>().add(8).cast::<[f32; 4]>() } };
+        log!(
+            "monstereye probe: ambient {ambient:.2?}, fog density {:.3} from {:.2}",
+            clock(call(render, "get_fogDensity", std::ptr::null_mut())),
+            clock(call(render, "get_fogStartDistance", std::ptr::null_mut()))
+        );
+        log!(
+            "monstereye probe: time {:.2}, scale {:.3}, frame {:.3} s",
+            clock(call(time, "get_time", std::ptr::null_mut())),
+            clock(call(time, "get_timeScale", std::ptr::null_mut())),
+            clock(call(time, "get_deltaTime", std::ptr::null_mut()))
+        );
         log!(
             "monstereye probe: Camera.main '{}', {active} active hitframe groups, {grid}",
             if main.is_null() { "none".into() } else { text(call(obj, "get_name", main)) }
@@ -1622,12 +1638,218 @@ fn scene_probe() {
 
 // --- motionlib: the cabinet's dual (depth + infrared) camera, read for the body-motion QTEs
 // (hands up, head left/right, swim, slap). No camera: both report fine, and a motion is the
-// player's action button held (DetectAction(player, mode)).
+// player's action button held (DetectAction(player, mode)); a slap, one a press.
+
+/// `QTEInputType.DUALCAMERA_HAND_SLAP`: the punches of Stage 3's two bats.
+const HAND_SLAP: i32 = 0x16;
 
 extern "system" fn detect_action(player: i32, mode: i32) -> Bool {
+    static WAS: [AtomicBool; PLAYERS] = [const { AtomicBool::new(false) }; PLAYERS];
     let p = usize::try_from(player).unwrap_or(0).min(PLAYERS - 1);
-    let _ = mode;
-    held(p, Native::Action) as Bool
+    let on = held(p, Native::Action);
+    let pressed = on && !WAS[p].swap(on, Ordering::Relaxed);
+    WAS[p].store(on, Ordering::Relaxed);
+    if mode != HAND_SLAP {
+        return on as Bool;
+    }
+    // a punch a press (a tenth of a second held filled the whole meter), shown on the bat
+    if pressed {
+        punch(p as i32);
+    }
+    pressed as Bool
+}
+
+/// A punch landed: the bat's hurt move, the hit's burst, shake and sound
+/// (`PunchController.OnXtionAddCount`). The game only plays them for its older motion sensor's
+/// count (`XtionManager`), which never comes with the dual camera; `m_addCount` asks for one.
+fn punch(player: i32) {
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let ue = m.image("UnityEngine");
+    let class = m.class(m.image("Assembly-CSharp"), "", "PunchController");
+    if class.is_null() {
+        return;
+    }
+    let enabled = m.method(m.class(ue, "UnityEngine", "Behaviour"), "get_enabled", 0);
+    let at = |name: &str| m.offset(m.field(class, name));
+    let (id, add, particles) = (at("m_playerId"), at("m_addCount"), at("m_particleSystem"));
+    for o in objects_of(m, class) {
+        let on = m.invoke(enabled, o, &mut []).is_some_and(|b| !b.is_null() && unsafe { *b.cast::<u8>().add(wal_payload_common::mono::BOXED) } != 0);
+        let o = o.cast::<u8>();
+        // (started: its burst found; the models' second, empty PunchController left alone)
+        if on && unsafe { *o.add(id).cast::<i32>() == player && !(*o.add(particles).cast::<*const u8>()).is_null() } {
+            unsafe { *o.add(add) = 1 };
+        }
+    }
+}
+
+/// A managed string's text (empty for null).
+fn managed_text(s: *mut std::ffi::c_void) -> String {
+    if s.is_null() {
+        return String::new();
+    }
+    let s = s.cast::<u8>();
+    unsafe { String::from_utf16_lossy(std::slice::from_raw_parts(s.add(12).cast::<u16>(), (*s.add(8).cast::<i32>()).max(0) as usize)) }
+}
+
+/// Every active object of the component `class`.
+fn objects_of(m: &wal_payload_common::mono::Mono, class: *mut std::ffi::c_void) -> Vec<*mut std::ffi::c_void> {
+    let object = m.class(m.image("UnityEngine"), "UnityEngine", "Object");
+    let mut args = [m.type_object(class)];
+    let all = m.invoke(m.method(object, "FindObjectsOfType", 1), std::ptr::null_mut(), &mut args).unwrap_or(std::ptr::null_mut());
+    if all.is_null() {
+        return Vec::new();
+    }
+    let n = unsafe { *all.cast::<u8>().add(12).cast::<u32>() } as usize;
+    (0..n).map(|i| unsafe { *all.cast::<u8>().add(16).cast::<*mut std::ffi::c_void>().add(i) }).filter(|o| !o.is_null()).collect()
+}
+
+/// Stage 3's tunnel (the bats): nearly black on the cabinet, lit by the shots. Its scene has a
+/// white ambient light, 78 lamps and no lightmap to darken it. Dimmed for the two bats' punches
+/// (Cut03-2); for the flock (Cut04) darker, the lamps too, each burst of shots flashing it warm.
+/// Known by its fog (only Scene03's settings have these values) and the camera's clip; back to
+/// the scene's own light after them (Cut05 fights outside with the same settings).
+fn tunnel_light() {
+    const FOG: (f32, f32) = (0.015, 72.67);
+    const PUNCHES: [f32; 3] = [0.50, 0.52, 0.58];
+    const FLOCK: [f32; 3] = [0.20, 0.22, 0.28];
+    const FLASH: [f32; 3] = [1.30, 0.95, 0.52];
+    const LAMPS: f32 = 0.3;
+    /// The train's headlight in Cut04 (it lights nearly all there): its share between the
+    /// shots, and what a shot adds.
+    const HEAD: (f32, f32) = (0.40, 0.85);
+    /// Between two flashes of a held trigger, and a flash's fading time (s).
+    const EVERY: f32 = 0.2;
+    const FADE: f32 = 0.055;
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum Cut {
+        Other,
+        Punches,
+        Flock,
+    }
+    struct Light {
+        checked: std::time::Instant,
+        cut: Cut,
+        flash: f32,
+        flashed: std::time::Instant,
+        frame: std::time::Instant,
+        /// The scene's lamps by instance: their own intensity.
+        lamps: std::collections::HashMap<i32, f32>,
+        /// The headlight (pinned) and its own intensity.
+        head: Option<(usize, f32)>,
+    }
+    static LIGHT: Mutex<Option<Light>> = Mutex::new(None);
+    let Some(m) = wal_payload_common::mono::mono() else { return };
+    let ue = m.image("UnityEngine");
+    let render = m.class(ue, "UnityEngine", "RenderSettings");
+    let null = std::ptr::null_mut();
+    let float = |method, this| {
+        let v = m.invoke(method, this, &mut []).unwrap_or(null);
+        if v.is_null() { 0.0 } else { unsafe { *v.cast::<u8>().add(wal_payload_common::mono::BOXED).cast::<f32>() } }
+    };
+    let ambient = |mut color: [f32; 4]| m.invoke(m.method(render, "set_ambientLight", 1), null, &mut [color.as_mut_ptr().cast()]);
+    let now = std::time::Instant::now();
+    let mut guard = LIGHT.lock().unwrap();
+    let light = guard.get_or_insert_with(|| Light {
+        checked: now - Duration::from_secs(1),
+        cut: Cut::Other,
+        flash: 0.0,
+        flashed: now - Duration::from_secs(1),
+        frame: now,
+        lamps: Default::default(),
+        head: None,
+    });
+    if now - light.checked >= Duration::from_millis(50) {
+        light.checked = now;
+        let tunnel = (float(m.method(render, "get_fogDensity", 0), null) - FOG.0).abs() < 1e-4
+            && (float(m.method(render, "get_fogStartDistance", 0), null) - FOG.1).abs() < 0.05;
+        // the clip the camera plays (a cut's objects are there before it starts)
+        let camera = m.invoke(m.method(m.class(ue, "UnityEngine", "Camera"), "get_main", 0), null, &mut []).unwrap_or(null);
+        let animation = if camera.is_null() || !tunnel {
+            null
+        } else {
+            m.invoke(m.method(m.class(ue, "UnityEngine", "Component"), "get_animation", 0), camera, &mut []).unwrap_or(null)
+        };
+        let is_playing = m.method(m.class(ue, "UnityEngine", "Animation"), "IsPlaying", 1);
+        let plays = |clips: &[&str]| {
+            !animation.is_null()
+                && clips.iter().any(|clip| {
+                    m.invoke(is_playing, animation, &mut [m.string(clip)])
+                        .is_some_and(|b| !b.is_null() && unsafe { *b.cast::<u8>().add(wal_payload_common::mono::BOXED) } != 0)
+                })
+        };
+        let cut = if !tunnel || plays(&["cam3_05-0_cutscene", "cam3_05_battle", "cam3_05_battleClone"]) {
+            Cut::Other
+        } else if plays(&["cam3_04_battle"]) {
+            Cut::Flock
+        } else if plays(&["cam3_03-1_cutscene", "cam3_03-2_cutscene", "cam3_03-2_qte", "cam3_03-2s_qte", "cam3_03-2f_qte"]) {
+            Cut::Punches
+        } else {
+            light.cut
+        };
+        if cut != light.cut {
+            if let Some((o, own)) = light.head.take() {
+                set_light(m, o as *mut _, own);
+            }
+            log!("monstereye: tunnel light {:?} -> {cut:?}", light.cut);
+            let (lamp, component) = (m.class(ue, "UnityEngine", "Light"), m.class(ue, "UnityEngine", "Object"));
+            let mut n = 0;
+            let transform = m.class(ue, "UnityEngine", "Transform");
+            for o in if tunnel { objects_of(m, lamp) } else { Vec::new() } {
+                let at = m.invoke(m.method(m.class(ue, "UnityEngine", "Component"), "get_transform", 0), o, &mut []).unwrap_or(null);
+                let root = if at.is_null() { null } else { m.invoke(m.method(transform, "get_root", 0), at, &mut []).unwrap_or(null) };
+                let name = if root.is_null() { null } else { m.invoke(m.method(component, "get_name", 0), root, &mut []).unwrap_or(null) };
+                match managed_text(name).as_str() {
+                    "Scene03" => {}
+                    "Stage3" if cut == Cut::Flock => {
+                        light.head = Some((m.pin(o) as usize, float(m.method(lamp, "get_intensity", 0), o)));
+                        continue;
+                    }
+                    _ => continue,
+                }
+                let id = m.invoke(m.method(component, "GetInstanceID", 0), o, &mut []).unwrap_or(null);
+                if id.is_null() {
+                    continue;
+                }
+                let id = unsafe { *id.cast::<u8>().add(wal_payload_common::mono::BOXED).cast::<i32>() };
+                let own = *light.lamps.entry(id).or_insert_with(|| float(m.method(lamp, "get_intensity", 0), o));
+                set_light(m, o, if cut == Cut::Flock { own * LAMPS } else { own });
+                n += 1;
+            }
+            log!("monstereye: tunnel light: {n} lamps, headlight {:?}", light.head.map(|h| h.1));
+            if tunnel && cut == Cut::Other {
+                ambient([1.0; 4]);
+            }
+            if !tunnel {
+                light.lamps.clear();
+            }
+            light.cut = cut;
+        }
+        if cut == Cut::Flock && (now - light.flashed).as_secs_f32() >= EVERY {
+            let class = m.class(m.image("Assembly-CSharp"), "", "WeaponController");
+            let shooting = m.offset(m.field(class, "m_isShotting"));
+            if objects_of(m, class).iter().any(|o| unsafe { *o.cast::<u8>().add(shooting) } != 0) {
+                (light.flash, light.flashed) = (1.0, now);
+            }
+        }
+    }
+    let gone = (now - light.frame).as_secs_f32();
+    light.frame = now;
+    let dim = match light.cut {
+        Cut::Other => return,
+        Cut::Punches => PUNCHES,
+        Cut::Flock => FLOCK,
+    };
+    light.flash *= (-gone / FADE).exp();
+    let k = light.flash;
+    ambient([dim[0] + FLASH[0] * k, dim[1] + FLASH[1] * k, dim[2] + FLASH[2] * k, 1.0]);
+    if let Some((o, own)) = light.head {
+        set_light(m, o as *mut _, own * (HEAD.0 + HEAD.1 * k));
+    }
+}
+
+fn set_light(m: &wal_payload_common::mono::Mono, light: *mut std::ffi::c_void, mut intensity: f32) {
+    let class = m.class(m.image("UnityEngine"), "UnityEngine", "Light");
+    m.invoke(m.method(class, "set_intensity", 1), light, &mut [(&mut intensity as *mut f32).cast()]);
 }
 
 extern "system" fn depth_threshold() -> i32 {
