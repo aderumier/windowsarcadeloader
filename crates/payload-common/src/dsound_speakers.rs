@@ -6,9 +6,15 @@
 //! loaded and its attract mode never came. `IDirectSound(8)::GetSpeakerConfig` answers
 //! `DSSPEAKER_STEREO` (geometry wide): the vtable of the game's DirectSound objects is patched at
 //! their creation.
+//!
+//! The primary buffer's volume is, on Windows (Vista and later), the game's own level in the
+//! volume mixer (its audio session's): a game setting it to full at its start (King of Fighters
+//! Maximum Impact Regulation A, issue #15) put the user's level, and `WAL_VOLUME`'s, back to
+//! 100 %. Full volume asked by a game that never lowered it is left out; a game lowering it
+//! (a fade, its own volume setting) has it applied as before from then on.
 
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use windows_sys::core::GUID;
 use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
@@ -103,8 +109,59 @@ unsafe extern "system" fn create_buffer(this: P, desc: *const u32, out: *mut P, 
     let hr = unsafe { orig(this, desc, out, outer) };
     // DSBUFFERDESC { dwSize, dwFlags, dwBufferBytes, dwReserved, lpwfxFormat }
     let (flags, bytes) = if desc.is_null() { (0, 0) } else { unsafe { (*desc.add(1), *desc.add(2)) } };
-    log!("dsound: CreateSoundBuffer flags {flags:#x} bytes {bytes} -> {hr:#x}");
+    if trace() {
+        log!("dsound: CreateSoundBuffer flags {flags:#x} bytes {bytes} -> {hr:#x}");
+    }
+    if hr >= 0 && flags & DSBCAPS_PRIMARYBUFFER != 0 && !out.is_null() && !unsafe { *out }.is_null() {
+        // the primary buffer's vtable is its own (the secondary buffers have another one)
+        unsafe {
+            let vtable = *(*out as *const *mut usize);
+            swap(vtable, GET_VOLUME, get_primary_volume as *const () as usize, &ORIG_GET_VOLUME);
+            swap(vtable, SET_VOLUME, set_primary_volume as *const () as usize, &ORIG_SET_VOLUME);
+        }
+    }
     hr
+}
+
+const DSBCAPS_PRIMARYBUFFER: u32 = 0x1;
+/// `IDirectSoundBuffer::GetVolume` / `SetVolume`.
+const GET_VOLUME: usize = 6;
+const SET_VOLUME: usize = 15;
+/// `DSBVOLUME_MAX`: full volume (hundredths of a decibel below it).
+const FULL_VOLUME: i32 = 0;
+
+static ORIG_GET_VOLUME: AtomicUsize = AtomicUsize::new(0);
+static ORIG_SET_VOLUME: AtomicUsize = AtomicUsize::new(0);
+/// The game's full volume was left out: it reads it back.
+static FULL_KEPT: AtomicBool = AtomicBool::new(false);
+/// The game lowered its primary buffer's volume once: it handles it, all its changes applied.
+static LOWERED: AtomicBool = AtomicBool::new(false);
+
+unsafe extern "system" fn set_primary_volume(this: P, volume: i32) -> i32 {
+    if volume == FULL_VOLUME && !LOWERED.load(Ordering::Relaxed) {
+        if !FULL_KEPT.swap(true, Ordering::Relaxed) {
+            log!("dsound: the game's full volume left out: its level in Windows' volume mixer kept");
+        }
+        return 0;
+    }
+    let orig: unsafe extern "system" fn(P, i32) -> i32 = unsafe { std::mem::transmute(ORIG_SET_VOLUME.load(Ordering::Relaxed)) };
+    let hr = unsafe { orig(this, volume) };
+    if hr >= 0 {
+        FULL_KEPT.store(false, Ordering::Relaxed);
+        if !LOWERED.swap(true, Ordering::Relaxed) {
+            log!("dsound: the game sets its primary buffer's volume ({volume}): its changes applied to its level in Windows' volume mixer");
+        }
+    }
+    hr
+}
+
+unsafe extern "system" fn get_primary_volume(this: P, volume: *mut i32) -> i32 {
+    if FULL_KEPT.load(Ordering::Relaxed) && !volume.is_null() {
+        unsafe { *volume = FULL_VOLUME };
+        return 0;
+    }
+    let orig: unsafe extern "system" fn(P, *mut i32) -> i32 = unsafe { std::mem::transmute(ORIG_GET_VOLUME.load(Ordering::Relaxed)) };
+    unsafe { orig(this, volume) }
 }
 
 unsafe extern "system" fn get_caps(this: P, caps: *mut u32) -> i32 {
@@ -129,11 +186,18 @@ unsafe fn patch(ds: P) {
     if ds.is_null() {
         return;
     }
+    // IDirectSound: CreateSoundBuffer 3, GetCaps 4, SetCooperativeLevel 6
+    unsafe {
+        let vtable = *(ds as *const *mut usize);
+        let known = ORIG_CREATE_BUFFER.load(Ordering::Relaxed);
+        // not over a hook made since on top of this one (ds3d.rs, a game's own)
+        if known == 0 || *vtable.add(3) == known {
+            swap(vtable, 3, create_buffer as *const () as usize, &ORIG_CREATE_BUFFER);
+        }
+    }
     if trace() {
         unsafe {
             let vtable = *(ds as *const *mut usize);
-            // IDirectSound: CreateSoundBuffer 3, GetCaps 4, SetCooperativeLevel 6
-            swap(vtable, 3, create_buffer as *const () as usize, &ORIG_CREATE_BUFFER);
             swap(vtable, 4, get_caps as *const () as usize, &ORIG_GET_CAPS);
             swap(vtable, 6, set_level as *const () as usize, &ORIG_SET_LEVEL);
         }
@@ -192,5 +256,58 @@ mod pin_tests {
     fn loaded_module_pinned() {
         assert!(super::pin_module("version.dll"));
         assert!(!super::pin_module("no-such-module-wal.dll"));
+    }
+}
+
+#[cfg(test)]
+mod primary_volume_tests {
+    use super::*;
+    use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetDesktopWindow;
+
+    /// The process's level in the volume mixer through a game's primary buffer calls (silent;
+    /// passed over without a sound card).
+    #[test]
+    fn full_volume_leaves_the_mixer_level() {
+        if crate::volume::set_session_level(0.3).is_err() {
+            return;
+        }
+        let near = |x: f32| (crate::volume::session_level().unwrap() - x).abs() < 0.01;
+        unsafe {
+            let dsound = LoadLibraryW(windows_sys::w!("dsound.dll"));
+            let create: CreateFn = std::mem::transmute(GetProcAddress(dsound, c"DirectSoundCreate8".as_ptr().cast()).unwrap());
+            let mut ds: P = std::ptr::null_mut();
+            if create(std::ptr::null(), &mut ds, std::ptr::null_mut()) < 0 {
+                return;
+            }
+            patch(ds);
+            let method = |object: P, index: usize| *(*(object as *const *const usize)).add(index);
+            let level: unsafe extern "system" fn(P, P, u32) -> i32 = std::mem::transmute(method(ds, 6));
+            assert!(level(ds, GetDesktopWindow(), 2) >= 0);
+            // the game's: primary, pan and volume controls
+            let mut desc = [0u32; 10];
+            desc[0] = 32 + size_of::<P>() as u32;
+            desc[1] = 0xc1;
+            let make: unsafe extern "system" fn(P, *const u32, *mut P, P) -> i32 = std::mem::transmute(method(ds, 3));
+            let mut primary: P = std::ptr::null_mut();
+            assert!(make(ds, desc.as_ptr(), &mut primary, std::ptr::null_mut()) >= 0);
+            let set: unsafe extern "system" fn(P, i32) -> i32 = std::mem::transmute(method(primary, SET_VOLUME));
+            let get: unsafe extern "system" fn(P, *mut i32) -> i32 = std::mem::transmute(method(primary, GET_VOLUME));
+            assert_eq!(set(primary, 0), 0);
+            assert!(near(0.3), "level {:?} after full volume", crate::volume::session_level());
+            let mut volume = 1;
+            assert_eq!(get(primary, &mut volume), 0);
+            assert_eq!(volume, 0);
+            // a game lowering it: applied, and full again after
+            assert!(set(primary, -1000) >= 0);
+            assert!(get(primary, &mut volume) >= 0);
+            assert!((volume + 1000).abs() <= 20, "{volume}");
+            if !crate::registry::under_wine() {
+                assert!(near(0.316), "level {:?} after -10 dB", crate::volume::session_level());
+                assert!(set(primary, 0) >= 0);
+                assert!(near(1.0));
+            }
+        }
+        let _ = crate::volume::set_session_level(1.0);
     }
 }

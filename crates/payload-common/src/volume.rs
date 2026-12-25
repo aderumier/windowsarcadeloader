@@ -118,10 +118,25 @@ fn game_level() -> Option<f32> {
 
 /// The session's volume: the user's level times the game's.
 fn apply() -> Result<(), String> {
+    set_session_level(user_level() * game_level().unwrap_or(1.0))
+}
+
+/// The session's level now (the game's in Windows' volume mixer).
+#[cfg(test)]
+pub(crate) fn session_level() -> Result<f32, String> {
+    let volume = session()?;
+    // ISimpleAudioVolume::GetMasterVolume
+    let get_master: unsafe extern "system" fn(P, *mut f32) -> i32 = unsafe { std::mem::transmute(method(volume, 4)) };
+    let mut level = 0.0;
+    check(unsafe { get_master(volume, &mut level) }, "GetMasterVolume")?;
+    Ok(level)
+}
+
+pub(crate) fn set_session_level(level: f32) -> Result<(), String> {
     let volume = session()?;
     // ISimpleAudioVolume::SetMasterVolume
     let set_master: unsafe extern "system" fn(P, f32, *const Guid) -> i32 = unsafe { std::mem::transmute(method(volume, 3)) };
-    check(unsafe { set_master(volume, user_level() * game_level().unwrap_or(1.0), std::ptr::null()) }, "SetMasterVolume")
+    check(unsafe { set_master(volume, level, std::ptr::null()) }, "SetMasterVolume")
 }
 
 /// The game's general volume (`what`: the call) given to its session.
