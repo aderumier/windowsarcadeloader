@@ -41,6 +41,9 @@ copied between the projects (this one is GPL-3.0, the Linux loader CC BY-NC-SA 4
      Batocera's generator, `-g`), with `TCP_PORT`, `TCP_MAP` and
      the profile's `env` (not the launcher's `WAL_*` options: they fill the ini), in gamescope
      when the profile asks, in its own process group;
+   * a game with its own `command` (the FreeBSD games' runner) can name another one for Windows,
+     `windows_command` (`[]`: the Linux loader, whose Windows build runs the FreeBSD games itself
+     and hands the 64-bit ones to `linuxloader64.exe` beside it);
    * `--dry-run` prints the environment, the configuration and the command.
 3. **Outputs**: the Linux loader's force feedback arrives as `FFB_CONSTANT` / `FFB_SPRING` /
    `FFB_DAMPER` / `FFB_VIBRATION` (`Output`), lamps and recoil as `Named` (MAME names): the

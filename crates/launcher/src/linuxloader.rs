@@ -75,6 +75,15 @@ pub fn ini_text(
     Ok(out)
 }
 
+/// The game's own command on this machine (`[]`: the Linux loader): on Windows,
+/// `windows_command` when set.
+fn platform_command(config: &crate::config::LinuxLoaderConfig, windows: bool) -> &[String] {
+    match &config.windows_command {
+        Some(command) if windows => command,
+        _ => &config.command,
+    }
+}
+
 /// The configuration's sections for this machine: on Windows, `windows_ini` over `ini`.
 fn platform_ini(config: &crate::config::LinuxLoaderConfig, windows: bool) -> BTreeMap<String, BTreeMap<String, Value>> {
     let mut ini = config.ini.clone();
@@ -151,7 +160,8 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
     }
     let exe_dir = exe.parent().context("executable without directory")?;
     let bin = bin_path(profile);
-    let own_command = !profile.linuxloader.command.is_empty();
+    let command = platform_command(&profile.linuxloader, cfg!(windows));
+    let own_command = !command.is_empty();
     if !own_command && !bin.is_file() && !opts.dry_run {
         bail!("Linux loader not found: {} (linuxloader.bin)", bin.display());
     }
@@ -221,7 +231,7 @@ pub fn run(profile: &Profile, opts: &RunOptions, script: Option<crate::script::S
                 &profile.env,
             )
         };
-        let argv: Vec<String> = profile.linuxloader.command.iter().map(|a| place(a)).collect();
+        let argv: Vec<String> = command.iter().map(|a| place(a)).collect();
         let mut cmd = Command::new(&argv[0]);
         cmd.args(&argv[1..]).args(profile.args.iter().map(|a| screen_placeholders(a, screen, &profile.env)));
         let dir = &profile.linuxloader.command_dir;
@@ -332,7 +342,8 @@ mod tests {
             bin: "linuxloader/linuxloader".into(),
             run_dir: "run".into(),
             args: vec![],
-            command: vec![],
+            command: vec!["runner".into()],
+            windows_command: Some(vec![]),
             command_dir: String::new(),
             ini: yaml("Display: {WIDTH: '{screen_width}', FULLSCREEN: 0, HIDE_CURSOR: 1}"),
             windows_ini: yaml("Display: {WIDTH: null, FULLSCREEN: 1}"),
@@ -344,6 +355,9 @@ mod tests {
         let text = |w| ini_text(&platform_ini(&config, w), &BTreeMap::new(), &|v| v.replace("{screen_width}", "1366")).unwrap();
         assert!(text(false).contains("FULLSCREEN = 0\nHIDE_CURSOR = 1\nWIDTH = 1366\n"));
         assert!(text(true).contains("[Display]\nFULLSCREEN = 1\nHIDE_CURSOR = 1\n") && !text(true).contains("WIDTH"));
+        // its own command, the Linux loader on Windows
+        assert_eq!(platform_command(&config, false), ["runner"]);
+        assert!(platform_command(&config, true).is_empty());
     }
 
     use super::*;

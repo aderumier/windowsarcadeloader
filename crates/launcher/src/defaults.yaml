@@ -276,6 +276,8 @@ linuxloader:
   # placeholders; empty: the ELF's folder). Its TCP input as the Linux loader's (TCP_PORT,
   # TCP_MAP). []: the Linux loader.
   command: []
+  # Windows only, in command's place (null: command; []: the Linux loader).
+  windows_command: null
   command_dir: ""
   # Folders first on its LD_LIBRARY_PATH, in order ({game}: the ELF's folder, {dump}: the
   # dump root, {loader}: the Linux loader's folder; relative: from the root; missing ones left

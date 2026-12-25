@@ -14,6 +14,8 @@ env:
 linuxloader:
   # a FreeBSD game: the Linux loader's FreeBSD runner starts it from its folder
   command: ["{loader}/linuxloader_freebsd", "./tr"]
+  # (Windows: the Linux loader itself runs it)
+  windows_command: []
   command_dir: "{game}"
   library_path_first: ["{game}/lib"]
   ini:
@@ -21,10 +23,17 @@ linuxloader:
       # its own shape kept (black bars on a wide screen)
       KEEP_ASPECT_RATIO: 1
 
+input:
+  # the left stick is the cabinet's trackball: a little leans, a full push turns, jumps, slides
+  stick_as_dpad: false
+
+# (the game reads the virtual stick itself: no native_map)
 controls:
-  b1: Button 1
-  b2: Button 2
-  b3: Button 3
-  b4: Button 4
-  b5: Button 5
-  b6: Button 6
+  lx: Trackball (left / right)
+  ly: Trackball (up / down)
+  up: Up
+  down: Down
+  left: Left
+  right: Right
+  b1: Up (jump)
+  b5: Down (slide)

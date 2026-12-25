@@ -201,6 +201,9 @@ pub struct LinuxLoaderConfig {
     /// instead, `{game}` the ELF's folder, `{dump}` the dump root, `{exe}` the ELF, `{loader}`
     /// the Linux loader's folder, `{library_path}` the library path. []: the Linux loader.
     pub command: Vec<String>,
+    /// On Windows, `command`'s place when set (`[]`: the Linux loader, whose Windows build runs
+    /// the FreeBSD games itself).
+    pub windows_command: Option<Vec<String>>,
     /// That command's folder (the same placeholders); empty: the ELF's.
     pub command_dir: String,
     /// Its configuration file's sections, `KEY: value` (scalars), `{VAR}` from `env`; a `null`
