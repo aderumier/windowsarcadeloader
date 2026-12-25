@@ -13,8 +13,8 @@
 //!   overlay's destination rectangle in the back buffer's coordinates (the game's display mode,
 //!   not changed): the payload's own scaling then puts it on the screen. Under Wine the game
 //!   presents all along its movie;
-//! * when the game presents nothing (on Windows' d3d8 it does not while its movie plays), at
-//!   each `Flip`, by GDI into a borderless topmost window of ours over the game's window (its
+//! * when the game has presented nothing for a second ([`WINDOW_AFTER_MS`]), at each `Flip`, by
+//!   GDI into a borderless topmost window of ours over the game's window (its
 //!   mode's picture fitted in it, black around): drawn into the game's own window, the frames
 //!   lost to its Direct3D swap chain in Windows' composition (a frame now and then).
 
@@ -228,9 +228,7 @@ unsafe extern "system" fn s_flip(this: P, _target: P, _flags: u32) -> i32 {
             shown.fresh = true;
         }
         drop(c);
-        if presenting() {
-            hide_popup();
-        } else {
+        if window_needed() {
             paint();
         }
     }
@@ -359,14 +357,17 @@ unsafe extern "system" fn s_update_overlay(this: P, src: *const [i32; 4], _dst_s
     }
     let dst = if dst.is_null() { shown.as_ref().map_or([0, 0, w as i32, h as i32], |s| s.dst) } else { unsafe { *dst } };
     if VISIBLE.swap(chain, Ordering::Relaxed) != chain {
+        SHOWN_AT.store(now_ms(), Ordering::Relaxed);
         log!("ddraw overlay: shown {}x{} at ({},{})-({},{})", w, h, dst[0], dst[1], dst[2], dst[3]);
     }
     let frame = c.buffer(0).clone();
     *shown = Some(Shown { frame, width: w, height: h, pitch, src, dst, fresh: true });
     drop(shown);
     drop(c);
-    if !presenting() {
-        paint();
+    // the game's window kept screen-sized (the game sets it to its mode's size for the movie)
+    let game = crate::screenshot::device_window();
+    if game != 0 {
+        crate::window::keep_forced_size(game as _);
     }
     DD_OK
 }
@@ -558,32 +559,53 @@ fn pixel(s: &Shown, x: i32, y: i32) -> [u8; 4] {
     [b, g, r, 255]
 }
 
-/// When the game's last `Present` drew the overlay (milliseconds since [`START`]), 0: never.
+/// When the game last presented (milliseconds since [`START`]), 0: never.
 static PRESENTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// When the overlay was last shown.
+static SHOWN_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
 fn now_ms() -> u64 {
     START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + 1
 }
 
-/// Whether the game presents while its movie plays (the overlay drawn in its back buffer, in
-/// the last 250 ms): our window is then not needed. Under Wine KOF MIRA presents all along;
-/// on Windows it presents nothing (each frame copied by GDI into a window of 1440x1080 under
-/// Wine made Sofdec's `Flip` slow: its movie at 2 frames a second, its sound stuttering).
-fn presenting() -> bool {
-    let at = PRESENTED.load(Ordering::Relaxed);
-    at != 0 && now_ms().saturating_sub(at) < 250
+/// How long the overlay is shown without a `Present` of the game before our window is.
+const WINDOW_AFTER_MS: u64 = 1000;
+
+/// Whether the overlay needs our window: the game presented nothing for a while since it was
+/// shown. KOF MIRA presents all along its movie, its first `Present` some 15 ms after the overlay
+/// is shown: the window then never made. Shown for that moment, at the movie's start, it left
+/// the screen black once hidden on a Windows 10 PC (issue #15: 3 starts in 10 and each return
+/// from the test menu, the game presenting under it, its picture back at Alt+Tab).
+fn window_needed() -> bool {
+    needs_window(now_ms(), SHOWN_AT.load(Ordering::Relaxed), PRESENTED.load(Ordering::Relaxed))
+}
+
+fn needs_window(now: u64, shown: u64, presented: u64) -> bool {
+    now.saturating_sub(shown.max(presented)) >= WINDOW_AFTER_MS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::needs_window;
+
+    #[test]
+    fn a_window_only_for_a_game_presenting_nothing() {
+        // the movie's start: no Present yet, or an old one (back from the test menu)
+        assert!(!needs_window(20_015, 20_000, 0));
+        assert!(!needs_window(20_015, 20_000, 12_000));
+        // presenting all along
+        assert!(!needs_window(60_000, 20_000, 59_984));
+        // nothing presented since
+        assert!(needs_window(21_000, 20_000, 0));
+        assert!(needs_window(31_000, 20_000, 30_000));
+    }
 }
 
 /// The visible overlay over a `w` x `h` back buffer (BGRA, opaque where it is).
 fn frame(w: i32, h: i32, fresh: bool) -> Frame {
-    if SHOWN.lock().unwrap().is_some() {
-        PRESENTED.store(now_ms(), Ordering::Relaxed);
-    }
-    // the game presents: our window over it is never needed then (the overlay, if any, drawn
-    // in its back buffer). Shown at the movie's start before its first Present, it stayed
-    // topmost and black over the game on some PCs (issue #15: its screenshots fine, the
-    // screen black)
+    PRESENTED.store(now_ms(), Ordering::Relaxed);
+    // the game presents (again): the overlay, if any, is drawn in its back buffer
     hide_popup();
     let mut guard = SHOWN.lock().unwrap();
     let Some(s) = guard.as_mut() else { return Frame::Hidden };
@@ -744,7 +766,7 @@ fn popup(game: windows_sys::Win32::Foundation::HWND) -> Option<windows_sys::Win3
         POPUP.store(hwnd as usize, Ordering::Relaxed);
         // shown only if still needed: the overlay hidden or the game presenting meanwhile
         // (their hide_popup found no window yet)
-        if VISIBLE.load(Ordering::Relaxed) != 0 && !presenting() {
+        if VISIBLE.load(Ordering::Relaxed) != 0 && window_needed() {
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
             POPUP_SHOWN.store(true, Ordering::Relaxed);
