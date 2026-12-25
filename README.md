@@ -263,7 +263,7 @@ the Windows payloads (`crates/protocol`).
 This is in progress (game-by-game input modules, per-game library paths):
 [docs/LINUXLOADER-INTEGRATION.md](docs/LINUXLOADER-INTEGRATION.md).
 
-## Games (601)
+## Games (602)
 
 Status: as verified by hand (docs/IMPLEMENTATION.md). Regression test: the game's latest
 automated run (started, still running, a window, a picture, sound; attract mode, coin and start
@@ -643,6 +643,7 @@ as EmulationStation does (120 s), checked for attract mode at full screen or its
 | `hot-wheels-kings-of-the-road` | Hot Wheels: Kings of the Road | adrenaline | works (user: 100%; headless 2026-11-02), 4 of 6 seats | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `need-for-speed-heat-takedown` | Need for Speed Heat Takedown | adrenaline | user 100% (2026-11-03), 1 wheel, force feedback, render scale | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `hot-wheels-victory-lap` | Hot Wheels: Victory Lap | adrenaline | user 100% (2026-11-04), 1 wheel, force feedback | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
+| `disney-speedstorm-arcade` | Disney Speedstorm Arcade | adrenaline | user 100% (2026-12-25), 1 wheel, force feedback | runs: attract mode / title screen | not tested yet |  |  | not in the test |  |
 | `infinity-blade-fx` | Infinity Blade FX | adrenaline | works (user: 100%; headless 2026-11-03: coins, start, fight, gun swipes, shield, dodges), 1 player | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |
 | `fruit-ninja-fx` | Fruit Ninja FX | adrenaline | user 100% (2026-11-05), gun slices, decrypted executable | runs, black picture (VMR9 attract movies) | attract mode (2026-12-15) |  |  | not in the test |  |
 | `fruit-ninja-fx2` | Fruit Ninja FX 2 | adrenaline | user 100% (2026-11-04), gun slices | runs: attract mode / title screen | attract mode (2026-12-15) |  |  | not in the test |  |

@@ -1,0 +1,140 @@
+# Disney Speedstorm Arcade (Adrenaline Amusements / Sarbakan, Unity 6000.0.27, IL2CPP, 64-bit) -
+# template, override values in userprofiles/adrenaline/disney-speedstorm-arcade.yaml.
+# One seat: a steering wheel, gas and brake pedals, dash, drift (handbrake) and takedown
+# buttons. The payload emulates the cabinet's steering board (Hot Wheels: Victory Lap's: the
+# wheel's motor, the coins, the operator's keypad), switches the other boards off (LED strips,
+# pneumatic seat, Fangli panel, card and QR readers, Matrix dongle) and answers the game's
+# Rewired actions from the launcher's inputs (docs §6.3k).
+system: adrenaline
+name: Disney Speedstorm Arcade
+
+# dumps with a PC adaptation (a proxy version.dll, ArcadePatch, its ini): not run (two patches
+# on the same methods: the payload installs nothing)
+hide: [version.dll, ArcadePatch, ArcadeControls.ini, ForceRestart]
+
+dll_overrides:
+  # Unity loads xinput1_3.dll at start: the payload (no pads: the inputs are the launcher's)
+  xinput1_3: "n,b"
+  # dumps with a Unity Doorstop proxy winhttp.dll (a third-party patch): Wine's own
+  winhttp: "b"
+  # dumps with the PC adaptation's version.dll proxy (ArcadePatch): Windows' own, the payload
+  # does what it did
+  version: "b"
+
+args: [-screen-fullscreen, "1", -screen-width, "1920", -screen-height, "1080"]
+
+env:
+  # the steering board (its presence) and its force feedback strength, percent (0: off)
+  WAL_NFS_FFB: "100"
+  # Heat Takedown's sound options of the same payload (its operator volumes raised to the top
+  # step): not this game's, the operator's own volumes are kept
+  WAL_NFS_FULL_VOLUME: "0"
+  # free play off by default: coins (5, the pad's Back button), each game costs a credit
+  WAL_FREEPLAY: "0"
+  # every suit selectable and every track drawn by default; the cards still scan (the card binder)
+  WAL_SPEEDSTORM_UNLOCK_ALL: "1"
+  # the whole screen, more of the track on both sides ("0": the cabinet's portrait format)
+  WAL_SPEEDSTORM_WIDESCREEN: "1"
+
+# The wheel (lx), the gas (accel) and brake pedals; b1 dash (and confirm), b2 drift (the
+# handbrake), b3 dash too (the game reads no takedown input: dash uses the items); start joins,
+# starts and confirms. The operator's keypad: test the menu, up / down, service select.
+native_map:
+  b1: nitro
+  b2: drift
+  b3: nitro
+  card: card
+  start: start
+  test: operator
+  service: select
+  up: up
+  down: down
+
+options:
+  - title: Game
+    options:
+      - key: WAL_NFS_FFB
+        label: Force feedback strength
+        kind: number
+        min: 0
+        max: 200
+        description: >-
+          The wheel's force feedback, in percent (0: off).
+      - key: WAL_FREEPLAY
+        label: Free play
+        kind: bool
+        description: >-
+          Games start without coins (the game's free mode). Off (the default): coin mode, a
+          coin (the Coin key, 5, or the pad's Back button) is a credit, the game takes its
+          credits to start. Batocera: FREE PLAY in the game's advanced settings.
+      - key: WAL_SPEEDSTORM_UNLOCK_ALL
+        label: Unlock all suits and tracks
+        kind: bool
+        description: >-
+          Every racer's suits can be picked on the racer selection screen without scanning their
+          cards, and the cups' second and third races also draw the six tracks of the build the
+          cabinet never uses (Toy Story, Lilo & Stitch). On (the default). Off: as on the
+          cabinet, a suit is unlocked by scanning its card (the card binder works either way).
+      - key: WAL_SPEEDSTORM_WIDESCREEN
+        label: Widescreen
+        kind: bool
+        description: >-
+          The whole screen, not stretched: the races show more of the track on both sides. On
+          (the default). Off: the cabinet's portrait picture (9:16), black bars beside it.
+
+input:
+  # the centering spring a little stiffer than the game's (user's wheel, a Logitech PRO)
+  ffb:
+    gain_spring: 130
+  # steering must not press the d-pad
+  stick_as_dpad: false
+  # the buttons below are the pad's own (PlayStation names), not the machine's button layout
+  pad_layout: false
+  gamepad:
+    # R2 gas, L2 brake, the left stick steers (defaults)
+    r2: accel
+    l2: brake
+    # the card binder (its cards scan on the racer selection screen)
+    touchpad: card
+    # Cross and Square: dash, which also uses the items and the nitro; Circle and Triangle:
+    # drift (the brake while steering)
+    a: b1
+    x: b3
+    b: b2
+    y: b2
+  # keyboard steering and pedals: full in 0.3 s
+  keyboard_ramp_ms: 300
+  # Keyboard: Left / Right wheel, Up gas, Down brake, Space or X dash, Left Shift drift,
+  # 5 coin, 2 or Enter start, Page Up / Page Down operator up / down. A gamepad uses the table
+  # above, a wheel the launcher's usual buttons (b1 and b3 dash, b2 drift).
+  keyboard:
+    p1:
+      KEY_LEFT: -lx
+      KEY_RIGHT: lx
+      KEY_UP: accel
+      KEY_DOWN: brake
+      KEY_SPACE: b1
+      KEY_LEFTSHIFT: b2
+      KEY_X: b3
+      KEY_5: coin
+      KEY_2: start
+      KEY_ENTER: start
+      KEY_PAGEUP: up
+      KEY_PAGEDOWN: down
+
+controls:
+  up: Operator up
+  down: Operator down
+  left: none
+  right: none
+  lx: Wheel
+  accel: Gas
+  brake: Brake
+  b1: Power-up (confirm)
+  b2: Brake (drift)
+  b3: Power-up
+  card: Card binder (scan a racer card)
+  start: Start
+  coin: Coin
+  test: Operator menu
+  service: Operator select

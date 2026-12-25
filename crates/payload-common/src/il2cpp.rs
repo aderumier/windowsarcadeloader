@@ -33,6 +33,8 @@ pub struct Il2Cpp {
     resolve_icall: unsafe extern "C" fn(*const c_char) -> P,
     string_new: unsafe extern "C" fn(*const c_char) -> P,
     array_new: unsafe extern "C" fn(P, usize) -> P,
+    /// Absent from old versions.
+    set_field: Option<unsafe extern "C" fn(P, *mut P, P)>,
 }
 
 /// IL2CPP, once the game has loaded `GameAssembly.dll`.
@@ -64,6 +66,7 @@ pub fn il2cpp() -> Option<&'static Il2Cpp> {
             resolve_icall: std::mem::transmute(get("il2cpp_resolve_icall")?),
             string_new: std::mem::transmute(get("il2cpp_string_new")?),
             array_new: std::mem::transmute(get("il2cpp_array_new")?),
+            set_field: get("il2cpp_gc_wbarrier_set_field").map(|f| std::mem::transmute(f)),
         }
     };
     Some(IL2CPP.get_or_init(|| i))
@@ -173,6 +176,18 @@ impl Il2Cpp {
             return std::ptr::null_mut();
         }
         unsafe { (self.array_new)(class, length) }
+    }
+
+    /// Stores the reference `value` at `field`, inside `object`, as the game's own code does (its
+    /// incremental garbage collector is told).
+    ///
+    /// # Safety
+    /// `field` is a reference's place in the managed object `object`.
+    pub unsafe fn set_reference(&self, object: P, field: *mut P, value: P) {
+        match self.set_field {
+            Some(f) => unsafe { f(object, field, value) },
+            None => unsafe { field.write(value) },
+        }
     }
 
     /// Puts `target` in place of the compiled method at `code` ([`Il2Cpp::method`]): it starts

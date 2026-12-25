@@ -1,7 +1,8 @@
 //! The steering board of Need for Speed Heat Takedown (Sarbakan's "AAG-04-0001" board: the
 //! wheel with its motor, the pedals, the nitro button, the operator's keypad, the coin door),
 //! emulated on a serial port (`WAL_NFS_FFB` set: the profile's force feedback strength). Hot
-//! Wheels: Victory Lap has the same board, opened with `RS_232_DLL.dll` (`rs232.rs`).
+//! Wheels: Victory Lap and Disney Speedstorm Arcade have the same board, opened with
+//! `RS_232_DLL.dll` (`rs232.rs`).
 //!
 //! - **Port.** `SteeringManager` lists the ports (`SerialPort.GetPortNames`: the registry's
 //!   `HARDWARE\DEVICEMAP\SERIALCOMM`, here a single [`PORT`]), skips COM1 and opens each
@@ -190,6 +191,11 @@ static COIN_HELD: AtomicBool = AtomicBool::new(false);
 
 /// The board's events: the wheel and pedals every poll, the keys and the coin counter on a change.
 fn idle() -> Vec<u8> {
+    // Disney Speedstorm Arcade's card binder open: player 1's inputs are its own
+    #[cfg(target_pointer_width = "64")]
+    if crate::speedstorm_binder::blocking() {
+        return frame(EVENT_STEERING_POSITION, &[0; 13]);
+    }
     let stick = wal_payload_common::input(0);
     let wheel = (f32::from(stick.axis(Axis::LeftX)) / 32767.0).clamp(-1.0, 1.0);
     let pedal = |a: Axis| (f32::from(stick.axis(a).max(0)) / 32767.0).clamp(0.0, 1.0);
