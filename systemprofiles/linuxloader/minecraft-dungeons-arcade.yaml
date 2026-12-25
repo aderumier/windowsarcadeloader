@@ -15,6 +15,4 @@ controls:
   b1: Button 1
   b2: Button 2
   b3: Button 3
-  b4: Button 4
-  b5: Button 5
-  b6: Button 6
+  card: Card binder (open / close)

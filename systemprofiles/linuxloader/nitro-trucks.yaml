@@ -27,27 +27,15 @@ input:
       KEY_PAGEUP: up
       KEY_PAGEDOWN: down
 
-# the virtual sticks' inputs -> the Linux loader's actions (its controls.ini names)
-native_map:
-  lx: Steer
-  accel: Gas
-  brake: Brake
-  up: GearUp
-  down: GearDown
-  b1: ViewChange
-  b2: MusicChange
-  b3: Boost
-  left: none
-  right: none
-
+# (the game reads the virtual stick itself: no native_map)
 controls:
   lx: Wheel
   accel: Gas
   brake: Brake
-  up: Gear up
-  down: Gear down
-  b1: View change
-  b2: Music change
-  b3: Boost
-  left: none
-  right: none
+  b1: Ram
+  b2: Full gas
+  b3: Ram
+  b5: Start, select
+  b6: Brake (button)
+  up: Test menu up
+  down: Test menu down

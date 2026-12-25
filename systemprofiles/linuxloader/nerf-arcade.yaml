@@ -33,8 +33,9 @@ native_map:
   b1: Trigger
   b2: Reload
   b3: GunButton
-  up: none
-  down: none
+  # the cabinet's volume buttons, the test menu's up and down
+  up: Up
+  down: Down
   left: none
   right: none
 
@@ -44,7 +45,7 @@ controls:
   b1: Trigger
   b2: Reload
   b3: Gun button
-  up: none
-  down: none
+  up: Volume up, test menu
+  down: Volume down, test menu
   left: none
   right: none

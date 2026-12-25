@@ -32,11 +32,12 @@ native_map:
   lx: Steer
   accel: Gas
   brake: Brake
-  up: GearUp
-  down: GearDown
+  # no gears: the volume buttons, the test menu's up and down
+  up: Up
+  down: Down
   b1: ViewChange
   b2: MusicChange
-  b3: Boost
+  b3: none
   left: none
   right: none
 
@@ -44,10 +45,11 @@ controls:
   lx: Wheel
   accel: Gas
   brake: Brake
-  up: Gear up
-  down: Gear down
-  b1: View change
-  b2: Music change
-  b3: Boost
+  up: Volume up, test menu
+  down: Volume down, test menu
+  start: Start, nitro
+  b1: View, color
+  b2: Music, rider
+  b3: none
   left: none
   right: none
