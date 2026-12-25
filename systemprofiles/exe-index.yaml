@@ -229,6 +229,7 @@
 - {game: hydro-thunder, exe: VCThunder.exe, size: 18000, md5: b65ba5ad639d29e495479beeaeb60eab, marker: hydro/HYDRO.EXE, marker_size: 2239936}
 - {game: hyper-sports-2011-remake, exe: KC2/AMSports.exe, size: 1654784, md5: a3bd28012a520b760acb17300b88f0c2}
 - {game: hyper-street-fighter-2, exe: game.exe, size: 13081088, md5: c25a5d71a0fcabc6278fcfc45320d4f4}
+- {game: ice-age-icebreaker, exe: game, size: 6678000, md5: c21052e2784de62b2a4594cb9b8c6653}
 - {game: id4-exp-rev-d, exe: id4.elf, size: 12902049, md5: 35174c46b8ab3499571ae4a0de985bd8}
 - {game: id4-rev-b, exe: id4.elf, size: 12727859, md5: 3cc8adab3609d596a5d6910772a76621}
 - {game: id5-exp-20, exe: id5.elf, size: 17063263, md5: 7e1bd7bd45877e334036aa4a3b4f4635}
