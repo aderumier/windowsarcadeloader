@@ -578,6 +578,12 @@ public static partial class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = RebonedMesh(folder, c[3].Substring(8), c[4]) });
                     meshes++;
                 }
+                else if (c[2] == "mesh" && (c[3].StartsWith("crowd:") || c[3] == "guncase" || c[3].StartsWith("holo:")))
+                {
+                    var data = c[3] == "guncase" ? GunCaseMesh(folder, c[4]) : c[3][0] == 'c' ? CrowdMesh(folder, c[3].Substring(6), c[4]) : HoloMesh(folder, c[3].Substring(5), c[4]);
+                    file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = data });
+                    meshes++;
+                }
                 else if (c[2] == "prefab")
                 {
                     CopyPrefab(folder, file, group.Key, id, c[3], c[4]);
@@ -813,6 +819,7 @@ public static partial class MonsterEyeRebuild
                 file.Objects.RemoveAll(o => o.PathId == id);
                 var data = c[3].StartsWith("copy:")
                     ? ScaledClip(folder, c[3].Substring(5), c[2], c.Length > 4 ? c[4] : "")
+                    : c[3].StartsWith("gait:") ? GaitClip(folder, c[3].Substring(5), c[2])
                     : c[3].StartsWith("mended:") ? MendedClip(group.Key, id, long.Parse(c[3].Substring(7)), c[2], c.Length > 4 ? c[4] : "")
                     : c[3].Contains(" && ") ? PathClips(file, c[2], c[3], c.Length > 4 ? c[4] : "")
                     : PathClip(file, c[2], c[3], c.Length > 4 ? c[4] : "");
@@ -2623,6 +2630,12 @@ public static partial class MonsterEyeRebuild
             return DotTexture(name);
         if (standIn == "smoke")
             return SmokeTexture(name);
+        if (standIn.StartsWith("outfit:"))
+            return OutfitTexture(folder, standIn.Substring(7), name);
+        if (standIn.StartsWith("movie:"))
+            return MovieTexture(folder, standIn.Substring(6), name);
+        if (standIn == "holoframe" || standIn == "holobeams")
+            return HoloTexture(standIn, name);
         if (standIn.StartsWith("sky:"))
             return SkyTexture(name, standIn.Substring(4));
         if (standIn.StartsWith("sheet:"))

@@ -16,3 +16,7 @@ level4	9218	8	010101ff0000803f	000101ff0000803f	Chinatown (Stage 1-1), cut 04: T
 level4	9215	8	010101ff0000803f	000101ff0000803f	Chinatown (Stage 1-1), cut 04: Temp/crash_Cube02, a placeholder cube the scorpion throws (default white material; none in the cabinet's video): not drawn
 level4	9214	8	010101ff0000803f	000101ff0000803f	Chinatown (Stage 1-1), cut 04: Temp/crash_Cube03, a placeholder cube the scorpion throws (default white material; none in the cabinet's video): not drawn
 level4	9212	8	010101ff0000803f	000101ff0000803f	Chinatown (Stage 1-1), cut 04: Temp/crash_Cube04, a placeholder cube the scorpion throws (default white material; none in the cabinet's video): not drawn
+sharedassets54.assets	36	84	0a00000020000000	040000009e000000	Stage 1-2's aquarium hall, Aqu_4in1_001 (the fountain basin, the windows' pillars, the benches, the arches, the tunnel's floor): nearly all reflection (reflectivity 0.89), its lost cube's dark stand-in (sharedassets15:32) left it black; the floor's own readable cube ReBirth (sharedassets3:158, a bright room) makes it white as in the cabinet's video and the hall's own baked cube (sharedassets31:152)
+sharedassets54.assets	54	88	030000009b010000	040000009e000000	the same for bottom_pylon_d (the fountain's top ring): its cube sharedassets2:411 is lost too
+sharedassets54.assets	62	80	030000009b010000	040000009e000000	the same for m_plaque (the dolphin sign on the basin; sharedassets2:411)
+sharedassets54.assets	37	84	030000009b010000	040000009e000000	the same for Aqu_4in1_002 (the information panels; sharedassets2:411)

@@ -13,32 +13,32 @@ sharedassets2.assets	10	material	invisible		lost material of 38 ParticleSystemRe
 sharedassets2.assets	11	material	invisible		lost material of 6 ParticleSystemRenderer
 sharedassets2.assets	12	material	invisible		lost material of 23 ParticleSystemRenderer
 sharedassets2.assets	13	material	invisible		lost material of 2 ParticleSystemRenderer
-sharedassets2.assets	14	material	invisible		lost material of 2 MeshRenderer
-sharedassets2.assets	15	material	invisible		lost material of 2 MeshRenderer
+sharedassets2.assets	14	material	particle:168:3114:70809080	Projection01	the hologram's rays, additive
+sharedassets2.assets	15	material	particle:168:3115:80808080	Projection02	the hologram's border, additive
 sharedassets2.assets	16	material	shaded:1180:101:8C8C8C:0.5	Betty_body	lost material of 495 SkinnedMeshRenderer (Betty's body): the characters' lit shader (surface-fill), Betty_diffuse's stand-in (grey 0.55, the readable character materials' tint: an untinted copy drew twice too bright)
 sharedassets2.assets	18	material	shaded:179:69:8C8C8C:0.5	Betty_hair	lost material of 55 SkinnedMeshRenderer (Betty's hair): Transparent/Cutout/Hair's stand-in (alpha tested) on Betty_hair's strands, grey 0.55 (the readable character materials' tint)
 sharedassets2.assets	19	material	shaded:1180:49:8C8C8C:0.5	Bruce_hair	lost material of 56 SkinnedMeshRenderer (Bruce's body): the characters' lit shader (surface-fill), Bruce_Diffuse's stand-in (grey 0.55, the readable character materials' tint: an untinted copy drew twice too bright)
 sharedassets2.assets	20	material	shaded:1180:49:8C8C8C:0.5	Bruce_skin	lost material of 112 SkinnedMeshRenderer (Bruce's body): the characters' lit shader (surface-fill), Bruce_Diffuse's stand-in (grey 0.55, the readable character materials' tint: an untinted copy drew twice too bright)
-sharedassets2.assets	21	material	invisible		lost material of 5 SkinnedMeshRenderer
+sharedassets2.assets	21	material	shaded:1180:3121:A0A0A0:0.5	GunBox	Bruce's gun case: red leather, dark lining, brass
 sharedassets2.assets	22	material	shaded:1180:64:8C8C8C:0.5	Jack_Diffuse	lost material of 552 SkinnedMeshRenderer (Jack's body): the characters' lit shader (surface-fill), Jack_Diffuse (sharedassets61's copy) (grey 0.55, the readable character materials' tint: an untinted copy drew twice too bright)
 sharedassets2.assets	23	material	shaded:179:105:787878:0.5	Jack_hair	lost material of 55 SkinnedMeshRenderer (Jack's hair): Transparent/Cutout/Hair's stand-in (alpha tested) on Jack_hair's strands, grey 0.47 (level20's readable Jack_hair instance)
-sharedassets2.assets	24	material	invisible		lost material of 21 SkinnedMeshRenderer
-sharedassets2.assets	25	material	invisible		lost material of 13 SkinnedMeshRenderer
-sharedassets2.assets	26	material	invisible		lost material of 17 SkinnedMeshRenderer
-sharedassets2.assets	27	material	invisible		lost material of 3 SkinnedMeshRenderer
-sharedassets2.assets	28	material	invisible		lost material of 4 SkinnedMeshRenderer
-sharedassets2.assets	29	material	invisible		lost material of 7 SkinnedMeshRenderer
-sharedassets2.assets	30	material	invisible		lost material of 5 SkinnedMeshRenderer
-sharedassets2.assets	31	material	invisible		lost material of 12 SkinnedMeshRenderer
-sharedassets2.assets	32	material	invisible		lost material of 2 SkinnedMeshRenderer
-sharedassets2.assets	33	material	invisible		lost material of 4 SkinnedMeshRenderer
-sharedassets2.assets	34	material	invisible		lost material of 8 SkinnedMeshRenderer
-sharedassets2.assets	35	material	invisible		lost material of 6 SkinnedMeshRenderer
-sharedassets2.assets	36	material	invisible		lost material of 8 SkinnedMeshRenderer
+sharedassets2.assets	24	material	shaded:1180:3124:A0A0A0:0.5	Npc_f01	a visitor's lost material: the characters' lit shader on its outfit's texture (3124)
+sharedassets2.assets	25	material	shaded:1180:3125:A0A0A0:0.5	Npc_f02	a visitor's lost material: the characters' lit shader on its outfit's texture (3125)
+sharedassets2.assets	26	material	shaded:1180:3126:A0A0A0:0.5	Npc_f03	a visitor's lost material: the characters' lit shader on its outfit's texture (3126)
+sharedassets2.assets	27	material	shaded:1180:3127:A0A0A0:0.5	Npc_f04	a visitor's lost material: the characters' lit shader on its outfit's texture (3127)
+sharedassets2.assets	28	material	shaded:1180:3128:A0A0A0:0.5	Npc_f05	a visitor's lost material: the characters' lit shader on its outfit's texture (3128)
+sharedassets2.assets	29	material	shaded:1180:3129:A0A0A0:0.5	Npc_f07	a visitor's lost material: the characters' lit shader on its outfit's texture (3129)
+sharedassets2.assets	30	material	shaded:1180:3130:A0A0A0:0.5	Npc_f08	a visitor's lost material: the characters' lit shader on its outfit's texture (3130)
+sharedassets2.assets	31	material	shaded:1180:3131:A0A0A0:0.5	Npc_m01	a visitor's lost material: the characters' lit shader on its outfit's texture (3131)
+sharedassets2.assets	32	material	shaded:1180:3132:A0A0A0:0.5	Npc_m10	a visitor's lost material: the characters' lit shader on its outfit's texture (3132)
+sharedassets2.assets	33	material	shaded:1180:3133:A0A0A0:0.5	Npc_m11	a visitor's lost material: the characters' lit shader on its outfit's texture (3133)
+sharedassets2.assets	34	material	shaded:1180:3134:A0A0A0:0.5	Npc_m02	a visitor's lost material: the characters' lit shader on its outfit's texture (3134)
+sharedassets2.assets	35	material	shaded:1180:3135:A0A0A0:0.5	Npc_m03	a visitor's lost material: the characters' lit shader on its outfit's texture (3135)
+sharedassets2.assets	36	material	shaded:1180:3136:A0A0A0:0.5	Npc_m04	a visitor's lost material: the characters' lit shader on its outfit's texture (3136)
 sharedassets2.assets	37	material	invisible		lost material of 16 SkinnedMeshRenderer
-sharedassets2.assets	38	material	invisible		lost material of 5 SkinnedMeshRenderer
-sharedassets2.assets	39	material	invisible		lost material of 6 SkinnedMeshRenderer
-sharedassets2.assets	40	material	invisible		lost material of 5 SkinnedMeshRenderer
+sharedassets2.assets	38	material	shaded:1180:3138:A0A0A0:0.5	Npc_m06	a visitor's lost material: the characters' lit shader on its outfit's texture (3138)
+sharedassets2.assets	39	material	shaded:1180:3139:A0A0A0:0.5	Npc_m07	a visitor's lost material: the characters' lit shader on its outfit's texture (3139)
+sharedassets2.assets	40	material	shaded:1180:3140:A0A0A0:0.5	Npc_m09	a visitor's lost material: the characters' lit shader on its outfit's texture (3140)
 sharedassets2.assets	41	material	shaded:1180:1041:585858:0	scorpion_s	lost material of 88 SkinnedMeshRenderer (Stage 1-1's small scorpions) and a MeshRenderer
 sharedassets2.assets	42	material	invisible		lost material of 34 MeshRenderer
 sharedassets2.assets	43	material	invisible		lost material of 99 MeshRenderer
@@ -46,7 +46,7 @@ sharedassets2.assets	44	material	invisible		lost material of 104 MeshRenderer
 sharedassets2.assets	45	material	lit:123@0.55	GUN03_CutScene	lost material of the heroes' cutscene guns (JackGun, BettyGun: 107 MeshRenderers, 2 SkinnedMeshRenderers): GUN_03 at the readable GUN03_CutScene's (sharedassets49) and the character materials' tint
 sharedassets2.assets	161	mesh	scaled:sharedassets61.assets:18*1	JackGun	lost mesh of Jack's cutscene gun (the JackGun object of every level with the heroes, moved by their clips): the readable QTE copy (sharedassets61, same name, level60's hand-held one)
 sharedassets2.assets	162	mesh	scaled:sharedassets61.assets:17*1	BettyGun	lost mesh of Betty's cutscene gun: the readable QTE copy (sharedassets61 BettyGun)
-sharedassets2.assets	46	material	invisible		lost material of 2 MeshRenderer
+sharedassets2.assets	46	material	particle:169:3146:80808080	Projection03	the hologram's picture
 sharedassets2.assets	168	shader	particles-additive	Lost/sharedassets2.assets 168	its 76 materials are effect trails and rings with _TintColor (Ef_trail, Ef_Ring)
 sharedassets2.assets	169	shader	particles-alpha-blended	Lost/sharedassets2.assets 169	its 57 materials are particle effects with _TintColor (factory steam Smoke05, stones, paper, water splashes; 4 water meshes): the transparent stand-in drew them without tint or the particles' fade, opaque white steam in Stage 3's factory
 sharedassets2.assets	170	shader	particles-alpha-blended	Lost/sharedassets2.assets 170	its materials are Default-Particle
@@ -762,3 +762,43 @@ sharedassets27.assets	81	texture	color:303030	lost_S_81	Chinatown (Stage 1-1): l
 sharedassets27.assets	66	texture	color:303030	lost_S_66	Chinatown (Stage 1-1): lost specular map: low (a null map reads white: full reflection)
 sharedassets27.assets	62	texture	color:000000	lost_E_62	Chinatown (Stage 1-1): lost emission map: none (null draws white)
 sharedassets27.assets	72	texture	color:000000	lost_E_72	Chinatown (Stage 1-1): lost emission map: none (null draws white)
+sharedassets2.assets	130	mesh	crowd:sharedassets31.assets:27:4~0.973,2~1.054,14~0.933,16~1.167,9~0.798,8,10~1.054,11~1.179,12~0.833,17,18,5~0.798,0,-1,13,-1,-1,-1,3~1.179,1~1.054,15~1.167,6~0.833,7,19,20,-1,-1,-1,-1	Npc_f03	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable woman on its bones, its own limb lengths
+sharedassets2.assets	3126	texture	outfit:sharedassets31.assets:22:25,18,428,300=9CB4D0;25,300,428,341=9CB4D0;478,52,615,390=^C89838;640,20,910,360=^C89838;870,485,1002,855=D8A030;708,668,810,975=D8A030;92,560,340,772=34527E;25,341,428,490=9CB4D0;490,455,700,590=9CB4D0;430,850,670,992=2A2C34;430,700,670,850=2A2C34;40,798,285,998=34527E	Npc_f03	a visitor's lost clothes: light blue jacket, jeans, dark boots in the cabinet's video
+sharedassets2.assets	132	mesh	crowd:sharedassets31.assets:27:4,8,9,5,2,15~1.017,19,20,16~1.017,17,18,3,6~0.892,1,7,0,14,11,10,12~0.892,13	Npc_f08	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable woman on its bones, its own limb lengths
+sharedassets2.assets	3130	texture	outfit:sharedassets31.assets:22:25,18,428,300=B83430;25,300,428,341=8C2824;478,52,615,390=^C89848;640,20,910,360=^C89848;870,485,1002,855=3C5C94;708,668,810,975=3C5C94;92,560,340,772=2E3A54;40,798,285,998=2E3A54;430,700,670,850=2E3A54;430,850,670,992=241E1C	Npc_f08	a visitor's lost clothes: red top, dark jeans in the cabinet's video
+sharedassets2.assets	133	mesh	crowd:sharedassets31.assets:27:2~0.928,4~0.822,16~1.193,9~0.804,8,11,10~0.954,12~0.733,5~0.804,13,17,18,0,14~1.054,-1,-1,-1,-1,3,1~0.954,15~1.193,6~0.733,7,19,20,-1,-1,-1,-1	Npc_f02	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable woman on its bones, its own limb lengths
+sharedassets2.assets	3125	texture	outfit:sharedassets31.assets:22:25,18,428,300=E0E0EC/8C8CC8/36;25,300,428,341=8C8CC8;478,52,615,390=^9C5C2C;640,20,910,360=^9C5C2C;870,485,1002,855=D07028;708,668,810,975=D07028;92,560,340,772=B83428	Npc_f02	a visitor's lost clothes: striped lavender top, red skirt in the cabinet's video
+sharedassets2.assets	134	mesh	crowd:sharedassets31.assets:32:4,3~1.431,18~0.729,16~1.098,17,1,6~0.964,10~0.800,2~0.964,5~1.208,9,15~0.729,14~1.098,13,0~1.208,20,11,12,-1,-1,-1,-1,19,8,-1,7,-1,-1,-1	Npc_m04	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
+sharedassets2.assets	3136	texture	outfit:sharedassets31.assets:12:455,10,840,490=*5C6A74;245,35,465,320=*5C6A74;835,28,980,140=*5C6A74;843,150,978,418=*5C6A74;455,10,840,420=^8C6E48;568,420,688,600=8C6E48;568,600,688,690=8C6E48;885,470,1005,998=E8C020;812,640,884,820=E8C020;15,20,215,370=4C74AC;25,648,503,990=4C74AC	Npc_m04	a visitor's lost clothes: yellow T-shirt, blue jeans in the cabinet's video
+sharedassets2.assets	135	mesh	crowd:sharedassets31.assets:27:4,2,8,9~0.976,5~0.976,0,1,3,10,11,14,6~0.960,7,12~0.960,13,15~1.012,16~1.012,17,18,19,20	Npc_f07	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable woman on its bones, its own limb lengths
+sharedassets2.assets	3129	texture	outfit:sharedassets31.assets:22:25,18,428,300=E4E8F0/4484CC/50;25,300,428,341=4484CC;478,52,615,390=^C07838;640,20,910,360=^C07838;870,485,1002,855=2C64B8;708,668,810,975=2C64B8;92,560,340,772=B82C2C;430,850,670,992=2A2C40;430,700,670,850=2A2C40	Npc_f07	a visitor's lost clothes: blue and white striped top, red skirt, dark laced boots, blue cap in the cabinet's video
+sharedassets2.assets	140	mesh	crowd:sharedassets31.assets:32:1~1.194,6~0.926,3,10,5,4,18~0.750,16~1.065,17,20,9,15~0.750,11~0.813,12,-1,-1,-1,-1,2~0.926,0,14~1.065,13,19,8~0.813,7,-1,-1,-1,-1	Npc_m03	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
+sharedassets2.assets	3135	texture	outfit:sharedassets31.assets:12:455,10,840,490=*5C6A74;245,35,465,320=*5C6A74;835,28,980,140=*5C6A74;843,150,978,418=*5C6A74;568,420,688,600=3A2A20;568,600,688,690=3A2A20;885,470,1005,998=1E9C98;812,640,884,820=1E9C98;15,20,215,370=4C5868;25,648,503,990=4C5868	Npc_m03	a visitor's lost clothes: teal T-shirt, dark jeans in the cabinet's video
+sharedassets2.assets	142	mesh	crowd:sharedassets31.assets:27:0,14~1.012,2~1.012,1~1.012,10~1.012,3~1.012,8,4~1.012,6,-1,7,11~1.012,12,13,-1,5~0.976,9~0.976,15,19,20,16,17,18	Npc_f04	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable woman on its bones, its own limb lengths
+sharedassets2.assets	3127	texture	outfit:sharedassets31.assets:22:25,18,428,300=E08CA0;25,300,428,341=C86C84;478,52,615,390=^4A2C1C;640,20,910,360=^4A2C1C;870,485,1002,855=E4E0E0;708,668,810,975=E4E0E0;92,560,340,772=E4E0DC	Npc_f04	a visitor's lost clothes: pink top, white skirt
+sharedassets2.assets	143	mesh	crowd:sharedassets31.assets:27:0,14,4,2,1,3,5~0.962,10,9~0.962,8,11,15,19,16,17,6~0.929,7,12~0.929,13,20,18	Npc_f05	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable woman on its bones, its own limb lengths
+sharedassets2.assets	3128	texture	outfit:sharedassets31.assets:22:25,18,428,300=4C9CCC;25,300,428,341=3C7CAC;478,52,615,390=^5C3820;640,20,910,360=^5C3820;870,485,1002,855=3C6CB0;708,668,810,975=3C6CB0;92,560,340,772=34507C	Npc_f05	a visitor's lost clothes: light blue top, denim skirt, blue cap in the cabinet's video
+sharedassets2.assets	145	mesh	crowd:sharedassets31.assets:32:1~1.185,6~0.773,3~1.070,10~1.332,5~1.090,4,18~0.711,16~1.235,17,9,11~1.046,20,12,-1,-1,-1,-1,15~0.711,2~0.773,0~1.090,14~1.235,13,8~1.046,19,7,-1,-1,-1,-1	Npc_m02	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
+sharedassets2.assets	3134	texture	outfit:sharedassets31.assets:12:455,10,840,490=*5C6A74;245,35,465,320=*5C6A74;835,28,980,140=*5C6A74;568,420,688,600=D88C28;568,600,688,690=D88C28;885,470,1005,998=7C9CCC;812,640,884,820=7C9CCC;843,150,978,418=7C9CCC;15,20,215,370=24262E;25,648,503,990=24262E;528,745,830,988=D0D0D0	Npc_m02	a visitor's lost clothes: light blue jacket, orange cap, black trousers in the cabinet's video
+sharedassets2.assets	147	mesh	crowd:sharedassets31.assets:27:12~0.833,13,17,18,16~1.314,0,-1,-1,-1,-1,6~0.833,19,20,15~1.314,14~1.054,2~1.054,4~1.054,9~0.835,8,11~1.054,10~1.054,5~0.835,3~1.054,1~1.054,-1,7,-1,-1,-1	Npc_f01	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable woman on its bones, its own limb lengths
+sharedassets2.assets	3124	texture	outfit:sharedassets31.assets:22:25,18,428,300=E4E0DC;25,300,428,341=5C3C28;478,52,615,390=^6C4424;640,20,910,360=^6C4424;870,485,1002,855=3C66A8;708,668,810,975=3C66A8;92,560,340,772=466CA4;40,798,285,998=466CA4;430,700,670,850=466CA4;430,850,670,992=3A2C26	Npc_f01	a visitor's lost clothes: white top, brown belt, blue jeans, blue cap in the cabinet's video
+sharedassets2.assets	149	mesh	crowd:sharedassets31.assets:32:4,15~0.815,18~0.815,3~0.633,16~1.461,9,14~1.461,1~1.224,17,20,13,19,2~1.198,8~0.822,7,-1,-1,-1,-1,6~1.198,11~0.822,12,-1,-1,-1,-1,5~1.150,10~1.154,0~1.150	Npc_m01	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
+sharedassets2.assets	3131	texture	outfit:sharedassets31.assets:12:455,10,840,490=*5C6A74;245,35,465,320=*5C6A74;835,28,980,140=*5C6A74;843,150,978,418=*5C6A74;455,10,840,420=^5C3A22;568,420,688,600=B8382C;568,600,688,690=B8382C;885,470,1005,998=E0DCD4;812,640,884,820=E0DCD4;15,20,215,370=2E8C5C;25,648,503,990=2E8C5C;528,745,830,988=E0E0E0	Npc_m01	a visitor's lost clothes: white T-shirt, green trousers, white shoes in the cabinet's video
+sharedassets2.assets	163	mesh	crowd:sharedassets31.assets:32:10,1,2~1.013,0,3,9,4,15~0.920,18~0.920,6~1.013,5,7,8~0.917,-1,13,14~1.110,11~0.917,12,-1,16~1.110,17,19,20	Npc_m10	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
+sharedassets2.assets	3132	texture	outfit:sharedassets31.assets:12:455,10,840,490=*5C6A74;245,35,465,320=*5C6A74;835,28,980,140=*5C6A74;843,150,978,418=*5C6A74;455,10,840,420=^8C6E48;568,420,688,600=8C6E48;568,600,688,690=8C6E48;885,470,1005,998=E8C020;812,640,884,820=E8C020;15,20,215,370=4C74AC;25,648,503,990=4C74AC	Npc_m10	a visitor's lost clothes: yellow T-shirt, blue jeans in the cabinet's video
+sharedassets2.assets	164	mesh	crowd:sharedassets31.assets:32:0,10,1,2~1.014,3,8~0.989,4,15~0.926,18~0.926,5,6~1.014,11~0.989,13,19,17,20,7,-1,14~1.108,9,12,-1,16~1.108	Npc_m09	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
+sharedassets2.assets	3140	texture	outfit:sharedassets31.assets:12:455,10,840,490=*5C6A74;245,35,465,320=*5C6A74;835,28,980,140=*5C6A74;843,150,978,418=*5C6A74;568,420,688,600=384048;568,600,688,690=384048;885,470,1005,998=48A070;812,640,884,820=48A070;15,20,215,370=3A4660;25,648,503,990=3A4660	Npc_m09	a visitor's lost clothes: green T-shirt, dark jeans
+sharedassets2.assets	165	mesh	crowd:sharedassets31.assets:32:3,1,10,0,2,4,15~0.971,18~0.971,5,6,9,7,8~0.990,13,14~1.049,11~0.990,12,16~1.049,17,19,20	Npc_m11	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
+sharedassets2.assets	3133	texture	outfit:sharedassets31.assets:12:455,10,840,490=*5C6A74;245,35,465,320=*5C6A74;835,28,980,140=*5C6A74;843,150,978,418=*5C6A74;568,420,688,600=2A2E38;568,600,688,690=2A2E38;885,470,1005,998=DCDCD8;812,640,884,820=DCDCD8;15,20,215,370=303A54;25,648,503,990=303A54	Npc_m11	a visitor's lost clothes: white T-shirt, navy trousers
+sharedassets2.assets	166	mesh	crowd:sharedassets31.assets:32:3,1~0.939,0,10,4,15~1.015,14,9,7,8,2~1.037,18~1.015,5,16,11,12,6~1.037,13,19,17,20	Npc_m07	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
+sharedassets2.assets	3139	texture	outfit:sharedassets31.assets:12:568,420,688,600=8CCCDC;568,600,688,690=8CCCDC;885,470,1005,998=8CCCDC;812,640,884,820=8CCCDC;25,648,503,990=DCDCE0;528,745,830,988=A8A8A8	Npc_m07	a visitor's lost clothes: light blue T-shirt, white shorts in the cabinet's video
+sharedassets2.assets	167	mesh	crowd:sharedassets31.assets:32:10,0,1~0.878,2~0.964,3,4,9,8~1.045,15,14~1.035,18,5,6~0.964,11~1.045,16~1.035,7,12,13,19,17,20	Npc_m06	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
+sharedassets2.assets	3138	texture	outfit:sharedassets31.assets:12:568,420,688,600=3C5C9C;568,600,688,690=3C5C9C;885,470,1005,998=6E80A4;812,640,884,820=6E80A4;843,150,978,418=6E80A4;15,20,215,370=3E4C56;25,648,503,990=3E4C56;528,745,830,988=2C3440	Npc_m06	a visitor's lost clothes: grey-blue hoodie, blue cap, dark trousers in the cabinet's video
+sharedassets2.assets	150	mesh	guncase	Box003	Bruce's lost gun case (Stage 1-2's opening): two half shells on its hinge's two bones
+sharedassets2.assets	3121	texture	uv:64:7A3626;0.4,0,0.7,1=1C1C20;0.7,0,1,1=B08A3C	GunBox	its texture: the strips of MonsterEyePark.cs
+sharedassets2.assets	138	mesh	holo:screen:0.44,0.275	Projection03	the Doctor's hologram over the gun case (Stage 1-2's opening): its picture's plane
+sharedassets2.assets	154	mesh	holo:frame:0.5,0.325	Projection02	the hologram's glowing border
+sharedassets2.assets	159	mesh	holo:beams:0.42,0.40	Projection01	the hologram's rays from the case up to the picture
+sharedassets2.assets	3146	texture	movie:movies/how_to_play.avi:28:1453,388,240,150:512	Projection03	the Doctor's picture, from the game's own how-to-play movie (the original, a MovieTexture, is lost)
+sharedassets2.assets	3115	texture	holoframe	Projection02	a cyan glow round the picture, as on the cabinet
+sharedassets2.assets	3114	texture	holobeams	Projection01	blue and white rays, as on the cabinet

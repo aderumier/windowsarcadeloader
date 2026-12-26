@@ -9301,6 +9301,33 @@ is not on the image. The playable copy is rebuilt from what is readable:
     player that plays (`PlayerManager.GetPlayer`: after a cut jump it can be player 2), skips a
     broken weak point (enabled still, `IsHittable` only while `HP > 0`) and reloads 24 key
     reads in every 240.
+  - *Stage 1-2's opening* (Cut01, level30 in the hall level53; cabinet video 5:16-5:51;
+    `MonsterEyePark.cs`): cameras, clips and the crab are readable, the rest was in the lost
+    sharedassets2.
+    - *Visitors*: the skeletons, paths and places of all are readable, 16 meshes and materials
+      lost, two visitors readable (sharedassets31:32 `Npc_m08`, 27 `Npc_f06`). `crowd:` rows put
+      those two on the lost ones' bones, each bone's skin stretched to the lost limb's length;
+      `outfit:` rows dye their atlases after the clothes in the video (which visitor is which:
+      a build with one flat colour each). Their shapes stay the two readable ones': no stout
+      man, trousers are tinted legs under shorts. The Chinatown levels 1, 17 and 122 use the
+      same meshes.
+    - *Their walks, runs and stands* (sharedassets2:314-335, each visitor's
+      `m_idleAnimationClip`, shared with the prologue's level122 and Stage 1-1's level1) were
+      lost: they stood stiff or slid along their paths. What each one was is told by its users'
+      paths (still, about 1 m/s, 3 m/s) and play mode. `gait:` rows (`GaitClip()`) take a stride or
+      a there-and-back window of a readable clip on the same biped: the visitors fleeing in
+      Stage 1-1's Cut28, the heroes and the Doctor walking and standing. Sources must be files
+      the dump can read, not ones rebuilt later in the same build (sharedassets118). Stage 1-1's
+      opening still shows no crowd: its 59 visitor paths (201-259) are lost too.
+    - *The hall was black*: one material, `Aqu_4in1_001` (sharedassets54:36: basin, pillars,
+      benches, arches, tunnel floor), is nearly all reflection and its cube (sharedassets15:32)
+      is lost, its stand-in dark. `patches.tsv` gives it, the panels, the dolphin sign and the
+      fountain's top ring the floor's readable bright cube (sharedassets3:158); the shared
+      stand-ins stay as they are (other stages use them).
+    - *Gun case* (`guncase`): two half shells on its hinge's bones. *The Doctor's hologram*
+      (`holo:`, `movie:`, `holoframe`, `holobeams`): its MovieTexture is lost, a still of the
+      Doctor from the game's own `data/movies/how_to_play.avi` at 28 s stands in (no moving
+      noise as it opens; needs ffmpeg, else plain blue).
   - *Stage 1-2 cafe deck* (Cut06-08, cabinet video 23:19-23:57): after `cam1-2_06_battle` its
     second camera clip, the king crab's four paths and the 20 small crabs' were lost
     (sharedassets35, a stand-in): the cut ended after 2.5 s, straight on to Cut09. They are
