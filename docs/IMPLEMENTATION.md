@@ -9301,6 +9301,24 @@ is not on the image. The playable copy is rebuilt from what is readable:
     player that plays (`PlayerManager.GetPlayer`: after a cut jump it can be player 2), skips a
     broken weak point (enabled still, `IsHittable` only while `HP > 0`) and reloads 24 key
     reads in every 240.
+  - *Stage 1-1's opening* (Cut01, level1; cabinet video 13:31-14:12): its 14 shots (the 15th,
+    number 8, is never played) lost everything that moves: cameras, visitors, scorpions, heroes,
+    the case, the big tail. All are rows of `lost-clips.tsv` (sharedassets2:182-274, 322-398),
+    each shot as long as the video's, laid out over the street of level25 against its frames.
+    - *Cameras*: `fov:<a>[,<b>]|<keys>` gives the lens (19 to 55 degrees; without it a camera path
+      keeps 40). Their events carry the lines (`_PlayDialogue`, `_ShowSubtitle` with the same id,
+      the voices readable, timed on the video's sound), the roar and the triggers of the
+      hologram, the tail's dust and the bursting scorpion's threat. The voices `BRU_08` and
+      `JAC_05-1` have no subtitle.
+    - *Heroes*: windows of their readable clips placed on the street (`copy:`); a hero with two
+      gestures in one shot is `copy:... || <start> copy:...` (`SequenceClip()`: each clip held
+      until the next starts). The copied clips move the heroes' guns too (`BettyGun`, `JackGun`
+      at the top): dropped and held under the street until Betty takes hers in the last shot.
+    - *Barbecue stall and tail*: `stall:` meshes (`StallMesh()`) from the readable medium
+      scorpion: the skewered ones, their sticks, and the tail that strikes Bruce's case. The
+      cart itself (sharedassets2:136) stays lost. The big scorpion of shot 11 roars with
+      `retarget-clips.tsv`'s 311.
+    - Not rebuilt: visitor `Npc_m05` (no mesh reference left), the scene's own sounds (400-408).
   - *Stage 1-2's opening* (Cut01, level30 in the hall level53; cabinet video 5:16-5:51;
     `MonsterEyePark.cs`): cameras, clips and the crab are readable, the rest was in the lost
     sharedassets2.
@@ -9317,8 +9335,7 @@ is not on the image. The playable copy is rebuilt from what is readable:
       paths (still, about 1 m/s, 3 m/s) and play mode. `gait:` rows (`GaitClip()`) take a stride or
       a there-and-back window of a readable clip on the same biped: the visitors fleeing in
       Stage 1-1's Cut28, the heroes and the Doctor walking and standing. Sources must be files
-      the dump can read, not ones rebuilt later in the same build (sharedassets118). Stage 1-1's
-      opening still shows no crowd: its 59 visitor paths (201-259) are lost too.
+      the dump can read, not ones rebuilt later in the same build (sharedassets118).
     - *The hall was black*: one material, `Aqu_4in1_001` (sharedassets54:36: basin, pillars,
       benches, arches, tunnel floor), is nearly all reflection and its cube (sharedassets15:32)
       is lost, its stand-in dark. `patches.tsv` gives it, the panels, the dolphin sign and the

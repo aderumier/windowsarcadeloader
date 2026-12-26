@@ -120,6 +120,7 @@ clip	sharedassets2.assets	298	Flinch1_2_298	sharedassets3.assets:139*0.3224	1	-	
 clip	sharedassets2.assets	301	Flinch2_2_301	sharedassets3.assets:127*0.3224	1	-	hit
 clip	sharedassets2.assets	286	Walk_2_286	sharedassets3.assets:131*0.3224	1	2	the paths' second gait
 clip	sharedassets2.assets	295	Threaten2_2_295	sharedassets3.assets:125*0.3224	1	-	no reader
+clip	sharedassets2.assets	311	Threaten1_2_311	sharedassets3.assets:147*0.3224	1	-	Stage 1-1's opening, shot 11: the great scorpion's roar
 clip	sharedassets2.assets	290	Die_2_290	sharedassets3.assets:135*0.3224	1	-	no reader
 clip	sharedassets2.assets	299	JumpUp_2_299	sharedassets3.assets:132*0.3224	1	-	no reader
 clip	sharedassets2.assets	276	Run_2_276	sharedassets3.assets:130*0.3224	1	2	every path from 0.083 s

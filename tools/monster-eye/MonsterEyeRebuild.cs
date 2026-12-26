@@ -578,9 +578,9 @@ public static partial class MonsterEyeRebuild
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = RebonedMesh(folder, c[3].Substring(8), c[4]) });
                     meshes++;
                 }
-                else if (c[2] == "mesh" && (c[3].StartsWith("crowd:") || c[3] == "guncase" || c[3].StartsWith("holo:")))
+                else if (c[2] == "mesh" && (c[3].StartsWith("crowd:") || c[3] == "guncase" || c[3].StartsWith("holo:") || c[3].StartsWith("stall:")))
                 {
-                    var data = c[3] == "guncase" ? GunCaseMesh(folder, c[4]) : c[3][0] == 'c' ? CrowdMesh(folder, c[3].Substring(6), c[4]) : HoloMesh(folder, c[3].Substring(5), c[4]);
+                    var data = c[3] == "guncase" ? GunCaseMesh(folder, c[4]) : c[3][0] == 's' ? StallMesh(folder, c[3].Substring(6), c[4]) : c[3][0] == 'c' ? CrowdMesh(folder, c[3].Substring(6), c[4]) : HoloMesh(folder, c[3].Substring(5), c[4]);
                     file.Objects.Add(new SerializedFile.Obj { PathId = id, TypeId = MeshClass, ClassId = MeshClass, Data = data });
                     meshes++;
                 }
@@ -817,7 +817,8 @@ public static partial class MonsterEyeRebuild
                 if (PartialsDir == null && c[3].StartsWith("mended:"))
                     continue;
                 file.Objects.RemoveAll(o => o.PathId == id);
-                var data = c[3].StartsWith("copy:")
+                var data = c[3].StartsWith("copy:") && c[3].Contains(" || ") ? SequenceClip(folder, c[3], c[2])
+                    : c[3].StartsWith("copy:")
                     ? ScaledClip(folder, c[3].Substring(5), c[2], c.Length > 4 ? c[4] : "")
                     : c[3].StartsWith("gait:") ? GaitClip(folder, c[3].Substring(5), c[2])
                     : c[3].StartsWith("mended:") ? MendedClip(group.Key, id, long.Parse(c[3].Substring(7)), c[2], c.Length > 4 ? c[4] : "")
@@ -1605,6 +1606,14 @@ public static partial class MonsterEyeRebuild
         }
         // "lying:": the object's own axes lie down (z up, -y ahead: the cutscenes' buses, 3ds Max
         // exports), its keys the same as any path's
+        // "fov:<degrees>[,<degrees at the end>]|<keys>": a camera's field of view (40 without it)
+        var fov = new[] { 40f };
+        if (keys.StartsWith("fov:"))
+        {
+            int bar = keys.IndexOf('|');
+            fov = Floats(keys.Substring(4, bar - 4));
+            keys = keys.Substring(bar + 1);
+        }
         bool lying = keys.StartsWith("lying:");
         if (lying) keys = keys.Substring(6);
         var ks = keys.Split(';').Select(k => k.Trim()).Where(k => k.Length > 0).ToArray();
@@ -1699,8 +1708,9 @@ public static partial class MonsterEyeRebuild
         if (camera)
         {
             w.Int(1).Int(2);
+            float zoom = (fov[fov.Length - 1] - fov[0]) / t[n - 1];
             foreach (float time in new[] { 0f, t[n - 1] })
-                w.Float(time).Float(40).Float(0).Float(0);
+                w.Float(time).Float(time == 0 ? fov[0] : fov[fov.Length - 1]).Float(zoom).Float(zoom);
             w.Int(2).Int(2).Str("field of view").Str("").Int(20).Int(0).Int(0);
         }
         else

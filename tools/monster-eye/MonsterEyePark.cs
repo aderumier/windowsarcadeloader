@@ -10,6 +10,9 @@
 //   the longer or shorter leg without the rest pose of either.
 // - `guncase` (mesh): Bruce's flat case, two half shells hinged on the bones' z axis, each in its
 //   own bone's frame (x -0.46..0 away from the hinge, y down to its bottom, opening at y = 0).
+// - `stall:<scorpion|tail>:<file>:<id>*<scale>`, `stall:stick:<length>,<radius>` (mesh): Stage
+//   1-1's opening, the barbecue's skewers and the great scorpion's tail (StallMesh).
+// - `copy:... || <start> copy:...` (lost-clips.tsv): clips one after another (SequenceClip).
 // - `holo:<screen|frame|beams>:<width>,<height>` (mesh): the projection's planes (x, z).
 // - `outfit:<file>:<id>:<x0>,<y0>,<x1>,<y1>=<RRGGBB>[/<RRGGBB>/<period>];...` (texture): a readable
 //   visitor's atlas (places in texels of its 1024 square, from the top left) with parts dyed, the
@@ -118,6 +121,88 @@ public static partial class MonsterEyeRebuild
         else
             quad(new[] { -w, 0.0, -h }, new[] { w, 0.0, -h }, new[] { w, 0.0, h }, new[] { -w, 0.0, h });
         return StaticMeshBytes(folder, name, v_, n, uv, t, "hologram " + f[0]);
+    }
+
+    /// A `stall` mesh row (Stage 1-1's opening), from the readable medium scorpion (its unposed body: flat on its legs, long along y, its back to +z):
+    /// `scorpion:<file>:<path id>*<scale>`: the whole, centred, on the barbecue's skewers;
+    /// `tail:<file>:<path id>*<scale>`: its tail alone, the big one's that stabs at Bruce;
+    /// `stick:<length>,<radius>`: a skewer, from the origin along -z.
+    static byte[] StallMesh(string folder, string spec, string name)
+    {
+        int colon = spec.IndexOf(':');
+        string kind = spec.Substring(0, colon);
+        if (kind == "stick")
+        {
+            var size = Floats(spec.Substring(colon + 1));
+            var h = new HeliParts();
+            h.Box(new[] { 0, 0, -size[0] / 2.0 }, new double[] { 1, 0, 0 }, new double[] { 0, 1, 0 }, new double[] { size[1], size[1], size[0] / 2.0 }, 0.5f);
+            return StaticMeshBytes(folder, name, h.V, h.N, h.UV, h.T, "a skewer");
+        }
+        float scale;
+        var src = ReadPlainMesh(ReadableObject(folder, spec.Substring(colon + 1), MeshClass, out scale), spec);
+        var keep = new int[src.Pos.Count];
+        var verts = new List<double[]>(); var normals = new List<double[]>(); var uvs = new List<float[]>(); var tris = new List<int>();
+        for (int i = 0; i < src.Pos.Count; i++)
+        {
+            var p = src.Pos[i].Select(v => (double)v * scale).ToArray();
+            // the tail: above the back, narrower than the legs
+            if (kind == "tail" && !(p[2] > 0.9 && Math.Abs(p[0]) < 0.25)) { keep[i] = -1; continue; }
+            keep[i] = verts.Count;
+            if (kind == "scorpion") { p[1] -= 0.2 * scale; p[2] -= 0.4 * scale; }
+            verts.Add(p); normals.Add(src.Normal[i].Select(v => (double)v).ToArray()); uvs.Add(src.Uv[i] ?? new float[2]);
+        }
+        for (int t = 0; t < src.Tris.Count; t += 3)
+            if (Enumerable.Range(t, 3).All(k => keep[src.Tris[k]] >= 0))
+                tris.AddRange(Enumerable.Range(t, 3).Select(k => keep[src.Tris[k]]));
+        return StaticMeshBytes(folder, name, verts, normals, uvs, tris, "the barbecue's " + kind);
+    }
+
+    /// Copied clips of one rig one after another (`copy:... || <start> copy:... || ...`, starts in
+    /// seconds): each is held after its end until the next one starts, there without a move
+    /// between (a hero running past, out of sight, then back with another gesture).
+    static byte[] SequenceClip(string folder, string spec, string name)
+    {
+        var parts = spec.Split(new[] { " || " }, StringSplitOptions.None).Select((p, i) =>
+        {
+            int space = i == 0 ? -1 : p.IndexOf(' ');
+            var d = ScaledClip(folder, p.Substring(space + 1).Substring(5), name, "");
+            int head = 4 + (System.Text.Encoding.UTF8.GetByteCount(name) + 3) / 4 * 4;
+            return new { Start = i == 0 ? 0f : F(p.Substring(0, space)), Data = d.Skip(head).ToArray() };
+        }).ToList();
+        List<byte[]> rots, poss; int rest;
+        ClipCurves(parts[0].Data, out rots, out poss, out rest);
+        for (int i = 1; i < parts.Count; i++)
+        {
+            List<byte[]> r2, p2; int rest2;
+            ClipCurves(parts[i].Data, out r2, out p2, out rest2);
+            float start = parts[i].Start;
+            Func<List<byte[]>, List<byte[]>, int, List<byte[]>> join = (a, b, floats) => a.Select(e =>
+            {
+                string path = CurvePath(e, floats);
+                var next = b.FirstOrDefault(x => CurvePath(x, floats) == path);
+                if (next == null) return e;
+                int n = BitConverter.ToInt32(e, 0), m = BitConverter.ToInt32(next, 0), size = floats * 4;
+                int values = (floats - 1) / 3;
+                var keys = Enumerable.Range(0, n).Select(k => e.Skip(4 + k * size).Take(size).ToArray()).Where(k => BitConverter.ToSingle(k, 0) < start - 0.002f).ToList();
+                // the last pose held: flat slopes, and again just before the next clip
+                var hold = (byte[])keys[keys.Count - 1].Clone();
+                Array.Clear(hold, 4 + values * 4, size - 4 - values * 4);
+                Array.Clear(keys[keys.Count - 1], 4 + 2 * values * 4, values * 4);
+                Array.Copy(BitConverter.GetBytes(start - 0.001f), 0, hold, 0, 4);
+                keys.Add(hold);
+                for (int k = 0; k < m; k++)
+                {
+                    var key = next.Skip(4 + k * size).Take(size).ToArray();
+                    Array.Copy(BitConverter.GetBytes(BitConverter.ToSingle(key, 0) + start), 0, key, 0, 4);
+                    if (k == 0) Array.Clear(key, 4 + values * 4, values * 4);
+                    keys.Add(key);
+                }
+                return new Writer().Int(keys.Count).Raw(keys.SelectMany(k => k).ToArray()).Raw(e.Skip(4 + n * size).ToArray()).Bytes();
+            }).ToList();
+            rots = join(rots, r2, 13);
+            poss = join(poss, p2, 10);
+        }
+        return new Writer().Str(name).Raw(JoinClip(parts[0].Data, rots, poss, rest)).Bytes();
     }
 
     /// An `outfit` texture row (see the file's comment).

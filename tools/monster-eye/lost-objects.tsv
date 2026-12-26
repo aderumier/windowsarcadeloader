@@ -40,9 +40,9 @@ sharedassets2.assets	38	material	shaded:1180:3138:A0A0A0:0.5	Npc_m06	a visitor's
 sharedassets2.assets	39	material	shaded:1180:3139:A0A0A0:0.5	Npc_m07	a visitor's lost material: the characters' lit shader on its outfit's texture (3139)
 sharedassets2.assets	40	material	shaded:1180:3140:A0A0A0:0.5	Npc_m09	a visitor's lost material: the characters' lit shader on its outfit's texture (3140)
 sharedassets2.assets	41	material	shaded:1180:1041:585858:0	scorpion_s	lost material of 88 SkinnedMeshRenderer (Stage 1-1's small scorpions) and a MeshRenderer
-sharedassets2.assets	42	material	invisible		lost material of 34 MeshRenderer
+sharedassets2.assets	42	material	shaded:1180:1041:281008:0	BBQ_Scorpion	Stage 1-1's opening: the skewered scorpions of the barbecue stall (34 MeshRenderer)
 sharedassets2.assets	43	material	invisible		lost material of 99 MeshRenderer
-sharedassets2.assets	44	material	invisible		lost material of 104 MeshRenderer
+sharedassets2.assets	44	material	shaded:1180:1041:40382C:0	BBQ_stick	Stage 1-1's opening: their skewers (a MeshRenderer of the stall, 104 in all)
 sharedassets2.assets	45	material	lit:123@0.55	GUN03_CutScene	lost material of the heroes' cutscene guns (JackGun, BettyGun: 107 MeshRenderers, 2 SkinnedMeshRenderers): GUN_03 at the readable GUN03_CutScene's (sharedassets49) and the character materials' tint
 sharedassets2.assets	161	mesh	scaled:sharedassets61.assets:18*1	JackGun	lost mesh of Jack's cutscene gun (the JackGun object of every level with the heroes, moved by their clips): the readable QTE copy (sharedassets61, same name, level60's hand-held one)
 sharedassets2.assets	162	mesh	scaled:sharedassets61.assets:17*1	BettyGun	lost mesh of Betty's cutscene gun: the readable QTE copy (sharedassets61 BettyGun)
@@ -794,6 +794,9 @@ sharedassets2.assets	166	mesh	crowd:sharedassets31.assets:32:3,1~0.939,0,10,4,15
 sharedassets2.assets	3139	texture	outfit:sharedassets31.assets:12:568,420,688,600=8CCCDC;568,600,688,690=8CCCDC;885,470,1005,998=8CCCDC;812,640,884,820=8CCCDC;25,648,503,990=DCDCE0;528,745,830,988=A8A8A8	Npc_m07	a visitor's lost clothes: light blue T-shirt, white shorts in the cabinet's video
 sharedassets2.assets	167	mesh	crowd:sharedassets31.assets:32:10,0,1~0.878,2~0.964,3,4,9,8~1.045,15,14~1.035,18,5,6~0.964,11~1.045,16~1.035,7,12,13,19,17,20	Npc_m06	a visitor's lost mesh (Stage 1-2's opening, Chinatown's opening): the readable man on its bones, its own limb lengths
 sharedassets2.assets	3138	texture	outfit:sharedassets31.assets:12:568,420,688,600=3C5C9C;568,600,688,690=3C5C9C;885,470,1005,998=6E80A4;812,640,884,820=6E80A4;843,150,978,418=6E80A4;15,20,215,370=3E4C56;25,648,503,990=3E4C56;528,745,830,988=2C3440	Npc_m06	a visitor's lost clothes: grey-blue hoodie, blue cap, dark trousers in the cabinet's video
+sharedassets2.assets	131	mesh	stall:tail:sharedassets3.assets:54*1	s1_1_c01_Tail	Stage 1-1's opening: the great scorpion's lost tail (shot 12), its body mesh's
+sharedassets2.assets	139	mesh	stall:scorpion:sharedassets3.assets:54*0.4	BBQ_Scorpion	Stage 1-1's opening: the lost grilled scorpions, small ones at a tenth of their size
+sharedassets2.assets	144	mesh	stall:stick:11,0.09	BBQ_stick	Stage 1-1's opening: their lost skewers
 sharedassets2.assets	150	mesh	guncase	Box003	Bruce's lost gun case (Stage 1-2's opening): two half shells on its hinge's two bones
 sharedassets2.assets	3121	texture	uv:64:7A3626;0.4,0,0.7,1=1C1C20;0.7,0,1,1=B08A3C	GunBox	its texture: the strips of MonsterEyePark.cs
 sharedassets2.assets	138	mesh	holo:screen:0.44,0.275	Projection03	the Doctor's hologram over the gun case (Stage 1-2's opening): its picture's plane
