@@ -49,6 +49,10 @@ Gaelco...) start from the same launcher, GUI and images, without Wine.
 * Build: `./build.sh` (`dist/arcade-loader`, `dist/payloads/*.dll`)
 * Run: `dist/arcade-loader run <dump>/<gameid>.windowsloader`
 * Frontend: `dist/arcade-loader` without a game opens the GUI.
+* Wine (Linux): nothing to install. The runner the games are tested on (GE-Proton, about 600 MB)
+  is downloaded into `wine-runners/` when missing, at the first prefix setup or game start; the
+  system's Wine is not used. `runner_install: false` in `launcher.yaml` turns this off. Run the
+  loader as your own user, not with `sudo`.
 
 ## Usage
 

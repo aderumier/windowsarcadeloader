@@ -812,7 +812,10 @@ fn run(profile: &Profile, opts: &RunOptions, script: Option<script::Script>) -> 
             (Ok(rel), _, _) => game_root.join(rel),
             // a program built with the payloads (a dongle-wrapped executable's replacement)
             (_, Ok(file), _) => payload_dir.join(file),
-            // a component the wine runner ships (gxvk's Glide DLLs)
+            // a component the wine runner ships (gxvk's Glide DLLs, downloaded when it does not)
+            #[cfg(unix)]
+            (_, _, Ok(rel)) => wine::runner::component_file(profile, &wine.runner, rel, dry_run)?,
+            #[cfg(windows)]
             (_, _, Ok(rel)) => wine.runner.join(rel),
             _ => profile.path(src),
         };

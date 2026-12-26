@@ -70,6 +70,8 @@ pub struct Profile {
     pub background_wait_ms: u64,
     pub runner: String,
     pub runners_dir: PathBuf,
+    /// A missing runner is downloaded into `runners_dir` (`wine/runner.rs`).
+    pub runner_install: bool,
     pub prefix: PathBuf,
     /// Archive a new prefix is unpacked from (`<archive>.tar.gz`, `<archive>.version`), empty:
     /// the prefix's own.
@@ -784,7 +786,7 @@ impl Profile {
         let mut sources = Vec::new();
         let global = root.join("launcher.yaml");
         if global.exists() {
-            merge(&mut value, read_yaml(&global)?);
+            merge(&mut value, machine_settings(read_yaml(&global)?, on_batocera()));
             sources.push(global);
         }
         merge(&mut value, serde_yaml_ng::from_str("{system: none}")?);
@@ -810,6 +812,28 @@ impl Profile {
     pub fn slug(&self) -> String {
         Path::new(&self.id).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
     }
+}
+
+fn on_batocera() -> bool {
+    cfg!(unix) && Path::new("/userdata/system").is_dir()
+}
+
+/// `launcher.yaml`'s settings. The Linux package is Batocera's too and has its `launcher.yaml`:
+/// on another system its `/userdata` folders are left out (the defaults' own, next to the
+/// launcher), with the runner and `runner_install: false` that go with Batocera's.
+fn machine_settings(mut settings: Value, batocera: bool) -> Value {
+    if let (false, Some(map)) = (batocera, settings.as_mapping_mut()) {
+        let there = |map: &Mapping, key: &str| map.get(key).and_then(Value::as_str).is_some_and(|v| v.starts_with("/userdata/"));
+        if there(map, "runners_dir") {
+            map.remove("runners_dir");
+            map.remove("runner");
+            map.remove("runner_install");
+        }
+        if there(map, "squashfs_saves") {
+            map.remove("squashfs_saves");
+        }
+    }
+    settings
 }
 
 /// A game's profile layers, apart: the user layer is what the GUI edits.
@@ -850,11 +874,14 @@ impl Layers {
         }
         let mut base = defaults_value();
         let mut sources = Vec::new();
-        for layer in [root.join("launcher.yaml"), template] {
-            if layer.exists() {
-                merge(&mut base, read_yaml(&layer)?);
-                sources.push(layer);
-            }
+        let global = root.join("launcher.yaml");
+        if global.exists() {
+            merge(&mut base, machine_settings(read_yaml(&global)?, on_batocera()));
+            sources.push(global);
+        }
+        if template.exists() {
+            merge(&mut base, read_yaml(&template)?);
+            sources.push(template);
         }
         let user = if user_path.exists() { read_yaml(&user_path)? } else { Value::Mapping(Mapping::new()) };
         // `<system>/<game>` on every platform (Windows paths join with `\`)
@@ -941,6 +968,31 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn batocera_settings_only_on_batocera() {
+        let shipped = || serde_yaml_ng::from_str::<Value>(include_str!("../../../tools/batocera/launcher-openarcadeloader.yaml")).unwrap();
+        let profile = |batocera| -> Profile {
+            let mut value = defaults_value();
+            merge(&mut value, machine_settings(shipped(), batocera));
+            merge(&mut value, serde_yaml_ng::from_str("{system: none}").unwrap());
+            serde_yaml_ng::from_value(value).unwrap()
+        };
+        let batocera = profile(true);
+        assert_eq!(batocera.runners_dir, Path::new("/userdata/system/wine/custom"));
+        assert_eq!(batocera.squashfs_saves, Path::new("/userdata/saves"));
+        assert!(!batocera.runner_install);
+        let desktop = profile(false);
+        assert_eq!(desktop.runners_dir, Path::new("wine-runners"));
+        assert_eq!(desktop.squashfs_saves, Path::new("saves"));
+        assert!(desktop.runner_install);
+        let defaults: Value = defaults_value();
+        assert_eq!(Some(desktop.runner.as_str()), defaults.get("runner").and_then(Value::as_str));
+        assert_eq!(desktop.payloads_dir, Path::new("payloads"));
+        // a user's own folder is kept
+        let own = machine_settings(serde_yaml_ng::from_str("{runners_dir: /opt/wine, runner_install: false}").unwrap(), false);
+        assert_eq!(own.as_mapping().unwrap().len(), 2);
+    }
 
     #[test]
     fn args_expand_env() {

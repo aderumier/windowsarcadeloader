@@ -161,11 +161,13 @@ pub fn sha256_file(file: &Path) -> Result<String> {
 }
 
 /// `url` into `part`, in Rust (no curl / wget: absent from Windows before 10 1803, and
-/// curl.exe from the GUI opened a console per download): redirects followed, 3 tries.
+/// curl.exe from the GUI opened a console per download): redirects followed, what `part` already
+/// holds kept (the rest asked), `progress` told the fraction done. A stalled or cut transfer goes
+/// on from where it stopped; 3 tries in a row without a new byte fail.
 // ring's provider: deprecated only for lacking post-quantum key exchange (the files are
 // checksummed anyway)
 #[allow(deprecated)]
-fn http_get(url: &str, part: &Path) -> Result<()> {
+pub fn http_get(url: &str, part: &Path, progress: &mut dyn FnMut(f32)) -> Result<()> {
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::Rustls)
         .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
@@ -174,26 +176,68 @@ fn http_get(url: &str, part: &Path) -> Result<()> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .tls_config(tls)
         .timeout_connect(Some(std::time::Duration::from_secs(30)))
+        .timeout_recv_response(Some(std::time::Duration::from_secs(60)))
+        // the whole body's, not a read's: a longer transfer is resumed
         .timeout_recv_body(Some(std::time::Duration::from_secs(60)))
         .build()
         .into();
-    let mut last = None;
-    for attempt in 1..=3 {
-        let result = (|| -> Result<()> {
-            let mut response = agent.get(url).call()?;
-            let mut out = fs::File::create(part).with_context(|| format!("creating {}", part.display()))?;
-            std::io::copy(&mut response.body_mut().as_reader(), &mut out)?;
-            Ok(())
-        })();
-        match result {
+    let size = || fs::metadata(part).map_or(0, |m| m.len());
+    let mut failures = 0;
+    loop {
+        let start = size();
+        match http_get_once(&agent, url, part, start, progress) {
             Ok(()) => return Ok(()),
+            Err(_) if size() > start => failures = 0,
             Err(e) => {
-                eprintln!("{url}: try {attempt}: {e:#}");
-                last = Some(e);
+                failures += 1;
+                eprintln!("{url}: try {failures}: {e:#}");
+                if failures == 3 {
+                    return Err(e);
+                }
             }
         }
     }
-    Err(last.unwrap())
+}
+
+fn http_get_once(agent: &ureq::Agent, url: &str, part: &Path, start: u64, progress: &mut dyn FnMut(f32)) -> Result<()> {
+    use std::io::{Read, Write};
+    let mut request = agent.get(url);
+    if start > 0 {
+        // (as it is: a compressed answer's ranges are not the file's)
+        request = request.header("Range", format!("bytes={start}-")).header("Accept-Encoding", "identity");
+    }
+    let mut response = match request.call() {
+        // nothing after `start`: whole already, or not this file (its checksum tells)
+        Err(ureq::Error::StatusCode(416)) if start > 0 => return Ok(()),
+        response => response?,
+    };
+    let resumed = response.status().as_u16() == 206;
+    let mut done = if resumed { start } else { 0 };
+    let total = response.body().content_length().map(|n| n + done);
+    let mut out = fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(resumed)
+        .truncate(!resumed)
+        .open(part)
+        .with_context(|| format!("creating {}", part.display()))?;
+    let mut body = response.body_mut().as_reader();
+    let mut buf = vec![0u8; 1 << 16];
+    loop {
+        let n = body.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        out.write_all(&buf[..n])?;
+        done += n as u64;
+        if let Some(total) = total {
+            progress(done as f32 / total.max(1) as f32);
+        }
+    }
+    if total.is_some_and(|total| done < total) {
+        bail!("cut at {done} bytes");
+    }
+    Ok(())
 }
 
 /// `download`'s file in winetricks' cache: checked, else downloaded (then from the Internet
@@ -214,7 +258,8 @@ pub fn fetch_to(download: &Download, cache: &Path) -> Result<PathBuf> {
     let archived = format!("https://web.archive.org/web/2000/{}", download.url);
     for url in [download.url, archived.as_str()] {
         eprintln!("downloading {url}");
-        if http_get(url, &part).is_ok() {
+        let _ = fs::remove_file(&part);
+        if http_get(url, &part, &mut |_| ()).is_ok() {
             let sum = sha256_file(&part)?;
             if sum == download.sha256 {
                 fs::rename(&part, &file)?;
