@@ -247,6 +247,11 @@ the Windows payloads (`crates/protocol`).
    `.windowsloader` (same format), naming the game's ELF; its profile is
    `systemprofiles/linuxloader/<gameid>.yaml` (161 games). The GUI also recognises a dump
    without the marker from the ELF's MD5 (`systemprofiles/exe-index.yaml`) and writes it.
+   A `.squashfs` image without the marker is recognised the same way (its executable's size
+   and MD5, read without mounting) and the file is written in the image's overlay,
+   `saves/<image folder>/<image name>/upper/<gameid>.linuxloader` (`.windowsloader` for the other
+   systems): outside the image, shown at the mounted root. Nothing is written when the game is
+   not in the index or several games share the executable.
 2. **Launch**: the launcher writes `linuxloader.ini` in the game's run folder (the profile's
    `linuxloader: ini:` section filled with the GUI's options, plus `[Input] INPUT_MODE = 3`),
    then starts `linuxloader [args] -c <ini> -g <ELF folder> <ELF>` from the ELF's folder, in its own

@@ -65,12 +65,77 @@ pub fn dump_files(image: &Path) -> Result<Vec<DumpFile>> {
     Ok(out)
 }
 
-/// The image's only game id.
-pub fn game_id(image: &Path) -> Result<String> {
-    let mut files = dump_files(image)?;
+/// The dump files of an image: those at its root, else (an image packed without one) those in
+/// its overlay's `upper` folder (`<saves>/<image folder>/<image name>/upper`, outside the image,
+/// shown at the mounted root), else the file written there for the one game its executable is
+/// (`exe_index`, size and MD5, read without mounting): `.linuxloader` for a Linux loader game,
+/// `.windowsloader` for the others. Nothing is written when the image's games are not
+/// recognised or are several (variants no file tells apart). The image itself is never changed.
+pub fn dump_files_or_recognise(image: &Path, root: &Path) -> Result<Vec<DumpFile>> {
+    let files = dump_files(image)?;
+    if !files.is_empty() {
+        return Ok(files);
+    }
+    let saves = crate::config::Profile::without_game(root)?;
+    let upper = save_dir(image, &saves.path(&saves.squashfs_saves), "").join("upper");
+    let written = overlay_dump_files(&upper);
+    if !written.is_empty() {
+        return Ok(written);
+    }
+    let index = crate::exe_index::load(root)?;
+    let found = crate::exe_index::identify_image(image, &index)?;
+    let [(games, exe)] = found.as_slice() else { return Ok(Vec::new()) };
+    let [game] = games.as_slice() else { return Ok(Vec::new()) };
+    let ext = crate::config::game_dump_ext(root, game);
+    std::fs::create_dir_all(&upper).with_context(|| format!("creating {}", upper.display()))?;
+    let file = upper.join(format!("{game}.{ext}"));
+    std::fs::write(&file, format!("{exe}\n")).with_context(|| format!("writing {}", file.display()))?;
+    eprintln!("launcher: {}: no dump file in the image, {} written in its overlay for {game}", image.display(), file.display());
+    Ok(vec![DumpFile { id: game.clone(), exe: exe.clone() }])
+}
+
+/// A later split screen instance's overlay (`suffix`, `-2`...) gets the dump files of the first
+/// instance's (written by [`dump_files_or_recognise`]): its mount shows the image and its own
+/// `upper` only. Nothing when the image has its dump file.
+pub fn share_dump_file(image: &Path, saves: &Path, suffix: &str) -> Result<()> {
+    if suffix.is_empty() || !dump_files(image)?.is_empty() {
+        return Ok(());
+    }
+    let (first, own) = (save_dir(image, saves, "").join("upper"), save_dir(image, saves, suffix).join("upper"));
+    let Ok(entries) = std::fs::read_dir(&first) else { return Ok(()) };
+    for e in entries.flatten().filter(|e| e.path().is_file() && e.path().extension().is_some_and(is_dump_ext)) {
+        let dst = own.join(e.file_name());
+        if !dst.exists() {
+            std::fs::create_dir_all(&own).with_context(|| format!("creating {}", own.display()))?;
+            std::fs::copy(e.path(), &dst).with_context(|| format!("writing {}", dst.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// The dump files in an overlay's `upper` folder (its root only).
+fn overlay_dump_files(upper: &Path) -> Vec<DumpFile> {
+    let Ok(entries) = std::fs::read_dir(upper) else { return Vec::new() };
+    let mut out: Vec<DumpFile> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file() && p.extension().is_some_and(is_dump_ext))
+        .filter_map(|p| {
+            let text = std::fs::read_to_string(&p).ok()?;
+            let exe = text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#'))?;
+            Some(DumpFile { id: p.file_stem()?.to_string_lossy().into_owned(), exe: exe.to_string() })
+        })
+        .collect();
+    out.sort_by(|a, b| a.id.cmp(&b.id));
+    out
+}
+
+/// The image's only game id (`root`: the profiles' root, for an image without a dump file).
+pub fn game_id(image: &Path, root: &Path) -> Result<String> {
+    let mut files = dump_files_or_recognise(image, root)?;
     match files.len() {
         1 => Ok(files.remove(0).id),
-        0 => bail!("{}: no <gameid>.{DUMP_EXT} file at the image's root", image.display()),
+        0 => bail!("{}: no <gameid>.{DUMP_EXT} file at the image's root, and its game is not recognised", image.display()),
         _ => bail!("{}: several .{DUMP_EXT} files: {:?}", image.display(), files.iter().map(|f| &f.id).collect::<Vec<_>>()),
     }
 }
@@ -461,5 +526,105 @@ mod tests {
         let files = dump_files(Path::new(&image)).unwrap();
         eprintln!("{files:?}");
         assert!(!files.is_empty());
+    }
+
+    /// A SquashFS image with `files` (path, bytes), written to `path`.
+    fn make_image(path: &Path, files: &[(&str, &[u8])]) {
+        use backhand::{FilesystemWriter, NodeHeader};
+        let mut w = FilesystemWriter::default();
+        let header = NodeHeader::new(0o755, 0, 0, 0);
+        for (name, data) in files {
+            // each parent folder, once
+            let mut dir = PathBuf::new();
+            for part in Path::new(name).parent().into_iter().flat_map(|p| p.iter()) {
+                dir.push(part);
+                let _ = w.push_dir(&dir, header);
+            }
+            w.push_file(std::io::Cursor::new(data.to_vec()), name, header).unwrap();
+        }
+        w.write(File::create(path).unwrap()).unwrap();
+    }
+
+    fn md5_hex(data: &[u8]) -> String {
+        use md5::{Digest, Md5};
+        Md5::digest(data).iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// An image without a dump file: recognised from its executable, the file written in its
+    /// overlay (`.linuxloader` for a Linux loader game, else `.windowsloader`), the image untouched.
+    #[test]
+    fn recognises_an_image_without_a_dump_file() {
+        let dir = std::env::temp_dir().join(format!("wal-image-recognise-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let profiles = dir.join("profiles");
+        std::fs::create_dir_all(profiles.join("systemprofiles/linuxloader")).unwrap();
+        std::fs::write(profiles.join("systemprofiles/linuxloader/lin-game.yaml"), "system: linuxloader\n").unwrap();
+        let (lin, win) = (vec![1u8; 5000], vec![2u8; 7000]);
+        std::fs::write(
+            profiles.join("systemprofiles/exe-index.yaml"),
+            format!(
+                "- {{game: lin-game, exe: game, size: {}, md5: {}}}\n- {{game: win-game, exe: bin/Game.exe, size: {}, md5: {}}}\n",
+                lin.len(),
+                md5_hex(&lin),
+                win.len(),
+                md5_hex(&win)
+            ),
+        )
+        .unwrap();
+        let roms = dir.join("roms/sys");
+        std::fs::create_dir_all(&roms).unwrap();
+        let (lin_img, win_img, other_img) = (roms.join("Lin.squashfs"), roms.join("Win.squashfs"), roms.join("Other.squashfs"));
+        make_image(&lin_img, &[("game", &lin), ("data/a.pak", b"x")]);
+        make_image(&win_img, &[("Game/bin/Game.exe", &win)]);
+        make_image(&other_img, &[("game", b"not a known executable")]);
+        let before = std::fs::read(&lin_img).unwrap();
+
+        let files = dump_files_or_recognise(&lin_img, &profiles).unwrap();
+        assert_eq!(files, vec![DumpFile { id: "lin-game".into(), exe: "game".into() }]);
+        let upper = profiles.join("saves/sys/Lin/upper");
+        assert_eq!(std::fs::read_to_string(upper.join("lin-game.linuxloader")).unwrap(), "game\n");
+        // read again from the overlay (nothing recognised twice)
+        assert_eq!(dump_files_or_recognise(&lin_img, &profiles).unwrap(), files);
+        assert_eq!(game_id(&lin_img, &profiles).unwrap(), "lin-game");
+        assert_eq!(std::fs::read(&lin_img).unwrap(), before, "the image is never changed");
+
+        // the executable in a folder of the image: the path from the image's root
+        let files = dump_files_or_recognise(&win_img, &profiles).unwrap();
+        assert_eq!(files, vec![DumpFile { id: "win-game".into(), exe: "Game/bin/Game.exe".into() }]);
+        assert!(profiles.join("saves/sys/Win/upper/win-game.windowsloader").is_file());
+
+        // a later split screen instance's overlay gets the file too
+        let saves = profiles.join("saves");
+        share_dump_file(&lin_img, &saves, "-2").unwrap();
+        assert_eq!(std::fs::read_to_string(saves.join("sys/Lin-2/upper/lin-game.linuxloader")).unwrap(), "game\n");
+        // an image with its own dump file: nothing copied
+        share_dump_file(&win_img, &saves, "").unwrap();
+
+        // not recognised: nothing written, no game
+        assert!(dump_files_or_recognise(&other_img, &profiles).unwrap().is_empty());
+        assert!(!profiles.join("saves/sys/Other").exists());
+        assert!(game_id(&other_img, &profiles).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// An image with its dump file keeps it: nothing recognised, nothing written.
+    #[test]
+    fn keeps_the_dump_file_of_an_image() {
+        let dir = std::env::temp_dir().join(format!("wal-image-keeps-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let data = vec![3u8; 3000];
+        std::fs::create_dir_all(dir.join("systemprofiles")).unwrap();
+        std::fs::write(
+            dir.join("systemprofiles/exe-index.yaml"),
+            format!("- {{game: other-game, exe: game, size: {}, md5: {}}}\n", data.len(), md5_hex(&data)),
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.join("roms")).unwrap();
+        let image = dir.join("roms/Mine.squashfs");
+        make_image(&image, &[("game", &data), ("mine.windowsloader", b"game\n")]);
+        let files = dump_files_or_recognise(&image, &dir).unwrap();
+        assert_eq!(files, vec![DumpFile { id: "mine".into(), exe: "game".into() }]);
+        assert!(!dir.join("saves").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

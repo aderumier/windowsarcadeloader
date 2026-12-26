@@ -233,7 +233,7 @@ fn real_main() -> Result<()> {
     // a SquashFS image: its game's profile (read from the image, not mounted)
     let load = || -> Result<Profile> {
         let p = dump()?;
-        let p = if squashfs::is_image(Path::new(p)) { squashfs::game_id(Path::new(p))? } else { p.to_string() };
+        let p = if squashfs::is_image(Path::new(p)) { squashfs::game_id(Path::new(p), &config::profiles_root(args.root.as_deref())?)? } else { p.to_string() };
         Profile::load(&p, args.root.as_deref(), &args.layers)
     };
     match args.command.as_str() {
@@ -318,6 +318,8 @@ fn real_main() -> Result<()> {
             }
             // mounted with its overlay for the time of the game
             let saves = load()?.path(&load()?.squashfs_saves);
+            // (a later split screen instance's overlay has no dump file yet)
+            squashfs::share_dump_file(image, &saves, &suffix)?;
             let mount = squashfs::Mount::new(image, &saves, &suffix)?;
             let profile = Profile::load(&mount.dir().to_string_lossy(), args.root.as_deref(), &args.layers)?;
             // Windows: the game runs in the mounted image itself (a writable overlay): no run
